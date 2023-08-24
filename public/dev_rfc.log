@@ -1,0 +1,93 @@
+
+**** Log file opened at 2023-08-18 13:08:03.310756 UTC+07:00 (SE Asia Standard Time), Encoding UTF-8
+NW RFC Library: SDK variant, Release 750 Patch Level 10, Compiled on Jun 11 2022 06:51:55
+ CPIC library: 753.2021.05.10 version 3, NI library: 40, Kernel Release: 753 Patch Level 1021
+ Current working directory: C:\xampp\htdocs\lumen\public, Program: php-cgi
+ Hardware: PC with Windows NT 12x AMD64 Level 6 (Mod 154 Step 4), Operating_system: Windows NT 10.0
+ Hostname: TSP-WIBBYBERNAL, IP address: 10.202.20.23, IPv6 address: fe80::35ac:c643:da70:f09
+
+2023-08-18 13:08:03.311821 [01824] >> Info entry
+	Did not find config file C:\xampp\htdocs\lumen\public\sapnwrfc.ini.
+2023-08-18 13:08:03.962268 [01824] >> Error entry
+	Error in receive: 18, no SAP ErrInfo available, 804
+2023-08-18 13:08:03.971602 [01824] >> Error entry
+	[Handle: 1341847906512	ConvID: 52437478	Target: utiprd.patria.co.id	SysID: UPI	SysNr: 00	User: CISHELP	Mandant: 010	Language: E	Codepage: 4103]
+	RfcSystemException: Key: SAPSQL_PARSE_ERROR, Code: RFC_ABAP_RUNTIME_FAILURE, Message: An error has occurred while parsing a dynamic entry.
+
+**** Log file opened at 2023-08-18 13:08:39.420017 UTC+07:00 (SE Asia Standard Time), Encoding UTF-8
+NW RFC Library: SDK variant, Release 750 Patch Level 10, Compiled on Jun 11 2022 06:51:55
+ CPIC library: 753.2021.05.10 version 3, NI library: 40, Kernel Release: 753 Patch Level 1021
+ Current working directory: C:\xampp\htdocs\lumen\public, Program: php-cgi
+ Hardware: PC with Windows NT 12x AMD64 Level 6 (Mod 154 Step 4), Operating_system: Windows NT 10.0
+ Hostname: TSP-WIBBYBERNAL, IP address: 10.202.20.23, IPv6 address: fe80::35ac:c643:da70:f09
+
+2023-08-18 13:08:39.420353 [07260] >> Error entry
+	Error in receive: 18, no SAP ErrInfo available, 804
+2023-08-18 13:08:39.420675 [07260] >> Error entry
+	[Handle: 2503713943824	ConvID: 52488973	Target: utiprd.patria.co.id	SysID: UPI	SysNr: 00	User: CISHELP	Mandant: 010	Language: E	Codepage: 4103]
+	RfcSystemException: Key: SAPSQL_PARSE_ERROR, Code: RFC_ABAP_RUNTIME_FAILURE, Message: An error has occurred while parsing a dynamic entry.
+
+**** Log file opened at 2023-08-18 13:09:58.469027 UTC+07:00 (SE Asia Standard Time), Encoding UTF-8
+NW RFC Library: SDK variant, Release 750 Patch Level 10, Compiled on Jun 11 2022 06:51:55
+ CPIC library: 753.2021.05.10 version 3, NI library: 40, Kernel Release: 753 Patch Level 1021
+ Current working directory: C:\xampp\htdocs\lumen\public, Program: php-cgi
+ Hardware: PC with Windows NT 12x AMD64 Level 6 (Mod 154 Step 4), Operating_system: Windows NT 10.0
+ Hostname: TSP-WIBBYBERNAL, IP address: 10.202.20.23, IPv6 address: fe80::35ac:c643:da70:f09
+
+2023-08-18 13:09:58.469262 [25848] >> Error entry
+	Error in receive: 18, no SAP ErrInfo available, 802
+2023-08-18 13:09:58.469486 [25848] >> Error entry
+	[Handle: 2100392491856	ConvID: 52592806	Target: utiprd.patria.co.id	SysID: UPI	SysNr: 00	User: CISHELP	Mandant: 010	Language: E	Codepage: 4103]
+	RfcSystemException: Key: SAPSQL_PARSE_ERROR, Code: RFC_ABAP_RUNTIME_FAILURE, Message: An error has occurred while parsing a dynamic entry.
+
+**** Log file opened at 2023-08-18 13:10:49.845461 UTC+07:00 (SE Asia Standard Time), Encoding UTF-8
+NW RFC Library: SDK variant, Release 750 Patch Level 10, Compiled on Jun 11 2022 06:51:55
+ CPIC library: 753.2021.05.10 version 3, NI library: 40, Kernel Release: 753 Patch Level 1021
+ Current working directory: C:\xampp\htdocs\lumen\public, Program: php-cgi
+ Hardware: PC with Windows NT 12x AMD64 Level 6 (Mod 154 Step 4), Operating_system: Windows NT 10.0
+ Hostname: TSP-WIBBYBERNAL, IP address: 10.202.20.23, IPv6 address: fe80::35ac:c643:da70:f09
+
+2023-08-18 13:10:49.845764 [23088] >> Error entry
+	Error in receive: 18, no SAP ErrInfo available, 804
+2023-08-18 13:10:49.846026 [23088] >> Error entry
+	[Handle: 2427404036784	ConvID: 52661379	Target: utiprd.patria.co.id	SysID: UPI	SysNr: 00	User: CISHELP	Mandant: 010	Language: E	Codepage: 4103]
+	RfcSystemException: Key: SAPSQL_PARSE_ERROR, Code: RFC_ABAP_RUNTIME_FAILURE, Message: An error has occurred while parsing a dynamic entry.
+
+**** Log file opened at 2023-08-18 13:12:42.166955 UTC+07:00 (SE Asia Standard Time), Encoding UTF-8
+NW RFC Library: SDK variant, Release 750 Patch Level 10, Compiled on Jun 11 2022 06:51:55
+ CPIC library: 753.2021.05.10 version 3, NI library: 40, Kernel Release: 753 Patch Level 1021
+ Current working directory: C:\xampp\htdocs\lumen\public, Program: php-cgi
+ Hardware: PC with Windows NT 12x AMD64 Level 6 (Mod 154 Step 4), Operating_system: Windows NT 10.0
+ Hostname: TSP-WIBBYBERNAL, IP address: 10.202.20.23, IPv6 address: fe80::35ac:c643:da70:f09
+
+2023-08-18 13:12:42.167378 [09584] >> Error entry
+	Error in receive: 18, no SAP ErrInfo available, 804
+2023-08-18 13:12:42.167662 [09584] >> Error entry
+	[Handle: 1545910965584	ConvID: 52818752	Target: utiprd.patria.co.id	SysID: UPI	SysNr: 00	User: CISHELP	Mandant: 010	Language: E	Codepage: 4103]
+	RfcSystemException: Key: SAPSQL_PARSE_ERROR, Code: RFC_ABAP_RUNTIME_FAILURE, Message: An error has occurred while parsing a dynamic entry.
+
+**** Log file opened at 2023-08-18 13:15:19.307598 UTC+07:00 (SE Asia Standard Time), Encoding UTF-8
+NW RFC Library: SDK variant, Release 750 Patch Level 10, Compiled on Jun 11 2022 06:51:55
+ CPIC library: 753.2021.05.10 version 3, NI library: 40, Kernel Release: 753 Patch Level 1021
+ Current working directory: C:\xampp\htdocs\lumen\public, Program: php-cgi
+ Hardware: PC with Windows NT 12x AMD64 Level 6 (Mod 154 Step 4), Operating_system: Windows NT 10.0
+ Hostname: TSP-WIBBYBERNAL, IP address: 10.202.20.23, IPv6 address: fe80::35ac:c643:da70:f09
+
+2023-08-18 13:15:19.308067 [02544] >> Error entry
+	Error in receive: 18, no SAP ErrInfo available, 804
+2023-08-18 13:15:19.308540 [02544] >> Error entry
+	[Handle: 2535802690864	ConvID: 53023861	Target: utiprd.patria.co.id	SysID: UPI	SysNr: 00	User: CISHELP	Mandant: 010	Language: E	Codepage: 4103]
+	RfcSystemException: Key: SAPSQL_PARSE_ERROR, Code: RFC_ABAP_RUNTIME_FAILURE, Message: An error has occurred while parsing a dynamic entry.
+
+**** Log file opened at 2023-08-18 13:23:29.224967 UTC+07:00 (SE Asia Standard Time), Encoding UTF-8
+NW RFC Library: SDK variant, Release 750 Patch Level 10, Compiled on Jun 11 2022 06:51:55
+ CPIC library: 753.2021.05.10 version 3, NI library: 40, Kernel Release: 753 Patch Level 1021
+ Current working directory: C:\xampp\htdocs\lumen\public, Program: php-cgi
+ Hardware: PC with Windows NT 12x AMD64 Level 6 (Mod 154 Step 4), Operating_system: Windows NT 10.0
+ Hostname: TSP-WIBBYBERNAL, IP address: 10.202.20.23, IPv6 address: fe80::35ac:c643:da70:f09
+
+2023-08-18 13:23:29.225363 [25260] >> Error entry
+	Error in receive: 18, no SAP ErrInfo available, 802
+2023-08-18 13:23:29.225846 [25260] >> Error entry
+	[Handle: 1425176723904	ConvID: 52889751	Target: utiprd.patria.co.id	SysID: UPI	SysNr: 00	User: CISHELP	Mandant: 010	Language: E	Codepage: 4103]
+	RfcSystemException: Key: SAPSQL_PARSE_ERROR, Code: RFC_ABAP_RUNTIME_FAILURE, Message: An error has occurred while parsing a dynamic entry.
