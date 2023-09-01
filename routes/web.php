@@ -19,4 +19,6 @@ $router->get('/', function () use ($router) {
 
 $router->get('/users', 'UsersController@index');
 
-$router->get('/pnlists', 'PnListsController@index');
+$router->get('/operationsuggestions', 'OperationSuggestionsController@index');
+
+$router->get('/pricelists', 'PriceListsController@index');

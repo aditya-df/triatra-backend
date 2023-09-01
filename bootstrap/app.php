@@ -113,3 +113,5 @@ $app->router->group([
 });
 
 return $app;
+
+$app->singleton(App\Http\Controllers\ConvertsController::class);

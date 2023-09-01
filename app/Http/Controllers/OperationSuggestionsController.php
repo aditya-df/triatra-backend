@@ -12,14 +12,20 @@
     use Illuminate\Http\Request;
     use Illuminate\Support\Facades\Validator;
 
-    class PnListsController extends Controller
+    class OperationSuggestionsController extends Controller
     {
-        public function index()
+        public function index(Request $request)
         {
+            $data = $request->all();
+            $bearerToken = $request->bearerToken();
+            // echo $data['order_no'];
+            // echo $bearerToken;
+            // exit();
+
             $error_log = "error_01";
-            if (isset($_GET['api_token'])) {
+            if (isset($bearerToken)) {
                 $check_user = User::join('user_tokens', 'users.id', '=', 'user_tokens.user_id')
-                                  ->where('api_token', $_GET['api_token'])
+                                  ->where('api_token', $bearerToken)
                                   ->get()->toArray();
                 
                 $error_log = "error_02";
@@ -45,8 +51,8 @@
                         ];
                         $c = new SapConnection($config, $options);
 
-                        $order_no = str_pad($_GET['order_no'],12,"0",STR_PAD_LEFT);
-                        $order_no_head = substr($_GET['order_no'], 0, 1);
+                        $order_no = str_pad($data['order_no'],12,"0",STR_PAD_LEFT);
+                        $order_no_head = substr($data['order_no'], 0, 1);
                         
                         $error_log = "error_05";
                         if($order_no_head == '2' || $order_no_head == '4' || $order_no_head == '3'){
