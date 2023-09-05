@@ -27,7 +27,7 @@
             
             $error_log = "error_01";
             $parameter = $request->all();
-            $bearerToken = $request->bearerToken();
+            // $bearerToken = $request->bearerToken();
             $conv_data = array
                 (
                     'uom' => $parameter['target_qu'],
@@ -60,13 +60,13 @@
             // echo $sales_org;
             // exit();
 
-            if (isset($bearerToken)) {
-                $check_user = User::join('user_tokens', 'users.id', '=', 'user_tokens.user_id')
-                                  ->where('api_token', $bearerToken)
-                                  ->get()->toArray();
+            // if (isset($bearerToken)) {
+            //     $check_user = User::join('user_tokens', 'users.id', '=', 'user_tokens.user_id')
+            //                       ->where('api_token', $bearerToken)
+            //                       ->get()->toArray();
                 
                 $error_log = "error_02";
-                if (count($check_user) > 0) {
+                // if (count($check_user) > 0) {
                     date_default_timezone_set('Asia/Jakarta');
                     $result = array();
                     include_once '../resources/config/IT_SUPPORT.php';
@@ -170,13 +170,13 @@
                     // header("Content-Type: text/json");
                     // http_response_code(200);
                     // echo json_encode($result);  
-                } else {
-                    $data = $error_log;
-                }
+                // } else {
+                //     $data = $error_log;
+                // }
                 
-            } else {
-                $data = $error_log;
-            }
+            // } else {
+            //     $data = $error_log;
+            // }
             
 
             // $users = User::where('email', '10117085')->first();
