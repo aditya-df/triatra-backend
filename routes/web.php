@@ -12,14 +12,12 @@
 | and give it the Closure to call when that URI is requested.
 |
 */
-$router->group(['prefix' => 'api2'], function () use ($router) {
-    $router->get('/', function () use ($router) {
-        return $router->app->version();
-    });
-
-    $router->get('/users', 'UsersController@index');
-
-    $router->post('/operationsuggestions', 'OperationSuggestionsController@index');
-
-    $router->post('/pricelists', 'PriceListsController@index');
+$router->get('/', function () use ($router) {
+    return $router->app->version();
 });
+
+$router->get('/users', 'UsersController@index');
+
+$router->post('/operationsuggestions', 'OperationSuggestionsController@index');
+
+$router->post('/pricelists', 'PriceListsController@index');
