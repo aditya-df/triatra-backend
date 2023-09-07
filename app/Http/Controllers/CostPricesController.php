@@ -90,12 +90,12 @@
                                 ]
                             ]
                         ]);
-                        $exp_result = explode('|',$result_query['DATA'][0]['WA']);
-                        if ($exp_result[2] == '' || $exp_result[2] == null) {
-                            $data['result'] = 'Price Not Found';
-                        } else {
+                        if (count($result_query['DATA']) > 0) {
+                            $exp_result = explode('|',$result_query['DATA'][0]['WA']);
                             $price = floatval($exp_result[2])*100;
                             $data['result'] = $price;
+                        } else {
+                            $data['result'] = 'Price Not Found';
                         }
                         
                         
