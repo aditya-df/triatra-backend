@@ -148,18 +148,19 @@
                         // echo $partner_role." ".$partner_number; exit();
                         $order_condition = $result_query['ORDER_CONDITION_EX'];
                         $pricelist = '';
-
-                        for ($i=0; $i < count($order_condition); $i++) { 
-                            if ($order_condition[$i]['COND_TYPE'] == $condition_type) {
-                                $pricelist = $order_condition[$i]['COND_VALUE'];
+                        if (count($order_condition) > 0) {
+                            for ($i=0; $i < count($order_condition); $i++) { 
+                                if ($order_condition[$i]['COND_TYPE'] == $condition_type) {
+                                    $pricelist = $order_condition[$i]['COND_VALUE'];
+                                }
                             }
+                            $data['result'] = intval($pricelist);
+                        } else {
+                            $data['result'] = 'Price Not Found';
                         }
-
-                        echo intval($pricelist);exit();
                         
                         $error_log = "false";
                         $data['message'] = 'Successfully processed!';
-                        $data['data'] = $result_query['ORDER_CONDITION_EX'];
 
                     } catch(SapException $ex) {
                         // $result = 'Exception: ' . $ex->getMessage() . PHP_EOL;
@@ -184,8 +185,6 @@
 
 
             return response()->json([
-                'error_log' => $error_log,
-                'message' =>'List Semua Post',
                 'data'    => $data
             ], 200);
         }
