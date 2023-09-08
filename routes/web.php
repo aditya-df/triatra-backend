@@ -19,9 +19,11 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
 
     $router->get('/users', 'UsersController@index');
 
-    $router->get('/operationsuggestions', 'OperationSuggestionsController@index');
+    $router->post('/operationsuggestions', 'OperationSuggestionsController@index');
 
     $router->post('/pricelists', 'PriceListsController@index');
 
-    $router->get('/costprices', 'CostPricesController@index');
+    $router->post('/costprices', 'CostPricesController@index');
+
+    $router->post('/serialnumbers', 'SerialNumbersController@index');
 });
