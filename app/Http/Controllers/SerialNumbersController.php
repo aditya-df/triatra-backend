@@ -364,7 +364,7 @@
             $temp_result = array();
             
             while ($start < $count_data) {
-                $temp_result[] = 'localhost:1234/lumen/public/api2/sn_processes?start='.$start.'&finish='.$finish;
+                $temp_result[] = APP_URL.'/sn_processes?start='.$start.'&finish='.$finish;
                 $start = $start + $limit_data;
                 $finish = $finish + $limit_data;
                 if ($finish > $count_data) {
