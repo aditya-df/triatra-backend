@@ -200,14 +200,27 @@
                         
                         $result_query = $f->invoke($check_obj);
 
+                        // print_r($result_query['DATA']);
+                        // exit();
                         $data_send = array();
+                        $data_print = array();
+                        $g = $c->getFunction('BAPI_EQUI_GETSTATUS');
                         for ($i=0; $i < count($result_query['DATA']); $i++) { 
-                            $data_send[] = $result_query['DATA'][$i]['WA'];
+                            $exp_detail = explode('|', $result_query['DATA'][$i]['WA']);
+                            $equi_no = $exp_detail[0];
+
+                            $result_query3 = $g->invoke(['EQUIPMENT' => $equi_no]);
+
+                            $data_print[] = $result_query['DATA'][$i]['WA'].'~'.$result_query3['SYSTEM_STATUS'][0]['DESCRIPTION'];
                         }
 
                         $c->close();
 
-                        $data['result'] =  $this->jest_process($data_send, $result_query['DATA']);
+                        // print_r($data_print);
+                        // exit();
+
+                        $data['result'] =  $data_print;
+                        // $data['result'] =  $this->jest_process($data_send, $result_query['DATA']);
 
                         // //////////////////  dipake /////////////////
                         // for ($i=0; $i < count($result_query['DATA']); $i++) { 
