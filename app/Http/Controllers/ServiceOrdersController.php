@@ -202,12 +202,7 @@
                 $service_order_status = $result['ES_HEADER'][0]['SYS_STATUS'];
                 print_r($service_order_status);exit();
                 if (count($service_order_status) > 0) {
-                    // for ($i=0; $i < count($order_condition); $i++) { 
-                    //     if ($order_condition[$i]['COND_TYPE'] == $condition_type) {
-                    //         $pricelist = $order_condition[$i]['COND_VALUE'];
-                    //     }
-                    // }
-                    // $data['result'] = intval($pricelist);
+                    
                 } 
                 
                 $error_log = "false";
