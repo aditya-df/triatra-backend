@@ -200,7 +200,7 @@
                 ]);
 
                 $service_order_status = $result['ES_HEADER']['SYS_STATUS'];
-                $status = explode($service_order_status);
+                $status = explode(' ', $service_order_status);
                 print_r($status[0]);exit();
                 if (count($service_order_status) > 0) {
                     
