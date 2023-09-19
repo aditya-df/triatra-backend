@@ -211,7 +211,7 @@
 
                             $result_query3 = $g->invoke(['EQUIPMENT' => $equi_no]);
 
-                            $data_print[] = $result_query['DATA'][$i]['WA'].'~'.$result_query3['SYSTEM_STATUS'][0]['DESCRIPTION'];
+                            $data_print[] = $result_query['DATA'][$i]['WA'].'~'.$result_query3['SYSTEM_STATUS'][0]['TEXT'];
                         }
 
                         $c->close();
