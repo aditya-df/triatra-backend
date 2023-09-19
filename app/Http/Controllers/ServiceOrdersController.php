@@ -199,7 +199,7 @@
                     'NUMBER' => str_pad($parameter['order_no'],12,"0",STR_PAD_LEFT)
                 ]);
 
-                $service_order_status = $result['ES_HEADER'][0]['SYS_STATUS'];
+                $service_order_status = $result['ES_HEADER']['SYS_STATUS'];
                 print_r($service_order_status);exit();
                 if (count($service_order_status) > 0) {
                     
