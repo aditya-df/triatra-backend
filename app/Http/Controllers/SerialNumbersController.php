@@ -207,131 +207,27 @@
                         $g = $c->getFunction('BAPI_EQUI_GETSTATUS');
                         for ($i=0; $i < count($result_query['DATA']); $i++) { 
                             $exp_detail = explode('|', $result_query['DATA'][$i]['WA']);
-                            $equi_no = $exp_detail[0];
-
+                            $equi_no = ltrim(trim($exp_detail[0]),'0');
+                            $iwerk = trim($exp_detail[1]);
+                            $invnr = trim($exp_detail[2]);
+                            $charge = trim($exp_detail[3]);
+                            $matnr = trim($exp_detail[4]);
+                            $objnr = trim($exp_detail[5]);
+                            
                             $result_query3 = $g->invoke(['EQUIPMENT' => $equi_no]);
+                            
+                            if (is_string($equi_no)) {
+                            }else{
 
-                            $data_print[] = $result_query['DATA'][$i]['WA'].'~'.$result_query3['SYSTEM_STATUS'][0]['TEXT'];
+                                $equi_no = "test".ltrim($value, '0');
+                            }
+
+                            $data_print[] = $equi_no.'|'.$iwerk.'|'.$invnr.'|'.$charge.'|'.$matnr.'|'.$objnr.'|'.$result_query3['SYSTEM_STATUS'][0]['TEXT'];
                         }
 
                         $c->close();
 
-                        // print_r($data_print);
-                        // exit();
-
                         $data['result'] =  $data_print;
-                        // $data['result'] =  $this->jest_process($data_send, $result_query['DATA']);
-
-                        // //////////////////  dipake /////////////////
-                        // for ($i=0; $i < count($result_query['DATA']); $i++) { 
-                        //     $exp_query = explode('|',$result_query['DATA'][$i]['WA']);
-                        //     $equi_no = trim($exp_query[0]);
-                        //     $objnr = trim($exp_query[5]);
-
-                        //     $result_query2 = $f->invoke([
-                        //         'QUERY_TABLE' => 'EQKT',
-                        //         'DELIMITER' => '|',
-                        //         'OPTIONS' => [
-                        //             [
-                        //                 "TEXT" => "EQUNR = '$equi_no'"
-                        //             ]
-                        //         ],
-                        //         'FIELDS' => [
-                        //             [
-                        //                 "FIELDNAME" => "EQUNR",
-                        //                 "OFFSET" => "000004",
-                        //                 "LENGTH" => "000018",
-                        //                 "TYPE" => "C",
-                        //                 "FIELDTEXT" => "Equipment Number"
-                        //             ],
-                        //             [
-                        //                 "FIELDNAME" => "EQKTX",
-                        //                 "OFFSET" => "000025",
-                        //                 "LENGTH" => "000040",
-                        //                 "TYPE" => "C",
-                        //                 "FIELDTEXT" => "Description of technical object"
-                        //             ]
-                        //         ]
-                        //     ]);
-                            
-                        //     $result_query3 = $f->invoke([
-                        //         'QUERY_TABLE' => 'JEST',
-                        //         'DELIMITER' => '|',
-                        //         'OPTIONS' => [
-                        //             [
-                        //                 "TEXT" => "OBJNR = '$objnr' AND STAT LIKE 'I%'"
-                        //             ]
-                        //         ],
-                        //         'FIELDS' => [
-                        //             [
-                        //                 "FIELDNAME" => "OBJNR",
-                        //                 "OFFSET" => "000006",
-                        //                 "LENGTH" => "000022",
-                        //                 "TYPE" => "C",
-                        //                 "FIELDTEXT" => "Object number"
-                        //             ],
-                        //             [
-                        //                 "FIELDNAME" => "STAT",
-                        //                 "OFFSET" => "000050",
-                        //                 "LENGTH" => "000005",
-                        //                 "TYPE" => "C",
-                        //                 "FIELDTEXT" => "Object status"
-                        //             ]
-                        //         ],
-                        //     ]);
-
-                        //     $jest_data = explode('|', $result_query3['DATA'][0]['WA']);
-                        //     $jest_stat = trim($jest_data[1]);
-
-                        //     $result_query4 = $f->invoke([
-                        //         'QUERY_TABLE' => 'TJ02T',
-                        //         'DELIMITER' => '|',
-                        //         'OPTIONS' => [
-                        //             [
-                        //                 "TEXT" => "ISTAT = '$jest_stat' AND SPRAS = 'EN'"
-                        //             ]
-                        //         ],
-                        //         'FIELDS' => [
-                        //             [
-                        //                 "FIELDNAME" => "ISTAT",
-                        //                 "OFFSET" => "000000",
-                        //                 "LENGTH" => "000005",
-                        //                 "TYPE" => "C",
-                        //                 "FIELDTEXT" => "System status"
-                        //             ],
-                        //             [
-                        //                 "FIELDNAME" => "TXT30",
-                        //                 "OFFSET" => "000020",
-                        //                 "LENGTH" => "000030",
-                        //                 "TYPE" => "C",
-                        //                 "FIELDTEXT" => "Object status"
-                        //             ]
-                        //         ],
-                        //     ]);
-
-                        // //     // $data_V_EQUI[] = $result_query3['DATA'];
-                        // //     $temp_result[] = $result_query2['DATA'][0]['WA'];
-                        //     $temp_result[] = $result_query['DATA'][$i]['WA'].'~'.$result_query2['DATA'][0]['WA']."~".$result_query3['DATA'][0]['WA'].'~'.$result_query4['DATA'][0]['WA'];
-                            
-                        // }
-                        // ////////////////////////////////////////////
-
-
-
-                        // // echo $objnr;
-                        // print_r($temp_result);
-                        // exit();
-                        // if (count($result_query['DATA']) > 0) {
-                        //     $exp_result = explode('|',$result_query['DATA'][0]['WA']);
-                        //     $price = floatval($exp_result[2])*100;
-                        //     $data['result'] = $price;
-                        // } else {
-                        //     $data['result'] = 'Price Not Found';
-                        // }
-                        
-                        
-                        
-                        // $error_log = "false";
                         $data['message'] = 'Successfully processed!';
 
                     } catch(SapException $ex) {
@@ -361,7 +257,7 @@
             ], 200);
         }
 
-        private function jest_process($data, $size) {
+        private function jest_process($data, $size) { // tidak jadi dipakai
             $payload = json_encode($data);
 
             ////  Multi CURL for JEST & TJ02T ////
