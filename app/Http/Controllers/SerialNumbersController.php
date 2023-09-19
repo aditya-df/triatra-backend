@@ -51,60 +51,10 @@
                             'use_function_desc_cache' => false,
                         ];
                         $c = new SapConnection($config, $options);
-
-                        // $rowcount = $parameter['rowcount'];
-                        // $area = $parameter['area'];
-
-                        // echo $price; exit();
-
-                        
                         
                         $error_log = "error_05";
                         $f = $c->getFunction('RFC_READ_TABLE');
-                        /////// dipake ///////////////
-                        // $result_query = $f->invoke([
-                        //     'QUERY_TABLE' => 'EQUI',
-                        //     'DELIMITER' => '|',
-                        //     'ROWCOUNT' => 100,
-                        //     'FIELDS' => [
-                        //         [
-                        //             "FIELDNAME" => "EQUNR",
-                        //             "OFFSET" => "000006",
-                        //             "LENGTH" => "000018",
-                        //             "TYPE" => "C",
-                        //             "FIELDTEXT" => "Equipment Number"
-                        //         ],
-                        //         [
-                        //             "FIELDNAME" => "INVNR",
-                        //             "OFFSET" => "000165",
-                        //             "LENGTH" => "000025",
-                        //             "TYPE" => "C",
-                        //             "FIELDTEXT" => "Inventory number"
-                        //         ],
-                        //         [
-                        //             "FIELDNAME" => "CHARGE",
-                        //             "OFFSET" => "001104",
-                        //             "LENGTH" => "000010",
-                        //             "TYPE" => "C",
-                        //             "FIELDTEXT" => "Batch Number"
-                        //         ],
-                        //         [
-                        //             "FIELDNAME" => "MATNR",
-                        //             "OFFSET" => "000972",
-                        //             "LENGTH" => "000040",
-                        //             "TYPE" => "C",
-                        //             "FIELDTEXT" => "Material"
-                        //         ],
-                        //         [
-                        //             "FIELDNAME" => "OBJNR",
-                        //             "OFFSET" => "000774",
-                        //             "LENGTH" => "000022",
-                        //             "TYPE" => "C",
-                        //             "FIELDTEXT" => "Object number"
-                        //         ]
-                        //     ]
-                        // ]);
-                        //////////////////////////////
+                        
                         $area_query = $f->invoke([
                             'QUERY_TABLE' => 'T001K',
                             'DELIMITER' => '|',
