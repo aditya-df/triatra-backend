@@ -169,57 +169,6 @@
                 'data'    => $data
             ], 200);
         }
-
-        public function check_status(Request $request)
-        {
-            $error_log = "error_01";
-            $parameter = $request->all();
-
-            date_default_timezone_set('Asia/Jakarta');
-            $data = array();
-            include_once '../resources/config/CISHELP.php';
-                    
-            $config = [
-                'ashost' => AHOST,
-                'sysnr'  => SYSNR,
-                'client' => CLIENT,
-                'user'   => USER,
-                'passwd' => PASSWORD,
-                'trace'  => SapConnection::TRACE_LEVEL_OFF,
-            ];
-            try {
-                $options = [
-                    'use_function_desc_cache' => false,
-                ];
-                $c = new SapConnection($config, $options);
-
-                $error_log = "error_05";
-                $f = $c->getFunction('BAPI_ALM_ORDER_GET_DETAIL');
-                $result = $f->invoke([
-                    'NUMBER' => str_pad($parameter['order_no'],12,"0",STR_PAD_LEFT)
-                ]);
-
-                $service_order_status = $result['ES_HEADER']['SYS_STATUS'];
-                $status = explode(' ', $service_order_status);
-                print_r($status[0]);exit();
-                if (count($service_order_status) > 0) {
-                    
-                } 
-                
-                $error_log = "false";
-                $data['message'] = 'Successfully processed!';
-
-            } catch(SapException $ex) {
-                $data['record'] = $ex->getMessage();
-                $data['message'] = 'Exception 1';
-            }
-
-
-            return response()->json([
-                'data'    => $data
-            ], 200);
-
-        }
     }
     
 ?>
