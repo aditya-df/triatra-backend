@@ -29,31 +29,133 @@ class CheckSroStatus extends Command
      */
     public function handle()
     {
-        require_once base_path().'/resources/config/CISHELP.php';
-        $config = [
-                'ashost' => AHOST,
-                'sysnr'  => SYSNR,
-                'client' => CLIENT,
-                'user'   => USER,
-                'passwd' => PASSWORD,
-                'trace'  => SapConnection::TRACE_LEVEL_OFF,
-            ];
-        try {
-            $options = [
-                'use_function_desc_cache' => false,
-            ];
-            $c = new SapConnection($config, $options);
+        $env = parse_ini_file('.env');
 
-            $f = $c->getFunction('BAPI_ALM_ORDER_GET_DETAIL');
-            $result = $f->invoke([
-                'NUMBER' => str_pad("2500000685",12,"0",STR_PAD_LEFT)
-            ]);
+        $url = $env["URL_LOGIN_MICROSOFT"];;
+        $data = array(
+                    'grant_type' => 'client_credentials',
+                    'client_id' => '95418c5a-2089-4ee4-90f0-9b56c61a0ed1', //dev&prod
+                    'client_secret' => 'vvN8Q~agVWLvVA6NGW~hwFT3z4w~HUS-h9faOaP4', //dev&prod
+                    'scope' => 'https://ptpatria.crm5.dynamics.com/.default' //dev&prod
+                );
+        
+        $ch = curl_init();
+        curl_setopt($ch, CURLOPT_URL, $url);
+        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+        curl_setopt($ch, CURLOPT_POST, true);
+        curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+        curl_setopt($ch, CURLOPT_POSTFIELDS, http_build_query($data));
+        curl_setopt($ch, CURLOPT_HTTPHEADER, array(
+            'Content-Type: application/x-www-form-urlencoded'
+        ));
+        $response = curl_exec($ch);
+        if (curl_errno($ch)) {
+            echo 'cURL error: ' . curl_error($ch);
+        }
 
-            $service_order_status = $result['ES_HEADER']['SYS_STATUS'];
-            $status = explode(' ', $service_order_status);
-            echo $status[0];
-        } catch(SapException $ex) {
-            
+        curl_close($ch);
+
+        // Handle the response
+        if ($response !== false) {
+            // Do something with the response (e.g., display or process it)
+            $decode = json_decode($response);
+            $token = $decode->access_token;
+            $url_get_sro = "https://ptpatria.api.crm5.dynamics.com/api/data/v9.2/opportunities?\$select=opportunityid,_kre_srostatus_value,kre_sronosap,kre_sro_status&\$count=true&\$filter=kre_transactiontype+eq+3+and+kre_servicetype+eq+3+or+kre_servicetype+eq+4";
+            $ch = curl_init();
+
+            curl_setopt($ch, CURLOPT_URL, $url_get_sro);
+            curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+            curl_setopt($ch, CURLOPT_HTTPGET, true);
+            curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+            curl_setopt($ch, CURLOPT_HTTPHEADER, array(
+                'Content-type: application/json',
+                'Authorization: Bearer '.$token
+            ));
+
+            $response2 = curl_exec($ch);
+            if (curl_errno($ch)) {
+                echo 'cURL error: ' . curl_error($ch);
+            }
+
+            curl_close($ch);
+            if ($response2 !== false) {
+                $decode2 = json_decode($response2);
+                // echo count($decode2->value);exit();
+                require_once base_path().'/resources/config/CISHELP.php';
+                $config = [
+                            'ashost' => AHOST,
+                            'sysnr'  => SYSNR,
+                            'client' => CLIENT,
+                            'user'   => USER,
+                            'passwd' => PASSWORD,
+                            'trace'  => SapConnection::TRACE_LEVEL_OFF,
+                            'saprouter' => SAPROUTER,
+                        ];
+                $options = [
+                                'use_function_desc_cache' => false,
+                            ];
+                $text = "";
+                for ($i=0; $i < count($decode2->value); $i++) { 
+                    if($decode2->value[$i]->kre_sronosap != null && $decode2->value[$i]->kre_sro_status != null){
+                        $text .= $decode2->value[$i]->kre_sronosap.'~'.$decode2->value[$i]->kre_sro_status;
+                        try {
+                            $c = new SapConnection($config, $options);
+
+                            $f = $c->getFunction('BAPI_ALM_ORDER_GET_DETAIL');
+                            $result = $f->invoke([
+                                'NUMBER' => str_pad($decode2->value[$i]->kre_sronosap,12,"0",STR_PAD_LEFT)
+                            ]);
+
+                            $service_order_status = $result['ES_HEADER']['SYS_STATUS'];
+                            $c->close();
+                            if($service_order_status != null && $service_order_status != ''){
+                                $status = explode(' ', $service_order_status);
+                                if($decode2->value[$i]->kre_sro_status != $status[0]){
+                                    $data = array(
+                                                'kre_sronosap' => $decode2->value[$i]->kre_sronosap,
+                                                'kre_sro_status' => $status[0]
+                                            );
+                                    $url_update_sro  = "https://ptpatria.api.crm5.dynamics.com/api/data/v9.2/opportunities(".$decode2->value[$i]->opportunityid.")";
+                                    $ch = curl_init();
+                                    $payload = json_encode($data);
+
+                                    curl_setopt($ch, CURLOPT_URL, $url_update_sro);
+                                    curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+                                    curl_setopt($ch, CURLOPT_CUSTOMREQUEST, 'PATCH');
+                                    curl_setopt($ch, CURLOPT_POSTFIELDS, $payload);
+                                    curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+                                    curl_setopt($ch, CURLOPT_HTTPHEADER, array(
+                                        'Content-type: application/json',
+                                        'Authorization: Bearer '.$token
+                                    ));
+
+                                    $response3 = curl_exec($ch);
+                                    if (curl_errno($ch)) {
+                                        echo 'cURL error: ' . curl_error($ch);
+                                    }
+
+                                    curl_close($ch);
+                                    if ($response3 !== false) {
+                                        $text .= "~".$status[0]."\r\n";
+                                    }else{
+                                          // Handle the case where the cURL request failed
+                                        echo 'Failed to send the request (Update SRO Status).';
+                                    }
+                                }    
+                            }
+                        } catch(SapException $ex) {
+                            
+                        }
+                    }
+                }
+                echo $text;
+            }else {
+                // Handle the case where the cURL request failed
+                echo 'Failed to send the request (get sro list).';
+            }
+        } else {
+            // Handle the case where the cURL request failed
+            echo 'Failed to send the request (login).';
         }
     }
 }
