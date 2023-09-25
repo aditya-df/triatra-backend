@@ -26,6 +26,5 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     $router->post('/costprices', 'CostPricesController@index');
 
     $router->post('/serviceorders/create', 'ServiceOrdersController@create');
-    $router->post('/serviceorders/check_status', 'ServiceOrdersController@check_status');
 
 });
