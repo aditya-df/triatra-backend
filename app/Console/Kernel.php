@@ -26,6 +26,6 @@ class Kernel extends ConsoleKernel
      */
     protected function schedule(Schedule $schedule)
     {
-        $schedule->command('Sro:status-check')->everySecond();
+        $schedule->command('Sro:status-check')->everyMinute();
     }
 }

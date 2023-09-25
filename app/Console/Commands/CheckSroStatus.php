@@ -29,9 +29,7 @@ class CheckSroStatus extends Command
      */
     public function handle()
     {
-        $env = parse_ini_file('.env');
-
-        $url = $env["URL_LOGIN_MICROSOFT"];;
+        $url = "https://login.microsoftonline.com/d020a731-a81e-4c38-a17d-2e07f7647cd9/oauth2/v2.0/token";
         $data = array(
                     'grant_type' => 'client_credentials',
                     'client_id' => '95418c5a-2089-4ee4-90f0-9b56c61a0ed1', //dev&prod
@@ -60,7 +58,7 @@ class CheckSroStatus extends Command
             // Do something with the response (e.g., display or process it)
             $decode = json_decode($response);
             $token = $decode->access_token;
-            $url_get_sro = "https://ptpatria.api.crm5.dynamics.com/api/data/v9.2/opportunities?\$select=opportunityid,_kre_srostatus_value,kre_sronosap,kre_sro_status&\$count=true&\$filter=kre_transactiontype+eq+3+and+kre_servicetype+eq+3+or+kre_servicetype+eq+4";
+            $url_get_sro = "https://ptpatria.api.crm5.dynamics.com/api/data/v9.2/opportunities?\$select=opportunityid,_kre_srostatus_value,kre_sronosap,kre_sro_status&\$count=true&\$filter=kre_transactiontype+eq+3+and+kre_servicetype+eq+3+or+kre_servicetype+eq+4"; //dev&prod
             $ch = curl_init();
 
             curl_setopt($ch, CURLOPT_URL, $url_get_sro);
@@ -115,7 +113,7 @@ class CheckSroStatus extends Command
                                                 'kre_sronosap' => $decode2->value[$i]->kre_sronosap,
                                                 'kre_sro_status' => $status[0]
                                             );
-                                    $url_update_sro  = "https://ptpatria.api.crm5.dynamics.com/api/data/v9.2/opportunities(".$decode2->value[$i]->opportunityid.")";
+                                    $url_update_sro  = "https://ptpatria.api.crm5.dynamics.com/api/data/v9.2/opportunities(".$decode2->value[$i]->opportunityid.")"; //dev&prod
                                     $ch = curl_init();
                                     $payload = json_encode($data);
 
