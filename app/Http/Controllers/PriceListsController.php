@@ -6,7 +6,7 @@
     ini_set('memory_limit', '2G');
     use SAPNWRFC\Connection as SapConnection;
     use SAPNWRFC\Exception as SapException;
-    use App\Http\Controllers\ConvertsController;
+    use App\Http\Controllers\GlobalController;
 
     use App\Models\User;
     use App\Models\UserToken;
@@ -15,11 +15,11 @@
 
     class PriceListsController extends Controller
     {
-        protected $convertsController;
+        protected $globalController;
 
-        public function __construct(ConvertsController $globalController)
+        public function __construct(GlobalController $globalController)
         {
-            $this->convertsController = $globalController;
+            $this->globalController = $globalController;
         }
 
         public function index(Request $request)
@@ -34,7 +34,7 @@
                     'partner' => $parameter['partner_role']
                 );
 
-            $conv_result = $this->convertsController->conversion($conv_data);
+            $conv_result = $this->globalController->conversion($conv_data);
 
             // echo $conv_result['partner']; exit();
             

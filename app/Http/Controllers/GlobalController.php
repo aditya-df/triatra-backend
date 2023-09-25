@@ -1,0 +1,103 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use Laravel\Lumen\Routing\Controller as BaseController;
+use App\Models\SystemConfig;
+
+class GlobalController extends BaseController
+{
+    public function conversion($parameter)
+    {
+        $output = array();
+        $index_array = array_keys($parameter);
+
+        for ($i=0; $i < count($index_array); $i++) {
+            $value_array = strtoupper($parameter[$index_array[$i]]);
+
+            switch (strtoupper($index_array[$i])) {
+                case 'UOM':
+                    $new_value = "";
+                    switch ($value_array) {
+                        case 'PC':
+                            $new_value = "ST";
+                            break;
+                        case 'EU':
+                            $new_value = "EE";
+                            break;
+                        case 'PAC':
+                            $new_value = "PAK";
+                            break;
+                        default:
+                            $new_value = $value_array;
+                            break;
+                    }
+                    break;
+                case 'PARTNER':
+                    $new_value = "";
+                    switch ($value_array) {
+                        case 'SH':
+                            $new_value = "WE";
+                            break;
+                        case 'SP':
+                            $new_value = "AG";
+                            break;
+                        default:
+                            $new_value = $value_array;
+                            break;
+                    }
+                    break;
+                
+                default:
+                    $new_value = "Not yet set parameter fuction for Convert";
+                    break;
+            }
+
+            $output[$index_array[$i]] = $new_value;
+        }
+
+        return $output;
+    }
+
+    public function get_token_crm() {
+        $url_get_token = SystemConfig::where('id', '9')->first()->value;
+        $grant_type = SystemConfig::where('id', '10')->first()->value;
+        $client_id = SystemConfig::where('id', '11')->first()->value;
+        $client_secret = SystemConfig::where('id', '12')->first()->value;
+        $scope = SystemConfig::where('id', '13')->first()->value;
+        // print_r($url_get_token);
+        // exit();
+        // $url = "https://login.microsoftonline.com/d020a731-a81e-4c38-a17d-2e07f7647cd9/oauth2/v2.0/token";
+        $data = array(
+                    "grant_type" => $grant_type,
+                    "client_id" => $client_id,
+                    "client_secret" => $client_secret,
+                    "scope" => $scope
+                );
+        
+        $ch = curl_init();
+        curl_setopt($ch, CURLOPT_URL, $url_get_token);
+        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+        curl_setopt($ch, CURLOPT_POST, true);
+        curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+        curl_setopt($ch, CURLOPT_POSTFIELDS, http_build_query($data));
+        curl_setopt($ch, CURLOPT_HTTPHEADER, array(
+            'Content-Type: application/x-www-form-urlencoded'
+        ));
+        $response = curl_exec($ch);
+        if(curl_errno($ch)){
+            echo 'cURL error: '. curl_error($ch);
+        }
+        
+        curl_close($ch);
+        
+        if ($response!== false) {
+            $decode = json_decode($response);
+            $token = $decode->access_token;
+
+            return $token;
+        } else {
+            return 'failed get token';
+        }
+    }
+}
