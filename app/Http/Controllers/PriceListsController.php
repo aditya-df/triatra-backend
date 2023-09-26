@@ -25,7 +25,7 @@
         public function index(Request $request)
         {
             
-            $error_log = "error_01:call function & variable declaration";
+            $error_log = "error:call function & variable declaration";
             $parameter = $request->all();
             // $bearerToken = $request->bearerToken();
             $conv_data = array
@@ -56,22 +56,18 @@
             $partner_number = str_pad($parameter['partner_number'],10,0,STR_PAD_LEFT);
             $condition_type = $parameter['condition_type']; //untuk pengecekkan data yang diambil COND_TYPE di dalam ORDER_CONDITION_EX
 
-            // echo $partner_number;
-            // echo $sales_org;
-            // exit();
-
             // if (isset($bearerToken)) {
             //     $check_user = User::join('user_tokens', 'users.id', '=', 'user_tokens.user_id')
             //                       ->where('api_token', $bearerToken)
             //                       ->get()->toArray();
                 
-                $error_log = "error_02:configuration SAP";
+                $error_log = "error:configuration SAP";
                 // if (count($check_user) > 0) {
                     date_default_timezone_set('Asia/Jakarta');
                     $result = array();
                     include_once '../resources/config/IT_SUPPORT.php';
                     
-                    $error_log = "error_03:import resource SAP config";
+                    $error_log = "error:import resource SAP config";
                     $config = [
                         'ashost' => AHOST,
                         'sysnr'  => SYSNR,
@@ -81,14 +77,17 @@
                         'trace'  => SapConnection::TRACE_LEVEL_OFF,
                     ];
 
-                    $error_log = "error_04:create connection SAP";
+                    $error_log = "error:create connection SAP";
+                    $data['result'] = NULL;
+                    $data['message'] = $error_log;
+
                     try {
                         $options = [
                             'use_function_desc_cache' => false,
                         ];
                         $c = new SapConnection($config, $options);
 
-                        $error_log = "error_05:access function SAP";
+                        $error_log = "error:access function SAP";
                         $f = $c->getFunction('BAPI_SALESORDER_SIMULATE');
                         $result_query = $f->invoke([
                             'ORDER_HEADER_IN' => ["DOC_TYPE" => $document_type,
@@ -146,7 +145,7 @@
                             ]
                         ]);
                         // echo $partner_role." ".$partner_number; exit();
-                        $error_log = "error_06:processing results";
+                        $error_log = "error:processing results";
                         $order_condition = $result_query['ORDER_CONDITION_EX'];
                         $pricelist = '';
                         if (count($order_condition) > 0) {
@@ -164,8 +163,8 @@
                         
                     } catch(SapException $ex) {
                         // $result = 'Exception: ' . $ex->getMessage() . PHP_EOL;
-                        $data['result'] = $ex->getMessage();
-                        $data['message'] = $error_log;
+                        $data['result'] = $error_log;
+                        $data['message'] = $ex->getMessage();
                     }
 
                     // header("Content-Type: text/json");
@@ -178,10 +177,6 @@
             // } else {
             //     $data = $error_log;
             // }
-            
-
-            // $users = User::where('email', '10117085')->first();
-            // return "Success"; exit;
 
 
             return response()->json([
