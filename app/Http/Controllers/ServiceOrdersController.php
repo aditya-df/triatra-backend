@@ -146,15 +146,15 @@
                 ]);
 
                 $service_orders = $result_query['RETURN'][0]['MESSAGE'];
-                print_r($service_orders);exit();
-                if (count($service_orders) > 0) {
+                $data['result'] = $service_orders;
+                // print_r($service_orders);exit();
+                // if (count($service_orders) > 0) {
                     // for ($i=0; $i < count($order_condition); $i++) { 
                     //     if ($order_condition[$i]['COND_TYPE'] == $condition_type) {
                     //         $pricelist = $order_condition[$i]['COND_VALUE'];
                     //     }
                     // }
-                    // $data['result'] = intval($pricelist);
-                } 
+                // } 
                 
                 $error_log = "false";
                 $data['message'] = 'Successfully processed!';
