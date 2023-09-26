@@ -25,7 +25,7 @@
         public function index(Request $request)
         {
             
-            $error_log = "error_01";
+            $error_log = "error_01:call function & variable declaration";
             $parameter = $request->all();
             // $bearerToken = $request->bearerToken();
             $conv_data = array
@@ -65,13 +65,13 @@
             //                       ->where('api_token', $bearerToken)
             //                       ->get()->toArray();
                 
-                $error_log = "error_02";
+                $error_log = "error_02:configuration SAP";
                 // if (count($check_user) > 0) {
                     date_default_timezone_set('Asia/Jakarta');
                     $result = array();
                     include_once '../resources/config/IT_SUPPORT.php';
                     
-                    $error_log = "error_03";
+                    $error_log = "error_03:import resource SAP config";
                     $config = [
                         'ashost' => AHOST,
                         'sysnr'  => SYSNR,
@@ -81,14 +81,14 @@
                         'trace'  => SapConnection::TRACE_LEVEL_OFF,
                     ];
 
-                    $error_log = "error_04";
+                    $error_log = "error_04:create connection SAP";
                     try {
                         $options = [
                             'use_function_desc_cache' => false,
                         ];
                         $c = new SapConnection($config, $options);
 
-                        $error_log = "error_05";
+                        $error_log = "error_05:access function SAP";
                         $f = $c->getFunction('BAPI_SALESORDER_SIMULATE');
                         $result_query = $f->invoke([
                             'ORDER_HEADER_IN' => ["DOC_TYPE" => $document_type,
@@ -146,6 +146,7 @@
                             ]
                         ]);
                         // echo $partner_role." ".$partner_number; exit();
+                        $error_log = "error_06:processing results";
                         $order_condition = $result_query['ORDER_CONDITION_EX'];
                         $pricelist = '';
                         if (count($order_condition) > 0) {
@@ -155,17 +156,16 @@
                                 }
                             }
                             $data['result'] = intval($pricelist);
+                            $data['message'] = 'Successfully processed!';
                         } else {
                             $data['result'] = 'Price Not Found';
+                            $data['message'] = $error_log;
                         }
                         
-                        $error_log = "false";
-                        $data['message'] = 'Successfully processed!';
-
                     } catch(SapException $ex) {
                         // $result = 'Exception: ' . $ex->getMessage() . PHP_EOL;
-                        $data['record'] = $ex->getMessage();
-                        $data['message'] = 'Exception 1';
+                        $data['result'] = $ex->getMessage();
+                        $data['message'] = $error_log;
                     }
 
                     // header("Content-Type: text/json");
