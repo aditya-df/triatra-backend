@@ -17,7 +17,8 @@ class Kernel extends ConsoleKernel
     protected $commands = [
         Commands\CheckSroStatus::class,
         Commands\CheckSnUpdate::class,
-        Commands\CheckSnCreate::class
+        Commands\CheckSnCreate::class,
+        Commands\SyncDataPartNumber::class
     ];
 
     /**
@@ -28,8 +29,8 @@ class Kernel extends ConsoleKernel
      */
     protected function schedule(Schedule $schedule)
     {
-        // $schedule->command('Sn:update-check')->everySecond();
-        // $schedule->command('Sn:create-check')->everySecond();
-        $schedule->command('Sro:status-check')->everyMinute();
+        $schedule->command('Sn:update-check')->everyTenMinutes();
+        $schedule->command('Sn:create-check')->everyTenMinutes();
+        $schedule->command('Sro:status-check')->everyThirtyMinutes();
     }
 }
