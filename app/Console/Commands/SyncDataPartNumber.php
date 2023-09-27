@@ -207,23 +207,23 @@ class SyncDataPartNumber extends Command
 
                 curl_close($ch);
                 // Handle the response
-                $decode = json_decode($response);
+                $decode = json_decode($response); 
                 if (isset($decode->access_token)) {
                     // Do something with the response (e.g., display or process it)
                     $token = $decode->access_token;
                     for ($i=0; $i < count($final_result); $i++) { 
                         $data = array(
-                                    'name' => $final_result[$i]['pn_desc'],
-                                    'productnnumber' => $final_result[$i]['pn'],
-                                    'kre_salestype' => $final_result[$i]['sales_type'],
-                                    'kre_hierachycode' => $final_result[$i]['product_hierarchy'],
-                                    'kre_sapstatus' => "1",
-                                    'kre_costprice' => 1,
-                                    'defaultuomscheduleid@odata.bind' => "/uomschedules(f5937dc5-94ad-4c8e-a96f-8e67298aa6ac)",
-                                    'defaultuomid@odata.bind' => "/uoms(b6bb7868-a8b2-e911-a84d-000d3a80e519)",
-                                    'kre_defaulttouomtext' => $final_result[$i]['uom'],
-                                    'kre_materialgrouptext' => $final_result[$i]['material_group'],
-                                    'kre_materialtypetext' => $final_result[$i]['material_type']
+                                    "name" => $final_result[$i]['pn_desc'],
+                                    "productnumber" => $final_result[$i]['pn'],
+                                    "kre_salestype" => $final_result[$i]['sales_type'],
+                                    "kre_hierarchycode" => $final_result[$i]['product_hierarchy'],
+                                    "kre_sapstatus" => "1",
+                                    "kre_costprice" => 1,
+                                    "defaultuomscheduleid@odata.bind" => "/uomschedules(f5937dc5-94ad-4c8e-a96f-8e67298aa6ac)",
+                                    "defaultuomid@odata.bind" => "/uoms(b6bb7868-a8b2-e911-a84d-000d3a80e519)",
+                                    "kre_defaultuomtext" => $final_result[$i]['uom'],
+                                    "kre_materialgrouptext" => $final_result[$i]['material_group'],
+                                    "kre_materialtypetext" => $final_result[$i]['material_type']
                                 );
                         $url_create_product = "https://ptpatria.api.crm5.dynamics.com/api/data/v9.2/products"; //dev&prod
                         $ch = curl_init();
@@ -248,10 +248,11 @@ class SyncDataPartNumber extends Command
                         $decode2 = json_decode($response2);
                         
                         if (isset($decode2->error)) {
-                            print_r($decode2->error['messages']);exit(); 
-                            echo "Success (".$final_result[$i]['pn'].")~";
+                            echo "Failed to send data (".$final_result[$i]['pn'].")~\r\n";
+                            print_r($decode2->error->message);
+                            exit(); 
                         }else{
-                            echo "Failed to send data (".$final_result[$i]['pn'].")~";
+                            echo "Success (".$final_result[$i]['pn'].")~\r\n";
                         }
                     }
                 } else {
@@ -260,7 +261,6 @@ class SyncDataPartNumber extends Command
                 }
             }
         } catch(SapException $ex) {
-            // $result = 'Exception: ' . $ex->getMessage() . PHP_EOL;
             echo $ex->getMessage();exit();
         }
     }
