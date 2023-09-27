@@ -16,25 +16,25 @@
     {
         public function index(Request $request)
         {
+            $error_log = "error:call function & variable declaration";
             $parameter = $request->all();
             // $bearerToken = $request->bearerToken();
             // echo $data['order_no'];
             // echo $bearerToken;
             // exit();
 
-            $error_log = "error_01";
             // if (isset($bearerToken)) {
             //     $check_user = User::join('user_tokens', 'users.id', '=', 'user_tokens.user_id')
             //                       ->where('api_token', $bearerToken)
             //                       ->get()->toArray();
                 
-                $error_log = "error_02";
+                $error_log = "error:configuration SAP";
                 // if (count($check_user) > 0) {
                     date_default_timezone_set('Asia/Jakarta');
                     $result = array();
                     include_once '../resources/config/IT_SUPPORT.php';
                     
-                    $error_log = "error_03";
+                    $error_log = "error:import resource SAP config";
                     $config = [
                         'ashost' => AHOST,
                         'sysnr'  => SYSNR,
@@ -44,7 +44,10 @@
                         'trace'  => SapConnection::TRACE_LEVEL_OFF,
                     ];
 
-                    $error_log = "error_04";
+                    $error_log = "error:import resource SAP config";
+                    $data['result'] = NULL;
+                    $data['message'] = $error_log;
+                    
                     try {
                         $options = [
                             'use_function_desc_cache' => false,
@@ -56,7 +59,8 @@
 
                         // echo $price; exit();
                         
-                        $error_log = "error_05";
+                        $error_log = "error:access function SAP";
+
                         $f = $c->getFunction('RFC_READ_TABLE');
                         $result_query = $f->invoke([
                             'QUERY_TABLE' => 'MBEW',
@@ -90,23 +94,21 @@
                                 ]
                             ]
                         ]);
+                        $error_log = "error:processing results";
                         if (count($result_query['DATA']) > 0) {
                             $exp_result = explode('|',$result_query['DATA'][0]['WA']);
                             $price = floatval($exp_result[2])*100;
                             $data['result'] = $price;
+                            $data['message'] = 'Successfully processed!';
                         } else {
                             $data['result'] = 'Price Not Found';
+                            $data['message'] = $error_log;
                         }
-                        
-                        
-                        
-                        $error_log = "false";
-                        $data['message'] = 'Successfully processed!';
 
                     } catch(SapException $ex) {
                         // $result = 'Exception: ' . $ex->getMessage() . PHP_EOL;
-                        $data['record'] = $ex->getMessage();
-                        $data['message'] = 'Exception 1';
+                        $data['result'] = $error_log;
+                        $data['message'] = $ex->getMessage();
                     }
 
                     // header("Content-Type: text/json");

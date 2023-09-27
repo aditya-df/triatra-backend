@@ -16,25 +16,25 @@
     {
         public function index(Request $request)
         {
+            $error_log = "error:call function & variable declaration";
             $data = $request->all();
             // $bearerToken = $request->bearerToken();
             // echo $data['order_no'];
             // echo $bearerToken;
             // exit();
 
-            $error_log = "error_01";
             // if (isset($bearerToken)) {
             //     $check_user = User::join('user_tokens', 'users.id', '=', 'user_tokens.user_id')
             //                       ->where('api_token', $bearerToken)
             //                       ->get()->toArray();
                 
-                $error_log = "error_02";
+                $error_log = "error:configuration SAP";
                 // if (count($check_user) > 0) {
                     date_default_timezone_set('Asia/Jakarta');
                     $result = array();
                     include_once '../resources/config/IT_SUPPORT.php';
                     
-                    $error_log = "error_03";
+                    $error_log = "error:import resource SAP config";
                     $config = [
                         'ashost' => AHOST,
                         'sysnr'  => SYSNR,
@@ -44,7 +44,9 @@
                         'trace'  => SapConnection::TRACE_LEVEL_OFF,
                     ];
 
-                    $error_log = "error_04";
+                    $error_log = "error:import resource SAP config";
+                    $data['result'] = NULL;
+                    $data['message'] = $error_log;
                     try {
                         $options = [
                             'use_function_desc_cache' => false,
@@ -54,7 +56,7 @@
                         $order_no = str_pad($data['order_no'],12,"0",STR_PAD_LEFT);
                         $order_no_head = substr($data['order_no'], 0, 1);
                         
-                        $error_log = "error_05";
+                        $error_log = "error:access function SAP & processing results";
                         if($order_no_head == '2' || $order_no_head == '4' || $order_no_head == '3'){
                             $f = $c->getFunction('RFC_READ_TABLE');
                             $result_query = $f->invoke([
@@ -89,26 +91,23 @@
                                     ]
                                 ]
                             ]);
-                            $data['data'] = $result_query['DATA'];
-            
+                            $data['result'] = $result_query['DATA'];
+                            $data['message'] = 'Successfully processed!';
                         }
                         
-                        $error_log = "error_06";
                         if($order_no_head == '6'){
                             $f = $c->getFunction('BAPI_PRODORD_GET_DETAIL');
                             $result_query = $f->invoke([
                                 'NUMBER' => $order_no,
                                 'ORDER_OBJECTS' => ["OPERATIONS" => "x"]
                             ]);
-                            $data['record'] = $result_query['OPERATION'];
+                            $data['result'] = $result_query['OPERATION'];
+                            $data['message'] = 'Successfully processed!';
                         }
                         
-                        $error_log = "false";
-                        $data['message'] = 'Successfully processed!';
-
                     } catch(SapException $ex) {
                         // $result = 'Exception: ' . $ex->getMessage() . PHP_EOL;
-                        $data['record'] = $ex->getMessage();
+                        $data['result'] = $ex->getMessage();
                         $data['message'] = 'Exception 1';
                     }
 
