@@ -85,7 +85,7 @@ class CheckSroStatus extends Command
                 exit();
             }else {
                 // print_r($decode2->value);exit();
-                require_once base_path().'/resources/config/IT_SUPPORT_QA.php';
+                require_once base_path().'/resources/config/IT_SUPPORT_QA.php'; //jgn lupa diganti ke prod
                 $config = [
                             'ashost' => AHOST,
                             'sysnr'  => SYSNR,
