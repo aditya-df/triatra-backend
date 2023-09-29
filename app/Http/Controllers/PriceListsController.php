@@ -116,34 +116,7 @@
                                 ]
                             ]
                         ]);
-
-                        $data_query = ([
-                            'ORDER_HEADER_IN' => ["DOC_TYPE" => $document_type,
-                                                    "SALES_ORG" => $sales_org,
-                                                    "DISTR_CHAN" => $distribution_channel,
-                                                    "DIVISION" => $division,
-                                                    "SALES_OFF" => $sales_office,
-                                                    "PRICE_DATE" => $price_date
-                                                ],
-                            'ORDER_ITEMS_IN' => [
-                                [
-                                    "ITM_NUMBER" => $item_number,
-                                    "MATERIAL" => $material,
-                                    "PLANT" => $plant,
-                                    "STORE_LOC" => $storage_loc,
-                                    "TARGET_QTY" => $target_qty,
-                                    "TARGET_QU" => $target_qu,
-                                    "REQ_QTY" => $req_qty,
-                                    "SALES_UNIT" => $sales_unit
-                                ]
-                            ],
-                            'ORDER_PARTNERS' => [
-                                [
-                                    "PARTN_ROLE" => $partner_role,
-                                    "PARTN_NUMB" => $partner_number
-                                ]
-                            ]
-                        ]);
+                        
                         // echo $partner_role." ".$partner_number; exit();
                         $error_log = "error:processing results";
                         $order_condition = $result_query['ORDER_CONDITION_EX'];
