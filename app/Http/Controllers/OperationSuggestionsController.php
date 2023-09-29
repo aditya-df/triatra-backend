@@ -107,8 +107,8 @@
                         
                     } catch(SapException $ex) {
                         // $result = 'Exception: ' . $ex->getMessage() . PHP_EOL;
-                        $data['result'] = $ex->getMessage();
-                        $data['message'] = 'Exception 1';
+                        $data['result'] = $error_log;
+                        $data['message'] = $ex->getMessage();
                     }
 
                     // header("Content-Type: text/json");
