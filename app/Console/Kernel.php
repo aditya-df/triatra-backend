@@ -32,6 +32,6 @@ class Kernel extends ConsoleKernel
         $schedule->command('Sn:update-check')->everyTenMinutes();
         $schedule->command('Sn:create-check')->everyTenMinutes();
         $schedule->command('Sro:status-check')->everyThirtyMinutes();
-        $schedule->command('PartNumber:data-sync')->everyFiveMinutes();        
+        $schedule->command('PartNumber:data-sync')->everyFiveMinutes();      
     }
 }
