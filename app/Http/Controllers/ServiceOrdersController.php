@@ -148,7 +148,7 @@
                         $explode = explode(' ', $message);
                         $service_orders = $explode[5];
                         
-                        $f_commit = $c->getFunction('BAPI_TRANSACTION_COMMIT');
+                        $f_commit = $c->getFunction("BAPI_TRANSACTION_COMMIT");
                         $f_commit->invoke();
 
                         $data['result'] = $service_orders;
