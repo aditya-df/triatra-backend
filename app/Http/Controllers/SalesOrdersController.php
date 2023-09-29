@@ -1,0 +1,362 @@
+<?php
+
+    namespace App\Http\Controllers;
+
+    set_time_limit(0);
+    ini_set('memory_limit', '2G');
+    use SAPNWRFC\Connection as SapConnection;
+    use SAPNWRFC\Exception as SapException;
+
+    use App\Models\User;
+    use App\Models\UserToken;
+    use Illuminate\Http\Request;
+    use Illuminate\Support\Facades\Validator;
+
+    class SalesOrdersController extends Controller
+    {
+        public function index(Request $request)
+        {
+            $response = $request->all();
+            // $bearerToken = $request->bearerToken();
+            // echo $data['order_no'];
+            // echo $bearerToken;
+            // exit();
+
+            $error_log = "error_01";
+            // if (isset($bearerToken)) {
+            //     $check_user = User::join('user_tokens', 'users.id', '=', 'user_tokens.user_id')
+            //                       ->where('api_token', $bearerToken)
+            //                       ->get()->toArray();
+                
+                $error_log = "error_02";
+                // if (count($check_user) > 0) {
+                    date_default_timezone_set('Asia/Jakarta');
+                    $result = array();
+                    include_once '../resources/config/IT_SUPPORT_QA.php';
+                    
+                    $error_log = "error_03";
+                    $config = [
+                        'ashost' => AHOST,
+                        'sysnr'  => SYSNR,
+                        'client' => CLIENT,
+                        'user'   => USER,
+                        'passwd' => PASSWORD,
+                        'trace'  => SapConnection::TRACE_LEVEL_OFF,
+                        'saprouter' => SAPROUTER,
+                    ];
+
+                    $error_log = "error_04";
+                    try {
+                        $options = [
+                            'use_function_desc_cache' => false,
+                        ];
+                        $c = new SapConnection($config, $options);
+
+                        $order_items_in = array();
+                        $order_items_inx = array();
+                        $order_partners = array();
+                        $order_schedules_in = array();
+                        $order_schedules_inx = array();
+                        $order_conditions_in = array();
+                        $order_conditions_inx = array();
+
+                        $error_log = "error_05";
+                        $f = $c->getFunction('BAPI_SALESORDER_CREATEFROMDAT2');
+                        
+                        $item_no = 10;
+
+                        if ($response['doc_type'] == "ZSC") {
+                            # code...
+                            $item_no_pad = str_pad($item_no,6,"0",STR_PAD_LEFT);
+                            $order_conditions_in[] = array(
+                                "ITM_NUMBER" => $item_no_pad,
+                                "COND_TYPE" => $response['cond_type_1'], // "ZPWR", // isian
+                                "COND_VALUE" => $response['cond_value'] // 3 // isian
+                            );
+    
+                            $order_conditions_inx[] = array(
+                                "ITM_NUMBER" => $item_no_pad,
+                                "COND_TYPE" => $response['cond_type_1'], // isian
+                                "COND_VALUE" => "X",
+                                "CURRENCY" => "X"
+                            );
+    
+                            $order_conditions_inx[] = array(
+                                "ITM_NUMBER" => $item_no_pad,
+                                "COND_TYPE" => $response['cond_type_2'], // isian
+                                "COND_VALUE" => "X",
+                                "CURRENCY" => "X"
+                            );
+
+                            // Sold to Party
+                            $order_partners[] = array(
+                                "PARTN_ROLE" => "AG",
+                                "PARTN_NUMB" => $response['sold_to_party']// "0071000081" // isian
+                            );
+                            // Sales Emp 1
+                            $order_partners[] = array(
+                                "PARTN_ROLE" => "SE",
+                                "PARTN_NUMB" => $response['sales_emp_1']// "10117050" // isian
+                            );
+
+                            // Ship to Party
+                            $order_partners[] = array(
+                                "PARTN_ROLE" => "WE",
+                                "PARTN_NUMB" => $response['ship_to_party']// "0072003289" // isian
+                            );
+
+                            // End Cust / Ship to Party
+                            $order_partners[] = array(
+                                "PARTN_ROLE" => "ZC",
+                                "PARTN_NUMB" => $response['ship_to_party']// "0072001179" // isian
+                            );
+                            
+                            // Sold to Party
+                            $order_partners[] = array(
+                                "PARTN_ROLE" => "ZG",
+                                "PARTN_NUMB" => $response['sold_to_party']// "0071000081" // isian
+                            );
+
+                            // MKT Representative
+                            $order_partners[] = array(
+                                "PARTN_ROLE" => "ZM",
+                                "PARTN_NUMB" => $response['mkt_rep']// "10114033" // isian
+                            );
+
+                            // Sales Emp 2
+                            $order_partners[] = array(
+                                "PARTN_ROLE" => "S2",
+                                "PARTN_NUMB" => $response['sales_emp_2']// "10117050" // isian
+                            );
+
+                            $list_item = $response['items'];
+                            for ($i=0; $i < count($list_item); $i++) { 
+                                $item_no_pad = str_pad($item_no,6,"0",STR_PAD_LEFT);
+                                $order_items_in[] = array(
+                                    "ITM_NUMBER" => $item_no_pad, // "000010",
+                                    "PO_ITM_NO" => strval($item_no),
+                                    "MATERIAL" => $list_item[$i]['material'], // "RC1790625", // isian
+                                    "PLANT" => $list_item[$i]['plant'], // "1005", // isian
+                                    "STORE_LOC" => $list_item[$i]['store_loc'], // "BL01", // isian
+                                    "TARGET_QU" => $list_item[$i]['target_qu'], // "PC", // isian
+                                    "ITEM_CATEG" => $list_item[$i]['item_categ'], // "ZSSW", // isian
+                                    "PURCH_NO_S" => $list_item[$i]['purch_no_s'] // "ORT230014523" // isian
+                                );
+    
+                                $order_items_inx[] = array(
+                                    "ITM_NUMBER" => $item_no_pad,
+                                    "PO_ITM_NO" => "X",
+                                    "MATERIAL" => "X",
+                                    "CUST_MAT22" => "X",
+                                    "PLANT" => "X",
+                                    "STORE_LOC" => "X",
+                                    "TARGET_QU" => "X",
+                                    "ITEM_CATEG" => "X",
+                                    "PURCH_NO_S" => "X"
+                                );
+                                
+                                $order_schedules_in[] = array(
+                                    "ITM_NUMBER" => $item_no_pad,
+                                    "REQ_DATE" => $list_item[$i]['req_date'], // "20230926", // isian
+                                    "REQ_QTY" => $list_item[$i]['req_qty'] // 1 // isian
+                                );
+                                
+                                $order_schedules_inx[] = array(
+                                    "ITM_NUMBER" => $item_no_pad,
+                                    "REQ_DATE" => "X",
+                                    "REQ_QTY" => "X"
+                                );
+    
+                                
+                                $item_no = $item_no + 10;
+                            }
+                            
+
+                        } else {
+                            # code...
+                            $list_item = $response['items'];
+                            for ($i=0; $i < count($list_item); $i++) { 
+                                $item_no_pad = str_pad($item_no,6,"0",STR_PAD_LEFT);
+                                $order_items_in[] = array(
+                                    "ITM_NUMBER" => $item_no_pad, // "000010",
+                                    "PO_ITM_NO" => strval($item_no),
+                                    "MATERIAL" => $list_item[$i]['material'], // "RC1790625", // isian
+                                    "PLANT" => $list_item[$i]['plant'], // "1005", // isian
+                                    "STORE_LOC" => $list_item[$i]['store_loc'], // "BL01", // isian
+                                    "TARGET_QU" => $list_item[$i]['target_qu'], // "PC", // isian
+                                    "ITEM_CATEG" => $list_item[$i]['item_categ'], // "ZSSW", // isian
+                                    "PURCH_NO_S" => $list_item[$i]['purch_no_s'] // "ORT230014523" // isian
+                                );
+    
+                                $order_items_inx[] = array(
+                                    "ITM_NUMBER" => $item_no_pad,
+                                    "PO_ITM_NO" => "X",
+                                    "MATERIAL" => "X",
+                                    "CUST_MAT22" => "X",
+                                    "PLANT" => "X",
+                                    "STORE_LOC" => "X",
+                                    "TARGET_QU" => "X",
+                                    "ITEM_CATEG" => "X",
+                                    "PURCH_NO_S" => "X"
+                                );
+                                
+                                $order_schedules_in[] = array(
+                                    "ITM_NUMBER" => $item_no_pad,
+                                    "REQ_DATE" => $list_item[$i]['req_date'], // "20230926", // isian
+                                    "REQ_QTY" => $list_item[$i]['req_qty'] // 1 // isian
+                                );
+                                
+                                $order_schedules_inx[] = array(
+                                    "ITM_NUMBER" => $item_no_pad,
+                                    "REQ_DATE" => "X",
+                                    "REQ_QTY" => "X"
+                                );
+    
+                                $order_conditions_in[] = array(
+                                    "ITM_NUMBER" => $item_no_pad,
+                                    "COND_TYPE" => $response['cond_type_1'], // "ZPWR", // isian
+                                    "COND_VALUE" => $response['cond_value'] // 3 // isian
+                                );
+        
+                                $order_conditions_inx[] = array(
+                                    "ITM_NUMBER" => $item_no_pad,
+                                    "COND_TYPE" => $response['cond_type_1'], // isian
+                                    "COND_VALUE" => "X",
+                                    "CURRENCY" => "X"
+                                );
+        
+                                $order_conditions_inx[] = array(
+                                    "ITM_NUMBER" => $item_no_pad,
+                                    "COND_TYPE" => $response['cond_type_2'], // isian
+                                    "COND_VALUE" => "X",
+                                    "CURRENCY" => "X"
+                                );
+    
+                                // Sold to Party
+                                $order_partners[] = array(
+                                    "PARTN_ROLE" => "AG",
+                                    "PARTN_NUMB" => $response['sold_to_party']// "0071000081" // isian
+                                );
+                                // Sales Emp 1
+                                $order_partners[] = array(
+                                    "PARTN_ROLE" => "SE",
+                                    "PARTN_NUMB" => $response['sales_emp_1']// "10117050" // isian
+                                );
+    
+                                // Ship to Party
+                                $order_partners[] = array(
+                                    "PARTN_ROLE" => "WE",
+                                    "PARTN_NUMB" => $response['ship_to_party']// "0072003289" // isian
+                                );
+    
+                                // End Cust / Ship to Party
+                                $order_partners[] = array(
+                                    "PARTN_ROLE" => "ZC",
+                                    "PARTN_NUMB" => $response['ship_to_party']// "0072001179" // isian
+                                );
+                                
+                                // Sold to Party
+                                $order_partners[] = array(
+                                    "PARTN_ROLE" => "ZG",
+                                    "PARTN_NUMB" => $response['sold_to_party']// "0071000081" // isian
+                                );
+    
+                                // MKT Representative
+                                $order_partners[] = array(
+                                    "PARTN_ROLE" => "ZM",
+                                    "PARTN_NUMB" => $response['mkt_rep']// "10114033" // isian
+                                );
+    
+                                // Sales Emp 2
+                                $order_partners[] = array(
+                                    "PARTN_ROLE" => "S2",
+                                    "PARTN_NUMB" => $response['sales_emp_2']// "10117050" // isian
+                                );
+
+                                $item_no = $item_no + 10;
+                            }
+                        }
+                        
+
+                        // ketika ZSC maka harus ada 2 line item dimana RC dan DC (qty informasinya kosong), ZPWR - ZFR1
+                        // ketika ZST bebas bisa multiple qty & item namun informasi data harus lengkap, ZFXR - ZPWR
+                        $query = array(
+                            'ORDER_HEADER_IN' => [
+                                "DOC_TYPE" => $response['doc_type'], // "ZSC", // isian
+                                "SALES_ORG" => $response['sales_org'], // "2000", // isian
+                                "DISTR_CHAN" => $response['distr_chan'], // "10", // isian
+                                "DIVISION" => $response['division'], // "07", // isian
+                                "SALES_GRP" => $response['sales_grp'], // "BL1", // isian
+                                "SALES_OFF" => $response['sales_off'], // "1005", // isian
+                                "PURCH_DATE" => $response['purch_date'], // "20230920", // isian
+                                "PRICE_GRP" => $response['price_grp'], // "UT", // isian
+                                "CUST_GROUP" => $response['cust_group'], // "Y1", // isian
+                                "PRICE_LIST" => $response['price_list'], // "Z2", // isian
+                                "INCOTERMS1" => $response['incoterms1'], // "LOC", // isian
+                                "INCOTERMS2" => $response['incoterms2'], // "SUNGAI DANAU", // isian
+                                "PMNTTRMS" => $response['pmnttrms'], // "C030", // isian
+                                "ORD_REASON" => $response['ord_reason'], // "Z05", // isian
+                                "PRICE_DATE" => $response['price_date'], // "20230926", // isian
+                                "CUST_GRP1" => $response['cust_grp1'], // "NCO", // isian
+                                "PURCH_NO_C" => $response['purch_no_c'], // "72003289", // isian
+                                "PURCH_NO_S" => $response['purch_no_s'], // "ORT230014523", // isian
+                                "CURRENCY" => $response['currency'] // "IDR" // isian
+                            ],
+                            'ORDER_HEADER_INX' => [
+                                "UPDATEFLAG" => "I",
+                                "DOC_TYPE" => "X",
+                                "SALES_ORG" => "X",
+                                "DISTR_CHAN" => "X",
+                                "DIVISION" => "X",
+                                "SALES_GRP" => "X",
+                                "SALES_OFF" => "X",
+                                "PURCH_DATE" => "X",
+                                "PRICE_GRP" => "X",
+                                "CUST_GROUP" => "X",
+                                "PRICE_LIST" => "X",
+                                "INCOTERMS1" => "X",
+                                "INCOTERMS2" => "X",
+                                "PMNTTRMS" => "X",
+                                "ORD_REASON" => "X",
+                                "PRICE_DATE" => "X",
+                                "CUST_GRP1" => "X",
+                                "PURCH_NO_C" => "X",
+                                "PURCH_NO_S" => "X",
+                                "CURRENCY" => "X"
+                            ],
+                            'ORDER_ITEMS_IN' => $order_items_in,
+                            'ORDER_ITEMS_INX' => $order_items_inx,
+                            'ORDER_PARTNERS' => $order_partners,
+                            'ORDER_SCHEDULES_IN' => $order_schedules_in,
+                            'ORDER_SCHEDULES_INX' => $order_schedules_inx,
+                            'ORDER_CONDITIONS_IN' => $order_conditions_in,
+                            'ORDER_CONDITIONS_INX' => $order_conditions_inx
+                        );
+                        $result_query = $f->invoke($query);
+
+                        print_r($result_query['SALESDOCUMENT']);exit();
+                        $error_log = "error:processing results";
+                        if ($result_query['SALESDOCUMENT'] != '' && $result_query['SALESDOCUMENT'] != null) {
+                            $f_commit = $c->getFunction('BAPI_TRANSACTION_COMMIT');
+                            $f_commit->invoke();
+                            
+                            $data['result'] = $result_query['SALESDOCUMENT'];
+                            $data['message'] = 'Successfully processed!';
+                        } else {
+                            $data['result'] = 'Function Cannot be Invoked (data not completed/wrong)';
+                            $data['message'] = $error_log;
+                        }
+                       
+                    } catch(SapException $ex) {
+                        // $result = 'Exception: ' . $ex->getMessage() . PHP_EOL;
+                        $data['result'] = $error_log;
+                        $data['message'] = $ex->getMessage();
+                    }
+
+            return response()->json([
+                'data'    => $data
+            ], 200);
+        }
+    }
+    
+?>
