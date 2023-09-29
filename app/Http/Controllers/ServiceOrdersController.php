@@ -15,20 +15,11 @@
 
     class ServiceOrdersController extends Controller
     {
-        // protected $convertsController;
-
-        // public function __construct(ConvertsController $globalController)
-        // {
-        //     $this->convertsController = $globalController;
-        // }
-
         public function create(Request $request)
         {
             
-            $error_log = "error_01";
+            $error_log = "error:call function & variable declaration";
             $parameter = $request->all();
-           
-
 
             //from CRM - IT HEADER
             $order_id = '%00000000001';
@@ -51,11 +42,12 @@
             $description = "TEST1";
             $language = "EN";
             
-
+            $error_log = "error:configuration SAP";
             date_default_timezone_set('Asia/Jakarta');
             $data = array();
             include_once '../resources/config/IT_SUPPORT_QA.php';
-                    
+            
+            $error_log = "error:import resource SAP config";
             $config = [
                 'ashost' => AHOST,
                 'sysnr'  => SYSNR,
@@ -64,13 +56,15 @@
                 'passwd' => PASSWORD,
                 'trace'  => SapConnection::TRACE_LEVEL_OFF,
             ];
+            
+            $error_log = "error:create connection SAP";
             try {
                 $options = [
                     'use_function_desc_cache' => false,
                 ];
                 $c = new SapConnection($config, $options);
 
-                $error_log = "error_05";
+                $error_log = "error:access function SAP";
                 $f = $c->getFunction('BAPI_ALM_ORDER_MAINTAIN');
                 $result_query = $f->invoke([
                     'IT_METHODS' => [
@@ -144,24 +138,33 @@
                                                 ]
                                             ]
                 ]);
-
-                $service_orders = $result_query['RETURN'][0]['MESSAGE'];
-                $data['result'] = $service_orders;
-                // print_r($service_orders);exit();
-                // if (count($service_orders) > 0) {
-                    // for ($i=0; $i < count($order_condition); $i++) { 
-                    //     if ($order_condition[$i]['COND_TYPE'] == $condition_type) {
-                    //         $pricelist = $order_condition[$i]['COND_VALUE'];
-                    //     }
-                    // }
-                // } 
                 
-                $error_log = "false";
-                $data['message'] = 'Successfully processed!';
+                $error_log = "error:processing results";
+                if(count($result_query['RETURN']) > 0){
+                    $message = trim($result_query['RETURN'][0]['MESSAGE']);
+                    $error_log = "error:function run with error";
+                    if(strpos($message, "saved with number") !== false){
+                        // echo "Found!";
+                        $explode = explode(' ', $message);
+                        $service_orders = $explode[5];
+                        
+                        $f_commit = $c->getFunction('BAPI_TRANSACTION_COMMIT');
+                        $result_commit = $f_commit->invoke();
+
+                        $data['result'] = $service_orders;
+                        $data['message'] = 'Successfully processed!';
+                    }else{
+                        $data['result'] = $message;
+                        $data['message'] = $error_log;
+                    }
+                }else{
+                    $data['result'] = 'Function Cannot be Invoked (data not completed/wrong)';
+                    $data['message'] = $error_log;
+                }
 
             } catch(SapException $ex) {
-                $data['record'] = $ex->getMessage();
-                $data['message'] = 'Exception 1';
+                $data['result'] = $error_log;
+                $data['message'] = $ex->getMessage();
             }
 
 

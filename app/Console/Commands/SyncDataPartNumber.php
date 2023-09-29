@@ -29,7 +29,7 @@ class SyncDataPartNumber extends Command
      */
     public function handle()
     {
-        require_once base_path().'/resources/config/CISHELP.php';
+        require_once base_path().'/resources/config/CISHELP_PROD.php';
 
         $config = [
                     'ashost' => AHOST,
