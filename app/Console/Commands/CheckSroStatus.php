@@ -54,11 +54,11 @@ class CheckSroStatus extends Command
         curl_close($ch);
 
         // Handle the response
-        if ($response !== false) {
+        $decode = json_decode($response);
+        if (isset($decode->access_token)) {
             // Do something with the response (e.g., display or process it)
-            $decode = json_decode($response);
             $token = $decode->access_token;
-            $url_get_sro = "https://ptpatria.api.crm5.dynamics.com/api/data/v9.2/opportunities?\$select=opportunityid,_kre_srostatus_value,kre_sronosap,kre_sro_status&\$count=true&\$filter=kre_transactiontype+eq+3+and+kre_servicetype+eq+3+or+kre_servicetype+eq+4"; //dev&prod
+            $url_get_sro = "https://ptpatria.api.crm5.dynamics.com/api/data/v9.2/opportunities?\$select=opportunityid,_kre_srostatus_value,kre_sronosap,kre_sro_status&\$count=true&\$filter=kre_sro_status+ne+PTBL+and+kre_transactiontype+eq+3+and+(kre_servicetype+eq+3+or+kre_servicetype+eq+4)"; //dev&prod
             $ch = curl_init();
 
             curl_setopt($ch, CURLOPT_URL, $url_get_sro);
@@ -76,9 +76,13 @@ class CheckSroStatus extends Command
             }
 
             curl_close($ch);
-            if ($response2 !== false) {
-                $decode2 = json_decode($response2);
-                // echo count($decode2->value);exit();
+            $decode2 = json_decode($response2);
+            
+            if(isset($decode2->error)) {
+                // Handle the case where the cURL request failed
+                echo 'Failed to send the request (get sro list).\r\n'.$decode2->error;exit();
+            }else {
+                // print_r($decode2->value);exit();
                 require_once base_path().'/resources/config/CISHELP_PROD.php';
                 $config = [
                             'ashost' => AHOST,
@@ -133,27 +137,26 @@ class CheckSroStatus extends Command
                                     }
 
                                     curl_close($ch);
-                                    if ($response3 !== false) {
-                                        $text .= "~".$status[0]."\r\n";
+                                    $decode3 = json_decode($response3);
+
+                                    if (isset($decode3->error)) {
+                                        // Handle the case where the cURL request failed
+                                        echo 'Failed to send the request (Update SRO Status).\r\n'.$decode3->error;exit();
                                     }else{
-                                          // Handle the case where the cURL request failed
-                                        echo 'Failed to send the request (Update SRO Status).';
+                                        $text .= "~".$status[0]."\r\n";
                                     }
                                 }    
                             }
                         } catch(SapException $ex) {
-                            
+                            echo $ex->getMessage();exit();
                         }
                     }
                 }
                 echo $text;
-            }else {
-                // Handle the case where the cURL request failed
-                echo 'Failed to send the request (get sro list).';
             }
         } else {
             // Handle the case where the cURL request failed
-            echo 'Failed to send the request (login).';
+            echo 'Failed to send the request (login).';exit();
         }
     }
 }
