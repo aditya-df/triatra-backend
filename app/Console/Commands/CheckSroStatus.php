@@ -80,7 +80,9 @@ class CheckSroStatus extends Command
             
             if(isset($decode2->error)) {
                 // Handle the case where the cURL request failed
-                echo 'Failed to send the request (get sro list).\r\n'.$decode2->error;exit();
+                echo 'Failed to send the request (get sro list).\r\n';
+                print_r($decode2->error);
+                exit();
             }else {
                 // print_r($decode2->value);exit();
                 require_once base_path().'/resources/config/CISHELP_PROD.php';
@@ -141,7 +143,9 @@ class CheckSroStatus extends Command
 
                                     if (isset($decode3->error)) {
                                         // Handle the case where the cURL request failed
-                                        echo 'Failed to send the request (Update SRO Status).\r\n'.$decode3->error;exit();
+                                        echo 'Failed to send the request (Update SRO Status).\r\n';
+                                        print_r($decode3->error);
+                                        exit();
                                     }else{
                                         $text .= "~".$status[0]."\r\n";
                                     }
