@@ -32,7 +32,7 @@
                 // if (count($check_user) > 0) {
                     date_default_timezone_set('Asia/Jakarta');
                     $result = array();
-                    include_once '../resources/config/IT_SUPPORT.php';
+                    include_once '../resources/config/CISHELP_PROD.php';
                     
                     $error_log = "error:import resource SAP config";
                     $config = [
@@ -95,15 +95,15 @@
                             $data['message'] = 'Successfully processed!';
                         }
                         
-                        if($order_no_head == '6'){
-                            $f = $c->getFunction('BAPI_PRODORD_GET_DETAIL');
-                            $result_query = $f->invoke([
-                                'NUMBER' => $order_no,
-                                'ORDER_OBJECTS' => ["OPERATIONS" => "x"]
-                            ]);
-                            $data['result'] = $result_query['OPERATION'];
-                            $data['message'] = 'Successfully processed!';
-                        }
+                        // if($order_no_head == '6'){
+                        //     $f = $c->getFunction('BAPI_PRODORD_GET_DETAIL');
+                        //     $result_query = $f->invoke([
+                        //         'NUMBER' => $order_no,
+                        //         'ORDER_OBJECTS' => ["OPERATIONS" => "x"]
+                        //     ]);
+                        //     $data['result'] = $result_query['OPERATION'];
+                        //     $data['message'] = 'Successfully processed!';
+                        // }
                         
                     } catch(SapException $ex) {
                         // $result = 'Exception: ' . $ex->getMessage() . PHP_EOL;

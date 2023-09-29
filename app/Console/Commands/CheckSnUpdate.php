@@ -61,7 +61,7 @@ class CheckSnUpdate extends Command
             // echo $token;
             // exit();
 
-            require_once base_path().'/resources/config/CISHELP.php';
+            require_once base_path().'/resources/config/CISHELP_PROD.php';
             $config = [
                     'ashost' => AHOST,
                     'sysnr'  => SYSNR,

@@ -79,7 +79,7 @@ class CheckSroStatus extends Command
             if ($response2 !== false) {
                 $decode2 = json_decode($response2);
                 // echo count($decode2->value);exit();
-                require_once base_path().'/resources/config/CISHELP.php';
+                require_once base_path().'/resources/config/CISHELP_PROD.php';
                 $config = [
                             'ashost' => AHOST,
                             'sysnr'  => SYSNR,

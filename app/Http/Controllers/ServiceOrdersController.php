@@ -54,7 +54,7 @@
 
             date_default_timezone_set('Asia/Jakarta');
             $data = array();
-            include_once '../resources/config/CISHELP.php';
+            include_once '../resources/config/IT_SUPPORT_QA.php';
                     
             $config = [
                 'ashost' => AHOST,

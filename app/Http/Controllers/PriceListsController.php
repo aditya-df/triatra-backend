@@ -65,7 +65,7 @@
                 // if (count($check_user) > 0) {
                     date_default_timezone_set('Asia/Jakarta');
                     $result = array();
-                    include_once '../resources/config/IT_SUPPORT.php';
+                    include_once '../resources/config/CISHELP_PROD.php';
                     
                     $error_log = "error:import resource SAP config";
                     $config = [
