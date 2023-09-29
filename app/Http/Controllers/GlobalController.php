@@ -91,10 +91,9 @@ class GlobalController extends BaseController
         
         curl_close($ch);
         
-        if ($response!== false) {
-            $decode = json_decode($response);
+        $decode = json_decode($response);
+        if (isset($decode->access_token)) {
             $token = $decode->access_token;
-
             return $token;
         } else {
             return 'failed get token';
