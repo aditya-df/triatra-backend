@@ -17,7 +17,7 @@
     {
         public function create(Request $request)
         {
-            
+            //belum ada checking token
             $error_log = "error:call function & variable declaration";
             $parameter = $request->all();
 
@@ -149,7 +149,7 @@
                         $service_orders = $explode[5];
                         
                         $f_commit = $c->getFunction('BAPI_TRANSACTION_COMMIT');
-                        $result_commit = $f_commit->invoke();
+                        $f_commit->invoke();
 
                         $data['result'] = $service_orders;
                         $data['message'] = 'Successfully processed!';
