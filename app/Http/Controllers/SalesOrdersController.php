@@ -16,25 +16,24 @@
     {
         public function index(Request $request)
         {
+            $error_log = "error:call function & variable declaration";
             $response = $request->all();
             // $bearerToken = $request->bearerToken();
             // echo $data['order_no'];
             // echo $bearerToken;
             // exit();
 
-            $error_log = "error_01";
             // if (isset($bearerToken)) {
             //     $check_user = User::join('user_tokens', 'users.id', '=', 'user_tokens.user_id')
             //                       ->where('api_token', $bearerToken)
             //                       ->get()->toArray();
                 
-                $error_log = "error_02";
                 // if (count($check_user) > 0) {
                     date_default_timezone_set('Asia/Jakarta');
                     $result = array();
                     include_once '../resources/config/IT_SUPPORT_QA.php';
                     
-                    $error_log = "error_03";
+                    $error_log = "error:configuration SAP";
                     $config = [
                         'ashost' => AHOST,
                         'sysnr'  => SYSNR,
@@ -45,7 +44,9 @@
                         'saprouter' => SAPROUTER,
                     ];
 
-                    $error_log = "error_04";
+                    $error_log = "error:create connection SAP";
+                    $data['result'] = NULL;
+                    $data['message'] = $error_log;
                     try {
                         $options = [
                             'use_function_desc_cache' => false,
@@ -334,7 +335,7 @@
                         );
                         $result_query = $f->invoke($query);
 
-                        print_r($result_query['SALESDOCUMENT']);exit();
+                        // print_r($result_query['SALESDOCUMENT']);exit();
                         $error_log = "error:processing results";
                         if ($result_query['SALESDOCUMENT'] != '' && $result_query['SALESDOCUMENT'] != null) {
                             $f_commit = $c->getFunction('BAPI_TRANSACTION_COMMIT');
