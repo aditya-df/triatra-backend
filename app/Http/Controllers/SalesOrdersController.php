@@ -57,7 +57,7 @@
                         $order_items_inx = array();
                         $order_partners = array();
                         $order_schedules_in = array();
-                        $order_schedules_inx = array();
+                        $order_schedules_inx = array(); 
                         $order_conditions_in = array();
                         $order_conditions_inx = array();
 
@@ -337,7 +337,7 @@
 
                         // print_r($result_query['SALESDOCUMENT']);exit();
                         $error_log = "error:processing results";
-                        if ($result_query['SALESDOCUMENT'] != '' && $result_query['SALESDOCUMENT'] != null) {
+                        if (trim($result_query['SALESDOCUMENT']) != '' && $result_query['SALESDOCUMENT'] != null) {
                             $f_commit = $c->getFunction('BAPI_TRANSACTION_COMMIT');
                             $f_commit->invoke();
                             
