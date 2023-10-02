@@ -58,7 +58,7 @@ class CheckSroStatus extends Command
         if (isset($decode->access_token)) {
             // Do something with the response (e.g., display or process it)
             $token = $decode->access_token;
-            $url_get_sro = "https://ptpatria.api.crm5.dynamics.com/api/data/v9.2/opportunities?\$select=opportunityid,_kre_srostatus_value,kre_sronosap,kre_sro_status&\$count=true&\$filter=kre_sro_status+ne+PTBL+and+kre_transactiontype+eq+3+and+(kre_servicetype+eq+3+or+kre_servicetype+eq+4)"; //dev&prod
+            $url_get_sro = "https://ptpatria.api.crm5.dynamics.com/api/data/v9.2/opportunities?\$select=opportunityid,_kre_srostatus_value,kre_sronosap,kre_sro_status&\$count=true&\$filter=kre_transactiontype+eq+3+and+(kre_servicetype+eq+3+or+kre_servicetype+eq+4)"; //dev&prod
             $ch = curl_init();
 
             curl_setopt($ch, CURLOPT_URL, $url_get_sro);
@@ -85,7 +85,7 @@ class CheckSroStatus extends Command
                 exit();
             }else {
                 // print_r($decode2->value);exit();
-                require_once base_path().'/resources/config/CISHELP_PROD.php';
+                require_once base_path().'/resources/config/IT_SUPPORT_QA.php'; //jgn lupa diganti ke prod
                 $config = [
                             'ashost' => AHOST,
                             'sysnr'  => SYSNR,
@@ -112,44 +112,58 @@ class CheckSroStatus extends Command
 
                             $service_order_status = $result['ES_HEADER']['SYS_STATUS'];
                             $c->close();
-                            if($service_order_status != null && $service_order_status != ''){
-                                $status = explode(' ', $service_order_status);
-                                if($decode2->value[$i]->kre_sro_status != $status[0]){
-                                    $data = array(
-                                                'kre_sronosap' => $decode2->value[$i]->kre_sronosap,
-                                                'kre_sro_status' => $status[0]
-                                            );
-                                    $url_update_sro  = "https://ptpatria.api.crm5.dynamics.com/api/data/v9.2/opportunities(".$decode2->value[$i]->opportunityid.")"; //dev&prod
-                                    $ch = curl_init();
-                                    $payload = json_encode($data);
+                            
+                            if($service_order_status != null && $service_order_status != '' && (strpos($service_order_status, "CRTD") !== false || strpos($service_order_status, "REL") !== false || strpos($service_order_status, "TECO") !== false || strpos($service_order_status, "PTBL") !== false)){
+                                if(strpos($service_order_status, "CRTD") !== false) {
+                                    $status = "CRTD";
+                                }
 
-                                    curl_setopt($ch, CURLOPT_URL, $url_update_sro);
-                                    curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-                                    curl_setopt($ch, CURLOPT_CUSTOMREQUEST, 'PATCH');
-                                    curl_setopt($ch, CURLOPT_POSTFIELDS, $payload);
-                                    curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
-                                    curl_setopt($ch, CURLOPT_HTTPHEADER, array(
-                                        'Content-type: application/json',
-                                        'Authorization: Bearer '.$token
-                                    ));
+                                if(strpos($service_order_status, "REL") !== false) {
+                                    $status = "REL";
+                                }
 
-                                    $response3 = curl_exec($ch);
-                                    if (curl_errno($ch)) {
-                                        echo 'cURL error: ' . curl_error($ch);
-                                    }
+                                if(strpos($service_order_status, "TECO") !== false) {
+                                    $status = "TECO";
+                                }
 
-                                    curl_close($ch);
-                                    $decode3 = json_decode($response3);
+                                if(strpos($service_order_status, "PTBL") !== false) {
+                                    $status = "PTBL";
+                                }
+                            
+                                $data = array(
+                                            'kre_sronosap' => $decode2->value[$i]->kre_sronosap,
+                                            'kre_sro_status' => $status
+                                        );
+                                $url_update_sro  = "https://ptpatria.api.crm5.dynamics.com/api/data/v9.2/opportunities(".$decode2->value[$i]->opportunityid.")"; //dev&prod
+                                $ch = curl_init();
+                                $payload = json_encode($data);
 
-                                    if (isset($decode3->error)) {
-                                        // Handle the case where the cURL request failed
-                                        echo 'Failed to send the request (Update SRO Status).\r\n';
-                                        print_r($decode3->error);
-                                        exit();
-                                    }else{
-                                        $text .= "~".$status[0]."\r\n";
-                                    }
-                                }    
+                                curl_setopt($ch, CURLOPT_URL, $url_update_sro);
+                                curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+                                curl_setopt($ch, CURLOPT_CUSTOMREQUEST, 'PATCH');
+                                curl_setopt($ch, CURLOPT_POSTFIELDS, $payload);
+                                curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+                                curl_setopt($ch, CURLOPT_HTTPHEADER, array(
+                                    'Content-type: application/json',
+                                    'Authorization: Bearer '.$token
+                                ));
+
+                                $response3 = curl_exec($ch);
+                                if (curl_errno($ch)) {
+                                    echo 'cURL error: ' . curl_error($ch);
+                                }
+
+                                curl_close($ch);
+                                $decode3 = json_decode($response3);
+
+                                if (isset($decode3->error)) {
+                                    // Handle the case where the cURL request failed
+                                    echo "Failed to send the request (Update SRO Status ".$decode2->value[$i]->kre_sronosap.").\r\n";
+                                    print_r($decode3->error);
+                                    exit();
+                                }else{
+                                    $text .= "~".$status."\r\n";
+                                }
                             }
                         } catch(SapException $ex) {
                             echo $ex->getMessage();exit();
