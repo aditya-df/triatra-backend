@@ -7,6 +7,8 @@ ini_set('memory_limit', '2G');
 use SAPNWRFC\Connection as SapConnection;
 use SAPNWRFC\Exception as SapException;
 use Illuminate\Console\Command;
+use App\Models\SystemConfig;
+use App\Http\Controllers\GlobalController;
  
 class SyncDataPartNumber extends Command
 {
@@ -23,7 +25,16 @@ class SyncDataPartNumber extends Command
      * @var string
      */
     protected $description = 'Sync Data Part Number';
- 
+    
+    protected $globalController;
+
+    public function __construct(GlobalController $globalController)
+    {
+        parent::__construct();
+
+        // Your constructor logic here
+        $this->globalController = $globalController;
+    }
     /**
      * Execute the console command.
      */
@@ -183,34 +194,19 @@ class SyncDataPartNumber extends Command
                     }
                 }
                 // print_r($final_result);exit();
-                $url = "https://login.microsoftonline.com/d020a731-a81e-4c38-a17d-2e07f7647cd9/oauth2/v2.0/token";
-                $data = array(
-                            'grant_type' => 'client_credentials',
-                            'client_id' => '95418c5a-2089-4ee4-90f0-9b56c61a0ed1', //dev&prod
-                            'client_secret' => 'vvN8Q~agVWLvVA6NGW~hwFT3z4w~HUS-h9faOaP4', //dev&prod
-                            'scope' => 'https://ptpatria.crm5.dynamics.com/.default' //dev&prod
-                        );
-                
-                $ch = curl_init();
-                curl_setopt($ch, CURLOPT_URL, $url);
-                curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-                curl_setopt($ch, CURLOPT_POST, true);
-                curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
-                curl_setopt($ch, CURLOPT_POSTFIELDS, http_build_query($data));
-                curl_setopt($ch, CURLOPT_HTTPHEADER, array(
-                    'Content-Type: application/x-www-form-urlencoded'
-                ));
-                $response = curl_exec($ch);
-                if (curl_errno($ch)) {
-                    echo 'cURL error: ' . curl_error($ch);
+                $status_token = 'on_process';
+                $limit_loop = 0;
+                while ($status_token == 'on_process' && $limit_loop < 10) {
+                    $get_token_crm = $this->globalController->get_token_crm();
+                    if ($get_token_crm != 'failed get token') {
+                        $status_token = 'finish';
+                        // break;
+                    }
+                    $limit_loop++;
                 }
-
-                curl_close($ch);
-                // Handle the response
-                $decode = json_decode($response); 
-                if (isset($decode->access_token)) {
+                if ($status_token == 'finish') {
                     // Do something with the response (e.g., display or process it)
-                    $token = $decode->access_token;
+                    $token = $get_token_crm;
                     for ($i=0; $i < count($final_result); $i++) { 
                         $data = array(
                                     "name" => $final_result[$i]['pn_desc'],
@@ -225,7 +221,9 @@ class SyncDataPartNumber extends Command
                                     "kre_materialgrouptext" => $final_result[$i]['material_group'],
                                     "kre_materialtypetext" => $final_result[$i]['material_type']
                                 );
-                        $url_create_product = "https://ptpatria.api.crm5.dynamics.com/api/data/v9.2/products"; //dev&prod
+                        // $url_create_product = "https://ptpatria.api.crm5.dynamics.com/api/data/v9.2/products"; //dev&prod
+                        $url_create_product = SystemConfig::where('id', '17')->first()->value; //dev&prod
+                        
                         $ch = curl_init();
                         $payload = json_encode($data);
 
@@ -249,8 +247,9 @@ class SyncDataPartNumber extends Command
                         
                         if (isset($decode2->error)) {
                             echo "Failed to send data (".$final_result[$i]['pn'].")~\r\n";
-                            print_r($decode2->error->message);
-                            exit(); 
+                            if(strpos($decode2->error->message, "conflicts") !== true){
+                                print_r($decode2->error->message);
+                            }
                         }else{
                             echo "Success (".$final_result[$i]['pn'].")~\r\n";
                         }
