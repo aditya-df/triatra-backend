@@ -179,6 +179,7 @@ class CheckSnUpdate extends Command
                 $data_send = array();
                 $data_print = array();
                 $g = $c->getFunction('BAPI_EQUI_GETSTATUS');
+                // echo count($result_query['DATA']); exit();
                 for ($i=0; $i < count($result_query['DATA']); $i++) { 
                     $exp_detail = explode('|', $result_query['DATA'][$i]['WA']);
                     $equi_no = ltrim(trim($exp_detail[0]),'0');
@@ -224,9 +225,8 @@ class CheckSnUpdate extends Command
                             $giud_data_crm = $data_array['kre_serialnumbercomponentid'];
                             $status_from_crm = $data_array['kre_serialnumberstatustext'];
                             
-
                             if ($status_from_crm != $status_from_sap) {
-                                // echo "edit -> ".$giud_data_crm." - ";
+                                echo " edit -> ".$giud_data_crm." - ";
                                 $data = array(
                                     'kre_serialnumberstatustext' => $status_from_sap
                                 );
@@ -235,9 +235,7 @@ class CheckSnUpdate extends Command
                                 $payload = json_encode($data);
 
                                 $url_update_data = SystemConfig::where('id', '15')->first()->value;
-                                $exp_url_update_data = explode("<giud_data_crm>", $url_get_data);
-                                
-                                $url_update_sn = $exp_url_update_data[0].$giud_data_crm.$exp_url_update_data[1];
+                                $url_update_sn = str_replace("<guid_data_crm>", $giud_data_crm, $url_update_data);
                                 
                                 $ch = curl_init();
                                 curl_setopt($ch, CURLOPT_URL, $url_update_sn);
@@ -256,9 +254,9 @@ class CheckSnUpdate extends Command
                                 }
                                 
                                 curl_close($ch);
-                                // echo $data_array['kre_serialnumber'].' ~ ';
-                                // echo $data_array['kre_serialnumberstatustext'].' + ';
-                                // echo $equi_no.'|'.$result_query3['SYSTEM_STATUS'][0]['TEXT'].'      ';
+                                echo $data_array['kre_serialnumber'].' ~ ';
+                                echo $data_array['kre_serialnumberstatustext'].' + ';
+                                echo $equi_no.'|'.$result_query3['SYSTEM_STATUS'][0]['TEXT'].'      ';
                                 // exit();
                             }
 
@@ -276,7 +274,6 @@ class CheckSnUpdate extends Command
                             $payload = json_encode($data);
 
                             $url_create_sn = SystemConfig::where('id', '16')->first()->value;
-                            // $url_update_sn = "https://ptpatria.api.crm5.dynamics.com/api/data/v9.2/kre_serialnumbercomponents";
                            
                             $ch = curl_init();
                             curl_setopt($ch, CURLOPT_URL, $url_create_sn);
