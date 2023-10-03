@@ -215,8 +215,8 @@ class SyncDataPartNumber extends Command
                                     "kre_hierarchycode" => $final_result[$i]['product_hierarchy'],
                                     "kre_sapstatus" => "1",
                                     "kre_costprice" => 1,
-                                    "defaultuomscheduleid@odata.bind" => "/uomschedules(f5937dc5-94ad-4c8e-a96f-8e67298aa6ac)",
-                                    "defaultuomid@odata.bind" => "/uoms(b6bb7868-a8b2-e911-a84d-000d3a80e519)",
+                                    "defaultuomscheduleid@odata.bind" => "/uomschedules(f5937dc5-94ad-4c8e-a96f-8e67298aa6ac)", //dev&prod
+                                    "defaultuomid@odata.bind" => "/uoms(b6bb7868-a8b2-e911-a84d-000d3a80e519)", //dev&prod
                                     "kre_defaultuomtext" => $final_result[$i]['uom'],
                                     "kre_materialgrouptext" => $final_result[$i]['material_group'],
                                     "kre_materialtypetext" => $final_result[$i]['material_type']
