@@ -68,27 +68,7 @@
 
                         if ($response['doc_type'] == "ZSC") {
                             # code...
-                            $item_no_pad = str_pad($item_no,6,"0",STR_PAD_LEFT);
-                            $order_conditions_in[] = array(
-                                "ITM_NUMBER" => $item_no_pad,
-                                "COND_TYPE" => $response['cond_type_1'], // "ZPWR", // isian
-                                "COND_VALUE" => $response['cond_value'] // 3 // isian
-                            );
-    
-                            $order_conditions_inx[] = array(
-                                "ITM_NUMBER" => $item_no_pad,
-                                "COND_TYPE" => $response['cond_type_1'], // isian
-                                "COND_VALUE" => "X",
-                                "CURRENCY" => "X"
-                            );
-    
-                            $order_conditions_inx[] = array(
-                                "ITM_NUMBER" => $item_no_pad,
-                                "COND_TYPE" => $response['cond_type_2'], // isian
-                                "COND_VALUE" => "X",
-                                "CURRENCY" => "X"
-                            );
-
+                            
                             // Sold to Party
                             $order_partners[] = array(
                                 "PARTN_ROLE" => "AG",
@@ -167,10 +147,37 @@
                                     "REQ_DATE" => "X",
                                     "REQ_QTY" => "X"
                                 );
+
+                                if (substr($list_item[$i]['material'],0,2) == "RC") {
+                                    $item_no_to_condition = str_pad($item_no,6,"0",STR_PAD_LEFT);
+                                    $cond_type_1 = $list_item[$i]['cond_type_1'];
+                                    $cond_value = $list_item[$i]['cond_value'];
+                                    $cond_type_2 = $list_item[$i]['cond_type_2'];
+                                }
     
                                 
                                 $item_no = $item_no + 10;
                             }
+
+                            $order_conditions_in[] = array(
+                                "ITM_NUMBER" => $item_no_to_condition,
+                                "COND_TYPE" => $cond_type_1, // "ZPWR", // isian
+                                "COND_VALUE" => $cond_value // 3 // isian
+                            );
+    
+                            $order_conditions_inx[] = array(
+                                "ITM_NUMBER" => $item_no_to_condition,
+                                "COND_TYPE" => $cond_type_1, // isian
+                                "COND_VALUE" => "X",
+                                "CURRENCY" => "X"
+                            );
+    
+                            $order_conditions_inx[] = array(
+                                "ITM_NUMBER" => $item_no_to_condition,
+                                "COND_TYPE" => $cond_type_2, // isian
+                                "COND_VALUE" => "X",
+                                "CURRENCY" => "X"
+                            );
                             
 
                         } else {
@@ -215,20 +222,20 @@
     
                                 $order_conditions_in[] = array(
                                     "ITM_NUMBER" => $item_no_pad,
-                                    "COND_TYPE" => $response['cond_type_1'], // "ZPWR", // isian
-                                    "COND_VALUE" => $response['cond_value'] // 3 // isian
+                                    "COND_TYPE" => $list_item[$i]['cond_type_1'], // "ZPWR", // isian
+                                    "COND_VALUE" => $list_item[$i]['cond_value'] // 3 // isian
                                 );
         
                                 $order_conditions_inx[] = array(
                                     "ITM_NUMBER" => $item_no_pad,
-                                    "COND_TYPE" => $response['cond_type_1'], // isian
+                                    "COND_TYPE" => $list_item[$i]['cond_type_1'], // isian
                                     "COND_VALUE" => "X",
                                     "CURRENCY" => "X"
                                 );
         
                                 $order_conditions_inx[] = array(
                                     "ITM_NUMBER" => $item_no_pad,
-                                    "COND_TYPE" => $response['cond_type_2'], // isian
+                                    "COND_TYPE" => $list_item[$i]['cond_type_2'], // isian
                                     "COND_VALUE" => "X",
                                     "CURRENCY" => "X"
                                 );
@@ -280,7 +287,7 @@
                         
 
                         // ketika ZSC maka harus ada 2 line item dimana RC dan DC (qty informasinya kosong), ZPWR - ZFR1
-                        // ketika ZST bebas bisa multiple qty & item namun informasi data harus lengkap, ZFXR - ZPWR
+                        // ketika ZST bebas bisa multiple qty & item namun informasi data harus lengkap, ZPWR - ZFXR 
                         $query = array(
                             'ORDER_HEADER_IN' => [
                                 "DOC_TYPE" => $response['doc_type'], // "ZSC", // isian
