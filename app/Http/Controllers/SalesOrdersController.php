@@ -15,6 +15,13 @@
 
     class SalesOrdersController extends Controller
     {
+        protected $globalController;
+
+        public function __construct(GlobalController $globalController)
+        {
+            $this->globalController = $globalController;
+        }
+        
         public function index(Request $request)
         {
             $error_log = "error:call function & variable declaration";
