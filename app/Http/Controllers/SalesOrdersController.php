@@ -6,6 +6,7 @@
     ini_set('memory_limit', '2G');
     use SAPNWRFC\Connection as SapConnection;
     use SAPNWRFC\Exception as SapException;
+    use App\Http\Controllers\GlobalController;
 
     use App\Models\User;
     use App\Models\UserToken;
