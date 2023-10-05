@@ -51,7 +51,7 @@
             $target_qty = $parameter['target_qty'];
             $target_qu = $conv_result['uom'];
             $req_qty = $parameter['req_qty'];
-            $sales_unit = $conv_result['uom'];;
+            $sales_unit = $conv_result['uom'];
             $partner_role = $conv_result['partner'];
             $partner_number = str_pad($parameter['partner_number'],10,0,STR_PAD_LEFT);
             $condition_type = $parameter['condition_type']; //untuk pengecekkan data yang diambil COND_TYPE di dalam ORDER_CONDITION_EX

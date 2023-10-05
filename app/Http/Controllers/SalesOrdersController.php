@@ -113,13 +113,21 @@
                             $list_item = $response['items'];
                             for ($i=0; $i < count($list_item); $i++) { 
                                 $item_no_pad = str_pad($item_no,6,"0",STR_PAD_LEFT);
+
+                                $conv_data = array
+                                    (
+                                        'uom' => $list_item[$i]['target_qu']
+                                    );
+
+                                $conv_result = $this->globalController->conversion($conv_data);
+
                                 $order_items_in[] = array(
                                     "ITM_NUMBER" => $item_no_pad, // "000010",
                                     "PO_ITM_NO" => strval($item_no),
                                     "MATERIAL" => $list_item[$i]['material'], // "RC1790625", // isian
                                     "PLANT" => $list_item[$i]['plant'], // "1005", // isian
                                     "STORE_LOC" => $list_item[$i]['store_loc'], // "BL01", // isian
-                                    "TARGET_QU" => $list_item[$i]['target_qu'], // "PC", // isian
+                                    "TARGET_QU" => $conv_result['uom'], // "PC", // isian
                                     "ITEM_CATEG" => $list_item[$i]['item_categ'], // "ZSSW", // isian
                                     "PURCH_NO_S" => $list_item[$i]['purch_no_s'] // "ORT230014523" // isian
                                 );
@@ -185,13 +193,21 @@
                             $list_item = $response['items'];
                             for ($i=0; $i < count($list_item); $i++) { 
                                 $item_no_pad = str_pad($item_no,6,"0",STR_PAD_LEFT);
+
+                                $conv_data = array
+                                    (
+                                        'uom' => $list_item[$i]['target_qu']
+                                    );
+
+                                $conv_result = $this->globalController->conversion($conv_data);
+
                                 $order_items_in[] = array(
                                     "ITM_NUMBER" => $item_no_pad, // "000010",
                                     "PO_ITM_NO" => strval($item_no),
                                     "MATERIAL" => $list_item[$i]['material'], // "RC1790625", // isian
                                     "PLANT" => $list_item[$i]['plant'], // "1005", // isian
                                     "STORE_LOC" => $list_item[$i]['store_loc'], // "BL01", // isian
-                                    "TARGET_QU" => $list_item[$i]['target_qu'], // "PC", // isian
+                                    "TARGET_QU" => $conv_result['uom'], // "PC", // isian
                                     "ITEM_CATEG" => $list_item[$i]['item_categ'], // "ZSSW", // isian
                                     "PURCH_NO_S" => $list_item[$i]['purch_no_s'] // "ORT230014523" // isian
                                 );
