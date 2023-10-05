@@ -32,7 +32,7 @@
                 // if (count($check_user) > 0) {
                     date_default_timezone_set('Asia/Jakarta');
                     $result = array();
-                    include_once '../resources/config/CISHELP_PROD.php';
+                    include_once '../resources/config/IT_SUPPORT_QA.php';
                     
                     $error_log = "error:import resource SAP config";
                     $config = [
@@ -97,7 +97,7 @@
                         $error_log = "error:processing results";
                         if (count($result_query['DATA']) > 0) {
                             $exp_result = explode('|',$result_query['DATA'][0]['WA']);
-                            $price = floatval($exp_result[2])*100;
+                            $price = floatval($exp_result[2]);
                             $data['result'] = $price;
                             $data['message'] = 'Successfully processed!';
                         } else {
