@@ -101,7 +101,7 @@
                             $data['result'] = $price;
                             $data['message'] = 'Successfully processed!';
                         } else {
-                            $data['result'] = 'Price Not Found';
+                            $data['result'] = 'Cost Price Not Found';
                             $data['message'] = $error_log;
                         }
 
