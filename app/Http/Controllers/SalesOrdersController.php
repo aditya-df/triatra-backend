@@ -169,6 +169,8 @@
                                     $cond_type_1 = $list_item[$i]['cond_type_1'];
                                     $cond_value = $list_item[$i]['cond_value'];
                                     $cond_type_2 = $list_item[$i]['cond_type_2'];
+                                    $cond_type_3 = $list_item[$i]['cond_type_3'];
+                                    $amount = floatval($list_item[$i]['amount'])/1000;
                                 }
     
                                 
@@ -180,7 +182,7 @@
                                 "COND_TYPE" => $cond_type_1, // "ZPWR", // isian
                                 "COND_VALUE" => $cond_value // 3 // isian
                             );
-    
+
                             $order_conditions_inx[] = array(
                                 "ITM_NUMBER" => $item_no_to_condition,
                                 "COND_TYPE" => $cond_type_1, // isian
@@ -194,6 +196,21 @@
                                 "COND_VALUE" => "X",
                                 "CURRENCY" => "X"
                             );
+
+                            if ($amount != '0') {
+                                $order_conditions_in[] = array(
+                                    "ITM_NUMBER" => $item_no_to_condition,
+                                    "COND_TYPE" => $cond_type_3, // "ZPAM/ZIDM", // isian
+                                    "COND_VALUE" => $amount // 3 // isian
+                                );
+                                
+                                $order_conditions_inx[] = array(
+                                    "ITM_NUMBER" => $item_no_to_condition,
+                                    "COND_TYPE" => $cond_type_3, // isian
+                                    "COND_VALUE" => "X",
+                                    "CURRENCY" => "X"
+                                );
+                            }
                             
 
                         } else {
@@ -263,6 +280,21 @@
                                     "COND_VALUE" => "X",
                                     "CURRENCY" => "X"
                                 );
+
+                                if ($list_item[$i]['amount'] != '0') {
+                                    $order_conditions_in[] = array(
+                                        "ITM_NUMBER" => $item_no_pad,
+                                        "COND_TYPE" => $list_item[$i]['cond_type_3'], // "ZPAM/ZIDM", // isian
+                                        "COND_VALUE" => floatval($list_item[$i]['amount'])/1000 // 3 // isian
+                                    );
+                                    
+                                    $order_conditions_inx[] = array(
+                                        "ITM_NUMBER" => $item_no_pad,
+                                        "COND_TYPE" => $list_item[$i]['cond_type_3'], // isian
+                                        "COND_VALUE" => "X",
+                                        "CURRENCY" => "X"
+                                    );
+                                }
     
                                 // Sold to Party
                                 $order_partners[] = array(
