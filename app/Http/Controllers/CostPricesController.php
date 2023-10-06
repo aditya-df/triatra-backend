@@ -67,7 +67,7 @@
                             'DELIMITER' => '|',
                             'OPTIONS' => [
                                 [
-                                    "TEXT" => "MATNR = '$mat_no' AND BWKEY = '$area' AND VMVPR = 'X'"
+                                    "TEXT" => "MATNR = '$mat_no' AND BWKEY = '$area' AND VMVPR = 'V'"
                                 ]
                             ],
                             'FIELDS' => [
