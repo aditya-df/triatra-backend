@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use Laravel\Lumen\Routing\Controller as BaseController;
 use App\Models\SystemConfig;
+use Firebase\JWT\JWT;
 
 class GlobalController extends BaseController
 {
@@ -97,6 +98,26 @@ class GlobalController extends BaseController
             return $token;
         } else {
             return 'failed get token';
+        }
+    }
+
+    public function auth($parameter) {
+        try {
+            $token = $parameter;
+
+            if (!$token) {
+                return response()->json(['error' => 'Token not provided'], 401);
+            }
+
+            $token = str_replace('Bearer ', '', $token);
+
+            $decodedToken = JWT::decode($token, env('JWT_SECRET'), ['HS256']);
+
+            // print_r($decodedToken);
+
+            return $decodedToken;
+        } catch (\Exception $e) {
+            return response()->json(['error' => $e->getMessage()], 401);
         }
     }
 }

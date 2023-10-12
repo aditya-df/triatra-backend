@@ -6,7 +6,7 @@
     ini_set('memory_limit', '2G');
     use SAPNWRFC\Connection as SapConnection;
     use SAPNWRFC\Exception as SapException;
-    use App\Http\Controllers\ConvertsController;
+    use App\Http\Controllers\GlobalController;
 
     use App\Models\User;
     use App\Models\UserToken;
@@ -15,156 +15,185 @@
 
     class ServiceOrdersController extends Controller
     {
+        protected $globalController;
+
+        public function __construct(GlobalController $globalController)
+        {
+            $this->globalController = $globalController;
+        }
+        
         public function create(Request $request)
         {
             //belum ada checking token
             $error_log = "error:call function & variable declaration";
             $parameter = $request->all();
-
-            //from CRM - IT HEADER
-            $order_id = '%00000000001';
-            $order_type = $parameter['order_type'];
-            $planning_plant = $parameter['planning_plant'];
-            $main_work_center = $parameter['main_work_center'];
-            $plant = $parameter['plant'];
-            $pm_activity_type = $parameter['pm_activity_type'];
-            $plan_group = $parameter['plan_group'];
-            $start_date = $parameter['start_date'];
-            $finish_date = $parameter['finish_date'];
-            $equipment = $parameter['equipment'];
-            $serial_no = $parameter['serial_no'];
-            $device_data = $parameter['oppty_id'];
-            
-            //IT-OPERATION
-            $activity = "10";
-            $control_key = "INT";
-            $work_center = "SERVICE";
-            $description = "TEST1";
-            $language = "EN";
-            
-            $error_log = "error:configuration SAP";
             date_default_timezone_set('Asia/Jakarta');
-            $data = array();
-            include_once '../resources/config/IT_SUPPORT_QA.php';
+            $bearerToken = $request->bearerToken();
             
-            $error_log = "error:import resource SAP config";
-            $config = [
-                'ashost' => AHOST,
-                'sysnr'  => SYSNR,
-                'client' => CLIENT,
-                'user'   => USER,
-                'passwd' => PASSWORD,
-                'trace'  => SapConnection::TRACE_LEVEL_OFF,
-            ];
-            
-            $error_log = "error:create connection SAP";
-            try {
-                $options = [
-                    'use_function_desc_cache' => false,
-                ];
-                $c = new SapConnection($config, $options);
+            if ($bearerToken != '' && $bearerToken != null) {
+                $auth = $this->globalController->auth($bearerToken);
+                if (!isset($auth->original['error'])) {
+                    $date = strtotime($auth->expiredAt);
+                    $date_now = date('Ymd H:i:s');
 
-                $error_log = "error:access function SAP";
-                $f = $c->getFunction('BAPI_ALM_ORDER_MAINTAIN');
-                $result_query = $f->invoke([
-                    'IT_METHODS' => [
-                                        [
-                                            "REFNUMBER" => "00001",
-                                            "OBJECTTYPE" => "",
-                                            "METHOD" => "SAVE",
-                                            "OBJECTKEY" => "%00000000001",
-                                        ],
-                                        [
-                                            "REFNUMBER" => "00001",
-                                            "OBJECTTYPE" => "OPERATION",
-                                            "METHOD" => "CREATE",
-                                            "OBJECTKEY" => "%00000000001",
-                                        ],
-                                        [
-                                            "REFNUMBER" => "00001",
-                                            "OBJECTTYPE" => "HEADER",
-                                            "METHOD" => "CREATE",
-                                            "OBJECTKEY" => "%00000000001",
-                                        ]
-                                    ],
-                    'IT_HEADER' => [
-                                            [
-                                                "ORDERID" => $order_id,
-                                                "ORDER_TYPE" => $order_type,
-                                                "PLANPLANT" => $planning_plant,
-                                                "MN_WK_CTR" => $main_work_center,
-                                                "PLANT" => $plant,
-                                                "PMACTTYPE" => $pm_activity_type,
-                                                "PLANGROUP" => $plan_group,
-                                                "START_DATE" => date("Ymd", strtotime($start_date)),
-                                                "FINISH_DATE" => date("Ymd", strtotime($finish_date)),
-                                                "EQUIPMENT" => $equipment,
-                                                "SERIALNO" => $serial_no,
-                                                "DEVICEDATA" => $device_data,
-                                            ]
-                                        ],
-                    'IT_HEADER_UP' =>   [
-                                           [ 
-                                                "ORDERID" => "X",
-                                                "MN_WK_CTR" => "X",
-                                                "PLANT" => "X",
-                                                "PMACTTYPE" => "X",
-                                                "PLANGROUP" => "X",
-                                                "START_DATE" => "X",
-                                                "FINISH_DATE" => "X",
-                                                "EQUIPMENT" => "X",
-                                                "SERIALNO" => "X",
-                                                "DEVICEDATA" => "X",
-                                            ]
-                                        ],
-                    'IT_OPERATION' =>   [
-                                            [
-                                                "ACTIVITY" => $activity,
-                                                "CONTROL_KEY" => $control_key,
-                                                "WORK_CNTR" => $work_center,
-                                                "PLANT" => $plant,
-                                                "DESCRIPTION" => $description,
-                                                "LANGU" => $language,
-                                            ]
-                                        ],
-                    'IT_OPERATION_UP' =>    [
-                                                [
-                                                    "ACTIVITY" => "X",
-                                                    "CONTROL_KEY" => "X",
-                                                    "WORK_CNTR" => "X",
-                                                    "PLANT" => "X",
-                                                    "DESCRIPTION" => "X",
-                                                    "LANGU" => "X",
-                                                ]
-                                            ]
-                ]);
-                
-                $error_log = "error:processing results";
-                if(count($result_query['RETURN']) > 0){
-                    $message = trim($result_query['RETURN'][0]['MESSAGE']);
-                    $error_log = "error:function run with error";
-                    if(strpos($message, "saved with number") !== false){
-                        // echo "Found!";
-                        $explode = explode(' ', $message);
-                        $service_orders = $explode[5];
+                    if ($auth->nrp == 'E0000001') {
+
+                        //from CRM - IT HEADER
+                        $order_id = '%00000000001';
+                        $order_type = $parameter['order_type'];
+                        $planning_plant = $parameter['planning_plant'];
+                        $main_work_center = $parameter['main_work_center'];
+                        $plant = $parameter['plant'];
+                        $pm_activity_type = $parameter['pm_activity_type'];
+                        $plan_group = $parameter['plan_group'];
+                        $start_date = $parameter['start_date'];
+                        $finish_date = $parameter['finish_date'];
+                        $equipment = $parameter['equipment'];
+                        $serial_no = $parameter['serial_no'];
+                        $device_data = $parameter['oppty_id'];
                         
-                        $f_commit = $c->getFunction("BAPI_TRANSACTION_COMMIT");
-                        $f_commit->invoke();
+                        //IT-OPERATION
+                        $activity = "10";
+                        $control_key = "INT";
+                        $work_center = "SERVICE";
+                        $description = "TEST1";
+                        $language = "EN";
+                        
+                        $error_log = "error:configuration SAP";
+                        date_default_timezone_set('Asia/Jakarta');
+                        $data = array();
+                        include_once '../resources/config/IT_SUPPORT_QA.php';
+                        
+                        $error_log = "error:import resource SAP config";
+                        $config = [
+                            'ashost' => AHOST,
+                            'sysnr'  => SYSNR,
+                            'client' => CLIENT,
+                            'user'   => USER,
+                            'passwd' => PASSWORD,
+                            'trace'  => SapConnection::TRACE_LEVEL_OFF,
+                        ];
+                        
+                        $error_log = "error:create connection SAP";
+                        try {
+                            $options = [
+                                'use_function_desc_cache' => false,
+                            ];
+                            $c = new SapConnection($config, $options);
 
-                        $data['result'] = $service_orders;
-                        $data['message'] = 'Successfully processed!';
-                    }else{
-                        $data['result'] = $message;
-                        $data['message'] = $error_log;
+                            $error_log = "error:access function SAP";
+                            $f = $c->getFunction('BAPI_ALM_ORDER_MAINTAIN');
+                            $result_query = $f->invoke([
+                                'IT_METHODS' => [
+                                                    [
+                                                        "REFNUMBER" => "00001",
+                                                        "OBJECTTYPE" => "",
+                                                        "METHOD" => "SAVE",
+                                                        "OBJECTKEY" => "%00000000001",
+                                                    ],
+                                                    [
+                                                        "REFNUMBER" => "00001",
+                                                        "OBJECTTYPE" => "OPERATION",
+                                                        "METHOD" => "CREATE",
+                                                        "OBJECTKEY" => "%00000000001",
+                                                    ],
+                                                    [
+                                                        "REFNUMBER" => "00001",
+                                                        "OBJECTTYPE" => "HEADER",
+                                                        "METHOD" => "CREATE",
+                                                        "OBJECTKEY" => "%00000000001",
+                                                    ]
+                                                ],
+                                'IT_HEADER' => [
+                                                        [
+                                                            "ORDERID" => $order_id,
+                                                            "ORDER_TYPE" => $order_type,
+                                                            "PLANPLANT" => $planning_plant,
+                                                            "MN_WK_CTR" => $main_work_center,
+                                                            "PLANT" => $plant,
+                                                            "PMACTTYPE" => $pm_activity_type,
+                                                            "PLANGROUP" => $plan_group,
+                                                            "START_DATE" => date("Ymd", strtotime($start_date)),
+                                                            "FINISH_DATE" => date("Ymd", strtotime($finish_date)),
+                                                            "EQUIPMENT" => $equipment,
+                                                            "SERIALNO" => $serial_no,
+                                                            "DEVICEDATA" => $device_data,
+                                                        ]
+                                                    ],
+                                'IT_HEADER_UP' =>   [
+                                                    [ 
+                                                            "ORDERID" => "X",
+                                                            "MN_WK_CTR" => "X",
+                                                            "PLANT" => "X",
+                                                            "PMACTTYPE" => "X",
+                                                            "PLANGROUP" => "X",
+                                                            "START_DATE" => "X",
+                                                            "FINISH_DATE" => "X",
+                                                            "EQUIPMENT" => "X",
+                                                            "SERIALNO" => "X",
+                                                            "DEVICEDATA" => "X",
+                                                        ]
+                                                    ],
+                                'IT_OPERATION' =>   [
+                                                        [
+                                                            "ACTIVITY" => $activity,
+                                                            "CONTROL_KEY" => $control_key,
+                                                            "WORK_CNTR" => $work_center,
+                                                            "PLANT" => $plant,
+                                                            "DESCRIPTION" => $description,
+                                                            "LANGU" => $language,
+                                                        ]
+                                                    ],
+                                'IT_OPERATION_UP' =>    [
+                                                            [
+                                                                "ACTIVITY" => "X",
+                                                                "CONTROL_KEY" => "X",
+                                                                "WORK_CNTR" => "X",
+                                                                "PLANT" => "X",
+                                                                "DESCRIPTION" => "X",
+                                                                "LANGU" => "X",
+                                                            ]
+                                                        ]
+                            ]);
+                            
+                            $error_log = "error:processing results";
+                            if(count($result_query['RETURN']) > 0){
+                                $message = trim($result_query['RETURN'][0]['MESSAGE']);
+                                $error_log = "error:function run with error";
+                                if(strpos($message, "saved with number") !== false){
+                                    // echo "Found!";
+                                    $explode = explode(' ', $message);
+                                    $service_orders = $explode[5];
+                                    
+                                    $f_commit = $c->getFunction("BAPI_TRANSACTION_COMMIT");
+                                    $f_commit->invoke();
+
+                                    $data['result'] = $service_orders;
+                                    $data['message'] = 'Successfully processed!';
+                                }else{
+                                    $data['result'] = $message;
+                                    $data['message'] = $error_log;
+                                }
+                            }else{
+                                $data['result'] = 'Function Cannot be Invoked (data not completed/wrong)';
+                                $data['message'] = $error_log;
+                            }
+
+                        } catch(SapException $ex) {
+                            $data['result'] = $error_log;
+                            $data['message'] = $ex->getMessage();
+                        }
+                    } else {
+                        $data['result'] = NULL;
+                        $data['message'] = 'Access Denied!';
                     }
-                }else{
-                    $data['result'] = 'Function Cannot be Invoked (data not completed/wrong)';
-                    $data['message'] = $error_log;
+                } else {
+                    $data['result'] = NULL;
+                    $data['message'] = 'Token verification failed!';
                 }
-
-            } catch(SapException $ex) {
-                $data['result'] = $error_log;
-                $data['message'] = $ex->getMessage();
+            } else {
+                $data['result'] = NULL;
+                $data['message'] = 'Authorization Required!';
             }
 
 

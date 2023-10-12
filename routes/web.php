@@ -18,15 +18,18 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     });
 
     $router->get('/users', 'UsersController@index');
-
+    
     $router->post('/operationsuggestions', 'OperationSuggestionsController@index');
-
+    
     $router->post('/pricelists', 'PriceListsController@index');
-
+    
     $router->post('/costprices', 'CostPricesController@index');
-
+    
     $router->post('/serviceorders/create', 'ServiceOrdersController@create');
     
     $router->post('/salesorders', 'SalesOrdersController@index');
-
+    
+    $router->get('/billinglists', 'BillingListsController@index');
+    
+    $router->get('/ordernumberdatas', 'OrderNumberDatasController@index');
 });
