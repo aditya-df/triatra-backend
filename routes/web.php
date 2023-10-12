@@ -31,5 +31,7 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     
     $router->get('/billinglists', 'BillingListsController@index');
     
-    $router->get('/ordernumberdatas', 'OrderNumberDatasController@index');
+    $router->get('/ordernumberdatas', 'OrderNumbersController@index');
+    
+    $router->get('/timesheetapprovals', 'TimesheetsController@approval');
 });
