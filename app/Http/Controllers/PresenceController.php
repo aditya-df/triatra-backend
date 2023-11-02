@@ -5,110 +5,12 @@ namespace App\Http\Controllers;
 use Illuminate\Support\Facades\DB;
 use Laravel\Lumen\Routing\Controller as BaseController;
 use Illuminate\Http\Request;
+use App\Http\Middleware\VerifyTokenMiddleware;
 
 class PresenceController extends BaseController
 {
     public function index(){    
         return "Welcome to API 2 Presence TRIATRA by SandiSinbi";
-    }
-
-    public function showAllTable(Request $request)
-    {
-        // Extract request data
-        $requestData = $request->all();
-        $page = $requestData['page'] ?? 1;
-        $pageSize = $requestData['pageSize'] ?? 10;
-        $sortCol = $requestData['sortCol'] ?? 'id';
-        $sortVal = $requestData['sortVal'] ?? 'asc';
-        $filters = $requestData['filters'] ?? null;
-
-        $offset = ($page - 1) * $pageSize;
-
-        $paginationEmpty = [
-            'currentPage' => (int)$page,
-            'pageSize' => (int)$pageSize,
-            'totalPages' => 1,
-            'totalRecord' => 0,
-        ];
-
-        $dataNull = [
-            'id' => null,
-            'code' => null,
-            'valid_from' => null,
-            'valid_until' => null,
-            'created_at' => null,
-            'created_by' => null,
-            'updated_at' => null,
-            'updated_by' => null,
-            'user_create' => null,
-            'user_update' => null,
-        ];
-
-        $related = [
-            [
-                'model' => 'user',
-                'fields' => ['user_create', 'user_update'],
-            ],
-            // Add more related models and fields as needed
-        ];
-
-        $whereCondition = '';
-        if ($filters) {
-            $filterObj = json_decode($filters, true);
-            $whereCondition = $this->buildCustomWhereClause($filterObj);
-        }
-
-        // Build the custom SQL query for count
-        $countQuery = "
-            SELECT
-                COUNT(*) AS total
-            FROM
-                trx_presence_codes
-            LEFT JOIN
-                `main-db`.ms_users AS codeCreate ON trx_presence_codes.created_by = codeCreate.id
-            LEFT JOIN
-                `main-db`.ms_users AS codeupdate ON trx_presence_codes.updated_by = codeupdate.id
-            " . ($whereCondition ? 'WHERE ' . $whereCondition : '') . ";
-        ";
-
-        // Get the total count of records that match the filter criteria
-        $totalCount = DB::connection('ess')->select($countQuery)[0]->total;
-
-        // Build the custom SQL query for data retrieval
-        $dataQuery = "
-            SELECT
-                trx_presence_codes.id, trx_presence_codes.created_at, trx_presence_codes.created_by, trx_presence_codes.updated_at, trx_presence_codes.updated_by, trx_presence_codes.code, trx_presence_codes.valid_from, trx_presence_codes.valid_until, codeCreate.sname AS user_create, codeupdate.sname AS user_update
-            FROM
-                trx_presence_codes
-            LEFT JOIN
-                `main-db`.ms_users AS codeCreate ON trx_presence_codes.created_by = codeCreate.id
-            LEFT JOIN
-                `main-db`.ms_users AS codeupdate ON trx_presence_codes.updated_by = codeupdate.id
-            " . ($whereCondition ? 'WHERE ' . $whereCondition : '') . "
-            ORDER BY
-                $sortCol $sortVal
-            LIMIT
-                $pageSize
-            OFFSET
-                $offset;
-        ";
-
-        $data = DB::connection('ess')->select($dataQuery);
-
-        $pagination = [
-            'currentPage' => $page,
-            'pageSize' => $pageSize,
-            'totalPages' => ceil(($totalCount ? $totalCount : 1) / $pageSize),
-            'totalRecord' => $totalCount,
-        ];
-
-        $connectionRespond = ['data' => $data, 'pagination' => $pagination, 'related' => $related];
-
-        if (count($data) > 0) {
-            return response()->json(['status' => 200, 'values' => $connectionRespond]);
-        } else {
-            return response()->json(['data' => [$dataNull], 'pagination' => $paginationEmpty, 'related' => $related]);
-        }
     }
 
     private function buildCustomWhereClause($filterObj)
@@ -215,4 +117,107 @@ class PresenceController extends BaseController
 
         return $conditions->implode(" $combinator ");
     }
+
+    public function showAllTable(Request $request)
+    {
+        $middleware = app()->make(VerifyTokenMiddleware::class);
+        return $middleware->handle($request, function ($request) {
+            // Extract request data
+            $requestData = $request->all();
+            $page = $requestData['page'] ?? 1;
+            $pageSize = $requestData['pageSize'] ?? 10;
+            $sortCol = $requestData['sortCol'] ?? 'id';
+            $sortVal = $requestData['sortVal'] ?? 'asc';
+            $filters = $requestData['filters'] ?? null;
+
+            $offset = ($page - 1) * $pageSize;
+
+            $paginationEmpty = [
+                'currentPage' => (int)$page,
+                'pageSize' => (int)$pageSize,
+                'totalPages' => 1,
+                'totalRecord' => 0,
+            ];
+
+            $dataNull = [
+                'id' => null,
+                'code' => null,
+                'valid_from' => null,
+                'valid_until' => null,
+                'created_at' => null,
+                'created_by' => null,
+                'updated_at' => null,
+                'updated_by' => null,
+                'user_create' => null,
+                'user_update' => null,
+            ];
+
+            $related = [
+                [
+                    'model' => 'user',
+                    'fields' => ['user_create', 'user_update'],
+                ],
+                // Add more related models and fields as needed
+            ];
+
+            $whereCondition = '';
+            if ($filters) {
+                $filterObj = json_decode($filters, true);
+                $whereCondition = $this->buildCustomWhereClause($filterObj);
+            }
+
+            // Build the custom SQL query for count
+            $countQuery = "
+                SELECT
+                    COUNT(*) AS total
+                FROM
+                    trx_presence_codes
+                LEFT JOIN
+                    `main-db`.ms_users AS codeCreate ON trx_presence_codes.created_by = codeCreate.id
+                LEFT JOIN
+                    `main-db`.ms_users AS codeupdate ON trx_presence_codes.updated_by = codeupdate.id
+                " . ($whereCondition ? 'WHERE ' . $whereCondition : '') . ";
+            ";
+
+            // Get the total count of records that match the filter criteria
+            $totalCount = DB::connection('ess')->select($countQuery)[0]->total;
+
+            // Build the custom SQL query for data retrieval
+            $dataQuery = "
+                SELECT
+                    trx_presence_codes.id, trx_presence_codes.created_at, trx_presence_codes.created_by, trx_presence_codes.updated_at, trx_presence_codes.updated_by, trx_presence_codes.code, trx_presence_codes.valid_from, trx_presence_codes.valid_until, codeCreate.sname AS user_create, codeupdate.sname AS user_update
+                FROM
+                    trx_presence_codes
+                LEFT JOIN
+                    `main-db`.ms_users AS codeCreate ON trx_presence_codes.created_by = codeCreate.id
+                LEFT JOIN
+                    `main-db`.ms_users AS codeupdate ON trx_presence_codes.updated_by = codeupdate.id
+                " . ($whereCondition ? 'WHERE ' . $whereCondition : '') . "
+                ORDER BY
+                    $sortCol $sortVal
+                LIMIT
+                    $pageSize
+                OFFSET
+                    $offset;
+            ";
+
+            $data = DB::connection('ess')->select($dataQuery);
+
+            $pagination = [
+                'currentPage' => $page,
+                'pageSize' => $pageSize,
+                'totalPages' => ceil(($totalCount ? $totalCount : 1) / $pageSize),
+                'totalRecord' => $totalCount,
+            ];
+
+            $connectionRespond = ['data' => $data, 'pagination' => $pagination, 'related' => $related];
+
+            if (count($data) > 0) {
+                return response()->json(['status' => 200, 'values' => $connectionRespond]);
+            } else {
+                return response()->json(['data' => [$dataNull], 'pagination' => $paginationEmpty, 'related' => $related]);
+            }
+        });
+    }
+
 }
