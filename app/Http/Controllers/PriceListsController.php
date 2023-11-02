@@ -33,11 +33,11 @@
             if ($bearerToken != '' && $bearerToken != null) {
                 $auth = $this->globalController->auth($bearerToken);
                 if (!isset($auth->original['error'])) {
-                    $date = strtotime($auth->expiredAt);
+                    // $date = strtotime($auth->expiredAt);
                     $date_now = date('Ymd H:i:s');
 
-                    if ($auth->nrp == 'E0000001') {
-                        if ($date_now < date('Ymd H:i:s', $date)) {
+                    // if ($auth->nrp == 'E0000001') {
+                        // if ($date_now < date('Ymd H:i:s', $date)) {
                             $conv_data = array
                                 (
                                     'uom' => $parameter['target_qu'],
@@ -138,14 +138,14 @@
                                 $data['result'] = $error_log;
                                 $data['message'] = $ex->getMessage();
                             }
-                        } else {
-                            $data['result'] = NULL;
-                            $data['message'] = 'Token Expired!';
-                        }
-                    } else {
-                        $data['result'] = NULL;
-                        $data['message'] = 'Access Denied!';
-                    }
+                        // } else {
+                        //     $data['result'] = NULL;
+                        //     $data['message'] = 'Token Expired!';
+                        // }
+                    // } else {
+                    //     $data['result'] = NULL;
+                    //     $data['message'] = 'Access Denied!';
+                    // }
                 } else {
                     $data['result'] = NULL;
                     $data['message'] = 'Token verification failed!';
