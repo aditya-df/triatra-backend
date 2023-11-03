@@ -51,4 +51,8 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
 
     // end presence code api
 
+    // start empolyee time card api
+    $router->post('/time-cards/tableAll', 'PresencesController@showAllTable');
+    $router->post('/time-cards/presence', 'PresencesController@checkIn');
+    // end empolyee time card api
 });

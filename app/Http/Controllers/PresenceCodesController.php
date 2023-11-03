@@ -269,7 +269,6 @@ class PresenceCodesController extends BaseController
                 return response()->json(['status' => 404, 'values' => 'Record not found']);
             }
         } catch (\Exception $e) {
-            return response()->json(['message' => 'Failed: ' . $e->getMessage()], 500);
             return response()->json(['status' => 500, 'values' => 'there is error, please contact IT!', 'error' => $e]);
         }
     }
