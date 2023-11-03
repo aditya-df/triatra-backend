@@ -34,4 +34,8 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     $router->get('/ordernumberdatas', 'OrderNumbersController@index');
     
     $router->get('/timesheetapprovals', 'TimesheetsController@approval');
+
+    $router->get('/landing', 'LandingController@index');
+
+    $router->post('/presence-code/tableAll', 'PresenceController@showAllTable');
 });

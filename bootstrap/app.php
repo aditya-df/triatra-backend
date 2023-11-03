@@ -44,6 +44,11 @@ $app->singleton(
 );
 
 $app->singleton(
+    Illuminate\Contracts\Http\Kernel::class,
+    App\Http\Kernel::class
+);
+
+$app->singleton(
     Illuminate\Contracts\Console\Kernel::class,
     App\Console\Kernel::class
 );
@@ -71,6 +76,12 @@ $app->configure('app');
 | route or middleware that'll be assigned to some specific routes.
 |
 */
+
+$app->middleware([
+    App\Http\Middleware\CorsMiddleware::class,
+    \Illuminate\Http\Middleware\HandleCors::class,
+]);
+
 
 // $app->middleware([
 //     App\Http\Middleware\ExampleMiddleware::class
