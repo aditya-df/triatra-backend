@@ -1,0 +1,346 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use Illuminate\Support\Facades\DB;
+use Laravel\Lumen\Routing\Controller as BaseController;
+use Illuminate\Http\Request;
+use App\Http\Middleware\VerifyTokenMiddleware;
+use App\Http\Models\Presences;
+use App\Http\Models\Employees;
+use App\Http\Models\OrganizationAssignment;
+
+class PresencesController extends BaseController
+{
+    public function index(){    
+        return "Welcome to API 2 Presence TRIATRA by SandiSinbi";
+    }
+
+    private function buildCustomWhereClause($filterObj)
+    {
+        $rules = $filterObj['rules'];
+        $combinator = $filterObj['combinator'];
+
+        $conditions = collect($rules)->map(function ($rule) {
+            if (isset($rule['rules'])) {
+                // Handle nested rules
+                $nestedConditions = $this->buildCustomWhereClause($rule);
+                return "($nestedConditions)";
+            } else {
+                $field = $rule['field'];
+                $value = $rule['value'];
+                $operator = $rule['operator'];
+                $condition = '';
+
+                switch ($operator) {
+                    case '=':
+                        $operatorValue = '=';
+                        break;
+                    case '!=':
+                        $operatorValue = '!=';
+                        break;
+                    case '>':
+                        $operatorValue = '>';
+                        break;
+                    case '<':
+                        $operatorValue = '<';
+                        break;
+                    case '>=':
+                        $operatorValue = '>=';
+                        break;
+                    case '<=':
+                        $operatorValue = '<=';
+                        break;
+                    case 'contains':
+                        $operatorValue = 'LIKE';
+                        if ($field == 'user_create') {
+                            $condition = "userCreate.sname LIKE '%$value%'";
+                        } elseif ($field == 'user_update') {
+                            $condition = "userUpdate.sname LIKE '%$value%'";
+                        } else {
+                            $condition = "trx_presences.$field LIKE '%$value%'";
+                        }
+                        break;
+                    case 'beginsWith':
+                        $operatorValue = 'ILIKE';
+                        if ($field == 'user_create') {
+                            $condition = "userCreate.sname ILIKE '$value%'";
+                        } elseif ($field == 'user_update') {
+                            $condition = "userUpdate.sname ILIKE '$value%'";
+                        } else {
+                            $condition = "trx_presences.$field ILIKE '$value%'";
+                        }
+                        break;
+                    case 'endsWith':
+                        $operatorValue = 'ILIKE';
+                        if ($field == 'user_create') {
+                            $condition = "userCreate.sname ILIKE '%$value'";
+                        } elseif ($field == 'user_update') {
+                            $condition = "userUpdate.sname ILIKE '%$value'";
+                        } else {
+                            $condition = "trx_presences.$field ILIKE '%$value'";
+                        }
+                        break;
+                    case 'null':
+                        $operatorValue = 'IS';
+                        if ($field == 'user_create') {
+                            $condition = "userCreate.sname IS NULL";
+                        } elseif ($field == 'user_update') {
+                            $condition = "userUpdate.sname IS NULL";
+                        } else {
+                            $condition = "trx_presences.$field IS NULL";
+                        }
+                        break;
+                    case 'notNull':
+                        $operatorValue = 'IS NOT';
+                        if ($field == 'user_create') {
+                            $condition = "userCreate.sname IS NOT NULL";
+                        } elseif ($field == 'user_update') {
+                            $condition = "userUpdate.sname IS NOT NULL";
+                        } else {
+                            $condition = "trx_presences.$field IS NOT NULL";
+                        }
+                        break;
+                    // Add more cases for other operators as needed
+                }
+
+                if ($condition) {
+                    return $condition;
+                } else {
+                    if ($field == 'user_create') {
+                        return "userCreate.sname $operatorValue '$value'";
+                    } elseif ($field == 'user_update') {
+                        return "userUpdate.sname $operatorValue '$value'";
+                    } else {
+                        return "trx_presences.$field $operatorValue '$value'";
+                    }
+                }
+            }
+        });
+
+        return $conditions->implode(" $combinator ");
+    }
+
+    public function showAllTable(Request $request)
+    {
+        // Extract request data
+        $requestData = $request->all();
+        $page = $requestData['page'] ?? 1;
+        $pageSize = $requestData['pageSize'] ?? 10;
+        $sortCol = $requestData['sortCol'] ?? 'id';
+        $sortVal = $requestData['sortVal'] ?? 'asc';
+        $filters = $requestData['filters'] ?? null;
+
+        $offset = ($page - 1) * $pageSize;
+
+        $paginationEmpty = [
+            'currentPage' => (int)$page,
+            'pageSize' => (int)$pageSize,
+            'totalPages' => 1,
+            'totalRecord' => 0,
+        ];
+
+        $dataNull = [
+            'id' => null,
+            'code' => null,
+            'valid_from' => null,
+            'valid_until' => null,
+            'created_at' => null,
+            'created_by' => null,
+            'updated_at' => null,
+            'updated_by' => null,
+            'user_create' => null,
+            'user_update' => null,
+        ];
+
+        $related = [
+            [
+                'model' => 'user',
+                'fields' => ['user_create', 'user_update'],
+            ],
+            // Add more related models and fields as needed
+        ];
+
+        $whereCondition = '';
+        if ($filters) {
+            $filterObj = json_decode($filters, true);
+            $whereCondition = $this->buildCustomWhereClause($filterObj);
+        }
+
+        // Build the custom SQL query for count
+        $countQuery = "
+            SELECT
+                COUNT(*) AS total
+            FROM
+                trx_presences
+            LEFT JOIN
+                `main-db`.ms_users AS userCreate ON trx_presences.created_by = userCreate.id
+            LEFT JOIN
+                `main-db`.ms_users AS userUpdate ON trx_presences.updated_by = userUpdate.id
+            " . ($whereCondition ? 'WHERE ' . $whereCondition : '') . ";
+        ";
+
+        // Get the total count of records that match the filter criteria
+        $totalCount = DB::connection('ess')->select($countQuery)[0]->total;
+
+        // Build the custom SQL query for data retrieval
+        $dataQuery = "
+            SELECT
+                trx_presences.*, userCreate.sname AS user_create, userUpdate.sname AS user_update
+            FROM
+                trx_presences
+            LEFT JOIN
+                `main-db`.ms_users AS userCreate ON trx_presences.created_by = userCreate.id
+            LEFT JOIN
+                `main-db`.ms_users AS userUpdate ON trx_presences.updated_by = userUpdate.id
+            " . ($whereCondition ? 'WHERE ' . $whereCondition : '') . "
+            ORDER BY
+                $sortCol $sortVal
+            LIMIT
+                $pageSize
+            OFFSET
+                $offset;
+        ";
+
+        $data = DB::connection('ess')->select($dataQuery);
+
+        $pagination = [
+            'currentPage' => $page,
+            'pageSize' => $pageSize,
+            'totalPages' => ceil(($totalCount ? $totalCount : 1) / $pageSize),
+            'totalRecord' => $totalCount,
+        ];
+
+        if (count($data) > 0) {
+            $connectionRespond = ['data' => $data, 'pagination' => $pagination, 'related' => $related];
+            return response()->json(['status' => 200, 'values' => $connectionRespond]);
+        } else {
+            $connectionRespond = ['data' => [$dataNull], 'pagination' => $paginationEmpty, 'related' => $related];
+            return response()->json(['status' => 200, 'values' => $connectionRespond]);
+        }
+    }
+
+    public function checkIn(Request $request)
+    {
+        $userId = $request->attributes->get('userAuth');
+        $requestData = $request->all();
+
+        // record employee check-in
+        if ($request->hasFile('image')) {
+            $image = $request->file('image');
+            $imageName = $userId . '-' . time() . '_' . uniqid() . '.' . $image->getClientOriginalExtension();
+
+            // Compress and resize the image
+            $compressedImage = Image::make($image)
+            ->resize(800, null, function ($constraint) {
+                $constraint->aspectRatio();
+            })
+            ->encode('jpg', 80); // Adjust the format and quality as needed
+
+            // Save the compressed image
+            $compressedImage->save(public_path('uploads/etc') . '/' . $imageName);
+
+            // Find the employee by NRP
+            $findEmployee = Employees::where('nrp', $requestData['nrp'])->first();
+
+            if (!$findEmployee) {
+                return response()->json(['status' => 500, 'values' => 'No employee found!']);
+            }
+
+            // Check organization assignments
+            $ora = OrganizationAssignment::where('employee_id', $findEmployee->id)->get();
+
+            $outsideArea = true;
+
+            foreach ($ora as $assignment) {
+                $area = WorkArea::find($assignment->work_area_id);
+                $distance = $this->calculateDistance($requestData['latitude'], $requestData['longitude'], $area->latitude, $area->longitude);
+
+                if ($distance <= $assignment->radius) {
+                    $outsideArea = false;
+                    break;
+                }
+            }
+
+            if ($outsideArea) {
+                return response()->json(['status' => 500, 'values' => 'No Area found for you']);
+            }
+
+            // Create a new presence code record
+            $newETC = new Presences;
+            $newETC->employee_id = $findEmployee->id;
+            $newETC->presence_type = 'Check-In';
+            $newETC->time_in_out = date('Y-m-d H:i:s');
+            $newETC->photo = 'uploads/etc/' . $imageName;
+            $newETC->longitude = $requestData['longitude'];
+            $newETC->latitude = $requestData['latitude'];
+            $newETC->created_by = $userId;
+            $newETC->created_at = $currentDateTime;
+            $newETC->updated_at = $currentDateTime;
+
+            DB::beginTransaction();
+
+            try {
+                $newETC->save();
+
+                // Update the valid_until field of the last record
+                if ($lastId) {
+                    PresenceCode::where('id', $lastId)->update(['valid_until' => $currentDate]);
+                }
+
+                DB::commit();
+                return response()->json(['status' => 200, 'values' => 'Success record check-log!']);
+            } catch (\Exception $e) {
+                DB::rollback();
+                return response()->json(['status' => 500, 'values' => 'there is error, please contact IT!', 'error' => $e]);
+            }
+        
+                return response()->json(['message' => 'Image uploaded successfully'], 200);
+            }
+    }
+
+    public function checkOut(Request $request)
+    {
+        $userId = $request->attributes->get('userAuth');
+
+        // record employee check-out
+    }
+
+    public function findOne(Request $request, $id)
+    {
+        try {
+            $result = Presences::where('id', $id)->first();
+
+            if ($result) {
+                return response()->json(['status' => 200, 'values' => $result]);
+            } else {
+                return response()->json(['status' => 404, 'values' => 'Record not found']);
+            }
+        } catch (\Exception $e) {
+            return response()->json(['status' => 500, 'values' => 'there is error, please contact IT!', 'error' => $e]);
+        }
+    }
+
+    function calculateDistance($lat1, $lon1, $lat2, $lon2)
+    {
+        // Radius of the Earth in kilometers
+        $R = 6371.0;
+    
+        // Convert latitude and longitude from degrees to radians
+        $radLat1 = deg2rad($lat1);
+        $radLon1 = deg2rad($lon1);
+        $radLat2 = deg2rad($lat2);
+        $radLon2 = deg2rad($lon2);
+    
+        // Haversine formula
+        $dLat = $radLat2 - $radLat1;
+        $dLon = $radLon2 - $radLon1;
+        $a = sin($dLat / 2) * sin($dLat / 2) + cos($radLat1) * cos($radLat2) * sin($dLon / 2) * sin($dLon / 2);
+        $c = 2 * atan2(sqrt($a), sqrt(1 - $a));
+        $distance = $R * $c; // Distance in kilometers
+    
+        return $distance;
+    }
+    
+
+}
