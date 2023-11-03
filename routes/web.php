@@ -37,5 +37,18 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
 
     $router->get('/landing', 'LandingController@index');
 
-    $router->post('/presence-code/tableAll', 'PresenceController@showAllTable');
+    // start presence code api
+    $router->post('/presence-code/tableAll', [
+        'middleware' => 'access:PRESENCE CODES - INDEX', // Replace 'your_access_name' with the actual access name
+        'uses' => 'PresenceCodesController@showAllTable',
+    ]);
+    $router->post('/presence-code/create', [
+        'middleware' => 'access:PRESENCE CODES - CREATE', // Replace 'your_access_name' with the actual access name
+        'uses' => 'PresenceCodesController@createCode',
+    ]);
+    $router->get('/presence-code/detail/{id}', 'PresenceCodesController@findOne');
+    $router->delete('/presence-code/delete/{id}', 'PresenceCodesController@deleteCode');
+
+    // end presence code api
+
 });
