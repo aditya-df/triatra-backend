@@ -15,11 +15,8 @@
         public function index(Request $request)
         {
             $result = array();
-            if($_GET['company'] == '3'){
-                include_once '../resources/config/CISHELP_PROD.php';
-            }else{
-                include_once '../resources/config/CISHELP_PROD.php';
-            }
+            // include_once '../resources/user_sap/CISHELP_PROD.php'; //untuk production
+            include_once '../resources/user_sap/IT_SUPPORT_QA.php'; //untuk development
 
             $config = [
                 'ashost' => AHOST,
