@@ -62,7 +62,8 @@
                         $error_log = "error:configuration SAP";
                         date_default_timezone_set('Asia/Jakarta');
                         $data = array();
-                        include_once '../resources/user_sap/IT_SUPPORT_QA.php';
+                        // include_once '../resources/user_sap/CISHELP_PROD.php'; //untuk production
+                        include_once '../resources/user_sap/IT_SUPPORT_QA.php'; //untuk development
                         
                         $error_log = "error:import resource SAP config";
                         $config = [
