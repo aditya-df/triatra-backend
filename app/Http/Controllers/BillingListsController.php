@@ -16,7 +16,7 @@
         {
             date_default_timezone_set('Asia/Jakarta');
             $result = array();
-            include_once '../resources/config/CISHELP_PROD.php';
+            include_once '../resources/user_sap/CISHELP_PROD.php';
 
             $config = [
                 'ashost' => AHOST,

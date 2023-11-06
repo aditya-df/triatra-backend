@@ -67,7 +67,7 @@
             
                             $error_log = "error:configuration SAP";
                             $result = array();
-                            include_once '../resources/config/CISHELP_PROD.php';
+                            include_once '../resources/user_sap/CISHELP_PROD.php';
                             
                             $error_log = "error:import resource SAP config";
                             $config = [
