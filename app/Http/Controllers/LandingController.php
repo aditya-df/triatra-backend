@@ -26,4 +26,21 @@ class LandingController extends BaseController
 
         return "Welcome to API 2 TRIATRA by SandiSinbi";
     }
+
+    public function getImage($filename)
+    {
+        $path = public_path('images/' . $filename);
+
+        print_r('cek');
+
+        if (file_exists($path)) {
+            $file = file_get_contents($path);
+            $type = mime_content_type($path);
+
+            return response($file)->header('Content-Type', $type);
+        } else {
+            // Handle cases where the image does not exist
+            abort(404);
+        }
+    }
 }

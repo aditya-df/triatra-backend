@@ -37,6 +37,8 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
 
     $router->get('/landing', 'LandingController@index');
 
+    $router->get('/images/{filename}', 'LandingController@getImage');
+
     // start presence code api
     $router->post('/presence-code/tableAll', [
         'middleware' => 'access:PRESENCE CODES - INDEX', // Replace 'your_access_name' with the actual access name
@@ -53,6 +55,13 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
 
     // start empolyee time card api
     $router->post('/time-cards/tableAll', 'PresencesController@showAllTable');
-    $router->post('/time-cards/presence', 'PresencesController@checkIn');
+    $router->post('/time-cards/show', [
+        'middleware' => 'access:EMPLOYEE TIME CARDS - INDEX', // Replace 'your_access_name' with the actual access name
+        'uses' => 'PresencesController@timeCard',
+    ]);
+    $router->post('/time-cards/presence', [
+        'middleware' => 'access:EMPLOYEE TIME CARDS - CREATE', // Replace 'your_access_name' with the actual access name
+        'uses' => 'PresencesController@checkLog',
+    ]);
     // end empolyee time card api
 });

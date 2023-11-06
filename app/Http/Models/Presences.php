@@ -17,6 +17,7 @@ class Presences extends Model
         'employee_id',
         'presence_type',
         'check_type',
+        'check_date',
         'time_in_out',
         'photo',
         'longitude',

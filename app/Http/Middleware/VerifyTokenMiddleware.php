@@ -22,7 +22,7 @@ class VerifyTokenMiddleware
 
         $token = str_replace('Bearer ', '', $bearerHeader);
 
-        // try {
+        try {
             $authData = JWT::decode($token, env('JWT_SECRET'), ['HS256']);
 
             $theUser = $authData->userId;
@@ -46,8 +46,8 @@ class VerifyTokenMiddleware
             } else {
                 return response()->json(['message' => 'error hits'], 403);
             }
-        // } catch (\Exception $e) {
-        //     return response()->json(['message' => 'Forbidden'], 403);
-        // }
+        } catch (\Exception $e) {
+            return response()->json(['message' => 'Forbidden'], 403);
+        }
     }
 }

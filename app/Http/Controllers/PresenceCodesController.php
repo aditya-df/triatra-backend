@@ -55,7 +55,7 @@ class PresenceCodesController extends BaseController
                             $condition = "codeCreate.sname LIKE '%$value%'";
                         } elseif ($field == 'user_update') {
                             $condition = "codeupdate.sname LIKE '%$value%'";
-                        } else {
+                        } else { 
                             $condition = "trx_presence_codes.$field LIKE '%$value%'";
                         }
                         break;
@@ -239,6 +239,7 @@ class PresenceCodesController extends BaseController
         $newCode->path_out = 'ess/check-out/' . $code;
         $newCode->created_by = $userId;
         $newCode->created_at = $currentDateTime;
+        $newCode->updated_at = $currentDateTime;
 
         DB::beginTransaction();
 
