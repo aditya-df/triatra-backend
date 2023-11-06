@@ -269,7 +269,8 @@ class PresencesController extends BaseController
             // Create a new presence code record
             $newETC = new Presences;
             $newETC->employee_id = $findEmployee->id;
-            $newETC->presence_type = 'Check-In';
+            $newETC->presence_type = 'real-time';
+            $newETC->check_type = 'IN';
             $newETC->time_in_out = date('Y-m-d H:i:s');
             $newETC->photo = 'uploads/etc/' . $imageName;
             $newETC->longitude = $requestData['longitude'];
