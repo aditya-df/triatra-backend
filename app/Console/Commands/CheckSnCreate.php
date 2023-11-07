@@ -65,7 +65,8 @@ class CheckSnCreate extends Command
             // echo $token;
             // exit();
 
-            require_once base_path().'/resources/user_sap/CISHELP_PROD.php';
+            // include_once '../resources/user_sap/CISHELP_PROD.php'; //untuk production
+            include_once '../resources/user_sap/IT_SUPPORT_QA.php'; //untuk development
             $config = [
                     'ashost' => AHOST,
                     'sysnr'  => SYSNR,
