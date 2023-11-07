@@ -6,9 +6,13 @@ use Illuminate\Support\Facades\DB;
 use Laravel\Lumen\Routing\Controller as BaseController;
 use Illuminate\Http\Request;
 use App\Http\Middleware\VerifyTokenMiddleware;
+use Intervention\Image\ImageManagerStatic as Image;
 use App\Http\Models\Presences;
 use App\Http\Models\Employees;
 use App\Http\Models\OrganizationAssignment;
+use App\Http\Models\User;
+use App\Http\Models\WorkArea;
+use App\Http\Models\PresenceBackdates;
 
 class PresencesController extends BaseController
 {
@@ -220,10 +224,73 @@ class PresencesController extends BaseController
         }
     }
 
-    public function checkIn(Request $request)
+    public function timeCard(Request $request) {
+        $userId = $request->attributes->get('userAuth');
+
+        // find nrp
+        $findNrp = user::where('id', $userId)->first();
+
+        if (!$findNrp) {
+            return response()->json(['status' => 500, 'values' => 'No User found!']);
+        }
+
+        // Find the employee by NRP
+        $findEmployee = Employees::where('nrp', $findNrp->username)->first();
+
+        if (!$findEmployee) {
+            return response()->json(['status' => 500, 'values' => 'No employee found!']);
+        }
+        
+        // Get the month and year from the request
+        $month = $request->input('month');
+        $year = $request->input('year');
+    
+        // Query the "presence" table for records within the specified month and year
+        $data = Presences::whereYear('time_in_out', $year)
+            ->whereMonth('time_in_out', $month)
+            ->where('employee_id', $findEmployee->id)
+            ->get();
+
+        return response()->json(['status' => 200, 'values' =>$data]);
+    }    
+
+    public function checkLog(Request $request)
     {
         $userId = $request->attributes->get('userAuth');
         $requestData = $request->all();
+
+        // find nrp
+        $findNrp = User::where('id', $userId)->first();
+
+        if (!$findNrp) {
+            return response()->json(['status' => 500, 'values' => 'No User found!']);
+        }
+
+        // Find the employee by NRP
+        $findEmployee = Employees::where('nrp', $findNrp->username)->first();
+
+        if (!$findEmployee) {
+            return response()->json(['status' => 500, 'values' => 'No employee found!']);
+        }
+
+        // Check organization assignments
+        $ora = OrganizationAssignment::where('employee_id', $findEmployee->id)->get();
+
+        $outsideArea = true;
+
+        foreach ($ora as $assignment) {
+            $area = WorkArea::find($assignment->work_area_id);
+            $distance = $this->calculateDistance($requestData['latitude'], $requestData['longitude'], $area->latitude, $area->longitude);
+
+            if ($distance <= $assignment->radius) {
+                $outsideArea = false;
+                break;
+            }
+        }
+
+        // if ($outsideArea) {
+        //     return response()->json(['status' => 500, 'values' => 'No Area found for you']);
+        // }
 
         // record employee check-in
         if ($request->hasFile('image')) {
@@ -238,43 +305,19 @@ class PresencesController extends BaseController
             ->encode('jpg', 80); // Adjust the format and quality as needed
 
             // Save the compressed image
-            $compressedImage->save(public_path('uploads/etc') . '/' . $imageName);
-
-            // Find the employee by NRP
-            $findEmployee = Employees::where('nrp', $requestData['nrp'])->first();
-
-            if (!$findEmployee) {
-                return response()->json(['status' => 500, 'values' => 'No employee found!']);
-            }
-
-            // Check organization assignments
-            $ora = OrganizationAssignment::where('employee_id', $findEmployee->id)->get();
-
-            $outsideArea = true;
-
-            foreach ($ora as $assignment) {
-                $area = WorkArea::find($assignment->work_area_id);
-                $distance = $this->calculateDistance($requestData['latitude'], $requestData['longitude'], $area->latitude, $area->longitude);
-
-                if ($distance <= $assignment->radius) {
-                    $outsideArea = false;
-                    break;
-                }
-            }
-
-            if ($outsideArea) {
-                return response()->json(['status' => 500, 'values' => 'No Area found for you']);
-            }
+            $compressedImage->save(app()->basePath('public/uploads/etc') . '/' . $imageName);
 
             // Create a new presence code record
+            $currentDateTime = date('Y-m-d H:i:s');
             $newETC = new Presences;
             $newETC->employee_id = $findEmployee->id;
-            $newETC->presence_type = 'real-time';
-            $newETC->check_type = 'IN';
-            $newETC->time_in_out = date('Y-m-d H:i:s');
+            $newETC->presence_type =  $request->input('presence_type');
+            $newETC->check_date =  $request->input('check_date');
+            $newETC->check_type =  $request->input('check_type');
+            $newETC->time_in_out =  $request->input('check_time');
             $newETC->photo = 'uploads/etc/' . $imageName;
-            $newETC->longitude = $requestData['longitude'];
-            $newETC->latitude = $requestData['latitude'];
+            $newETC->longitude =  $request->input('longitude');
+            $newETC->latitude =  $request->input('latitude');
             $newETC->created_by = $userId;
             $newETC->created_at = $currentDateTime;
             $newETC->updated_at = $currentDateTime;
@@ -283,12 +326,6 @@ class PresencesController extends BaseController
 
             try {
                 $newETC->save();
-
-                // Update the valid_until field of the last record
-                if ($lastId) {
-                    PresenceCode::where('id', $lastId)->update(['valid_until' => $currentDate]);
-                }
-
                 DB::commit();
                 return response()->json(['status' => 200, 'values' => 'Success record check-log!']);
             } catch (\Exception $e) {
@@ -300,11 +337,65 @@ class PresencesController extends BaseController
             }
     }
 
-    public function checkOut(Request $request)
+    public function checkYesterday(Request $request)
+    {
+        $userId = $request->attributes->get('userAuth');
+        $requestData = $request->all();
+        $slotdate = $requestData['slot_date'];
+
+        // find nrp
+        $findNrp = user::where('id', $userId)->first();
+        if (!$findNrp) {
+            return response()->json(['status' => 500, 'values' => 'No User found!']);
+        }
+
+        // Find the employee by NRP
+        $findEmployee = Employees::where('nrp', $findNrp->username)->first();
+        if (!$findEmployee) {
+            return response()->json(['status' => 500, 'values' => 'No employee found!']);
+        }
+        try {
+            $results = Presences::where([
+                'employee_id' => $findEmployee->id,
+                'check_date' => $slotdate
+            ])->get();            
+
+            if ($results) {
+                return response()->json(['status' => 200, 'values' => $results]);
+            } else {
+                return response()->json(['status' => 200, 'values' => []]);
+            }
+        } catch (\Exception $e) {
+            return response()->json(['status' => 500, 'values' => 'there is error, please contact IT!', 'error' => $e]);
+        }
+    }
+
+    public function backdateValidation(Request $request)
     {
         $userId = $request->attributes->get('userAuth');
 
-        // record employee check-out
+        // find nrp
+        $findNrp = user::where('id', $userId)->first();
+        if (!$findNrp) {
+            return response()->json(['status' => 500, 'values' => 'No User found!']);
+        }
+
+        // Find the employee by NRP
+        $findEmployee = Employees::where('nrp', $findNrp->username)->first();
+        if (!$findEmployee) {
+            return response()->json(['status' => 500, 'values' => 'No employee found!']);
+        }
+        try {
+            $result = PresenceBackdates::where('employee_id', $findEmployee->id)->first();
+
+            if ($result) {
+                return response()->json(['status' => 200, 'values' => true]);
+            } else {
+                return response()->json(['status' => 200, 'values' => false]);
+            }
+        } catch (\Exception $e) {
+            return response()->json(['status' => 500, 'values' => 'there is error, please contact IT!', 'error' => $e]);
+        }
     }
 
     public function findOne(Request $request, $id)

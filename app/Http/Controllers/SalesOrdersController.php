@@ -37,7 +37,8 @@
 
                     if ($auth->nrp == 'E0000001') {
                         $result = array();
-                        include_once '../resources/user_sap/IT_SUPPORT_QA.php';
+                        // include_once '../resources/user_sap/CISHELP_PROD.php'; //untuk production
+                        include_once '../resources/user_sap/IT_SUPPORT_QA.php'; //untuk development
                         
                         $error_log = "error:configuration SAP";
                         $config = [
