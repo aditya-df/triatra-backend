@@ -83,7 +83,8 @@ class CheckSroStatus extends Command
                 exit();
             }else {
                 // print_r($decode2->value);exit();
-                require_once base_path().'/resources/user_sap/IT_SUPPORT_QA.php'; //jgn lupa diganti ke prod
+                // include_once '../resources/user_sap/CISHELP_PROD.php'; //untuk production
+                include_once '../resources/user_sap/IT_SUPPORT_QA.php'; //untuk development
                 $config = [
                             'ashost' => AHOST,
                             'sysnr'  => SYSNR,
