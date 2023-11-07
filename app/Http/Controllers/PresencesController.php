@@ -12,6 +12,7 @@ use App\Http\Models\Employees;
 use App\Http\Models\OrganizationAssignment;
 use App\Http\Models\User;
 use App\Http\Models\WorkArea;
+use App\Http\Models\PresenceBackdates;
 
 class PresencesController extends BaseController
 {
@@ -258,6 +259,39 @@ class PresencesController extends BaseController
         $userId = $request->attributes->get('userAuth');
         $requestData = $request->all();
 
+        // find nrp
+        $findNrp = User::where('id', $userId)->first();
+
+        if (!$findNrp) {
+            return response()->json(['status' => 500, 'values' => 'No User found!']);
+        }
+
+        // Find the employee by NRP
+        $findEmployee = Employees::where('nrp', $findNrp->username)->first();
+
+        if (!$findEmployee) {
+            return response()->json(['status' => 500, 'values' => 'No employee found!']);
+        }
+
+        // Check organization assignments
+        $ora = OrganizationAssignment::where('employee_id', $findEmployee->id)->get();
+
+        $outsideArea = true;
+
+        foreach ($ora as $assignment) {
+            $area = WorkArea::find($assignment->work_area_id);
+            $distance = $this->calculateDistance($requestData['latitude'], $requestData['longitude'], $area->latitude, $area->longitude);
+
+            if ($distance <= $assignment->radius) {
+                $outsideArea = false;
+                break;
+            }
+        }
+
+        // if ($outsideArea) {
+        //     return response()->json(['status' => 500, 'values' => 'No Area found for you']);
+        // }
+
         // record employee check-in
         if ($request->hasFile('image')) {
             $image = $request->file('image');
@@ -272,39 +306,6 @@ class PresencesController extends BaseController
 
             // Save the compressed image
             $compressedImage->save(app()->basePath('public/uploads/etc') . '/' . $imageName);
-
-            // find nrp
-            $findNrp = User::where('id', $userId)->first();
-
-            if (!$findNrp) {
-                return response()->json(['status' => 500, 'values' => 'No User found!']);
-            }
-
-            // Find the employee by NRP
-            $findEmployee = Employees::where('nrp', $findNrp->username)->first();
-
-            if (!$findEmployee) {
-                return response()->json(['status' => 500, 'values' => 'No employee found!']);
-            }
-
-            // Check organization assignments
-            $ora = OrganizationAssignment::where('employee_id', $findEmployee->id)->get();
-
-            $outsideArea = true;
-
-            foreach ($ora as $assignment) {
-                $area = WorkArea::find($assignment->work_area_id);
-                $distance = $this->calculateDistance($requestData['latitude'], $requestData['longitude'], $area->latitude, $area->longitude);
-
-                if ($distance <= $assignment->radius) {
-                    $outsideArea = false;
-                    break;
-                }
-            }
-
-            if ($outsideArea) {
-                return response()->json(['status' => 500, 'values' => 'No Area found for you']);
-            }
 
             // Create a new presence code record
             $currentDateTime = date('Y-m-d H:i:s');
@@ -336,11 +337,65 @@ class PresencesController extends BaseController
             }
     }
 
-    public function checkOut(Request $request)
+    public function checkYesterday(Request $request)
+    {
+        $userId = $request->attributes->get('userAuth');
+        $requestData = $request->all();
+        $slotdate = $requestData['slot_date'];
+
+        // find nrp
+        $findNrp = user::where('id', $userId)->first();
+        if (!$findNrp) {
+            return response()->json(['status' => 500, 'values' => 'No User found!']);
+        }
+
+        // Find the employee by NRP
+        $findEmployee = Employees::where('nrp', $findNrp->username)->first();
+        if (!$findEmployee) {
+            return response()->json(['status' => 500, 'values' => 'No employee found!']);
+        }
+        try {
+            $results = Presences::where([
+                'employee_id' => $findEmployee->id,
+                'check_date' => $slotdate
+            ])->get();            
+
+            if ($results) {
+                return response()->json(['status' => 200, 'values' => $results]);
+            } else {
+                return response()->json(['status' => 200, 'values' => []]);
+            }
+        } catch (\Exception $e) {
+            return response()->json(['status' => 500, 'values' => 'there is error, please contact IT!', 'error' => $e]);
+        }
+    }
+
+    public function backdateValidation(Request $request)
     {
         $userId = $request->attributes->get('userAuth');
 
-        // record employee check-out
+        // find nrp
+        $findNrp = user::where('id', $userId)->first();
+        if (!$findNrp) {
+            return response()->json(['status' => 500, 'values' => 'No User found!']);
+        }
+
+        // Find the employee by NRP
+        $findEmployee = Employees::where('nrp', $findNrp->username)->first();
+        if (!$findEmployee) {
+            return response()->json(['status' => 500, 'values' => 'No employee found!']);
+        }
+        try {
+            $result = PresenceBackdates::where('employee_id', $findEmployee->id)->first();
+
+            if ($result) {
+                return response()->json(['status' => 200, 'values' => true]);
+            } else {
+                return response()->json(['status' => 200, 'values' => false]);
+            }
+        } catch (\Exception $e) {
+            return response()->json(['status' => 500, 'values' => 'there is error, please contact IT!', 'error' => $e]);
+        }
     }
 
     public function findOne(Request $request, $id)

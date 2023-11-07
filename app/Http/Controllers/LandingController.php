@@ -29,9 +29,7 @@ class LandingController extends BaseController
 
     public function getImage($filename)
     {
-        $path = public_path('images/' . $filename);
-
-        print_r('cek');
+        $path = app()->basePath('public/uploads/etc') . '/' . $filename;
 
         if (file_exists($path)) {
             $file = file_get_contents($path);
