@@ -63,13 +63,21 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
         'middleware' => 'access:EMPLOYEE TIME CARDS - CREATE', // Replace 'your_access_name' with the actual access name
         'uses' => 'PresencesController@checkLog',
     ]);
+    $router->post('/time-cards/mobile-presence', [
+        'middleware' => 'access:EMPLOYEE TIME CARDS - CREATE', // Replace 'your_access_name' with the actual access name
+        'uses' => 'PresencesController@mobileCheckLog',
+    ]);
     $router->post('/time-cards/backdate', [
         'middleware' => 'access:EMPLOYEE TIME CARDS - CREATE', // Replace 'your_access_name' with the actual access name
         'uses' => 'PresencesController@backdateValidation',
     ]);
-    $router->post('/time-cards/check-yesterday', [
+    $router->post('/time-cards/check-date', [
         'middleware' => 'access:EMPLOYEE TIME CARDS - CREATE', // Replace 'your_access_name' with the actual access name
-        'uses' => 'PresencesController@checkYesterday',
+        'uses' => 'PresencesController@checkLogDate',
+    ]);
+    $router->post('/time-cards/validate-spv', [
+        'middleware' => 'access:EMPLOYEE TIME CARDS - VALIDATE', // Replace 'your_access_name' with the actual access name
+        'uses' => 'PresencesController@pendingToSPV',
     ]);
     // end empolyee time card api
 });

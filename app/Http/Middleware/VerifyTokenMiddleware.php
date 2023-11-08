@@ -17,7 +17,7 @@ class VerifyTokenMiddleware
         $site = $request->header('Site') ?? 'desktop-site';
 
         if (empty($bearerHeader)) {
-            return response()->json(['message' => 'No token send'], 403);
+            return response()->json(['status' => 403, 'values' => null, 'message' => 'Frobidden!']);
         }
 
         $token = str_replace('Bearer ', '', $bearerHeader);
@@ -41,13 +41,13 @@ class VerifyTokenMiddleware
                     $request->attributes->add(['userAuth' => $authData->userId]);
                     return $next($request);
                 } else {
-                    return response()->json(['message' => 'device id not correct'], 403);
+                    return response()->json(['status' => 403, 'values' => null, 'message' => 'Frobidden!']);
                 }
             } else {
-                return response()->json(['message' => 'error hits'], 403);
+                return response()->json(['status' => 403, 'values' => null, 'message' => 'Frobidden!']);
             }
         } catch (\Exception $e) {
-            return response()->json(['message' => 'Forbidden'], 403);
+            return response()->json(['status' => 403, 'values' => null, 'message' => 'Frobidden!']);
         }
     }
 }
