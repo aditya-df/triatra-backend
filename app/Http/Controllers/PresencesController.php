@@ -248,8 +248,8 @@ class PresencesController extends BaseController
         $year = $request->input('year');
     
         // Query the "presence" table for records within the specified month and year
-        $data = Presences::whereYear('time_in_out', $year)
-            ->whereMonth('time_in_out', $month)
+        $data = Presences::whereYear('check_date', $year)
+            ->whereMonth('check_date', $month)
             ->where('employee_id', $findEmployee->id)
             ->get();
 
@@ -335,8 +335,35 @@ class PresencesController extends BaseController
                 return response()->json(['status' => 500, 'values' => 'there is error, please contact IT!', 'error' => $e]);
             }
         
-                return response()->json(['message' => 'Image uploaded successfully'], 200);
+            return response()->json(['message' => 'Image uploaded successfully'], 200);
+        } else {
+            // Create a new presence code record
+            $currentDateTime = date('Y-m-d H:i:s');
+            $newETC = new Presences;
+            $newETC->employee_id = $findEmployee->id;
+            $newETC->presence_type =  $request->input('presence_type');
+            $newETC->check_date =  $request->input('check_date');
+            $newETC->check_type =  $request->input('check_type');
+            $newETC->time_in_out =  $request->input('check_time');
+            $newETC->longitude =  $request->input('longitude');
+            $newETC->latitude =  $request->input('latitude');
+            $newETC->created_by = $userId;
+            $newETC->created_at = $currentDateTime;
+            $newETC->updated_at = $currentDateTime;
+
+            DB::beginTransaction();
+
+            try {
+                $newETC->save();
+                DB::commit();
+                return response()->json(['status' => 200, 'values' => 'Success record check-log!']);
+            } catch (\Exception $e) {
+                DB::rollback();
+                return response()->json(['status' => 500, 'values' => 'there is error, please contact IT!', 'error' => $e]);
             }
+        
+            return response()->json(['message' => 'Image uploaded successfully'], 200);
+        }
     } 
 
     public function mobileCheckLog(Request $request)
