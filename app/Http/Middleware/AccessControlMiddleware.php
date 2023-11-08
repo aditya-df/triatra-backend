@@ -18,7 +18,7 @@ class AccessControlMiddleware
             $userId = $request->attributes->get('userAuth'); // Get the user ID using your authentication method
             if (!$this->checkAccess($userId, $accessName)) {
                 // User doesn't have access, return a response or redirect as needed
-                return response()->json(['message' => 'Access denied'], 403);
+                return response()->json(['status' => 503, 'values' => null, 'message' => 'No Access to this feature']);
             }
 
             return $next($request);
