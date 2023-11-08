@@ -6,7 +6,6 @@ use Illuminate\Support\Facades\DB;
 use Laravel\Lumen\Routing\Controller as BaseController;
 use Illuminate\Http\Request;
 use App\Http\Middleware\VerifyTokenMiddleware;
-use Illuminate\Pagination\LengthAwarePaginator;
 use Intervention\Image\ImageManagerStatic as Image;
 use App\Http\Models\Presences;
 use App\Http\Models\Employees;
@@ -14,7 +13,6 @@ use App\Http\Models\OrganizationAssignment;
 use App\Http\Models\User;
 use App\Http\Models\WorkArea;
 use App\Http\Models\PresenceBackdates;
-use App\Http\Models\PresenceCode;
 
 class PresencesController extends BaseController
 {
@@ -248,8 +246,8 @@ class PresencesController extends BaseController
         $year = $request->input('year');
     
         // Query the "presence" table for records within the specified month and year
-        $data = Presences::whereYear('check_date', $year)
-            ->whereMonth('check_date', $month)
+        $data = Presences::whereYear('time_in_out', $year)
+            ->whereMonth('time_in_out', $month)
             ->where('employee_id', $findEmployee->id)
             ->get();
 
@@ -317,7 +315,7 @@ class PresencesController extends BaseController
             $newETC->check_date =  $request->input('check_date');
             $newETC->check_type =  $request->input('check_type');
             $newETC->time_in_out =  $request->input('check_time');
-            $newETC->photo = $imageName;
+            $newETC->photo = 'uploads/etc/' . $imageName;
             $newETC->longitude =  $request->input('longitude');
             $newETC->latitude =  $request->input('latitude');
             $newETC->created_by = $userId;
@@ -335,115 +333,11 @@ class PresencesController extends BaseController
                 return response()->json(['status' => 500, 'values' => 'there is error, please contact IT!', 'error' => $e]);
             }
         
-            return response()->json(['message' => 'Image uploaded successfully'], 200);
-        } else {
-            // Create a new presence code record
-            $currentDateTime = date('Y-m-d H:i:s');
-            $newETC = new Presences;
-            $newETC->employee_id = $findEmployee->id;
-            $newETC->presence_type =  $request->input('presence_type');
-            $newETC->check_date =  $request->input('check_date');
-            $newETC->check_type =  $request->input('check_type');
-            $newETC->time_in_out =  $request->input('check_time');
-            $newETC->longitude =  $request->input('longitude');
-            $newETC->latitude =  $request->input('latitude');
-            $newETC->created_by = $userId;
-            $newETC->created_at = $currentDateTime;
-            $newETC->updated_at = $currentDateTime;
-
-            DB::beginTransaction();
-
-            try {
-                $newETC->save();
-                DB::commit();
-                return response()->json(['status' => 200, 'values' => 'Success record check-log!']);
-            } catch (\Exception $e) {
-                DB::rollback();
-                return response()->json(['status' => 500, 'values' => 'there is error, please contact IT!', 'error' => $e]);
+                return response()->json(['message' => 'Image uploaded successfully'], 200);
             }
-        
-            return response()->json(['message' => 'Image uploaded successfully'], 200);
-        }
-    } 
-
-    public function mobileCheckLog(Request $request)
-    {
-        $userId = $request->attributes->get('userAuth');
-        $requestData = $request->all();
-
-        // check Code
-        $result = PresenceCode::where([
-            'code' => $request->input('code'),
-            'valid_until' => null,
-            ])->first();
-        if (!$result) {
-            return response()->json(['status' => 500, 'values' => null, 'message' => 'Wrong QRcode, pelase scan again.']);
-        }
-
-        // find nrp
-        $findNrp = User::where('id', $userId)->first();
-
-        if (!$findNrp) {
-            return response()->json(['status' => 500, 'values' => 'No User found!']);
-        }
-
-        // Find the employee by NRP
-        $findEmployee = Employees::where('nrp', $findNrp->username)->first();
-
-        if (!$findEmployee) {
-            return response()->json(['status' => 500, 'values' => 'No employee found!']);
-        }
-
-        // Check organization assignments
-        $ora = OrganizationAssignment::where('employee_id', $findEmployee->id)->get();
-
-        $outsideArea = true;
-
-        foreach ($ora as $assignment) {
-            $area = WorkArea::find($assignment->work_area_id);
-            $distance = $this->calculateDistance($requestData['latitude'], $requestData['longitude'], $area->latitude, $area->longitude);
-
-            if ($distance <= $assignment->radius) {
-                $outsideArea = false;
-                break;
-            }
-        }
-
-        // if ($outsideArea) {
-        //     return response()->json(['status' => 500, 'values' => 'No Area found for you']);
-        // }
-
-        // record employee check-in
-
-        // Create a new presence code record
-        $currentDateTime = date('Y-m-d H:i:s');
-        $newETC = new Presences;
-        $newETC->employee_id = $findEmployee->id;
-        $newETC->presence_type =  'Realtime';
-        $newETC->check_date =  $request->input('check_date');
-        $newETC->check_type =  $request->input('check_type');
-        $newETC->time_in_out =  $request->input('check_time');
-        $newETC->longitude =  $request->input('longitude');
-        $newETC->latitude =  $request->input('latitude');
-        $newETC->created_by = $userId;
-        $newETC->created_at = $currentDateTime;
-        $newETC->updated_at = $currentDateTime;
-
-        DB::beginTransaction();
-
-        try {
-            $newETC->save();
-            DB::commit();
-            return response()->json(['status' => 200, 'values' => 'Success record check-log!']);
-        } catch (\Exception $e) {
-            DB::rollback();
-            return response()->json(['status' => 500, 'values' => 'there is error, please contact IT!', 'error' => $e]);
-        }
-    
-        return response()->json(['message' => 'Image uploaded successfully'], 200);
     }
 
-    public function checkLogDate(Request $request)
+    public function checkYesterday(Request $request)
     {
         $userId = $request->attributes->get('userAuth');
         $requestData = $request->all();
@@ -479,8 +373,6 @@ class PresencesController extends BaseController
     public function backdateValidation(Request $request)
     {
         $userId = $request->attributes->get('userAuth');
-        $requestData = $request->all();
-        $slotdate = $requestData['slot_date'];
 
         // find nrp
         $findNrp = user::where('id', $userId)->first();
@@ -494,109 +386,19 @@ class PresencesController extends BaseController
             return response()->json(['status' => 500, 'values' => 'No employee found!']);
         }
         try {
-            $result = PresenceBackdates::where([
-                'employee_id' => $findEmployee->id,
-                'status' => true,
-                ['date_start', '<=', $slotdate],
-                ['date_end', '>=', $slotdate],
-            ])->first();
-            
+            $result = PresenceBackdates::where('employee_id', $findEmployee->id)->first();
+
             if ($result) {
-                return response()->json(['status' => 200, 'values' => true], 200);
+                return response()->json(['status' => 200, 'values' => true]);
             } else {
-                return response()->json(['status' => 200, 'values' => false], 200);
-            }            
+                return response()->json(['status' => 200, 'values' => false]);
+            }
         } catch (\Exception $e) {
             return response()->json(['status' => 500, 'values' => 'there is error, please contact IT!', 'error' => $e]);
         }
     }
 
-    public function pendingToSPV(Request $request)
-    {
-        $userId = $request->attributes->get('userAuth');
-        $requestData = $request->all();
-        $page = $requestData['page'];
-
-        // Find the user's username
-        $findNrp = User::where('id', $userId)->value('username');
-        
-        if (!$findNrp) {
-            return response()->json(['status' => 500, 'values' => 'No User found!']);
-        }
-
-        // Find the employee by NRP
-        $findEmployee = Employees::where('nrp', $findNrp)->first();
-        
-        if (!$findEmployee) {
-            return response()->json(['status' => 500, 'values' => 'No employee found!']);
-        }
-
-        // Find all subordinate employees
-        $subordinateEmployees = Employees::where('superior_employee_id', $findEmployee->id)->pluck('id');
-        
-        if ($subordinateEmployees->isEmpty()) {
-            return response()->json(['status' => 500, 'values' => 'No subordinate employees found!']);
-        }
-
-        try {
-            // Fetch presence records for subordinate employees with pagination
-            $results = Presences::whereIn('employee_id', $subordinateEmployees)
-                ->paginate($page); // You can change the pagination count as needed
-                
-            if ($results->isEmpty()) {
-                return response()->json(['status' => 200, 'values' => []]);
-            }
-            
-            return response()->json(['status' => 200, 'values' => $results]);
-        } catch (\Exception $e) {
-            return response()->json(['status' => 500, 'values' => 'There is an error, please contact IT!', 'error' => $e]);
-        }
-    }
-
-    public function pendingToHC(Request $request)
-    {
-        $userId = $request->attributes->get('userAuth');
-        $requestData = $request->all();
-        $page = $requestData['page'];
-
-        // Find the user's username
-        $findNrp = User::where('id', $userId)->value('username');
-        
-        if (!$findNrp) {
-            return response()->json(['status' => 500, 'values' => 'No User found!']);
-        }
-
-        // Find the employee by NRP
-        $findEmployee = Employees::where('nrp', $findNrp)->first();
-        
-        if (!$findEmployee) {
-            return response()->json(['status' => 500, 'values' => 'No employee found!']);
-        }
-
-        // Find all subordinate employees
-        $subordinateEmployees = Employees::where('superior_employee_id', $findEmployee->id)->pluck('id');
-        
-        if ($subordinateEmployees->isEmpty()) {
-            return response()->json(['status' => 500, 'values' => 'No subordinate employees found!']);
-        }
-
-        try {
-            // Fetch presence records for subordinate employees with pagination
-            $results = Presences::whereIn('employee_id', $subordinateEmployees)
-                ->where('status', 'Pending to SPV')
-                ->paginate($page);
-                
-            if ($results->isEmpty()) {
-                return response()->json(['status' => 200, 'values' => []]);
-            }
-            
-            return response()->json(['status' => 200, 'values' => $results]);
-        } catch (\Exception $e) {
-            return response()->json(['status' => 500, 'values' => 'There is an error, please contact IT!', 'error' => $e]);
-        }
-    }
-
-    public function detailData(Request $request, $id)
+    public function findOne(Request $request, $id)
     {
         try {
             $result = Presences::where('id', $id)->first();
