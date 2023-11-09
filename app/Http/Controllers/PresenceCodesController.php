@@ -235,8 +235,8 @@ class PresenceCodesController extends BaseController
         $newCode = new PresenceCode;
         $newCode->code = $code;
         $newCode->valid_from = $currentDate;
-        $newCode->path_in = 'ess/check-in/' . $code;
-        $newCode->path_out = 'ess/check-out/' . $code;
+        $newCode->path_in = 'etc_dikantor/check-in/' . $code;
+        $newCode->path_out = 'etc_dikantor/check-out/' . $code;
         $newCode->created_by = $userId;
         $newCode->created_at = $currentDateTime;
         $newCode->updated_at = $currentDateTime;
