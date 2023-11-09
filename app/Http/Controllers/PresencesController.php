@@ -282,7 +282,7 @@ class PresencesController extends BaseController
 
         foreach ($ora as $assignment) {
             $area = WorkArea::find($assignment->work_area_id);
-            $distance = $this->calculateDistance($requestData['latitude'], $requestData['longitude'], $area->latitude, $area->longitude);
+            $distance = $this->calculateDistance($request->input('latitude'), $request->input('longitude'), $area->latitude, $area->longitude);
 
             if ($distance <= $assignment->radius) {
                 $outsideArea = false;
@@ -373,7 +373,7 @@ class PresencesController extends BaseController
 
         // check Code
         $result = PresenceCode::where([
-            'code' => $request->input('code'),
+            'code' => $requestData['code'],
             'valid_until' => null,
             ])->first();
         if (!$result) {
@@ -420,11 +420,11 @@ class PresencesController extends BaseController
         $newETC = new Presences;
         $newETC->employee_id = $findEmployee->id;
         $newETC->presence_type =  'Realtime';
-        $newETC->check_date =  $request->input('check_date');
-        $newETC->check_type =  $request->input('check_type');
-        $newETC->time_in_out =  $request->input('check_time');
-        $newETC->longitude =  $request->input('longitude');
-        $newETC->latitude =  $request->input('latitude');
+        $newETC->check_date =  $requestData['check_date'];
+        $newETC->check_type =  $requestData['check_type'];
+        $newETC->time_in_out =  $requestData['check_time'];
+        $newETC->longitude =  $requestData['longitude'];
+        $newETC->latitude =  $requestData['latitude'];
         $newETC->created_by = $userId;
         $newETC->created_at = $currentDateTime;
         $newETC->updated_at = $currentDateTime;
