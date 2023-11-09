@@ -413,6 +413,15 @@ class PresencesController extends BaseController
         //     return response()->json(['status' => 500, 'values' => 'No Area found for you']);
         // }
 
+        $cekPresence = Presences::where([
+                'employee_id' => $findEmployee->id,
+                'check_date' => $requestData['check_date'],
+                'check_type' => $requestData['check_type'],
+            ])
+            ->get();
+        if ($cekPresence) {
+            return response()->json(['status' => 200, 'values' => 'You Already Checklog!']);
+        }
         // record employee check-in
 
         // Create a new presence code record
