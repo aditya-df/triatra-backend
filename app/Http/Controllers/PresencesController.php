@@ -419,7 +419,7 @@ class PresencesController extends BaseController
                 'check_type' => $requestData['check_type'],
             ])
             ->get();
-        if ($cekPresence) {
+        if (!$cekPresence) {
             return response()->json(['status' => 200, 'values' => 'You Already Checklog!']);
         }
         // record employee check-in
