@@ -641,4 +641,5 @@ class PresencesController extends BaseController
         return $distance;
     }
     
+
 }
