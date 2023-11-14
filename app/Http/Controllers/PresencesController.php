@@ -414,12 +414,12 @@ class PresencesController extends BaseController
         // }
 
         $cekPresence = Presences::where([
-                'employee_id' => $findEmployee->id,
-                'check_date' => $requestData['check_date'],
-                'check_type' => $requestData['check_type'],
-            ])
-            ->get();
-        if (!$cekPresence) {
+            'employee_id' => $findEmployee->id,
+            'check_date' => $requestData['check_date'],
+            'check_type' => $requestData['check_type'],
+        ])->get();
+        
+        if ($cekPresence->isNotEmpty()) {
             return response()->json(['status' => 200, 'values' => 'You Already Checklog!']);
         }
         // record employee check-in
