@@ -29,22 +29,27 @@ class VerifyTokenMiddleware
 
             // Check hits available
             $mainConnection = DB::connection('main');
-            $hits = Hits::where([
-                'user_id' => $theUser,
-                'site' => $site,
-                'browser_id' => $deviceId,
-                'current_status' => true,
-            ])->orderBy('id', 'desc')->first();
+            if ($site == 'desktop-site') {
+                $hits = Hits::where([
+                    'user_id' => $theUser,
+                    'site' => $site,
+                    'browser_id' => $deviceId,
+                    'current_status' => true,
+                ])->orderBy('id', 'desc')->first();
 
-            if ($hits) {
-                if ($hits->browser_id == $deviceId) {
-                    $request->attributes->add(['userAuth' => $authData->userId]);
-                    return $next($request);
+                if ($hits) {
+                    if ($hits->browser_id == $deviceId) {
+                        $request->attributes->add(['userAuth' => $authData->userId]);
+                        return $next($request);
+                    } else {
+                        return response()->json(['message' => 'device id not correct'], 403);
+                    }
                 } else {
-                    return response()->json(['message' => 'device id not correct'], 403);
+                    return response()->json(['message' => 'error hits'], 403);
                 }
             } else {
-                return response()->json(['message' => 'error hits'], 403);
+                $request->attributes->add(['userAuth' => $authData->userId]);
+                return $next($request);
             }
         } catch (\Exception $e) {
             return response()->json(['message' => 'Forbidden'], 403);
