@@ -399,27 +399,27 @@ class PresencesController extends BaseController
 
         $outsideArea = true;
 
-        foreach ($ora as $assignment) {
-            $area = WorkArea::find($assignment->work_area_id);
-            $distance = $this->calculateDistance($requestData['latitude'], $requestData['longitude'], $area->latitude, $area->longitude);
+        // foreach ($ora as $assignment) {
+        //     $area = WorkArea::find($assignment->work_area_id);
+        //     $distance = $this->calculateDistance($requestData['latitude'], $requestData['longitude'], $area->latitude, $area->longitude);
 
-            if ($distance <= $assignment->radius) {
-                $outsideArea = false;
-                break;
-            }
-        }
+        //     if ($distance <= $assignment->radius) {
+        //         $outsideArea = false;
+        //         break;
+        //     }
+        // }
 
         // if ($outsideArea) {
         //     return response()->json(['status' => 500, 'values' => 'No Area found for you']);
         // }
 
         $cekPresence = Presences::where([
-                'employee_id' => $findEmployee->id,
-                'check_date' => $requestData['check_date'],
-                'check_type' => $requestData['check_type'],
-            ])
-            ->get();
-        if (!$cekPresence) {
+            'employee_id' => $findEmployee->id,
+            'check_date' => $requestData['check_date'],
+            'check_type' => $requestData['check_type'],
+        ])->get();
+        
+        if ($cekPresence->isNotEmpty()) {
             return response()->json(['status' => 200, 'values' => 'You Already Checklog!']);
         }
         // record employee check-in
