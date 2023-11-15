@@ -280,19 +280,33 @@ class PresencesController extends BaseController
 
         $outsideArea = true;
 
+        $cekPresence = Presences::where([
+            'employee_id' => $findEmployee->id,
+            'check_date' => $requestData['check_date'],
+            'check_type' => $requestData['check_type'],
+        ])->get();
+        
+        if ($cekPresence->isNotEmpty()) {
+            return response()->json(['status' => 200, 'values' => 'You Already Checklog!']);
+        }
+
+        $jarak = 0;
+        $radiant = 0;
         foreach ($ora as $assignment) {
             $area = WorkArea::find($assignment->work_area_id);
             $distance = $this->calculateDistance($request->input('latitude'), $request->input('longitude'), $area->latitude, $area->longitude);
 
-            if ($distance <= $assignment->radius) {
+            $jarak = $distance;
+            $radiant = $area->radius;
+            if ($distance <= $area->radius) {
                 $outsideArea = false;
                 break;
             }
         }
 
-        if ($outsideArea) {
-            return response()->json(['status' => 500, 'values' => 'No Area found for you']);
-        }
+        // if ($outsideArea) {
+        //     return response()->json(['status' => 500, 'values' => 'You are outside working area!', 'radius' => $radiant, 'distance' => $jarak]);
+        // }
 
         // record employee check-in
         if ($request->hasFile('image')) {
@@ -406,15 +420,15 @@ class PresencesController extends BaseController
             $area = WorkArea::find($assignment->work_area_id);
             $distance = $this->calculateDistance($requestData['latitude'], $requestData['longitude'], $area->latitude, $area->longitude);
 
-            if ($distance <= $assignment->radius) {
+            if ($distance <= $area->radius) {
                 $outsideArea = false;
                 break;
             }
         }
 
-        if ($outsideArea) {
-            return response()->json(['status' => 500, 'values' => 'You are outside area!']);
-        }
+        // if ($outsideArea) {
+        //     return response()->json(['status' => 500, 'values' => 'You are outside area!']);
+        // }
 
         $cekPresence = Presences::where([
             'employee_id' => $findEmployee->id,
