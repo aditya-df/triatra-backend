@@ -290,9 +290,9 @@ class PresencesController extends BaseController
             }
         }
 
-        // if ($outsideArea) {
-        //     return response()->json(['status' => 500, 'values' => 'No Area found for you']);
-        // }
+        if ($outsideArea) {
+            return response()->json(['status' => 500, 'values' => 'No Area found for you']);
+        }
 
         // record employee check-in
         if ($request->hasFile('image')) {
@@ -323,6 +323,9 @@ class PresencesController extends BaseController
             $newETC->created_by = $userId;
             $newETC->created_at = $currentDateTime;
             $newETC->updated_at = $currentDateTime;
+            if ($request->input('presence_type') == 'Realtime') {
+                $newETC->status = 'Approved';
+            }
 
             DB::beginTransaction();
 
@@ -399,19 +402,19 @@ class PresencesController extends BaseController
 
         $outsideArea = true;
 
-        // foreach ($ora as $assignment) {
-        //     $area = WorkArea::find($assignment->work_area_id);
-        //     $distance = $this->calculateDistance($requestData['latitude'], $requestData['longitude'], $area->latitude, $area->longitude);
+        foreach ($ora as $assignment) {
+            $area = WorkArea::find($assignment->work_area_id);
+            $distance = $this->calculateDistance($requestData['latitude'], $requestData['longitude'], $area->latitude, $area->longitude);
 
-        //     if ($distance <= $assignment->radius) {
-        //         $outsideArea = false;
-        //         break;
-        //     }
-        // }
+            if ($distance <= $assignment->radius) {
+                $outsideArea = false;
+                break;
+            }
+        }
 
-        // if ($outsideArea) {
-        //     return response()->json(['status' => 500, 'values' => 'No Area found for you']);
-        // }
+        if ($outsideArea) {
+            return response()->json(['status' => 500, 'values' => 'You are outside area!']);
+        }
 
         $cekPresence = Presences::where([
             'employee_id' => $findEmployee->id,
@@ -437,6 +440,7 @@ class PresencesController extends BaseController
         $newETC->created_by = $userId;
         $newETC->created_at = $currentDateTime;
         $newETC->updated_at = $currentDateTime;
+        $newETC->status = 'Approved';
 
         DB::beginTransaction();
 
