@@ -421,11 +421,13 @@ class PresencesController extends BaseController
 
         $outsideArea = true;
 
+        $jarak = 0;
+        $radiant = 0;
         foreach ($ora as $assignment) {
             if ($assignment->work_area_id) {
                 $area = WorkArea::find($assignment->work_area_id);
                 $distance = $this->calculateDistance($requestData['latitude'], $requestData['longitude'], $area->latitude, $area->longitude);
-                $radius = $area->radius / 100;
+                $radius = $area->radius;
             
                 $jarak = $distance;
                 $radiant = $radius;
@@ -439,7 +441,7 @@ class PresencesController extends BaseController
         }
 
         if ($outsideArea) {
-            return response()->json(['status' => 500, 'values' => 'You are outside area!']);
+            return response()->json(['status' => 500, 'values' => 'You are outside working area!', 'radius' => $radiant, 'distance' => $jarak]);
         }
 
         $cekPresence = Presences::where([
