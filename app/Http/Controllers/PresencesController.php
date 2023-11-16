@@ -280,18 +280,33 @@ class PresencesController extends BaseController
 
         $outsideArea = true;
 
+        $cekPresence = Presences::where([
+            'employee_id' => $findEmployee->id,
+            'check_date' => $requestData['check_date'],
+            'check_type' => $requestData['check_type'],
+        ])->get();
+        
+        if ($cekPresence->isNotEmpty()) {
+            return response()->json(['status' => 200, 'values' => 'You Already Checklog!']);
+        }
+
+        $jarak = 0;
+        $radiant = 0;
         foreach ($ora as $assignment) {
             $area = WorkArea::find($assignment->work_area_id);
             $distance = $this->calculateDistance($request->input('latitude'), $request->input('longitude'), $area->latitude, $area->longitude);
-
-            if ($distance <= $assignment->radius) {
+            $radius = $area->radius;
+        
+            $jarak = $distance;
+            $radiant = $radius;
+            if ($distance <= $radius) {
                 $outsideArea = false;
                 break;
             }
         }
 
         if ($outsideArea) {
-            return response()->json(['status' => 500, 'values' => 'No Area found for you']);
+            return response()->json(['status' => 500, 'values' => 'You are outside working area!', 'radius' => $radiant, 'distance' => $jarak]);
         }
 
         // record employee check-in
@@ -332,7 +347,7 @@ class PresencesController extends BaseController
             try {
                 $newETC->save();
                 DB::commit();
-                return response()->json(['status' => 200, 'values' => 'Success record check-log!']);
+                return response()->json(['status' => 200, 'values' => 'Success record check-log!', 'distance' => $jarak]);
             } catch (\Exception $e) {
                 DB::rollback();
                 return response()->json(['status' => 500, 'values' => 'there is error, please contact IT!', 'error' => $e]);
@@ -405,8 +420,11 @@ class PresencesController extends BaseController
         foreach ($ora as $assignment) {
             $area = WorkArea::find($assignment->work_area_id);
             $distance = $this->calculateDistance($requestData['latitude'], $requestData['longitude'], $area->latitude, $area->longitude);
-
-            if ($distance <= $assignment->radius) {
+            $radius = $area->radius / 100;
+        
+            $jarak = $distance;
+            $radiant = $radius;
+            if ($distance <= $radius) {
                 $outsideArea = false;
                 break;
             }
@@ -628,20 +646,21 @@ class PresencesController extends BaseController
     {
         // Radius of the Earth in kilometers
         $R = 6371.0;
-    
+
         // Convert latitude and longitude from degrees to radians
         $radLat1 = deg2rad($lat1);
         $radLon1 = deg2rad($lon1);
         $radLat2 = deg2rad($lat2);
         $radLon2 = deg2rad($lon2);
-    
+
         // Haversine formula
         $dLat = $radLat2 - $radLat1;
         $dLon = $radLon2 - $radLon1;
+
         $a = sin($dLat / 2) * sin($dLat / 2) + cos($radLat1) * cos($radLat2) * sin($dLon / 2) * sin($dLon / 2);
         $c = 2 * atan2(sqrt($a), sqrt(1 - $a));
-        $distance = $R * $c; // Distance in kilometers
-    
+        $distance = $R * $c * 1000; // Distance in Meters
+
         return $distance;
     }
     
