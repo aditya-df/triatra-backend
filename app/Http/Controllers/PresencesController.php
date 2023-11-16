@@ -293,15 +293,19 @@ class PresencesController extends BaseController
         $jarak = 0;
         $radiant = 0;
         foreach ($ora as $assignment) {
-            $area = WorkArea::find($assignment->work_area_id);
-            $distance = $this->calculateDistance($request->input('latitude'), $request->input('longitude'), $area->latitude, $area->longitude);
-            $radius = $area->radius;
-        
-            $jarak = $distance;
-            $radiant = $radius;
-            if ($distance <= $radius) {
+            if ($assignment->work_area_id) {
+                $area = WorkArea::find($assignment->work_area_id);
+                $distance = $this->calculateDistance($request->input('latitude'), $request->input('longitude'), $area->latitude, $area->longitude);
+                $radius = $area->radius;
+            
+                $jarak = $distance;
+                $radiant = $radius;
+                if ($distance <= $radius) {
+                    $outsideArea = false;
+                    break;
+                }
+            } else {
                 $outsideArea = false;
-                break;
             }
         }
 
@@ -418,15 +422,19 @@ class PresencesController extends BaseController
         $outsideArea = true;
 
         foreach ($ora as $assignment) {
-            $area = WorkArea::find($assignment->work_area_id);
-            $distance = $this->calculateDistance($requestData['latitude'], $requestData['longitude'], $area->latitude, $area->longitude);
-            $radius = $area->radius / 100;
-        
-            $jarak = $distance;
-            $radiant = $radius;
-            if ($distance <= $radius) {
+            if ($assignment->work_area_id) {
+                $area = WorkArea::find($assignment->work_area_id);
+                $distance = $this->calculateDistance($requestData['latitude'], $requestData['longitude'], $area->latitude, $area->longitude);
+                $radius = $area->radius / 100;
+            
+                $jarak = $distance;
+                $radiant = $radius;
+                if ($distance <= $radius) {
+                    $outsideArea = false;
+                    break;
+                }
+            } else {
                 $outsideArea = false;
-                break;
             }
         }
 
