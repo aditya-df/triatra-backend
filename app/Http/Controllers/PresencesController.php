@@ -131,11 +131,11 @@ class PresencesController extends BaseController
     {
         // Extract request data
         $requestData = $request->all();
-        $page = $requestData['page'] ?? 1;
-        $pageSize = $requestData['pageSize'] ?? 10;
-        $sortCol = $requestData['sortCol'] ?? 'id';
-        $sortVal = $requestData['sortVal'] ?? 'asc';
-        $filters = $requestData['filters'] ?? null;
+        $page = $requestData['page'] ? $requestData['page'] : 1;
+        $pageSize = $requestData['pageSize'] ? $requestData['pageSize'] : 10;
+        $sortCol = $requestData['sortCol'] ? $requestData['sortCol'] : 'id';
+        $sortVal = $requestData['sortVal'] ? $requestData['sortVal'] : 'asc';
+        $filters = $requestData['filters'] ? $requestData['filters'] : null;
 
         $offset = ($page - 1) * $pageSize;
 
@@ -343,7 +343,9 @@ class PresencesController extends BaseController
             $newETC->created_at = $currentDateTime;
             $newETC->updated_at = $currentDateTime;
             if ($request->input('presence_type') == 'Realtime') {
-                $newETC->status = 'Approved';
+                $newETC->status = 'approved';
+            } else {
+                $newETC->status = 'pending to superior';
             }
 
             DB::beginTransaction();
@@ -459,7 +461,7 @@ class PresencesController extends BaseController
         $currentDateTime = date('Y-m-d H:i:s');
         $newETC = new Presences;
         $newETC->employee_id = $findEmployee->id;
-        $newETC->presence_type =  'Realtime';
+        $newETC->presence_type =  'QR';
         $newETC->check_date =  $requestData['check_date'];
         $newETC->check_type =  $requestData['check_type'];
         $newETC->time_in_out =  $requestData['check_time'];
@@ -468,7 +470,7 @@ class PresencesController extends BaseController
         $newETC->created_by = $userId;
         $newETC->created_at = $currentDateTime;
         $newETC->updated_at = $currentDateTime;
-        $newETC->status = 'Approved';
+        $newETC->status = 'approved';
 
         DB::beginTransaction();
 
@@ -501,14 +503,29 @@ class PresencesController extends BaseController
         if (!$findEmployee) {
             return response()->json(['status' => 500, 'values' => 'No employee found!']);
         }
+
+        // Check organization assignments
+        $ora = OrganizationAssignment::where('employee_id', $findEmployee->id)->get();
+
+        $areas = [];
+        foreach ($ora as $assignment) {
+            if ($assignment->work_area_id) {
+                $area = WorkArea::find($assignment->work_area_id);
+                $areas[] = $area;
+            }
+        }
+
         try {
             $results = Presences::where([
                 'employee_id' => $findEmployee->id,
                 'check_date' => $slotdate
             ])->get();            
 
+            $resData = [];
+            $resData['data'] = $results;
+            $resData['areas'] = $areas;
             if ($results) {
-                return response()->json(['status' => 200, 'values' => $results]);
+                return response()->json(['status' => 200, 'values' => $resData]);
             } else {
                 return response()->json(['status' => 200, 'values' => []]);
             }
