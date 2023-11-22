@@ -14,7 +14,7 @@ class VerifyTokenMiddleware
     {
         $bearerHeader = $request->header('Authorization');
         $deviceId = $request->header('DeviceId');
-        $site = $request->header('Site') ?? 'desktop-site';
+        $site = $request->header('Site') ? $request->header('Site') : 'desktop-site';
 
         if (empty($bearerHeader)) {
             return response()->json(['status' => 403, 'values' => 'NO Token send!']);
