@@ -15,6 +15,9 @@ class PresenceBackdates extends Model
         'updated_by',
         'updated_at',
         'employee_id',
+        'date_start',
+        'date_end',
+        'status',
     ];
 
     protected $connection = 'ess';
