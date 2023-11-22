@@ -224,7 +224,6 @@ class SyncDataPartNumber extends Command
                                     "kre_materialgrouptext" => $final_result[$i]['material_group'],
                                     "kre_materialtypetext" => $final_result[$i]['material_type']
                                 );
-                        // $url_create_product = "https://ptpatria.api.crm5.dynamics.com/api/data/v9.2/products"; //dev&prod
                         $url_create_product = SystemConfig::where('id', '17')->first()->value; //dev&prod
                         
                         $ch = curl_init();
