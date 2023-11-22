@@ -98,7 +98,7 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
         'middleware' => 'access:PRESENCE BACKDATE PERMIT - UPDATE', // Replace 'your_access_name' with the actual access name
         'uses' => 'BackdateController@updateBackdate',
     ]);
-    $router->post('/presence-backdate-permit/delete/{id}', [
+    $router->delete('/presence-backdate-permit/delete/{id}', [
         'middleware' => 'access:PRESENCE BACKDATE PERMIT - DELETE', // Replace 'your_access_name' with the actual access name
         'uses' => 'BackdateController@deleteBackdate',
     ]);
