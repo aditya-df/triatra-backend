@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use Illuminate\Support\Facades\DB;
+use Carbon\Carbon;
 use Laravel\Lumen\Routing\Controller as BaseController;
 use Illuminate\Http\Request;
 use App\Http\Middleware\VerifyTokenMiddleware;
@@ -342,7 +343,7 @@ class PresencesController extends BaseController
             $newETC->created_by = $userId;
             $newETC->created_at = $currentDateTime;
             $newETC->updated_at = $currentDateTime;
-            if ($request->input('presence_type') == 'Realtime') {
+            if ($request->input('presence_type') == 'Realtime' || $request->input('presence_type') == 'Realtime Mobile') {
                 $newETC->status = 'approved';
             } else {
                 $newETC->status = 'pending to superior';
@@ -491,6 +492,7 @@ class PresencesController extends BaseController
         $userId = $request->attributes->get('userAuth');
         $requestData = $request->all();
         $slotdate = $requestData['slot_date'];
+        $siteHeader = $request->header('site');
 
         // find nrp
         $findNrp = user::where('id', $userId)->first();
@@ -515,22 +517,60 @@ class PresencesController extends BaseController
             }
         }
 
-        try {
-            $results = Presences::where([
-                'employee_id' => $findEmployee->id,
-                'check_date' => $slotdate
-            ])->get();            
+        if ($siteHeader == 'mobile-site') {
+            try {
+                $date = Carbon::createFromFormat('Y-m-d', $slotdate);
+                $date->modify('-1 day');
+        
+                // Get yesterday's date in 'Y-m-d' format
+                $yesterday = $date->format('Y-m-d');
+        
+                $cekYesterday = Presences::where([
+                    'employee_id' => $findEmployee->id,
+                    'check_date' => $yesterday
+                ])->get();    
+                
+                $results = Presences::where([
+                    'employee_id' => $findEmployee->id,
+                    'check_date' => $slotdate
+                ])->get();
 
-            $resData = [];
-            $resData['data'] = $results;
-            $resData['areas'] = $areas;
-            if ($results) {
+                $resan = [];
+                if (count($results) == 2) {
+                    $resan =$results;
+                } else {
+                    if (count($cekYesterday) == 1) {
+                        $resan = $cekYesterday;
+                    } else {
+                        $resan = $results;
+                    }
+                }
+
+                $resData = [];
+                $resData['data'] = $resan;
+                $resData['areas'] = $areas;
                 return response()->json(['status' => 200, 'values' => $resData]);
-            } else {
-                return response()->json(['status' => 200, 'values' => []]);
+            } catch (\Exception $e) {
+                return response()->json(['status' => 500, 'values' => 'there is error, please contact IT!', 'error' => $e]);
             }
-        } catch (\Exception $e) {
-            return response()->json(['status' => 500, 'values' => 'there is error, please contact IT!', 'error' => $e]);
+        } else {
+            try {
+                $results = Presences::where([
+                    'employee_id' => $findEmployee->id,
+                    'check_date' => $slotdate
+                ])->get();            
+
+                $resData = [];
+                $resData['data'] = $results;
+                $resData['areas'] = $areas;
+                if ($results) {
+                    return response()->json(['status' => 200, 'values' => $resData]);
+                } else {
+                    return response()->json(['status' => 200, 'values' => []]);
+                }
+            } catch (\Exception $e) {
+                return response()->json(['status' => 500, 'values' => 'there is error, please contact IT!', 'error' => $e]);
+            }
         }
     }
 
