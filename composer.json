@@ -9,7 +9,8 @@
         "firebase/php-jwt": "^5.4",
         "intervention/image": "^2.7",
         "laravel/lumen-framework": "^10.0",
-        "nesbot/carbon": "^2.71"
+        "nesbot/carbon": "^2.71",
+        "phpoffice/phpspreadsheet": "^1.19"
     },
     "require-dev": {
         "fakerphp/faker": "^1.9.1",

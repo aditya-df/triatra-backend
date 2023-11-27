@@ -13,6 +13,7 @@ class CorsMiddleware
             'Access-Control-Allow-Origin' => '*',
             'Access-Control-Allow-Methods' => '*',
             'Access-Control-Allow-Headers' => '*',
+            'Access-Control-Expose-Headers' => '*', // Expose necessary headers
         ];
 
         // Check if it's a preflight OPTIONS request and respond with headers
