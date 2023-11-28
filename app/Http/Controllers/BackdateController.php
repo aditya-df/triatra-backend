@@ -379,7 +379,16 @@ class BackdateController extends BaseController
         ];
         $worksheet->getStyle('A1:C1')->applyFromArray($headerStyle);
 
-        // Create another worksheet for work locations
+        // Create another worksheet for explanation
+        $worksheetX = $workbook->createSheet();
+        $worksheetX->setTitle('Explanation');
+        $worksheetX->fromArray([
+            ['Employee ID', 'pilih employee id dari sheet Employee List'],
+            ['Start Date', 'isikan tanggal mulai dengan format yyyy-mm-dd'],
+            ['End Date', 'isikan tanggal berakhir dengan format yyyy-mm-dd'],
+        ]);
+
+        // Create another worksheet for employee list
         $worksheet2 = $workbook->createSheet();
         $worksheet2->setTitle('Employee List');
 
@@ -550,13 +559,14 @@ class BackdateController extends BaseController
 
             $successCount = 0;
             $errorCount = 0;
+            $errMsg = '';
+
+            $mainConnection = DB::connection('ess');
+            $currentDateTime = date('Y-m-d H:i:s');
+            $currentDate = date('Y-m-d');
 
             foreach (array_slice($values, 1) as $row) {
                 try {
-                    $mainConnection = DB::connection('ess');
-                    $currentDateTime = date('Y-m-d H:i:s');
-                    $currentDate = date('Y-m-d');
-
                     // // check employee
                     // $checkEmployee = PresenceBackdates::where([
                     //     'employee_id' => $row[0],
@@ -570,8 +580,8 @@ class BackdateController extends BaseController
                     // Create a new presence code record
                     $newData = new PresenceBackdates;
                     $newData->employee_id = $row[0];
-                    $newData->date_start = $row[1];
-                    $newData->date_end = $row[2];
+                    $newData->date_start = date($row[1]);
+                    $newData->date_end = date($row[2]);
                     $newData->status = true; 
                     $newData->created_by = $userId;
                     $newData->created_at = $currentDateTime;
@@ -580,7 +590,8 @@ class BackdateController extends BaseController
 
                     $successCount++;
                 } catch (\Exception $err) {
-                    // $errorCount++;
+                    $errorCount++;
+                    $errMsg = $err->getMessage();
                     // Handle the error, log, or take appropriate action
                     // You can use $err->getMessage() to get the error message
                 }
@@ -590,13 +601,13 @@ class BackdateController extends BaseController
             unlink($filePath);
 
             if ($errorCount === 0) {
-                return response()->json(['status' => 200, 'values' => "{$successCount} work times created successfully."]);
+                return response()->json(['status' => 200, 'values' => "{$successCount} Backdate Permit created successfully."]);
             } else {
-                return response()->json(['status' => 500, 'values' => "{$successCount} work times created. {$errorCount} users failed."]);
+                return response()->json(['status' => 500, 'values' => "{$successCount} Bacdate permit created. {$errorCount} users failed.", 'msg' => $errMsg]);
             }
         } catch (\Exception $error) {
             // Handle any errors that might occur during processing
-                return response()->json(['status' => 500, 'values' => 'Failed to process Excel file']);
+            return response()->json(['status' => 500, 'values' => 'Failed to process Excel file']);
         }
     }
 
