@@ -26,8 +26,7 @@ class Employees extends Model
         'office_email',
         'join_date',
         'disjoin_date',
-        'employee_status',
-        'private_email',
+        'employee_status'
     ];
 
     protected $connection = 'main';
