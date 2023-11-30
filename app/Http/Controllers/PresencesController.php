@@ -10,7 +10,7 @@ use App\Http\Middleware\VerifyTokenMiddleware;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Intervention\Image\ImageManagerStatic as Image;
 use App\Http\Models\Presences;
-use App\Http\Models\Employees;
+use App\Http\Models\Employee;
 use App\Http\Models\OrganizationAssignment;
 use App\Http\Models\User;
 use App\Http\Models\WorkArea;
@@ -238,7 +238,7 @@ class PresencesController extends BaseController
         }
 
         // Find the employee by NRP
-        $findEmployee = Employees::where('nrp', $findNrp->username)->first();
+        $findEmployee = Employee::where('nrp', $findNrp->username)->first();
 
         if (!$findEmployee) {
             return response()->json(['status' => 500, 'values' => 'No employee found!']);
@@ -270,7 +270,7 @@ class PresencesController extends BaseController
         }
 
         // Find the employee by NRP
-        $findEmployee = Employees::where('nrp', $findNrp->username)->first();
+        $findEmployee = Employee::where('nrp', $findNrp->username)->first();
 
         if (!$findEmployee) {
             return response()->json(['status' => 500, 'values' => 'No employee found!']);
@@ -413,7 +413,7 @@ class PresencesController extends BaseController
         }
 
         // Find the employee by NRP
-        $findEmployee = Employees::where('nrp', $findNrp->username)->first();
+        $findEmployee = Employee::where('nrp', $findNrp->username)->first();
 
         if (!$findEmployee) {
             return response()->json(['status' => 500, 'values' => 'No employee found!']);
@@ -501,7 +501,7 @@ class PresencesController extends BaseController
         }
 
         // Find the employee by NRP
-        $findEmployee = Employees::where('nrp', $findNrp->username)->first();
+        $findEmployee = Employee::where('nrp', $findNrp->username)->first();
         if (!$findEmployee) {
             return response()->json(['status' => 500, 'values' => 'No employee found!']);
         }
@@ -587,7 +587,7 @@ class PresencesController extends BaseController
         }
 
         // Find the employee by NRP
-        $findEmployee = Employees::where('nrp', $findNrp->username)->first();
+        $findEmployee = Employee::where('nrp', $findNrp->username)->first();
         if (!$findEmployee) {
             return response()->json(['status' => 500, 'values' => 'No employee found!']);
         }
@@ -623,14 +623,14 @@ class PresencesController extends BaseController
         }
 
         // Find the employee by NRP
-        $findEmployee = Employees::where('nrp', $findNrp)->first();
+        $findEmployee = Employee::where('nrp', $findNrp)->first();
         
         if (!$findEmployee) {
             return response()->json(['status' => 500, 'values' => 'No employee found!']);
         }
 
         // Find all subordinate employees
-        $subordinateEmployees = Employees::where('superior_employee_id', $findEmployee->id)->pluck('id');
+        $subordinateEmployees = Employee::where('superior_employee_id', $findEmployee->id)->pluck('id');
         
         if ($subordinateEmployees->isEmpty()) {
             return response()->json(['status' => 500, 'values' => 'No subordinate employees found!']);
@@ -665,14 +665,14 @@ class PresencesController extends BaseController
         }
 
         // Find the employee by NRP
-        $findEmployee = Employees::where('nrp', $findNrp)->first();
+        $findEmployee = Employee::where('nrp', $findNrp)->first();
         
         if (!$findEmployee) {
             return response()->json(['status' => 500, 'values' => 'No employee found!']);
         }
 
         // Find all subordinate employees
-        $subordinateEmployees = Employees::where('superior_employee_id', $findEmployee->id)->pluck('id');
+        $subordinateEmployees = Employee::where('superior_employee_id', $findEmployee->id)->pluck('id');
         
         if ($subordinateEmployees->isEmpty()) {
             return response()->json(['status' => 500, 'values' => 'No subordinate employees found!']);
