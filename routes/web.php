@@ -35,7 +35,7 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     
     $router->get('/timesheetapprovals', 'TimesheetsController@approval');
 
-    $router->get('/landing', 'LandingController@index');
+    $router->get('/landing', 'LandingsController@index');
 
     $router->get('/images/{filename}', 'LandingController@getImage');
 
@@ -84,58 +84,58 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     // end presence backdate permission
     $router->post('/presence-backdate-permit/table-all', [
         'middleware' => 'access:PRESENCE BACKDATE PERMIT - INDEX', // Replace 'your_access_name' with the actual access name
-        'uses' => 'BackdateController@showAllTable',
+        'uses' => 'BackdatesController@showAllTable',
     ]);
     $router->post('/presence-backdate-permit/create-batch', [
         'middleware' => 'access:PRESENCE BACKDATE PERMIT - CREATE', // Replace 'your_access_name' with the actual access name
-        'uses' => 'BackdateController@createBackdate',
+        'uses' => 'BackdatesController@createBackdate',
     ]);
     $router->get('/presence-backdate-permit/detail/{id}', [
         'middleware' => 'access:PRESENCE BACKDATE PERMIT - UPDATE', // Replace 'your_access_name' with the actual access name
-        'uses' => 'BackdateController@findOne',
+        'uses' => 'BackdatesController@findOne',
     ]);
     $router->post('/presence-backdate-permit/update', [
         'middleware' => 'access:PRESENCE BACKDATE PERMIT - UPDATE', // Replace 'your_access_name' with the actual access name
-        'uses' => 'BackdateController@updateBackdate',
+        'uses' => 'BackdatesController@updateBackdate',
     ]);
     $router->delete('/presence-backdate-permit/delete/{id}', [
         'middleware' => 'access:PRESENCE BACKDATE PERMIT - DELETE', // Replace 'your_access_name' with the actual access name
-        'uses' => 'BackdateController@deleteBackdate',
+        'uses' => 'BackdatesController@deleteBackdate',
     ]);
-    $router->get('/presence-backdate-permit/download-template', 'BackdateController@downloadTemplate');
-    $router->post('/presence-backdate-permit/export-data', 'BackdateController@exportData');
+    $router->get('/presence-backdate-permit/download-template', 'BackdatesController@downloadTemplate');
+    $router->post('/presence-backdate-permit/export-data', 'BackdatesController@exportData');
     $router->post('/presence-backdate-permit/import-data', [
         'middleware' => 'access:PRESENCE BACKDATE PERMIT - UPLOAD', // Replace 'your_access_name' with the actual access name
-        'uses' => 'BackdateController@uploadFile',
+        'uses' => 'BackdatesController@uploadFile',
     ]);
     // start presence backdate permission
 
     // end presence employee worktime
     $router->post('/employee-worktime/table-all', [
         'middleware' => 'access:EMPLOYEE WORK TIME - INDEX', // Replace 'your_access_name' with the actual access name
-        'uses' => 'EmployeeWorktimeController@showAllTable',
+        'uses' => 'EmployeesWorktimeController@showAllTable',
     ]);
     $router->post('/employee-worktime/create-batch', [
         'middleware' => 'access:EMPLOYEE WORK TIME - CREATE', // Replace 'your_access_name' with the actual access name
-        'uses' => 'EmployeeWorktimeController@createWorkTime',
+        'uses' => 'EmployeesWorktimeController@createWorkTime',
     ]);
     $router->get('/employee-worktime/detail/{id}', [
         'middleware' => 'access:EMPLOYEE WORK TIME - UPDATE', // Replace 'your_access_name' with the actual access name
-        'uses' => 'EmployeeWorktimeController@findOne',
+        'uses' => 'EmployeesWorktimeController@findOne',
     ]);
     $router->post('/employee-worktime/update', [
         'middleware' => 'access:EMPLOYEE WORK TIME - UPDATE', // Replace 'your_access_name' with the actual access name
-        'uses' => 'EmployeeWorktimeController@updateWorkTime',
+        'uses' => 'EmployeesWorktimeController@updateWorkTime',
     ]);
     $router->delete('/employee-worktime/delete/{id}', [
         'middleware' => 'access:EMPLOYEE WORK TIME - DELETE', // Replace 'your_access_name' with the actual access name
-        'uses' => 'EmployeeWorktimeController@deleteWorkTime',
+        'uses' => 'EmployeesWorktimeController@deleteWorkTime',
     ]);
-    $router->get('/employee-worktime/download-template', 'EmployeeWorktimeController@downloadTemplate');
-    $router->post('/employee-worktime/export-data', 'EmployeeWorktimeController@exportData');
+    $router->get('/employee-worktime/download-template', 'EmployeesWorktimeController@downloadTemplate');
+    $router->post('/employee-worktime/export-data', 'EmployeesWorktimeController@exportData');
     $router->post('/employee-worktime/import-data', [
         'middleware' => 'access:EMPLOYEE WORK TIME - UPLOAD', // Replace 'your_access_name' with the actual access name
-        'uses' => 'EmployeeWorktimeController@uploadFile',
+        'uses' => 'EmployeesWorktimeController@uploadFile',
     ]);
     // start presence backdate permission
 });
