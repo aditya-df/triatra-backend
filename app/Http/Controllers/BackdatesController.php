@@ -6,13 +6,13 @@ use Illuminate\Support\Facades\DB;
 use Laravel\Lumen\Routing\Controller as BaseController;
 use Illuminate\Http\Request;
 use App\Http\Middleware\VerifyTokenMiddleware;
-use App\Http\Models\PresenceBackdates;
+use App\Http\Models\PresenceBackdate;
 use App\Http\Models\Employees;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 
-class BackdateController extends BaseController
+class BackdatesController extends BaseController
 {
     public function index(){    
         return "Welcome to API 2 Presence TRIATRA by SandiSinbi";
@@ -268,7 +268,7 @@ class BackdateController extends BaseController
             foreach ($requestData['employee_id'] as $emp_id) {
                 DB::beginTransaction();
                 
-                $newData = new PresenceBackdates;
+                $newData = new PresenceBackdate;
                 $newData->employee_id = $emp_id;
                 $newData->date_start = $requestData['date_start'];
                 $newData->date_end = $requestData['date_end'];
@@ -290,7 +290,7 @@ class BackdateController extends BaseController
     public function findOne(Request $request, $id)
     {
         try {
-            $result = PresenceBackdates::where('id', $id)->first();
+            $result = PresenceBackdate::where('id', $id)->first();
 
             if ($result) {
                 return response()->json(['status' => 200, 'values' => $result]);
@@ -313,7 +313,7 @@ class BackdateController extends BaseController
         DB::beginTransaction();
 
         try {
-            $existingData = PresenceBackdates::findOrFail($requestData['id']);
+            $existingData = PresenceBackdate::findOrFail($requestData['id']);
 
             // Update the existing presence code record
             $existingData->employee_id = $requestData['employee_id'];
@@ -340,7 +340,7 @@ class BackdateController extends BaseController
             DB::beginTransaction();
 
             try {
-                $deleteBackdateRecord = PresenceBackdates::where('id', $id)->delete();
+                $deleteBackdateRecord = PresenceBackdate::where('id', $id)->delete();
                 DB::commit();
 
                 if ($deleteBackdateRecord > 0) {
@@ -568,7 +568,7 @@ class BackdateController extends BaseController
             foreach (array_slice($values, 1) as $row) {
                 try {
                     // // check employee
-                    // $checkEmployee = PresenceBackdates::where([
+                    // $checkEmployee = PresenceBackdate::where([
                     //     'employee_id' => $row[0],
                     //     'status' => true
                     // ])
@@ -578,7 +578,7 @@ class BackdateController extends BaseController
                     // }
 
                     // Create a new presence code record
-                    $newData = new PresenceBackdates;
+                    $newData = new PresenceBackdate;
                     $newData->employee_id = $row[0];
                     $newData->date_start = date($row[1]);
                     $newData->date_end = date($row[2]);

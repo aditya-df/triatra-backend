@@ -8,12 +8,12 @@ use Illuminate\Http\Request;
 use App\Http\Middleware\VerifyTokenMiddleware;
 use App\Http\Models\EmployeeWorktime;
 use App\Http\Models\Worktime;
-use App\Http\Models\Employees;
+use App\Http\Models\Employee;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 
-class EmployeeWorktimeController extends BaseController
+class EmployeeWorktimesController extends BaseController
 {
     public function index(){    
         return "Welcome to API 2 Presence TRIATRA by SandiSinbi";
@@ -387,7 +387,7 @@ class EmployeeWorktimeController extends BaseController
         $worksheet2->setTitle('Employee List');
 
         // Fetch data from the 'employees' table
-        $employees = Employees::select('id', 'nrp', 'full_name')->get()->toArray();
+        $employees = Employee::select('id', 'nrp', 'full_name')->get()->toArray();
 
         $employeeData = [];
         foreach ($employees as $employee) {
