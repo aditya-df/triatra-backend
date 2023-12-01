@@ -3,11 +3,11 @@ namespace App\Http\Models;
 
 use Illuminate\database\Eloquent\Model;
 
-class PresenceBackdates extends Model
+class Presence extends Model
 {
     // Define your model properties and relationships here.
 
-    protected $table = 'trx_presence_backdates'; // Set the table name if it's different.
+    protected $table = 'trx_presences'; // Set the table name if it's different.
 
     protected $fillable = [
         'created_by',
@@ -15,9 +15,14 @@ class PresenceBackdates extends Model
         'updated_by',
         'updated_at',
         'employee_id',
-        'date_start',
-        'date_end',
-        'status',
+        'presence_type',
+        'check_type',
+        'check_date',
+        'time_in_out',
+        'photo',
+        'longitude',
+        'latitude',
+        'reason',
     ];
 
     protected $connection = 'ess';

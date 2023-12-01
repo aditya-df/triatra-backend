@@ -4,7 +4,7 @@ namespace App\Http\Middleware;
 
 use Closure;
 use Illuminate\Support\Facades\DB;
-use App\Http\Models\Hits;
+use App\Http\Models\Hit;
 use Illuminate\Http\Request;
 use Firebase\JWT\JWT;
 
@@ -30,7 +30,7 @@ class VerifyTokenMiddleware
             // Check hits available
             $mainConnection = DB::connection('main');
             if ($site == 'desktop-site') {
-                $hits = Hits::where([
+                $hits = Hit::where([
                     'user_id' => $theUser,
                     'site' => $site,
                     'browser_id' => $deviceId,
