@@ -3,7 +3,7 @@ namespace App\Http\Models;
 
 use Illuminate\database\Eloquent\Model;
 
-class Hits extends Model
+class Hit extends Model
 {
     // Define your model properties and relationships here.
 
