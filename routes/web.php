@@ -37,7 +37,7 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
 
     $router->get('/landing', 'LandingsController@index');
 
-    $router->get('/images/{filename}', 'LandingController@getImage');
+    $router->get('/images/{filename}', 'LandingsController@getImage');
 
     // start presence code api
     $router->post('/presence-code/tableAll', [
