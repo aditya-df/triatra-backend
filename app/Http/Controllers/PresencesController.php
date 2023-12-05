@@ -3,13 +3,14 @@
 namespace App\Http\Controllers;
 
 use Illuminate\Support\Facades\DB;
+use Carbon\Carbon;
 use Laravel\Lumen\Routing\Controller as BaseController;
 use Illuminate\Http\Request;
 use App\Http\Middleware\VerifyTokenMiddleware;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Intervention\Image\ImageManagerStatic as Image;
-use App\Http\Models\Presences;
-use App\Http\Models\Employees;
+use App\Http\Models\Presence;
+use App\Http\Models\Employee;
 use App\Http\Models\OrganizationAssignment;
 use App\Http\Models\User;
 use App\Http\Models\WorkArea;
@@ -237,7 +238,7 @@ class PresencesController extends BaseController
         }
 
         // Find the employee by NRP
-        $findEmployee = Employees::where('nrp', $findNrp->username)->first();
+        $findEmployee = Employee::where('nrp', $findNrp->username)->first();
 
         if (!$findEmployee) {
             return response()->json(['status' => 500, 'values' => 'No employee found!']);
@@ -248,7 +249,7 @@ class PresencesController extends BaseController
         $year = $request->input('year');
     
         // Query the "presence" table for records within the specified month and year
-        $data = Presences::whereYear('check_date', $year)
+        $data = Presence::whereYear('check_date', $year)
             ->whereMonth('check_date', $month)
             ->where('employee_id', $findEmployee->id)
             ->get();
@@ -269,7 +270,7 @@ class PresencesController extends BaseController
         }
 
         // Find the employee by NRP
-        $findEmployee = Employees::where('nrp', $findNrp->username)->first();
+        $findEmployee = Employee::where('nrp', $findNrp->username)->first();
 
         if (!$findEmployee) {
             return response()->json(['status' => 500, 'values' => 'No employee found!']);
@@ -280,7 +281,7 @@ class PresencesController extends BaseController
 
         $outsideArea = true;
 
-        $cekPresence = Presences::where([
+        $cekPresence = Presence::where([
             'employee_id' => $findEmployee->id,
             'check_date' => $requestData['check_date'],
             'check_type' => $requestData['check_type'],
@@ -330,7 +331,7 @@ class PresencesController extends BaseController
 
             // Create a new presence code record
             $currentDateTime = date('Y-m-d H:i:s');
-            $newETC = new Presences;
+            $newETC = new Presence;
             $newETC->employee_id = $findEmployee->id;
             $newETC->presence_type =  $request->input('presence_type');
             $newETC->check_date =  $request->input('check_date');
@@ -342,7 +343,7 @@ class PresencesController extends BaseController
             $newETC->created_by = $userId;
             $newETC->created_at = $currentDateTime;
             $newETC->updated_at = $currentDateTime;
-            if ($request->input('presence_type') == 'Realtime') {
+            if ($request->input('presence_type') == 'Realtime' || $request->input('presence_type') == 'Realtime Mobile') {
                 $newETC->status = 'approved';
             } else {
                 $newETC->status = 'pending to superior';
@@ -363,7 +364,7 @@ class PresencesController extends BaseController
         } else {
             // Create a new presence code record
             $currentDateTime = date('Y-m-d H:i:s');
-            $newETC = new Presences;
+            $newETC = new Presence;
             $newETC->employee_id = $findEmployee->id;
             $newETC->presence_type =  $request->input('presence_type');
             $newETC->check_date =  $request->input('check_date');
@@ -412,7 +413,7 @@ class PresencesController extends BaseController
         }
 
         // Find the employee by NRP
-        $findEmployee = Employees::where('nrp', $findNrp->username)->first();
+        $findEmployee = Employee::where('nrp', $findNrp->username)->first();
 
         if (!$findEmployee) {
             return response()->json(['status' => 500, 'values' => 'No employee found!']);
@@ -446,7 +447,7 @@ class PresencesController extends BaseController
             return response()->json(['status' => 500, 'values' => 'You are outside working area!', 'radius' => $radiant, 'distance' => $jarak]);
         }
 
-        $cekPresence = Presences::where([
+        $cekPresence = Presence::where([
             'employee_id' => $findEmployee->id,
             'check_date' => $requestData['check_date'],
             'check_type' => $requestData['check_type'],
@@ -459,7 +460,7 @@ class PresencesController extends BaseController
 
         // Create a new presence code record
         $currentDateTime = date('Y-m-d H:i:s');
-        $newETC = new Presences;
+        $newETC = new Presence;
         $newETC->employee_id = $findEmployee->id;
         $newETC->presence_type =  'QR';
         $newETC->check_date =  $requestData['check_date'];
@@ -491,6 +492,7 @@ class PresencesController extends BaseController
         $userId = $request->attributes->get('userAuth');
         $requestData = $request->all();
         $slotdate = $requestData['slot_date'];
+        $siteHeader = $request->header('site');
 
         // find nrp
         $findNrp = user::where('id', $userId)->first();
@@ -499,7 +501,7 @@ class PresencesController extends BaseController
         }
 
         // Find the employee by NRP
-        $findEmployee = Employees::where('nrp', $findNrp->username)->first();
+        $findEmployee = Employee::where('nrp', $findNrp->username)->first();
         if (!$findEmployee) {
             return response()->json(['status' => 500, 'values' => 'No employee found!']);
         }
@@ -515,22 +517,60 @@ class PresencesController extends BaseController
             }
         }
 
-        try {
-            $results = Presences::where([
-                'employee_id' => $findEmployee->id,
-                'check_date' => $slotdate
-            ])->get();            
+        if ($siteHeader == 'mobile-site') {
+            try {
+                $date = Carbon::createFromFormat('Y-m-d', $slotdate);
+                $date->modify('-1 day');
+        
+                // Get yesterday's date in 'Y-m-d' format
+                $yesterday = $date->format('Y-m-d');
+        
+                $cekYesterday = Presence::where([
+                    'employee_id' => $findEmployee->id,
+                    'check_date' => $yesterday
+                ])->get();    
+                
+                $results = Presence::where([
+                    'employee_id' => $findEmployee->id,
+                    'check_date' => $slotdate
+                ])->get();
 
-            $resData = [];
-            $resData['data'] = $results;
-            $resData['areas'] = $areas;
-            if ($results) {
+                $resan = [];
+                if (count($results) == 2) {
+                    $resan =$results;
+                } else {
+                    if (count($cekYesterday) == 1) {
+                        $resan = $cekYesterday;
+                    } else {
+                        $resan = $results;
+                    }
+                }
+
+                $resData = [];
+                $resData['data'] = $resan;
+                $resData['areas'] = $areas;
                 return response()->json(['status' => 200, 'values' => $resData]);
-            } else {
-                return response()->json(['status' => 200, 'values' => []]);
+            } catch (\Exception $e) {
+                return response()->json(['status' => 500, 'values' => 'there is error, please contact IT!', 'error' => $e]);
             }
-        } catch (\Exception $e) {
-            return response()->json(['status' => 500, 'values' => 'there is error, please contact IT!', 'error' => $e]);
+        } else {
+            try {
+                $results = Presence::where([
+                    'employee_id' => $findEmployee->id,
+                    'check_date' => $slotdate
+                ])->get();            
+
+                $resData = [];
+                $resData['data'] = $results;
+                $resData['areas'] = $areas;
+                if ($results) {
+                    return response()->json(['status' => 200, 'values' => $resData]);
+                } else {
+                    return response()->json(['status' => 200, 'values' => []]);
+                }
+            } catch (\Exception $e) {
+                return response()->json(['status' => 500, 'values' => 'there is error, please contact IT!', 'error' => $e]);
+            }
         }
     }
 
@@ -547,7 +587,7 @@ class PresencesController extends BaseController
         }
 
         // Find the employee by NRP
-        $findEmployee = Employees::where('nrp', $findNrp->username)->first();
+        $findEmployee = Employee::where('nrp', $findNrp->username)->first();
         if (!$findEmployee) {
             return response()->json(['status' => 500, 'values' => 'No employee found!']);
         }
@@ -583,14 +623,14 @@ class PresencesController extends BaseController
         }
 
         // Find the employee by NRP
-        $findEmployee = Employees::where('nrp', $findNrp)->first();
+        $findEmployee = Employee::where('nrp', $findNrp)->first();
         
         if (!$findEmployee) {
             return response()->json(['status' => 500, 'values' => 'No employee found!']);
         }
 
         // Find all subordinate employees
-        $subordinateEmployees = Employees::where('superior_employee_id', $findEmployee->id)->pluck('id');
+        $subordinateEmployees = Employee::where('superior_employee_id', $findEmployee->id)->pluck('id');
         
         if ($subordinateEmployees->isEmpty()) {
             return response()->json(['status' => 500, 'values' => 'No subordinate employees found!']);
@@ -598,7 +638,7 @@ class PresencesController extends BaseController
 
         try {
             // Fetch presence records for subordinate employees with pagination
-            $results = Presences::whereIn('employee_id', $subordinateEmployees)
+            $results = Presence::whereIn('employee_id', $subordinateEmployees)
                 ->paginate($page); // You can change the pagination count as needed
                 
             if ($results->isEmpty()) {
@@ -625,14 +665,14 @@ class PresencesController extends BaseController
         }
 
         // Find the employee by NRP
-        $findEmployee = Employees::where('nrp', $findNrp)->first();
+        $findEmployee = Employee::where('nrp', $findNrp)->first();
         
         if (!$findEmployee) {
             return response()->json(['status' => 500, 'values' => 'No employee found!']);
         }
 
         // Find all subordinate employees
-        $subordinateEmployees = Employees::where('superior_employee_id', $findEmployee->id)->pluck('id');
+        $subordinateEmployees = Employee::where('superior_employee_id', $findEmployee->id)->pluck('id');
         
         if ($subordinateEmployees->isEmpty()) {
             return response()->json(['status' => 500, 'values' => 'No subordinate employees found!']);
@@ -640,7 +680,7 @@ class PresencesController extends BaseController
 
         try {
             // Fetch presence records for subordinate employees with pagination
-            $results = Presences::whereIn('employee_id', $subordinateEmployees)
+            $results = Presence::whereIn('employee_id', $subordinateEmployees)
                 ->where('status', 'Pending to SPV')
                 ->paginate($page);
                 
@@ -657,7 +697,7 @@ class PresencesController extends BaseController
     public function detailData(Request $request, $id)
     {
         try {
-            $result = Presences::where('id', $id)->first();
+            $result = Presence::where('id', $id)->first();
 
             if ($result) {
                 return response()->json(['status' => 200, 'values' => $result]);

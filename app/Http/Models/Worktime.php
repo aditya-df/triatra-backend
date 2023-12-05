@@ -3,31 +3,19 @@ namespace App\Http\Models;
 
 use Illuminate\database\Eloquent\Model;
 
-class Employees extends Model
+class Worktime extends Model
 {
     // Define your model properties and relationships here.
 
-    protected $table = 'ms_employees'; // Set the table name if it's different.
+    protected $table = 'ms_worktimes'; // Set the table name if it's different.
 
     protected $fillable = [
         'created_by',
         'created_at',
         'updated_by',
         'updated_at',
-        'nrp',
-        'full_name',
-        'nickname',
-        'birth_place',
-        'birth_day',
-        'gender',
-        'profile_picture',
-        'user_id',
-        'superior_employee_id',
-        'office_email',
-        'join_date',
-        'disjoin_date',
-        'employee_status',
-        'private_email',
+        'worktime_name',
+        'work_area_id',
     ];
 
     protected $connection = 'main';

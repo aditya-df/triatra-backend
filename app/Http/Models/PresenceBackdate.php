@@ -3,28 +3,24 @@ namespace App\Http\Models;
 
 use Illuminate\database\Eloquent\Model;
 
-class Hits extends Model
+class PresenceBackdate extends Model
 {
     // Define your model properties and relationships here.
 
-    protected $table = 'vw_hits'; // Set the table name if it's different.
+    protected $table = 'trx_presence_backdates'; // Set the table name if it's different.
 
     protected $fillable = [
         'created_by',
         'created_at',
         'updated_by',
         'updated_at',
-        'user_id',
-        'latitude',
-        'longitude',
-        'browser_id',
-        'api_key',
-        'api_key_status',
-        'platform',
-        'current_status',
-        'site',
-        'otp_id',
+        'employee_id',
+        'date_start',
+        'date_end',
+        'status',
     ];
+
+    protected $connection = 'ess';
 
     // // assosiation
     // public function user()
