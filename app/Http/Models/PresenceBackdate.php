@@ -18,6 +18,7 @@ class PresenceBackdate extends Model
         'date_start',
         'date_end',
         'status',
+        'ora_id',
     ];
 
     protected $connection = 'ess';
