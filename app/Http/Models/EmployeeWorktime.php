@@ -19,6 +19,7 @@ class EmployeeWorktime extends Model
         'valid_from',
         'valid_to',
         'status',
+        'ora_id',
     ];
 
     protected $connection = 'ess';

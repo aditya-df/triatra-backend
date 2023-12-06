@@ -14,7 +14,7 @@ use App\Http\Models\Employee;
 use App\Http\Models\OrganizationAssignment;
 use App\Http\Models\User;
 use App\Http\Models\WorkArea;
-use App\Http\Models\PresenceBackdates;
+use App\Http\Models\PresenceBackdate;
 use App\Http\Models\PresenceCode;
 
 class PresencesController extends BaseController
@@ -343,10 +343,10 @@ class PresencesController extends BaseController
             $newETC->created_by = $userId;
             $newETC->created_at = $currentDateTime;
             $newETC->updated_at = $currentDateTime;
-            if ($request->input('presence_type') == 'Realtime' || $request->input('presence_type') == 'Realtime Mobile') {
-                $newETC->status = 'approved';
-            } else {
+            if ($request->input('presence_type') == 'Backdate') {
                 $newETC->status = 'pending to superior';
+            } else {
+                $newETC->status = 'approved';
             }
 
             DB::beginTransaction();

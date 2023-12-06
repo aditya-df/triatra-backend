@@ -37,7 +37,7 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
 
     $router->get('/landing', 'LandingsController@index');
 
-    $router->get('/images/{filename}', 'LandingController@getImage');
+    $router->get('/images/{filename}', 'LandingsController@getImage');
 
     // start presence code api
     $router->post('/presence-code/tableAll', [
@@ -81,7 +81,7 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     ]);
     // end empolyee time card api
 
-    // end presence backdate permission
+    // end presence backdate permit
     $router->post('/presence-backdate-permit/table-all', [
         'middleware' => 'access:PRESENCE BACKDATE PERMIT - INDEX', // Replace 'your_access_name' with the actual access name
         'uses' => 'BackdatesController@showAllTable',
@@ -102,15 +102,15 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
         'middleware' => 'access:PRESENCE BACKDATE PERMIT - DELETE', // Replace 'your_access_name' with the actual access name
         'uses' => 'BackdatesController@deleteBackdate',
     ]);
-    $router->get('/presence-backdate-permit/download-template', 'BackdatesController@downloadTemplate');
+    $router->get('/presence-backdate-permit/download-template/{nrpx}', 'BackdatesController@downloadTemplate');
     $router->post('/presence-backdate-permit/export-data', 'BackdatesController@exportData');
     $router->post('/presence-backdate-permit/import-data', [
         'middleware' => 'access:PRESENCE BACKDATE PERMIT - UPLOAD', // Replace 'your_access_name' with the actual access name
         'uses' => 'BackdatesController@uploadFile',
     ]);
-    // start presence backdate permission
+    // start presence backdate permit
 
-    // end presence employee worktime
+    // start employee worktime
     $router->post('/employee-worktime/table-all', [
         'middleware' => 'access:EMPLOYEE WORK TIME - INDEX', // Replace 'your_access_name' with the actual access name
         'uses' => 'EmployeeWorktimesController@showAllTable',
@@ -131,11 +131,11 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
         'middleware' => 'access:EMPLOYEE WORK TIME - DELETE', // Replace 'your_access_name' with the actual access name
         'uses' => 'EmployeeWorktimesController@deleteWorkTime',
     ]);
-    $router->get('/employee-worktime/download-template', 'EmployeeWorktimesController@downloadTemplate');
+    $router->get('/employee-worktime/download-template/{nrpx}', 'EmployeeWorktimesController@downloadTemplate');
     $router->post('/employee-worktime/export-data', 'EmployeeWorktimesController@exportData');
     $router->post('/employee-worktime/import-data', [
         'middleware' => 'access:EMPLOYEE WORK TIME - UPLOAD', // Replace 'your_access_name' with the actual access name
         'uses' => 'EmployeeWorktimesController@uploadFile',
     ]);
-    // start presence backdate permission
+    // end employee worktime
 });
