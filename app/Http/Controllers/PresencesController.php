@@ -592,7 +592,7 @@ class PresencesController extends BaseController
             return response()->json(['status' => 500, 'values' => 'No employee found!']);
         }
         try {
-            $result = PresenceBackdates::where([
+            $result = PresenceBackdate::where([
                 'employee_id' => $findEmployee->id,
                 'status' => true,
                 ['date_start', '<=', $slotdate],
