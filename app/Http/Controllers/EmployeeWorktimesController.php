@@ -9,6 +9,7 @@ use App\Http\Middleware\VerifyTokenMiddleware;
 use App\Http\Models\EmployeeWorktime;
 use App\Http\Models\Worktime;
 use App\Http\Models\Employee;
+use App\Http\Models\OrganizationAssignment;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use PhpOffice\PhpSpreadsheet\IOFactory;
@@ -38,21 +39,39 @@ class EmployeeWorktimesController extends BaseController
                 switch ($operator) {
                     case '=':
                         $operatorValue = '=';
+                        if ($field == 'position_id') {
+                            $condition = "empposition.id = '$value'";
+                        }
                         break;
                     case '!=':
                         $operatorValue = '!=';
+                        if ($field == 'position_id') {
+                            $condition = "empposition.id != '$value'";
+                        }
                         break;
                     case '>':
                         $operatorValue = '>';
+                        if ($field == 'position_id') {
+                            $condition = "empposition.id > '$value'";
+                        }
                         break;
                     case '<':
                         $operatorValue = '<';
+                        if ($field == 'position_id') {
+                            $condition = "empposition.id < '$value'";
+                        }
                         break;
                     case '>=':
                         $operatorValue = '>=';
+                        if ($field == 'position_id') {
+                            $condition = "empposition.id >= '$value'";
+                        }
                         break;
                     case '<=':
                         $operatorValue = '<=';
+                        if ($field == 'position_id') {
+                            $condition = "empposition.id <= '$value'";
+                        }
                         break;
                     case 'contains':
                         $operatorValue = 'LIKE';
@@ -61,9 +80,11 @@ class EmployeeWorktimesController extends BaseController
                         } elseif ($field == 'user_update') {
                             $condition = "codeupdate.sname LIKE '%$value%'";
                         } elseif ($field == 'nrp') {
-                            $condition = "empbackdate.nrp LIKE '%$value%'";
+                            $condition = "empworktime.nrp LIKE '%$value%'";
                         } elseif ($field == 'employee_name') {
-                            $condition = "empbackdate.full_name LIKE '%$value%'";
+                            $condition = "empworktime.full_name LIKE '%$value%'";
+                        } elseif ($field == 'position_name') {
+                            $condition = "empposition.sname LIKE '%$value%'";
                         } else { 
                             $condition = "trx_employee_worktimes.$field LIKE '%$value%'";
                         }
@@ -75,9 +96,11 @@ class EmployeeWorktimesController extends BaseController
                         } elseif ($field == 'user_update') {
                             $condition = "codeupdate.sname ILIKE '$value%'";
                         } elseif ($field == 'nrp') {
-                            $condition = "empbackdate.nrp ILIKE '$value%'";
+                            $condition = "empworktime.nrp ILIKE '$value%'";
                         } elseif ($field == 'employee_name') {
-                            $condition = "empbackdate.full_name ILIKE '$value%'";
+                            $condition = "empworktime.full_name ILIKE '$value%'";
+                        } elseif ($field == 'position_name') {
+                            $condition = "empposition.sname ILIKE '$value%'";
                         } else {
                             $condition = "trx_employee_worktimes.$field ILIKE '$value%'";
                         }
@@ -89,9 +112,11 @@ class EmployeeWorktimesController extends BaseController
                         } elseif ($field == 'user_update') {
                             $condition = "codeupdate.sname ILIKE '%$value'";
                         } elseif ($field == 'nrp') {
-                            $condition = "empbackdate.nrp ILIKE '%$value'";
+                            $condition = "empworktime.nrp ILIKE '%$value'";
                         } elseif ($field == 'employee_name') {
-                            $condition = "empbackdate.full_name ILIKE '%$value'";
+                            $condition = "empworktime.full_name ILIKE '%$value'";
+                        } elseif ($field == 'position_name') {
+                            $condition = "empposition.sname ILIKE '%$value'";
                         } else {
                             $condition = "trx_employee_worktimes.$field ILIKE '%$value'";
                         }
@@ -103,9 +128,11 @@ class EmployeeWorktimesController extends BaseController
                         } elseif ($field == 'user_update') {
                             $condition = "codeupdate.sname IS NULL";
                         } elseif ($field == 'nrp') {
-                            $condition = "empbackdate.nrp IS NULL";
+                            $condition = "empworktime.nrp IS NULL";
                         } elseif ($field == 'employee_name') {
-                            $condition = "empbackdate.full_name IS NULL";
+                            $condition = "empworktime.full_name IS NULL";
+                        } elseif ($field == 'position_name') {
+                            $condition = "empposition.sname IS NULL";
                         } else {
                             $condition = "trx_employee_worktimes.$field IS NULL";
                         }
@@ -117,9 +144,11 @@ class EmployeeWorktimesController extends BaseController
                         } elseif ($field == 'user_update') {
                             $condition = "codeupdate.sname IS NOT NULL";
                         } elseif ($field == 'nrp') {
-                            $condition = "empbackdate.nrp IS NOT NULL";
+                            $condition = "empworktime.nrp IS NOT NULL";
                         } elseif ($field == 'employee_name') {
-                            $condition = "empbackdate.full_name  NOT NULL";
+                            $condition = "empworktime.full_name  NOT NULL";
+                        } elseif ($field == 'position_name') {
+                            $condition = "empposition.sname NOT NULL";
                         } else {
                             $condition = "trx_employee_worktimes.$field IS NOT NULL";
                         }
@@ -135,9 +164,11 @@ class EmployeeWorktimesController extends BaseController
                     } elseif ($field == 'user_update') {
                         return "codeupdate.sname $operatorValue '$value'";
                     } elseif ($field == 'nrp') {
-                        return "empbackdate.nrp $operatorValue '$value'";
+                        return "empworktime.nrp $operatorValue '$value'";
                     } elseif ($field == 'employee_name') {
-                        return "empbackdate.full_name $operatorValue '$value'";
+                        return "empworktime.full_name $operatorValue '$value'";
+                    } elseif ($field == 'position_name') {
+                        return "empposition.sname $operatorValue '$value'";
                     } else {
                         return "trx_employee_worktimes.$field $operatorValue '$value'";
                     }
@@ -189,6 +220,10 @@ class EmployeeWorktimesController extends BaseController
                 'model' => 'employees',
                 'fields' => ['employee_name', 'nrp'],
             ],
+            [
+                'model' => 'positions',
+                'fields' => ['position_name'],
+            ],
             // Add more related models and fields as needed
         ];
 
@@ -209,7 +244,11 @@ class EmployeeWorktimesController extends BaseController
             LEFT JOIN
                 `main-db`.ms_users AS codeupdate ON trx_employee_worktimes.updated_by = codeupdate.id
             LEFT JOIN
-                `main-db`.ms_employees AS empbackdate ON trx_employee_worktimes.employee_id = empbackdate.id
+                `main-db`.ms_employees AS empworktime ON trx_employee_worktimes.employee_id = empworktime.id
+            LEFT JOIN
+                `main-db`.trx_organization_assignments AS empora ON trx_employee_worktimes.ora_id = empora.id
+            LEFT JOIN
+                `main-db`.ms_positions AS empposition ON empora.position_id = empposition.id
             " . ($whereCondition ? 'WHERE ' . $whereCondition : '') . ";
         ";
 
@@ -219,7 +258,7 @@ class EmployeeWorktimesController extends BaseController
         // Build the custom SQL query for data retrieval
         $dataQuery = "
             SELECT
-                trx_employee_worktimes.*, codeCreate.sname AS user_create, codeupdate.sname AS user_update, empbackdate.nrp, empbackdate.full_name as employee_name
+                trx_employee_worktimes.*, codeCreate.sname AS user_create, codeupdate.sname AS user_update, empworktime.nrp, empworktime.full_name as employee_name, empposition.id as position_id, empposition.sname as position_name
             FROM
                 trx_employee_worktimes
             LEFT JOIN
@@ -227,7 +266,11 @@ class EmployeeWorktimesController extends BaseController
             LEFT JOIN
                 `main-db`.ms_users AS codeupdate ON trx_employee_worktimes.updated_by = codeupdate.id
             LEFT JOIN
-                `main-db`.ms_employees AS empbackdate ON trx_employee_worktimes.employee_id = empbackdate.id
+                `main-db`.ms_employees AS empworktime ON trx_employee_worktimes.employee_id = empworktime.id    
+            LEFT JOIN
+                `main-db`.trx_organization_assignments AS empora ON trx_employee_worktimes.ora_id = empora.id
+            LEFT JOIN
+                `main-db`.ms_positions AS empposition ON empora.position_id = empposition.id
             " . ($whereCondition ? 'WHERE ' . $whereCondition : '') . "
             ORDER BY
                 $sortCol $sortVal
@@ -266,15 +309,20 @@ class EmployeeWorktimesController extends BaseController
 
         try {
             // Create a new presence code record
-            foreach ($requestData['employee_id'] as $emp_id) {
+            foreach ($requestData['ora_id'] as $ora_id) {
+                $findEmp = OrganizationAssignment::where([
+                    'id' => $ora_id,
+                ])->orderBy('id', 'desc')->first();
+
                 DB::beginTransaction();
                 
                 $newData = new EmployeeWorktime;
-                $newData->employee_id = $emp_id;
+                $newData->employee_id = $findEmp->employee_id;
                 $newData->worktime_id = $requestData['worktime_id'];
                 $newData->valid_from = $requestData['valid_from'];
                 $newData->valid_to = $requestData['valid_to'];
                 $newData->status = true; 
+                $newData->ora_id = $ora_id;
                 $newData->created_by = $userId;
                 $newData->created_at = $currentDateTime;
                 $newData->updated_at = $currentDateTime;
@@ -292,7 +340,12 @@ class EmployeeWorktimesController extends BaseController
     public function findOne(Request $request, $id)
     {
         try {
-            $result = EmployeeWorktime::where('id', $id)->first();
+            $result = EmployeeWorktime::select('trx_employee_worktimes.*', 'ewtora.id as ora_id', 'ewtemp.nrp', 'ewtemp.full_name', 'ewtposition.sname as position_name')
+                ->where('trx_employee_worktimes.id', $id)
+                ->leftJoin('main-db.trx_organization_assignments as ewtora', 'trx_employee_worktimes.ora_id', '=', 'ewtora.id')
+                ->leftJoin('main-db.ms_positions as ewtposition', 'ewtora.position_id', '=', 'ewtposition.id')
+                ->leftJoin('main-db.ms_employees as ewtemp', 'ewtora.employee_id', '=', 'ewtemp.id')
+                ->first();
 
             if ($result) {
                 return response()->json(['status' => 200, 'values' => $result]);
@@ -315,14 +368,19 @@ class EmployeeWorktimesController extends BaseController
         DB::beginTransaction();
 
         try {
+            $findEmp = OrganizationAssignment::where([
+                'id' => $requestData['ora_id'],
+            ])->orderBy('id', 'desc')->first();
+
             $existingData = EmployeeWorktime::findOrFail($requestData['id']);
 
             // Update the existing presence code record
-            $existingData->employee_id = $requestData['employee_id'];
+            $existingData->employee_id = $findEmp->employee_id;
             $existingData->worktime_id = $requestData['worktime_id'];
             $existingData->valid_from = $requestData['valid_from'];
             $existingData->valid_to = $requestData['valid_to'];
             $existingData->status = true; 
+            $existingData->ora_id = $requestData['ora_id']; 
             $existingData->created_by = $userId;
             $existingData->created_at = $currentDateTime;
             $existingData->updated_at = $currentDateTime;
@@ -360,16 +418,33 @@ class EmployeeWorktimesController extends BaseController
         }
     }
 
-    public function downloadTemplate()
+    public function downloadTemplate(Request $request, $nrpx)
     {
         // Create a new Spreadsheet instance
         $workbook = new Spreadsheet();
         $worksheet = $workbook->getActiveSheet();
-        
+
+        // Find the employee by NRP
+        $findEmployee = Employee::where('nrp', $nrpx)->first();
+
+        if (!$findEmployee) {
+            return response()->json(['status' => 500, 'values' => 'No employee found!']);
+        }
+
+        // find ORA
+        $findOra = OrganizationAssignment::where([
+            'employee_id' => $findEmployee->id,
+            'default_ora' => true
+            ])->first();
+
+        if (!$findOra) {
+            return response()->json(['status' => 500, 'values' => 'No ORA found!']);
+        }
+                
         // Add data to the worksheet
         $worksheet->fromArray([
-            ['Employee ID', 'Worktime ID', 'Valid From', 'Valid To'],
-            ['1', '1', '2023-01-31', '2023-11-30'],
+            ['ORA ID', 'Employee ID', 'Worktime ID', 'Valid From', 'Valid To'],
+            ['1', '1', '1', '2023-01-31', '2023-11-30'],
         ]);
 
         // Apply styles to the first row (header row)
@@ -387,12 +462,19 @@ class EmployeeWorktimesController extends BaseController
         $worksheet2->setTitle('Employee List');
 
         // Fetch data from the 'employees' table
-        $employees = Employee::select('id', 'nrp', 'full_name')->get()->toArray();
+        $employees = OrganizationAssignment::select('trx_organization_assignments.id as ora_id', 'oraemp.id as employee_id', 'oraemp.nrp', 'oraemp.full_name')
+            ->where([
+                'work_location_id' => $findOra->work_location_id,
+                'default_ora' => true
+            ])
+            ->leftJoin('ms_employees as oraemp', 'trx_organization_assignments.employee_id', '=', 'oraemp.id')
+            ->get()->toArray();
 
         $employeeData = [];
         foreach ($employees as $employee) {
             $employeeData[] = [
-                $employee['id'],
+                $employee['ora_id'],
+                $employee['employee_id'],
                 $employee['nrp'],
                 $employee['full_name'],
             ];
@@ -400,7 +482,7 @@ class EmployeeWorktimesController extends BaseController
 
         // Add the employee data to the worksheet
         $worksheet2->fromArray([
-            ['ID', 'NRP', 'Full Name'],
+            ['ORA_ID', 'Employee_ID', 'NRP', 'Full Name'],
             ...$employeeData,
         ]);
 
@@ -409,7 +491,7 @@ class EmployeeWorktimesController extends BaseController
         $worksheet2->setTitle('Worktime List');
 
         // Fetch data from the 'employees' table
-        $worktimes = Worktime::select('id', 'worktime_name')->get()->toArray();
+        $worktimes = Worktime::select('id', 'worktime_name')->where('work_location_id', $findOra->work_location_id)->get()->toArray();
 
         $worktimeData = [];
         foreach ($worktimes as $wktm) {
@@ -468,9 +550,11 @@ class EmployeeWorktimesController extends BaseController
                 } else if ($fieldValue === 'user_update') {
                     $select .= 'codeupdate.sname as user_update';
                 } else if ($fieldValue === 'employee_name') {
-                    $select .= 'empbackdate.full_name as employee_name';
+                    $select .= 'empworktime.full_name as employee_name';
                 } else if ($fieldValue === 'nrp') {
-                    $select .= 'empbackdate.nrp';
+                    $select .= 'empworktime.nrp';
+                } else if ($fieldValue === 'position_name') {
+                    $select .= 'empposition.sname';
                 } else {
                     $select .= 'trx_employee_worktimes.' . $fieldValue;
                 }
@@ -491,7 +575,11 @@ class EmployeeWorktimesController extends BaseController
                 LEFT JOIN
                     `main-db`.ms_users AS codeupdate ON trx_employee_worktimes.updated_by = codeupdate.id
                 LEFT JOIN
-                    `main-db`.ms_employees AS empbackdate ON trx_employee_worktimes.employee_id = empbackdate.id
+                    `main-db`.ms_employees AS empworktime ON trx_employee_worktimes.employee_id = empworktime.id
+                LEFT JOIN
+                    `main-db`.trx_organization_assignments AS empora ON trx_employee_worktimes.ora_id = empora.id
+                LEFT JOIN
+                    `main-db`.ms_positions AS empposition ON empora.position_id = empposition.id
                 $whereCondition
                 ORDER BY
                     $sortCol $sortVal
@@ -593,11 +681,12 @@ class EmployeeWorktimesController extends BaseController
 
                     // Create a new presence code record
                     $newData = new EmployeeWorktime;
-                    $newData->employee_id = $row[0];
-                    $newData->worktime_id = $row[1];
-                    $newData->valid_from = $row[2];
-                    $newData->valid_to = $row[3];
+                    $newData->employee_id = $row[1];
+                    $newData->worktime_id = $row[2];
+                    $newData->valid_from = $row[3];
+                    $newData->valid_to = $row[4];
                     $newData->status = true; 
+                    $newData->ora_id = $row[0]; 
                     $newData->created_by = $userId;
                     $newData->created_at = $currentDateTime;
                     $newData->updated_at = $currentDateTime; 
