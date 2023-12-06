@@ -7,7 +7,8 @@ use Laravel\Lumen\Routing\Controller as BaseController;
 use Illuminate\Http\Request;
 use App\Http\Middleware\VerifyTokenMiddleware;
 use App\Http\Models\PresenceBackdate;
-use App\Http\Models\Employees;
+use App\Http\Models\Employee;
+use App\Http\Models\OrganizationAssignment;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use PhpOffice\PhpSpreadsheet\IOFactory;
@@ -265,14 +266,19 @@ class BackdatesController extends BaseController
 
         try {
             // Create a new presence code record
-            foreach ($requestData['employee_id'] as $emp_id) {
+            foreach ($requestData['ora_id'] as $ora_id) {
+                $findEmp = OrganizationAssignment::where([
+                    'id' => $ora_id,
+                ])->orderBy('id', 'desc')->first();
+
                 DB::beginTransaction();
                 
                 $newData = new PresenceBackdate;
-                $newData->employee_id = $emp_id;
+                $newData->employee_id = $findEmp->employee_id;
                 $newData->date_start = $requestData['date_start'];
                 $newData->date_end = $requestData['date_end'];
                 $newData->status = true; 
+                $newData->ora_id = $ora_id; 
                 $newData->created_by = $userId;
                 $newData->created_at = $currentDateTime;
                 $newData->updated_at = $currentDateTime;
@@ -290,7 +296,12 @@ class BackdatesController extends BaseController
     public function findOne(Request $request, $id)
     {
         try {
-            $result = PresenceBackdate::where('id', $id)->first();
+            $result = PresenceBackdate::select('trx_presence_backdates.*', 'backora.id as ora_id', 'ewtemp.nrp', 'ewtemp.full_name', 'ewtposition.sname as position_name')
+                ->where('trx_presence_backdates.id', $id)
+                ->leftJoin('main-db.trx_organization_assignments as backora', 'trx_presence_backdates.ora_id', '=', 'backora.id')
+                ->leftJoin('main-db.ms_positions as ewtposition', 'backora.position_id', '=', 'ewtposition.id')
+                ->leftJoin('main-db.ms_employees as ewtemp', 'backora.employee_id', '=', 'ewtemp.id')
+                ->first();
 
             if ($result) {
                 return response()->json(['status' => 200, 'values' => $result]);
@@ -313,13 +324,18 @@ class BackdatesController extends BaseController
         DB::beginTransaction();
 
         try {
+            $findEmp = OrganizationAssignment::where([
+                'id' => $requestData['ora_id'],
+            ])->orderBy('id', 'desc')->first();
+
             $existingData = PresenceBackdate::findOrFail($requestData['id']);
 
             // Update the existing presence code record
-            $existingData->employee_id = $requestData['employee_id'];
+            $existingData->employee_id = $findEmp->employee_id;
             $existingData->date_start = $requestData['date_start'];
             $existingData->date_end = $requestData['date_end'];
             $existingData->status = true; 
+            $existingData->ora_id = $requestData['ora_id']; 
             $existingData->updated_by = $userId;
             $existingData->updated_at = $currentDateTime;
 
@@ -357,16 +373,33 @@ class BackdatesController extends BaseController
         }
     }
 
-    public function downloadTemplate()
+    public function downloadTemplate(Request $request, $nrpx)
     {
         // Create a new Spreadsheet instance
         $workbook = new Spreadsheet();
         $worksheet = $workbook->getActiveSheet();
+
+        // Find the employee by NRP
+        $findEmployee = Employee::where('nrp', $nrpx)->first();
+
+        if (!$findEmployee) {
+            return response()->json(['status' => 500, 'values' => 'No employee found!']);
+        }
+
+        // find ORA
+        $findOra = OrganizationAssignment::where([
+            'employee_id' => $findEmployee->id,
+            'default_ora' => true
+            ])->first();
+
+        if (!$findOra) {
+            return response()->json(['status' => 500, 'values' => 'No ORA found!']);
+        }
         
         // Add data to the worksheet
         $worksheet->fromArray([
-            ['Employee ID', 'Start Date', 'End Date'],
-            ['1', '2023-01-31', '2023-11-30'],
+            ['ORA ID', 'Employee ID', 'Start Date', 'End Date'],
+            ['1', '1', '2023-01-31', '2023-11-30'],
         ]);
 
         // Apply styles to the first row (header row)
@@ -383,6 +416,7 @@ class BackdatesController extends BaseController
         $worksheetX = $workbook->createSheet();
         $worksheetX->setTitle('Explanation');
         $worksheetX->fromArray([
+            ['ORA ID', 'pilih employee id dari sheet Employee List'],
             ['Employee ID', 'pilih employee id dari sheet Employee List'],
             ['Start Date', 'isikan tanggal mulai dengan format yyyy-mm-dd'],
             ['End Date', 'isikan tanggal berakhir dengan format yyyy-mm-dd'],
@@ -393,12 +427,19 @@ class BackdatesController extends BaseController
         $worksheet2->setTitle('Employee List');
 
         // Fetch data from the 'employees' table
-        $employees = Employees::select('id', 'nrp', 'full_name')->get()->toArray();
+        $employees = OrganizationAssignment::select('trx_organization_assignments.id as ora_id', 'oraemp.id as employee_id', 'oraemp.nrp', 'oraemp.full_name')
+            ->where([
+                'work_location_id' => $findOra->work_location_id,
+                'default_ora' => true
+            ])
+            ->leftJoin('ms_employees as oraemp', 'trx_organization_assignments.employee_id', '=', 'oraemp.id')
+            ->get()->toArray();
 
         $employeeData = [];
         foreach ($employees as $employee) {
             $employeeData[] = [
-                $employee['id'],
+                $employee['ora_id'],
+                $employee['employee_id'],
                 $employee['nrp'],
                 $employee['full_name'],
             ];
@@ -406,7 +447,7 @@ class BackdatesController extends BaseController
 
         // Add the employee data to the worksheet
         $worksheet2->fromArray([
-            ['ID', 'NRP', 'Full Name'],
+            ['ORA_ID', 'Employee_ID', 'NRP', 'Full Name'],
             ...$employeeData,
         ]);
 
@@ -579,10 +620,11 @@ class BackdatesController extends BaseController
 
                     // Create a new presence code record
                     $newData = new PresenceBackdate;
-                    $newData->employee_id = $row[0];
-                    $newData->date_start = date($row[1]);
-                    $newData->date_end = date($row[2]);
+                    $newData->employee_id = $row[1];
+                    $newData->date_start = date($row[2]);
+                    $newData->date_end = date($row[3]);
                     $newData->status = true; 
+                    $newData->ora_id = $row[0];
                     $newData->created_by = $userId;
                     $newData->created_at = $currentDateTime;
                     $newData->updated_at = $currentDateTime; 
