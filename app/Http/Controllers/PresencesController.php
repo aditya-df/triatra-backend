@@ -14,7 +14,7 @@ use App\Http\Models\Employee;
 use App\Http\Models\OrganizationAssignment;
 use App\Http\Models\User;
 use App\Http\Models\WorkArea;
-use App\Http\Models\PresenceBackdates;
+use App\Http\Models\PresenceBackdate;
 use App\Http\Models\PresenceCode;
 
 class PresencesController extends BaseController
