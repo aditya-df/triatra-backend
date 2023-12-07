@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use Illuminate\Support\Facades\DB;
+use Carbon\Carbon;
 use Laravel\Lumen\Routing\Controller as BaseController;
 use Illuminate\Http\Request;
 use App\Http\Middleware\VerifyTokenMiddleware;
@@ -314,19 +315,32 @@ class EmployeeWorktimesController extends BaseController
                     'id' => $ora_id,
                 ])->orderBy('id', 'desc')->first();
 
+                $lastData = EmployeeWorktime::where('ora_id', $ora_id)->latest('id')->first();
+                
                 DB::beginTransaction();
                 
                 $newData = new EmployeeWorktime;
                 $newData->employee_id = $findEmp->employee_id;
                 $newData->worktime_id = $requestData['worktime_id'];
                 $newData->valid_from = $requestData['valid_from'];
-                $newData->valid_to = $requestData['valid_to'];
+                $newData->valid_to = '9999-12-31';
                 $newData->status = true; 
                 $newData->ora_id = $ora_id;
                 $newData->created_by = $userId;
                 $newData->created_at = $currentDateTime;
                 $newData->updated_at = $currentDateTime;
                 $newData->save();
+
+                // set yesterday of new record for valid_to last data
+                $yesterday = Carbon::createFromFormat('Y-m-d', $requestData['valid_from'])->subDay();
+
+                if ($lastData) {
+                    $lastData->update([
+                        'valid_to' => $yesterday,
+                        'updated_by' => $userId,
+                        'updated_at' => $currentDateTime,
+                    ]);
+                }
 
                 DB::commit();
             }
@@ -372,6 +386,12 @@ class EmployeeWorktimesController extends BaseController
                 'id' => $requestData['ora_id'],
             ])->orderBy('id', 'desc')->first();
 
+            $secondLastData = EmployeeWorktime::where('ora_id', $requestData['ora_id'])
+                ->latest('id')
+                ->skip(1) // Skip the latest record (index 0)
+                ->take(1) // Fetch one record (the second last)
+                ->first();
+
             $existingData = EmployeeWorktime::findOrFail($requestData['id']);
 
             // Update the existing presence code record
@@ -385,6 +405,17 @@ class EmployeeWorktimesController extends BaseController
             $existingData->created_at = $currentDateTime;
             $existingData->updated_at = $currentDateTime;
             $existingData->save();
+
+            // set yesterday of new record for valid_to last data
+            $yesterday = Carbon::createFromFormat('Y-m-d', $requestData['valid_from'])->subDay();
+
+            if ($secondLastData) {
+                $secondLastData->update([
+                    'valid_to' => $yesterday,
+                    'updated_by' => $userId,
+                    'updated_at' => $currentDateTime,
+                ]);
+            }
 
             DB::commit();
             return response()->json(['status' => 200, 'values' => 'Success update data!']);

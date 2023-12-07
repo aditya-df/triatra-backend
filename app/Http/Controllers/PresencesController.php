@@ -16,6 +16,7 @@ use App\Http\Models\User;
 use App\Http\Models\WorkArea;
 use App\Http\Models\PresenceBackdates;
 use App\Http\Models\PresenceCode;
+use App\Http\Models\EmployeeWorktime;
 
 class PresencesController extends BaseController
 {
@@ -261,6 +262,8 @@ class PresencesController extends BaseController
     {
         $userId = $request->attributes->get('userAuth');
         $requestData = $request->all();
+        $currentDateTime = date('Y-m-d H:i:s');
+        $today = date('Y-m-d');
 
         // find nrp
         $findNrp = User::where('id', $userId)->first();
@@ -277,7 +280,24 @@ class PresencesController extends BaseController
         }
 
         // Check organization assignments
-        $ora = OrganizationAssignment::where('employee_id', $findEmployee->id)->get();
+        $findOra = OrganizationAssignment::where([
+            'employee_id' => $findEmployee->id,
+            'default_ora' => true
+        ])->first();
+
+        if (!$findOra) {
+            return response()->json(['status' => 500, 'values' => 'No assignment found!']);
+        }
+
+        // check data employee worktime
+        $findEwt = EmployeeWorktime::where('ora_id', $findOra->id)
+            ->whereDate('valid_from', '<=', $today)
+            ->whereDate('valid_to', '>=', $today)
+            ->first();
+
+        if (!$findEwt) {
+            return response()->json(['status' => 500, 'values' => 'No worktime your you found, please contact Supervisor!', 'data' => $findEwt]);
+        }
 
         $outsideArea = true;
 
@@ -293,21 +313,18 @@ class PresencesController extends BaseController
 
         $jarak = 0;
         $radiant = 0;
-        foreach ($ora as $assignment) {
-            if ($assignment->work_area_id) {
-                $area = WorkArea::find($assignment->work_area_id);
-                $distance = $this->calculateDistance($request->input('latitude'), $request->input('longitude'), $area->latitude, $area->longitude);
-                $radius = $area->radius;
-            
-                $jarak = $distance;
-                $radiant = $radius;
-                if ($distance <= $radius) {
-                    $outsideArea = false;
-                    break;
-                }
-            } else {
+        if ($findOra->work_area_id) {
+            $area = WorkArea::find($findOra->work_area_id);
+            $distance = $this->calculateDistance($request->input('latitude'), $request->input('longitude'), $area->latitude, $area->longitude);
+            $radius = $area->radius;
+        
+            $jarak = $distance;
+            $radiant = $radius;
+            if ($distance <= $radius) {
                 $outsideArea = false;
             }
+        } else {
+            $outsideArea = false;
         }
 
         if ($outsideArea) {
@@ -330,7 +347,6 @@ class PresencesController extends BaseController
             $compressedImage->save(app()->basePath('public/uploads/etc') . '/' . $imageName);
 
             // Create a new presence code record
-            $currentDateTime = date('Y-m-d H:i:s');
             $newETC = new Presence;
             $newETC->employee_id = $findEmployee->id;
             $newETC->presence_type =  $request->input('presence_type');
@@ -340,6 +356,8 @@ class PresencesController extends BaseController
             $newETC->photo = $imageName;
             $newETC->longitude =  $request->input('longitude');
             $newETC->latitude =  $request->input('latitude');
+            $newETC->ora_id = $findOra->id;
+            $newETC->employee_worktime_id = $findEwt->id;
             $newETC->created_by = $userId;
             $newETC->created_at = $currentDateTime;
             $newETC->updated_at = $currentDateTime;
@@ -363,7 +381,6 @@ class PresencesController extends BaseController
             return response()->json(['message' => 'Image uploaded successfully'], 200);
         } else {
             // Create a new presence code record
-            $currentDateTime = date('Y-m-d H:i:s');
             $newETC = new Presence;
             $newETC->employee_id = $findEmployee->id;
             $newETC->presence_type =  $request->input('presence_type');
@@ -422,25 +439,32 @@ class PresencesController extends BaseController
         // Check organization assignments
         $ora = OrganizationAssignment::where('employee_id', $findEmployee->id)->get();
 
+        // Check organization assignments
+        $findOra = OrganizationAssignment::where([
+            'employee_id' => $findEmployee->id,
+            'default_ora' => true
+        ])->first();
+
+        if (!$findOra) {
+            return response()->json(['status' => 500, 'values' => 'No assignment found!']);
+        }
+
         $outsideArea = true;
 
         $jarak = 0;
         $radiant = 0;
-        foreach ($ora as $assignment) {
-            if ($assignment->work_area_id) {
-                $area = WorkArea::find($assignment->work_area_id);
-                $distance = $this->calculateDistance($requestData['latitude'], $requestData['longitude'], $area->latitude, $area->longitude);
-                $radius = $area->radius;
-            
-                $jarak = $distance;
-                $radiant = $radius;
-                if ($distance <= $radius) {
-                    $outsideArea = false;
-                    break;
-                }
-            } else {
+        if ($findOra->work_area_id) {
+            $area = WorkArea::find($findOra->work_area_id);
+            $distance = $this->calculateDistance($requestData['latitude'], $requestData['longitude'], $area->latitude, $area->longitude);
+            $radius = $area->radius;
+        
+            $jarak = $distance;
+            $radiant = $radius;
+            if ($distance <= $radius) {
                 $outsideArea = false;
             }
+        } else {
+            $outsideArea = false;
         }
 
         if ($outsideArea) {
