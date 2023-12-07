@@ -244,6 +244,16 @@ class PresencesController extends BaseController
         if (!$findEmployee) {
             return response()->json(['status' => 500, 'values' => 'No employee found!']);
         }
+
+        // Check organization assignments
+        $findOra = OrganizationAssignment::where([
+            'employee_id' => $findEmployee->id,
+            'default_ora' => true
+        ])->first();
+
+        if (!$findOra) {
+            return response()->json(['status' => 500, 'values' => 'No assignment found. Please contact HC!']);
+        }
         
         // Get the month and year from the request
         $month = $request->input('month');
@@ -252,7 +262,7 @@ class PresencesController extends BaseController
         // Query the "presence" table for records within the specified month and year
         $data = Presence::whereYear('check_date', $year)
             ->whereMonth('check_date', $month)
-            ->where('employee_id', $findEmployee->id)
+            ->where('ora_id', $findOra->id)
             ->get();
 
         return response()->json(['status' => 200, 'values' =>$data]);
