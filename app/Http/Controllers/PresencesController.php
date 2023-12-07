@@ -14,7 +14,7 @@ use App\Http\Models\Employee;
 use App\Http\Models\OrganizationAssignment;
 use App\Http\Models\User;
 use App\Http\Models\WorkArea;
-use App\Http\Models\PresenceBackdates;
+use App\Http\Models\PresenceBackdate;
 use App\Http\Models\PresenceCode;
 use App\Http\Models\EmployeeWorktime;
 
@@ -616,7 +616,7 @@ class PresencesController extends BaseController
             return response()->json(['status' => 500, 'values' => 'No employee found!']);
         }
         try {
-            $result = PresenceBackdates::where([
+            $result = PresenceBackdate::where([
                 'employee_id' => $findEmployee->id,
                 'status' => true,
                 ['date_start', '<=', $slotdate],
