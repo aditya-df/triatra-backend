@@ -412,6 +412,7 @@ class PresencesController extends BaseController
     {
         $userId = $request->attributes->get('userAuth');
         $requestData = $request->all();
+        $today = date('Y-m-d');
 
         // check Code
         $result = PresenceCode::where([
@@ -449,6 +450,16 @@ class PresencesController extends BaseController
             return response()->json(['status' => 500, 'values' => 'No assignment found!']);
         }
 
+        // check data employee worktime
+        $findEwt = EmployeeWorktime::where('ora_id', $findOra->id)
+            ->whereDate('valid_from', '<=', $today)
+            ->whereDate('valid_to', '>=', $today)
+            ->first();
+
+        if (!$findEwt) {
+            return response()->json(['status' => 500, 'values' => 'No worktime your you found, please contact Supervisor!', 'data' => $findEwt]);
+        }
+
         $outsideArea = true;
 
         $jarak = 0;
@@ -471,14 +482,26 @@ class PresencesController extends BaseController
             return response()->json(['status' => 500, 'values' => 'You are outside working area!', 'radius' => $radiant, 'distance' => $jarak]);
         }
 
+        if ($requestData['check_type'] == 'Check-out') {
+            $cekPresence = Presence::where([
+                'ora_id' => $findOra->id,
+                'check_date' => $requestData['check_date'],
+                'check_type' => 'Check-in',
+            ])->first();
+            
+            if (!$cekPresence) {
+                return response()->json(['status' => 500, 'values' => 'You are not check in yet!']);
+            }            
+        }
+
         $cekPresence = Presence::where([
-            'employee_id' => $findEmployee->id,
+            'ora_id' => $findOra->id,
             'check_date' => $requestData['check_date'],
             'check_type' => $requestData['check_type'],
         ])->get();
         
         if ($cekPresence->isNotEmpty()) {
-            return response()->json(['status' => 200, 'values' => 'You Already Checklog!']);
+            return response()->json(['status' => 500, 'values' => 'You Already Checklog!']);
         }
         // record employee check-in
 
@@ -492,6 +515,8 @@ class PresencesController extends BaseController
         $newETC->time_in_out =  $requestData['check_time'];
         $newETC->longitude =  $requestData['longitude'];
         $newETC->latitude =  $requestData['latitude'];
+        $newETC->ora_id = $findOra->id;
+        $newETC->employee_worktime_id = $findEwt->id;
         $newETC->created_by = $userId;
         $newETC->created_at = $currentDateTime;
         $newETC->updated_at = $currentDateTime;
@@ -531,15 +556,22 @@ class PresencesController extends BaseController
         }
 
         // Check organization assignments
-        $ora = OrganizationAssignment::where('employee_id', $findEmployee->id)->get();
+        $findOra = OrganizationAssignment::where([
+            'employee_id' => $findEmployee->id,
+            'default_ora' => true
+        ])->first();
+
+        if (!$findOra) {
+            return response()->json(['status' => 500, 'values' => 'No assignment found!']);
+        }
 
         $areas = [];
-        foreach ($ora as $assignment) {
-            if ($assignment->work_area_id) {
-                $area = WorkArea::find($assignment->work_area_id);
+        // foreach ($ora as $assignment) {
+            if ($findOra->work_area_id) {
+                $area = WorkArea::find($findOra->work_area_id);
                 $areas[] = $area;
             }
-        }
+        // }
 
         if ($siteHeader == 'mobile-site') {
             try {
@@ -550,12 +582,12 @@ class PresencesController extends BaseController
                 $yesterday = $date->format('Y-m-d');
         
                 $cekYesterday = Presence::where([
-                    'employee_id' => $findEmployee->id,
+                    'ora_id' => $findOra->id,
                     'check_date' => $yesterday
                 ])->get();    
                 
                 $results = Presence::where([
-                    'employee_id' => $findEmployee->id,
+                    'ora_id' => $findOra->id,
                     'check_date' => $slotdate
                 ])->get();
 
@@ -615,9 +647,20 @@ class PresencesController extends BaseController
         if (!$findEmployee) {
             return response()->json(['status' => 500, 'values' => 'No employee found!']);
         }
+
+        // Check organization assignments
+        $findOra = OrganizationAssignment::where([
+            'employee_id' => $findEmployee->id,
+            'default_ora' => true
+        ])->first();
+
+        if (!$findOra) {
+            return response()->json(['status' => 500, 'values' => 'No assignment found!']);
+        }
+
         try {
             $result = PresenceBackdate::where([
-                'employee_id' => $findEmployee->id,
+                'ora_id' => $findOra->id,
                 'status' => true,
                 ['date_start', '<=', $slotdate],
                 ['date_end', '>=', $slotdate],
