@@ -9,6 +9,8 @@ use App\Http\Middleware\VerifyTokenMiddleware;
 use App\Http\Models\PresenceBackdate;
 use App\Http\Models\Employee;
 use App\Http\Models\OrganizationAssignment;
+use App\Http\Models\SystemConfig;
+use App\Http\Models\User;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use PhpOffice\PhpSpreadsheet\IOFactory;
@@ -151,12 +153,49 @@ class BackdatesController extends BaseController
     public function showAllTable(Request $request)
     {
         // Extract request data
+        $userId = $request->attributes->get('userAuth');
         $requestData = $request->all();
         $page = $requestData['page'] ?? 1;
         $pageSize = $requestData['pageSize'] ?? 10;
         $sortCol = $requestData['sortCol'] ??'id';
         $sortVal = $requestData['sortVal'] ??'asc';
         $filters = $requestData['filter'] ?? null;
+            
+        // find nrp
+        $findNrp = User::where('id', $userId)->first();
+
+        if (!$findNrp) {
+            return response()->json(['status' => 500, 'values' => 'No User found!']);
+        }
+
+        // Find the employee by NRP
+        $findEmployee = Employee::where('nrp', $findNrp->username)->first();
+
+        if (!$findEmployee) {
+            return response()->json(['status' => 500, 'values' => 'No employee found!']);
+        }
+
+        // Check organization assignments
+        $findOra = OrganizationAssignment::where([
+            'employee_id' => $findEmployee->id,
+            'default_ora' => true
+        ])->first();
+
+        if (!$findOra) {
+            return response()->json(['status' => 500, 'values' => 'No assignment found!']);
+        }
+
+        // Find config ato see all data
+        $configAllowSeeAll = SystemConfig::where('id', 26)->first();
+
+        if (!$configAllowSeeAll) {
+            return response()->json(['status' => 500, 'values' => 'Config allow location is missing. Please contact IT!']);
+        }
+
+        $specialWhere = null;
+        if ($configAllowSeeAll->value != $findOra->work_location_id) {
+            $specialWhere = "`main-db`.empora.work_location_id = " . $findOra->work_location_id;
+        }
 
         $offset = ($page - 1) * $pageSize;
 
@@ -210,7 +249,9 @@ class BackdatesController extends BaseController
                 `main-db`.ms_users AS codeupdate ON trx_presence_backdates.updated_by = codeupdate.id
             LEFT JOIN
                 `main-db`.ms_employees AS empbackdate ON trx_presence_backdates.employee_id = empbackdate.id
-            " . ($whereCondition ? 'WHERE ' . $whereCondition : '') . ";
+            LEFT JOIN
+                `main-db`.trx_organization_assignments AS empora ON trx_presence_backdates.ora_id = empora.id
+            " . ($whereCondition ? 'WHERE ' . $whereCondition . " AND " . ($specialWhere ? $specialWhere : '') : ($specialWhere ?  'WHERE ' . $specialWhere : '')) . "
         ";
 
         // Get the total count of records that match the filter criteria
@@ -228,7 +269,9 @@ class BackdatesController extends BaseController
                 `main-db`.ms_users AS codeupdate ON trx_presence_backdates.updated_by = codeupdate.id
             LEFT JOIN
                 `main-db`.ms_employees AS empbackdate ON trx_presence_backdates.employee_id = empbackdate.id
-            " . ($whereCondition ? 'WHERE ' . $whereCondition : '') . "
+            LEFT JOIN
+                `main-db`.trx_organization_assignments AS empora ON trx_presence_backdates.ora_id = empora.id
+            " . ($whereCondition ? 'WHERE ' . $whereCondition . " AND " . ($specialWhere ? $specialWhere : '') : ($specialWhere ?  'WHERE ' . $specialWhere : '')) . "
             ORDER BY
                 $sortCol $sortVal
             LIMIT
@@ -470,11 +513,48 @@ class BackdatesController extends BaseController
     public function exportData(Request $request)
     {
         try {
+            $userId = $request->attributes->get('userAuth');
             $pagination = $request->input('pagination');
             $columns = $pagination['columns'];
             $sortCol = $pagination['sortCol'] ?? 'id';
             $sortVal = $pagination['sortVal'] ??'asc';
             $filters = $pagination['filters'] ?? null;
+            
+            // find nrp
+            $findNrp = User::where('id', $userId)->first();
+    
+            if (!$findNrp) {
+                return response()->json(['status' => 500, 'values' => 'No User found!']);
+            }
+    
+            // Find the employee by NRP
+            $findEmployee = Employee::where('nrp', $findNrp->username)->first();
+    
+            if (!$findEmployee) {
+                return response()->json(['status' => 500, 'values' => 'No employee found!']);
+            }
+    
+            // Check organization assignments
+            $findOra = OrganizationAssignment::where([
+                'employee_id' => $findEmployee->id,
+                'default_ora' => true
+            ])->first();
+    
+            if (!$findOra) {
+                return response()->json(['status' => 500, 'values' => 'No assignment found!']);
+            }
+    
+            // Find config ato see all data
+            $configAllowSeeAll = SystemConfig::where('id', 26)->first();
+    
+            if (!$configAllowSeeAll) {
+                return response()->json(['status' => 500, 'values' => 'Config allow location is missing. Please contact IT!']);
+            }
+    
+            $specialWhere = null;
+            if ($configAllowSeeAll->value != $findOra->work_location_id) {
+                $specialWhere = "`main-db`.empora.work_location_id = " . $findOra->work_location_id;
+            }
 
             // Build your where condition based on filters
             $whereCondition = '';
@@ -518,7 +598,9 @@ class BackdatesController extends BaseController
                     `main-db`.ms_users AS codeupdate ON trx_presence_backdates.updated_by = codeupdate.id
                 LEFT JOIN
                     `main-db`.ms_employees AS empbackdate ON trx_presence_backdates.employee_id = empbackdate.id
-                $whereCondition
+                LEFT JOIN
+                    `main-db`.trx_organization_assignments AS empora ON trx_presence_backdates.ora_id = empora.id
+                    " . ($whereCondition ? 'WHERE ' . $whereCondition . " AND " . ($specialWhere ? $specialWhere : '') : ($specialWhere ?  'WHERE ' . $specialWhere : '')) . "
                 ORDER BY
                     $sortCol $sortVal
             ";
