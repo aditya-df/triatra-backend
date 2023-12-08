@@ -306,7 +306,7 @@ class PresencesController extends BaseController
             ->first();
 
         if (!$findEwt) {
-            return response()->json(['status' => 500, 'values' => 'No worktime your you found, please contact Supervisor!', 'data' => $findEwt]);
+            return response()->json(['status' => 500, 'values' => 'Your worktime not found, please contact superior or HC!', 'data' => $findEwt]);
         }
 
         $outsideArea = true;
