@@ -144,4 +144,19 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
         'uses' => 'EmployeeWorktimesController@uploadFile',
     ]);
     // end employee worktime
+
+    // start approval
+    $router->get('/approval/outstanding', [
+        'middleware' => 'access:APPROVAL MONITORING - INDEX', // Replace 'your_access_name' with the actual access name
+        'uses' => 'ApprovalsController@countTotalAllApproval',
+    ]);
+    $router->post('/approval/presence-approval', [
+        'middleware' => 'access:APPROVAL MONITORING - INDEX', // Replace 'your_access_name' with the actual access name
+        'uses' => 'ApprovalsController@showAllTablePresence',
+    ]);
+    $router->get('/approval/detail-presence-approval/{id}', [
+        'middleware' => 'access:APPROVAL MONITORING - INDEX', // Replace 'your_access_name' with the actual access name
+        'uses' => 'ApprovalsController@detailApprovalPresence',
+    ]);
+    // end approval
 });
