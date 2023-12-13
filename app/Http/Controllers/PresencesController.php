@@ -17,9 +17,12 @@ use App\Http\Models\WorkArea;
 use App\Http\Models\PresenceBackdate;
 use App\Http\Models\PresenceCode;
 use App\Http\Models\EmployeeWorktime;
+use App\Http\Controllers\TransactionApprovalTrait;
 
 class PresencesController extends BaseController
 {
+    use TransactionApprovalTrait;
+
     public function index(){    
         return "Welcome to API 2 Presence TRIATRA by SandiSinbi";
     }
@@ -273,7 +276,7 @@ class PresencesController extends BaseController
         $userId = $request->attributes->get('userAuth');
         $requestData = $request->all();
         $currentDateTime = date('Y-m-d H:i:s');
-        $today = date('Y-m-d');
+        $today = $requestData['check_date'];
 
         // find nrp
         $findNrp = User::where('id', $userId)->first();
@@ -301,8 +304,8 @@ class PresencesController extends BaseController
 
         // check data employee worktime
         $findEwt = EmployeeWorktime::where('ora_id', $findOra->id)
-            ->whereDate('valid_from', '<=', $today)
-            ->whereDate('valid_to', '>=', $today)
+            ->where('valid_from', '<=', $today)
+            ->where('valid_to', '>=', $today)
             ->first();
 
         if (!$findEwt) {
@@ -372,7 +375,7 @@ class PresencesController extends BaseController
             $newETC->created_at = $currentDateTime;
             $newETC->updated_at = $currentDateTime;
             if ($request->input('presence_type') == 'Backdate') {
-                $newETC->status = 'pending to superior';
+                $newETC->status = 'pending';
             } else {
                 $newETC->status = 'approved';
             }
@@ -382,10 +385,26 @@ class PresencesController extends BaseController
             try {
                 $newETC->save();
                 DB::commit();
+
+                if ($request->input('presence_type') == 'Backdate') {
+                    // add new approval data
+                    $san = $this->addnewApproval('Presences', $userId, $findOra->id,  $findEmployee->id, $findOra->work_location_id, $request->input('check_date'), $newETC->id);
+                
+                    if (!$san['status']) {
+                        return response()->json(['status' => 500, 'values' => $san]);
+                    }
+                    
+                    // update aproval_id
+                    $existingData = Presence::findOrFail($newETC->id);
+                    $existingData->approval_id = $san['values']->id;
+                    $existingData->status = 'pending ' . $san['values']->level . ' ' . $san['approverPosition'];
+
+                    $existingData->save();
+                }
                 return response()->json(['status' => 200, 'values' => 'Success record check-log!', 'distance' => $jarak]);
             } catch (\Exception $e) {
                 DB::rollback();
-                return response()->json(['status' => 500, 'values' => 'there is error, please contact IT!', 'error' => $e]);
+                return response()->json(['status' => 500, 'values' => 'there is error, please contact IT!', 'error' => $e, 'check' => $newETC]);
             }
         
             return response()->json(['message' => 'Image uploaded successfully'], 200);
@@ -399,6 +418,13 @@ class PresencesController extends BaseController
             $newETC->time_in_out =  $request->input('check_time');
             $newETC->longitude =  $request->input('longitude');
             $newETC->latitude =  $request->input('latitude');
+            if ($request->input('presence_type') == 'Backdate') {
+                $newETC->status = 'pending';
+            } else {
+                $newETC->status = 'approved';
+            }
+            $newETC->ora_id = $findOra->id;
+            $newETC->employee_worktime_id = $findEwt->id;
             $newETC->created_by = $userId;
             $newETC->created_at = $currentDateTime;
             $newETC->updated_at = $currentDateTime;
@@ -408,6 +434,23 @@ class PresencesController extends BaseController
             try {
                 $newETC->save();
                 DB::commit();
+
+                if ($request->input('presence_type') == 'Backdate') {
+                    // add new approval data
+                    $san = $this->addnewApproval('Presences', $userId, $findOra->id,  $findEmployee->id, $findOra->work_location_id, $request->input('check_date'), $newETC->id);
+                
+                    if (!$san['status']) {
+                        return response()->json(['status' => 500, 'values' => $san]);
+                    }
+                    
+                    // update aproval_id
+                    $existingData = Presence::findOrFail($newETC->id);
+                    $existingData->approval_id = $san['values']->id;
+                    $existingData->status = 'pending 1 ' . $san['approverPosition'];
+    
+                    $existingData->save();
+                }
+
                 return response()->json(['status' => 200, 'values' => 'Success record check-log!']);
             } catch (\Exception $e) {
                 DB::rollback();
