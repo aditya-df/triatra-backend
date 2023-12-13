@@ -808,5 +808,218 @@ class PresencesController extends BaseController
         return $distance;
     }
     
+    public function getSubOrdinate(Request $request) {
+        // $userId = $request->attributes->get('userAuth');
+        $userId = '56';
+        $data = array();
 
+        
+        // find nrp
+        $findNrp = user::where('id', $userId)->first();
+        
+        if (!$findNrp) {
+            return response()->json(['status' => 500, 'values' => 'No User found!']);
+        }
+
+        
+        // Find the employee by NRP
+        $findEmployee = Employee::select('ms_employees.id as emp_id', 'trx_organization_assignments.id as ora_id', 'full_name', 'nrp')
+                                ->join('trx_organization_assignments', 'ms_employees.id', '=', 'trx_organization_assignments.employee_id')
+                                ->where('end_date', '=', null)
+                                ->where('default_ora', '=', true)
+                                ->where('nrp', '=', $findNrp->username)
+                                ->first();
+		
+        if (!$findEmployee) {
+            return response()->json(['status' => 500, 'values' => 'No employee found!']);
+        }
+        $data[]= array(
+            'ora_id' => $findEmployee->ora_id,
+            'emp_id' => $findEmployee->emp_id,
+            'nrp' => $findEmployee->nrp,
+            'full_name' => $findEmployee->full_name
+        );
+
+        $get_subordinate = OrganizationAssignment::select('id')->with('childrenRecursive')
+                                                 ->where('superior_id', $findEmployee->emp_id)
+                                                 ->get()->toArray();
+        if (count($get_subordinate)>0) {
+            $employee_list = $this->array_value_recursive('id',$get_subordinate);
+            for ($i=0; $i < count($employee_list); $i++) { 
+                $get_data_emp = Employee::select('ms_employees.id as emp_id', 'trx_organization_assignments.id as ora_id', 'full_name', 'nrp')
+                                        ->join('trx_organization_assignments', 'ms_employees.id', '=', 'trx_organization_assignments.employee_id')
+                                        ->where('end_date', '=', null)
+                                        ->where('default_ora', '=', true)
+                                        ->where('trx_organization_assignments.id', '=', $employee_list[$i])
+                                        ->first();
+                if ($get_data_emp) {
+                    $data[]= array(
+                        'ora_id' => $get_data_emp->ora_id,
+                        'emp_id' => $get_data_emp->emp_id,
+                        'nrp' => $get_data_emp->nrp,
+                        'full_name' => $get_data_emp->full_name
+                    );
+                }
+            }
+        }
+        
+        // Check organization assignments
+            
+        return response()->json(['status' => 200, 'values' =>$data]);
+    } 
+
+    public function array_value_recursive($key, array $arr){
+		$val = array();
+		array_walk_recursive($arr, function ($v, $k) use($key,&$val){
+			if ($k == $key) array_push($val, $v);
+		});
+		return $val;
+	}
+
+    public function dataPresences(Request $request) {
+        $ora_id = $request->ora_id;
+        $month = $request->month;
+        $year = $request->year;
+
+        switch ($month) {
+			case 1:
+				$string_time = 'January'.$year;
+				break;
+			case 2:
+				$string_time = 'February'.$year;
+				break;
+			case 3:
+				$string_time = 'March'.$year;
+				break;
+			case 4:
+				$string_time = 'April'.$year;
+				break;
+			case 5:
+				$string_time = 'May'.$year;
+				break;
+			case 6:
+				$string_time = 'June'.$year;
+				break;
+			case 7:
+				$string_time = 'July'.$year;
+				break;
+			case 8:
+				$string_time = 'August'.$year;
+				break;
+			case 9:
+				$string_time = 'September'.$year;
+				break;
+			case 10:
+				$string_time = 'October'.$year;
+				break;
+			case 11:
+				$string_time = 'November'.$year;
+				break;
+			default:
+				$string_time = 'December'.$year;
+				break;
+		}
+
+        $data = array();
+        $time_in = '';
+        $status_in = '';
+        $time_out = '';
+        $status_out = '';
+        $from = $year.'-'.$month.'-01';
+        $to = date('Y-m-t', strtotime($string_time));
+        while (strtotime($from) <= strtotime($to)) {
+            $data_presences = Presence::select('check_type', 'time_in_out', 'status')
+                                      ->where('check_date', '=', $from)
+                                      ->where('ora_id', '=', $ora_id)
+                                      ->get();
+
+            if ($data_presences) {
+                foreach ($data_presences as $presences) {
+                    if ($presences->check_type == 'Check-in') {
+                        $time_in = $presences->time_in_out;
+                        $status_in = $presences->status;
+                    } else {
+                        $time_out = $presences->time_in_out;
+                        $status_out = $presences->status;
+                    }
+                }
+            }
+
+            $data[] = array(
+                "ora_id" => $ora_id,
+                "date" => $from,
+                "time_in" => $time_in,
+                "status_in" => $status_in,
+                "time_out" => $time_out,
+                "status_out" => $status_out
+            );
+
+            $time_in = '';
+            $status_in = '';
+            $time_out = '';
+            $status_out = '';
+            $from = date ("Y-m-d", strtotime("+1 day", strtotime($from)));
+        }
+
+        print_r($data);
+    }
+
+    public function dataDetailPresences(Request $request) {
+        $ora_id = $request->ora_id;
+        $date = $request->date;
+
+        $data = array();
+        // $data_presences = Presence::select('ms_employees.nrp', 
+        //                                    'ms_employees.full_name',
+        //                                    'trx_presences.check_type',
+        //                                    'trx_presences.presence_type',
+        //                                    'trx_presences.check_date',
+        //                                    'trx_presences.time_in_out',
+        //                                    'trx_presences.photo',
+        //                                    'trx_presences.longitude',
+        //                                    'trx_presences.latitude',
+        //                                    'trx_presences.reason',
+        //                                    'trx_presences.status'
+        //                                 )
+        //                           ->join('ms_employees', 'trx_presences.employee_id', '=', 'ms_employees.id')
+        //                           ->where('trx_presences.ora_id', '=', $ora_id)
+        //                           ->where('trx_presences.check_date', '=', $date)
+        //                           ->get();
+
+        $data_presences = Presence::select('trx_presences.check_type',
+                                           'trx_presences.presence_type',
+                                           'trx_presences.check_date',
+                                           'trx_presences.time_in_out',
+                                           'trx_presences.photo',
+                                           'trx_presences.longitude',
+                                           'trx_presences.latitude',
+                                           'trx_presences.reason',
+                                           'trx_presences.status'
+                                        )
+                                  ->where('trx_presences.ora_id', '=', $ora_id)
+                                  ->where('trx_presences.check_date', '=', $date)
+                                  ->get()->toArray();
+        print_r($data_presences); exit();
+        while (strtotime($from) <= strtotime($to)) {
+            $time_in = '';
+            $time_out = '';
+
+            $data[] = array(
+                "date" => $from,
+                "time_in" => array(
+                    "time" => $time_in,
+                    "longitude" => $time_out,
+                    "latitude" => $time_out
+                ),
+                "time_out" => array(
+                    "time" => $time_in,
+                    "longitude" => $time_out,
+                    "latitude" => $time_out
+                )
+            );
+            $from = date ("Y-m-d", strtotime("+1 day", strtotime($from)));
+        }
+
+        print_r($data);
+    }
 }
