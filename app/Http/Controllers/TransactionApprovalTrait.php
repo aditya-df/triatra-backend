@@ -89,7 +89,9 @@ trait TransactionApprovalTrait
                 if ($FirstApprover[0] == 'superior') {
                     $superiorLevel = $FirstApprover[1];
                     $findSuperior = null;
+                    $no = 1;
                     for ($i = 0; $i < $superiorLevel; $i++) {
+                        $no++;
                         $approver = OrganizationAssignment::select('empSpr.id as approver_employee_id', 'oraSpr.superior_id as approver_ora_id')
                             ->when($findSuperior, function ($query) use ($findSuperior) {
                                 return $query->where('trx_organization_assignments.id', $findSuperior->id);
@@ -108,7 +110,7 @@ trait TransactionApprovalTrait
                         continue; // Continue to the next iteration of the loop
                     }
                     
-                    $approverPosition = 'superior ' . $superiorLevel;
+                    $approverPosition = 'superior ' . $no;
                     $approverData = $findSuperior;   
                     break; // Break the loop if an approver is found for the current level         
                 } else {
