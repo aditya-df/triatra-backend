@@ -99,7 +99,8 @@ trait TransactionApprovalTrait
                                 return $query->where('trx_organization_assignments.id', $oraId);
                             })
                             ->leftJoin('trx_organization_assignments as oraSpr', 'trx_organization_assignments.superior_id', '=', 'oraSpr.id')
-                            ->leftJoin('ms_employees as empSpr', 'oraSpr.employee_id', '=', 'empSpr.superior_id')
+                            ->leftJoin('trx_organization_assignments as newSpr', 'oraSpr.superior_id', '=', 'newSpr.id')
+                            ->leftJoin('ms_employees as empSpr', 'newSpr.employee_id', '=', 'empSpr.id')
                             ->first();
                         
                         $findSuperior = $approver;
@@ -109,7 +110,6 @@ trait TransactionApprovalTrait
                         $levelProcess++; // Move to the next level
                         continue; // Continue to the next iteration of the loop
                     }
-                    return ['status' => false, 'finish' => false, 'values' => 'false approve', 'superiorLevel' => $superiorLevel];
                     
                     $approverPosition = 'superior ' . $no;
                     $approverData = $findSuperior;   
