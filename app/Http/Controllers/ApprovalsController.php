@@ -12,6 +12,7 @@ use Intervention\Image\ImageManagerStatic as Image;
 use App\Http\Models\Presence;
 use App\Http\Models\Employee;
 use App\Http\Models\OrganizationAssignment;
+use App\Http\Models\Position;
 use App\Http\Models\User;
 use App\Http\Models\WorkArea;
 use App\Http\Models\PresenceBackdate;
@@ -532,20 +533,19 @@ class ApprovalsController extends BaseController
         }
 
         $workflowHead = Workflow::where(['flow_id' => $flow->id, 'work_location_id' => $findOra->work_location_id])
-            ->where('valid_from', '>=', $today)
-            ->where('valid_to', '<=', $today)
+            ->where('valid_from', '<=', $today)
+            ->where('valid_to', '>=', $today)
             ->first();
 
         if (!$workflowHead) {
             $workflowHead = Workflow::where(['flow_id' => $flow->id, 'work_location_id' => $findOra->work_location_id])
-                // ->where('valid_from', '>=', $today)
+                ->where('valid_from', '<=', $today)
                 ->whereNull('valid_to')
                 ->first();
 
             if ($workflowHead === null) {
                 return ['status' => 500, 'values' => 'Your location is not yet maintained for workflow!'];
             }
-
         }
 
         $workflow = WorkflowDetail::select(
@@ -557,9 +557,38 @@ class ApprovalsController extends BaseController
             )
             ->where(['detailData.id' => $workflowHead->id])
             ->leftJoin('ms_workflows as detailData', 'ms_workflow_details.workflow_id', '=', 'detailData.id')
+            ->orderBy('ms_workflow_details.level')
             ->get()->toArray();
         
-        return response()->json(['status' => 200, 'values' => $workflow]);
+        $flowPrecess = [];
+        foreach ($workflow as $step) {
+            $positionListData = $step['position_id_included'];
+            $positionList = explode(',' , $positionListData);
+            $FirstApprover = explode('-', $positionList[0]);
+            $approverPosition = null;
+
+            if ($FirstApprover[0] == 'superior') {
+                $superiorLevel = $FirstApprover[1];                
+                $approverPosition = 'superior ' . $superiorLevel;       
+            } else {
+                // Handle non-superior approvers
+                $approver = Position::select('*')
+                    ->where('id', $positionList[0])
+                    ->first();
+
+                if (!$approver) {
+                    $levelProcess++; // Move to the next level
+                    continue; // Continue to the next iteration of the loop
+                }
+
+                $approverPosition = $approver->sname;
+                $approverData = $approver;
+            }
+
+            $flowPrecess[] = ['level' => $step['level'], 'approver' => $approverPosition];
+        }
+        
+        return response()->json(['status' => 200, 'values' => $flowPrecess]);
     }
 
     public function RejectApproval(Request $request)
