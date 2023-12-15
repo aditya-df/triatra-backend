@@ -99,7 +99,7 @@ trait TransactionApprovalTrait
                                 return $query->where('trx_organization_assignments.id', $oraId);
                             })
                             ->leftJoin('trx_organization_assignments as oraSpr', 'trx_organization_assignments.superior_id', '=', 'oraSpr.id')
-                            ->leftJoin('trx_organization_assignments as newSpr', 'oraSpr.id', '=', 'newSpr.id')
+                            ->leftJoin('trx_organization_assignments as newSpr', 'oraSpr.superior_id', '=', 'newSpr.id')
                             ->leftJoin('ms_employees as empSpr', 'newSpr.employee_id', '=', 'empSpr.id')
                             ->first();
                         
