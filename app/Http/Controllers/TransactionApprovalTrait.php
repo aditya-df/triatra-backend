@@ -55,6 +55,7 @@ trait TransactionApprovalTrait
             )
             ->where(['detailData.id' => $workflowHead->id])
             ->leftJoin('ms_workflows as detailData', 'ms_workflow_details.workflow_id', '=', 'detailData.id')
+            ->orderBy('ms_workflow_details.level')
             ->get()->toArray();
 
         // Set the maximum level count
@@ -83,11 +84,13 @@ trait TransactionApprovalTrait
                 $approverList = explode(',', $workflow->position_id_included);
                 $FirstApprover = explode('-', $approverList[0]);
 
+                $workflowData = $workflow;
+
                 if ($FirstApprover[0] == 'superior') {
                     $superiorLevel = $FirstApprover[1];
                     $findSuperior = null;
                     for ($i = 0; $i < $superiorLevel; $i++) {
-                        $approver = OrganizationAssignment::select('empSpr.id as approver_employee_id', 'oraSpr.id as approver_ora_id')
+                        $approver = OrganizationAssignment::select('empSpr.id as approver_employee_id', 'oraSpr.superior_id as approver_ora_id')
                             ->when($findSuperior, function ($query) use ($findSuperior) {
                                 return $query->where('trx_organization_assignments.id', $findSuperior->id);
                             }, function ($query) use ($oraId) {
@@ -96,17 +99,18 @@ trait TransactionApprovalTrait
                             ->leftJoin('trx_organization_assignments as oraSpr', 'trx_organization_assignments.superior_id', '=', 'oraSpr.id')
                             ->leftJoin('ms_employees as empSpr', 'oraSpr.employee_id', '=', 'empSpr.id')
                             ->first();
-                    
-                        if (!$approver) {
-                            $levelProcess++; // Move to the next level
-                            continue; // Continue to the next iteration of the loop
-                        }
                         
                         $findSuperior = $approver;
                     }
                     
+                    if (!$findSuperior) {
+                        $levelProcess++; // Move to the next level
+                        continue; // Continue to the next iteration of the loop
+                    }
+                    
                     $approverPosition = 'superior ' . $superiorLevel;
-                    $approverData = $findSuperior;            
+                    $approverData = $findSuperior;   
+                    break; // Break the loop if an approver is found for the current level         
                 } else {
                     // Handle non-superior approvers
                     $approver = OrganizationAssignment::select('empSpr.id as approver_employee_id', 'trx_organization_assignments.id as approver_ora_id', 'positionOra.sname as position_name')
@@ -129,8 +133,6 @@ trait TransactionApprovalTrait
                     $levelProcess++; // Move to the next level
                     continue; // Continue to the next iteration of the loop
                 }
-
-                $workflowData = $workflow;
                 break; // Break the loop if an approver is found for the current level
             }
         }
