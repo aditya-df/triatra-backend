@@ -159,7 +159,7 @@ class BackdatesController extends BaseController
         $pageSize = $requestData['pageSize'] ?? 10;
         $sortCol = $requestData['sortCol'] ??'id';
         $sortVal = $requestData['sortVal'] ??'asc';
-        $filters = $requestData['filter'] ?? null;
+        $filters = $requestData['filters'] ?? null;
             
         // find nrp
         $findNrp = User::where('id', $userId)->first();
@@ -194,7 +194,7 @@ class BackdatesController extends BaseController
 
         $specialWhere = null;
         if ($configAllowSeeAll->value != $findOra->work_location_id) {
-            $specialWhere = "`main-db`.empora.work_location_id = " . $findOra->work_location_id;
+            $specialWhere = " `main-db`.empora.work_location_id = " . $findOra->work_location_id;
         }
 
         $offset = ($page - 1) * $pageSize;
@@ -250,35 +250,56 @@ class BackdatesController extends BaseController
             LEFT JOIN
                 `main-db`.ms_employees AS empbackdate ON trx_presence_backdates.employee_id = empbackdate.id
             LEFT JOIN
-                `main-db`.trx_organization_assignments AS empora ON trx_presence_backdates.ora_id = empora.id
-            " . ($whereCondition ? 'WHERE ' . $whereCondition . " AND " . ($specialWhere ? $specialWhere : '') : ($specialWhere ?  'WHERE ' . $specialWhere : '')) . "
-        ";
-
+                `main-db`.trx_organization_assignments AS empora ON trx_presence_backdates.ora_id = empora.id";
+        
+        if ($whereCondition || $specialWhere) {
+            $countQuery .= " WHERE ";
+            $conditions = [];
+            if ($whereCondition) {
+                $conditions[] = $whereCondition;
+            }
+            if ($specialWhere) {
+                $conditions[] = $specialWhere;
+            }
+            $countQuery .= implode(" AND ", $conditions);
+        }
+        
+        $countQuery .= ";";    
         // Get the total count of records that match the filter criteria
         $totalCount = DB::connection('ess')->select($countQuery)[0]->total;
 
         // Build the custom SQL query for data retrieval
         $dataQuery = "
-            SELECT
-                trx_presence_backdates.*, codeCreate.sname AS user_create, codeupdate.sname AS user_update, empbackdate.nrp, empbackdate.full_name as employee_name
-            FROM
-                trx_presence_backdates
-            LEFT JOIN
-                `main-db`.ms_users AS codeCreate ON trx_presence_backdates.created_by = codeCreate.id
-            LEFT JOIN
-                `main-db`.ms_users AS codeupdate ON trx_presence_backdates.updated_by = codeupdate.id
-            LEFT JOIN
-                `main-db`.ms_employees AS empbackdate ON trx_presence_backdates.employee_id = empbackdate.id
-            LEFT JOIN
-                `main-db`.trx_organization_assignments AS empora ON trx_presence_backdates.ora_id = empora.id
-            " . ($whereCondition ? 'WHERE ' . $whereCondition . " AND " . ($specialWhere ? $specialWhere : '') : ($specialWhere ?  'WHERE ' . $specialWhere : '')) . "
-            ORDER BY
-                $sortCol $sortVal
-            LIMIT
-                $pageSize
-            OFFSET
-                $offset;
-        ";
+        SELECT
+            trx_presence_backdates.*, 
+            codeCreate.sname AS user_create, 
+            codeupdate.sname AS user_update, 
+            empbackdate.nrp, 
+            empbackdate.full_name as employee_name
+        FROM
+            trx_presence_backdates
+        LEFT JOIN
+            `main-db`.ms_users AS codeCreate ON trx_presence_backdates.created_by = codeCreate.id
+        LEFT JOIN
+            `main-db`.ms_users AS codeupdate ON trx_presence_backdates.updated_by = codeupdate.id
+        LEFT JOIN
+            `main-db`.ms_employees AS empbackdate ON trx_presence_backdates.employee_id = empbackdate.id
+        LEFT JOIN
+            `main-db`.trx_organization_assignments AS empora ON trx_presence_backdates.ora_id = empora.id";
+    
+        if ($whereCondition || $specialWhere) {
+            $dataQuery .= " WHERE ";
+            $conditions = [];
+            if ($whereCondition) {
+                $conditions[] = $whereCondition;
+            }
+            if ($specialWhere) {
+                $conditions[] = $specialWhere;
+            }
+            $dataQuery .= implode(" AND ", $conditions);
+        }
+        
+        $dataQuery .= " ORDER BY $sortCol $sortVal LIMIT $pageSize OFFSET $offset;";    
 
         $data = DB::connection('ess')->select($dataQuery);
 

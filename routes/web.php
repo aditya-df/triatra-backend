@@ -161,5 +161,17 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
         'middleware' => 'access:APPROVAL MONITORING - INDEX', // Replace 'your_access_name' with the actual access name
         'uses' => 'ApprovalsController@detailApprovalPresence',
     ]);
+    $router->post('/approval/approve', [
+        'middleware' => 'access:APPROVAL MONITORING - INDEX', // Replace 'your_access_name' with the actual access name
+        'uses' => 'ApprovalsController@AcceptApproval',
+    ]);
+    $router->post('/approval/workflow-process', [
+        'middleware' => 'access:APPROVAL MONITORING - INDEX', // Replace 'your_access_name' with the actual access name
+        'uses' => 'ApprovalsController@WorkflowProcess',
+    ]);
+    $router->post('/approval/reject', [
+        'middleware' => 'access:APPROVAL MONITORING - INDEX', // Replace 'your_access_name' with the actual access name
+        'uses' => 'ApprovalsController@RejectApproval',
+    ]);
     // end approval
 });
