@@ -91,19 +91,24 @@ trait TransactionApprovalTrait
                     $findSuperior = null;
                     $no = 1;
                     for ($i = 0; $i < $superiorLevel; $i++) {
-                        $no++;
-                        $approver = OrganizationAssignment::select('empSpr.id as approver_employee_id', 'oraSpr.superior_id as approver_ora_id')
-                            ->when($findSuperior, function ($query) use ($findSuperior) {
-                                return $query->where('trx_organization_assignments.id', $findSuperior->id);
-                            }, function ($query) use ($oraId) {
-                                return $query->where('trx_organization_assignments.id', $oraId);
-                            })
-                            ->leftJoin('trx_organization_assignments as oraSpr', 'trx_organization_assignments.superior_id', '=', 'oraSpr.id')
-                            ->leftJoin('trx_organization_assignments as newSpr', 'oraSpr.superior_id', '=', 'newSpr.id')
-                            ->leftJoin('ms_employees as empSpr', 'newSpr.employee_id', '=', 'empSpr.id')
-                            ->first();
+                        if ($i == 0) {
+                            $approver = OrganizationAssignment::select('empSpr.id as approver_employee_id', 'oraSpr.id as approver_ora_id')
+                                ->where('trx_organization_assignments.id', $oraId)
+                                ->leftJoin('trx_organization_assignments as oraSpr', 'trx_organization_assignments.superior_id', '=', 'oraSpr.id')
+                                ->leftJoin('ms_employees as empSpr', 'oraSpr.employee_id', '=', 'empSpr.id')
+                                ->first();
                         
-                        $findSuperior = $approver;
+                            $findSuperior = $approver;
+                        } else {
+                            $approver = OrganizationAssignment::select('empSpr.id as approver_employee_id', 'oraSpr.id as approver_ora_id')
+                                ->where('trx_organization_assignments.id', $findSuperior->approver_ora_id)
+                                ->leftJoin('trx_organization_assignments as oraSpr', 'trx_organization_assignments.superior_id', '=', 'oraSpr.id')
+                                ->leftJoin('ms_employees as empSpr', 'oraSpr.employee_id', '=', 'empSpr.id')
+                                ->first();
+                        
+                            $findSuperior = $approver;
+                        }
+                        $no++;
                     }
                     
                     if (!$findSuperior) {
@@ -111,7 +116,7 @@ trait TransactionApprovalTrait
                         continue; // Continue to the next iteration of the loop
                     }
                     
-                    $approverPosition = 'superior ' . $no;
+                    $approverPosition = $approverList[0];
                     $approverData = $findSuperior;   
                     break; // Break the loop if an approver is found for the current level         
                 } else {
