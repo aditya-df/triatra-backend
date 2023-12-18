@@ -23,6 +23,10 @@ class Presence extends Model
         'longitude',
         'latitude',
         'reason',
+        'status',
+        'ora_id',
+        'employee_worktime_id',
+        'approval_id',
     ];
 
     protected $connection = 'ess';
