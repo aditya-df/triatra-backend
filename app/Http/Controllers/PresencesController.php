@@ -16,9 +16,13 @@ use App\Http\Models\User;
 use App\Http\Models\WorkArea;
 use App\Http\Models\PresenceBackdate;
 use App\Http\Models\PresenceCode;
+use App\Http\Models\EmployeeWorktime;
+use App\Http\Controllers\TransactionApprovalTrait;
 
 class PresencesController extends BaseController
 {
+    use TransactionApprovalTrait;
+
     public function index(){    
         return "Welcome to API 2 Presence TRIATRA by SandiSinbi";
     }
@@ -243,6 +247,16 @@ class PresencesController extends BaseController
         if (!$findEmployee) {
             return response()->json(['status' => 500, 'values' => 'No employee found!']);
         }
+
+        // Check organization assignments
+        $findOra = OrganizationAssignment::where([
+            'employee_id' => $findEmployee->id,
+            'default_ora' => true
+        ])->first();
+
+        if (!$findOra) {
+            return response()->json(['status' => 500, 'values' => 'No assignment found. Please contact HC!']);
+        }
         
         // Get the month and year from the request
         $month = $request->input('month');
@@ -251,7 +265,8 @@ class PresencesController extends BaseController
         // Query the "presence" table for records within the specified month and year
         $data = Presence::whereYear('check_date', $year)
             ->whereMonth('check_date', $month)
-            ->where('employee_id', $findEmployee->id)
+            ->where('ora_id', $findOra->id)
+            ->where('status', '!=', 'rejected')
             ->get();
 
         return response()->json(['status' => 200, 'values' =>$data]);
@@ -261,6 +276,8 @@ class PresencesController extends BaseController
     {
         $userId = $request->attributes->get('userAuth');
         $requestData = $request->all();
+        $currentDateTime = date('Y-m-d H:i:s');
+        $today = $requestData['check_date'];
 
         // find nrp
         $findNrp = User::where('id', $userId)->first();
@@ -277,7 +294,24 @@ class PresencesController extends BaseController
         }
 
         // Check organization assignments
-        $ora = OrganizationAssignment::where('employee_id', $findEmployee->id)->get();
+        $findOra = OrganizationAssignment::where([
+            'employee_id' => $findEmployee->id,
+            'default_ora' => true
+        ])->first();
+
+        if (!$findOra) {
+            return response()->json(['status' => 500, 'values' => 'No assignment found!']);
+        }
+
+        // check data employee worktime
+        $findEwt = EmployeeWorktime::where('ora_id', $findOra->id)
+            ->where('valid_from', '<=', $today)
+            ->where('valid_to', '>=', $today)
+            ->first();
+
+        if (!$findEwt) {
+            return response()->json(['status' => 500, 'values' => 'Your worktime not found, please contact superior or HC!', 'data' => $findEwt]);
+        }
 
         $outsideArea = true;
 
@@ -285,7 +319,8 @@ class PresencesController extends BaseController
             'employee_id' => $findEmployee->id,
             'check_date' => $requestData['check_date'],
             'check_type' => $requestData['check_type'],
-        ])->get();
+        ])
+        ->where('status', '!=', 'rejected')->get();
         
         if ($cekPresence->isNotEmpty()) {
             return response()->json(['status' => 200, 'values' => 'You Already Checklog!']);
@@ -293,21 +328,18 @@ class PresencesController extends BaseController
 
         $jarak = 0;
         $radiant = 0;
-        foreach ($ora as $assignment) {
-            if ($assignment->work_area_id) {
-                $area = WorkArea::find($assignment->work_area_id);
-                $distance = $this->calculateDistance($request->input('latitude'), $request->input('longitude'), $area->latitude, $area->longitude);
-                $radius = $area->radius;
-            
-                $jarak = $distance;
-                $radiant = $radius;
-                if ($distance <= $radius) {
-                    $outsideArea = false;
-                    break;
-                }
-            } else {
+        if ($findOra->work_area_id) {
+            $area = WorkArea::find($findOra->work_area_id);
+            $distance = $this->calculateDistance($request->input('latitude'), $request->input('longitude'), $area->latitude, $area->longitude);
+            $radius = $area->radius;
+        
+            $jarak = $distance;
+            $radiant = $radius;
+            if ($distance <= $radius) {
                 $outsideArea = false;
             }
+        } else {
+            $outsideArea = false;
         }
 
         if ($outsideArea) {
@@ -330,7 +362,6 @@ class PresencesController extends BaseController
             $compressedImage->save(app()->basePath('public/uploads/etc') . '/' . $imageName);
 
             // Create a new presence code record
-            $currentDateTime = date('Y-m-d H:i:s');
             $newETC = new Presence;
             $newETC->employee_id = $findEmployee->id;
             $newETC->presence_type =  $request->input('presence_type');
@@ -340,30 +371,28 @@ class PresencesController extends BaseController
             $newETC->photo = $imageName;
             $newETC->longitude =  $request->input('longitude');
             $newETC->latitude =  $request->input('latitude');
+            $newETC->ora_id = $findOra->id;
+            $newETC->employee_worktime_id = $findEwt->id;
             $newETC->created_by = $userId;
             $newETC->created_at = $currentDateTime;
             $newETC->updated_at = $currentDateTime;
-            if ($request->input('presence_type') == 'Backdate') {
-                $newETC->status = 'pending to superior';
-            } else {
-                $newETC->status = 'approved';
-            }
+            $newETC->status = 'approved';
 
             DB::beginTransaction();
 
             try {
                 $newETC->save();
                 DB::commit();
-                return response()->json(['status' => 200, 'values' => 'Success record check-log!', 'distance' => $jarak]);
+
+                return response()->json(['status' => 200, 'values' => 'Success record check-log!', 'distance' => $jarak, 'time_now' => $currentDateTime]);
             } catch (\Exception $e) {
                 DB::rollback();
-                return response()->json(['status' => 500, 'values' => 'there is error, please contact IT!', 'error' => $e]);
+                return response()->json(['status' => 500, 'values' => 'there is error, please contact IT!', 'error' => $e, 'check' => $newETC]);
             }
         
             return response()->json(['message' => 'Image uploaded successfully'], 200);
         } else {
             // Create a new presence code record
-            $currentDateTime = date('Y-m-d H:i:s');
             $newETC = new Presence;
             $newETC->employee_id = $findEmployee->id;
             $newETC->presence_type =  $request->input('presence_type');
@@ -372,6 +401,14 @@ class PresencesController extends BaseController
             $newETC->time_in_out =  $request->input('check_time');
             $newETC->longitude =  $request->input('longitude');
             $newETC->latitude =  $request->input('latitude');
+            if ($request->input('presence_type') == 'Backdate') {
+                $newETC->status = 'pending';
+            } else {
+                $newETC->status = 'approved';
+            }
+            $newETC->ora_id = $findOra->id;
+            $newETC->employee_worktime_id = $findEwt->id;
+            $newETC->reason = $request->input('reason');
             $newETC->created_by = $userId;
             $newETC->created_at = $currentDateTime;
             $newETC->updated_at = $currentDateTime;
@@ -381,7 +418,25 @@ class PresencesController extends BaseController
             try {
                 $newETC->save();
                 DB::commit();
-                return response()->json(['status' => 200, 'values' => 'Success record check-log!']);
+
+                if ($request->input('presence_type') == 'Backdate') {
+                    // add new approval data
+                    $san = $this->addnewApproval('Presences', $userId, $findOra->id,  $findEmployee->id, $findOra->work_location_id, $request->input('check_date'), $newETC->id, 1);
+                
+                    if (!$san['status']) {
+                        DB::rollback();
+                        return response()->json(['status' => 500, 'values' => $san]);
+                    }
+                    
+                    // update aproval_id
+                    $existingData = Presence::findOrFail($newETC->id);
+                    $existingData->approval_id = $san['values']->id;
+                    $existingData->status = 'pending 1 ' . $san['approverPosition'];
+    
+                    $existingData->save();
+                }
+
+                return response()->json(['status' => 200, 'values' => 'Success record check-log!', 'time_now' => $currentDateTime]);
             } catch (\Exception $e) {
                 DB::rollback();
                 return response()->json(['status' => 500, 'values' => 'there is error, please contact IT!', 'error' => $e]);
@@ -395,6 +450,7 @@ class PresencesController extends BaseController
     {
         $userId = $request->attributes->get('userAuth');
         $requestData = $request->all();
+        $today = date('Y-m-d');
 
         // check Code
         $result = PresenceCode::where([
@@ -422,39 +478,70 @@ class PresencesController extends BaseController
         // Check organization assignments
         $ora = OrganizationAssignment::where('employee_id', $findEmployee->id)->get();
 
+        // Check organization assignments
+        $findOra = OrganizationAssignment::where([
+            'employee_id' => $findEmployee->id,
+            'default_ora' => true
+        ])->first();
+
+        if (!$findOra) {
+            return response()->json(['status' => 500, 'values' => 'No assignment found!']);
+        }
+
+        // check data employee worktime
+        $findEwt = EmployeeWorktime::where('ora_id', $findOra->id)
+            ->whereDate('valid_from', '<=', $today)
+            ->whereDate('valid_to', '>=', $today)
+            ->first();
+
+        if (!$findEwt) {
+            return response()->json(['status' => 500, 'values' => 'No worktime your you found, please contact Supervisor!', 'data' => $findEwt]);
+        }
+
         $outsideArea = true;
 
         $jarak = 0;
         $radiant = 0;
-        foreach ($ora as $assignment) {
-            if ($assignment->work_area_id) {
-                $area = WorkArea::find($assignment->work_area_id);
-                $distance = $this->calculateDistance($requestData['latitude'], $requestData['longitude'], $area->latitude, $area->longitude);
-                $radius = $area->radius;
-            
-                $jarak = $distance;
-                $radiant = $radius;
-                if ($distance <= $radius) {
-                    $outsideArea = false;
-                    break;
-                }
-            } else {
+        if ($findOra->work_area_id) {
+            $area = WorkArea::find($findOra->work_area_id);
+            $distance = $this->calculateDistance($requestData['latitude'], $requestData['longitude'], $area->latitude, $area->longitude);
+            $radius = $area->radius;
+        
+            $jarak = $distance;
+            $radiant = $radius;
+            if ($distance <= $radius) {
                 $outsideArea = false;
             }
+        } else {
+            $outsideArea = false;
         }
 
         if ($outsideArea) {
             return response()->json(['status' => 500, 'values' => 'You are outside working area!', 'radius' => $radiant, 'distance' => $jarak]);
         }
 
+        if ($requestData['check_type'] == 'Check-out') {
+            $cekPresence = Presence::where([
+                'ora_id' => $findOra->id,
+                'check_date' => $requestData['check_date'],
+                'check_type' => 'Check-in',
+            ])
+            ->where('status', '!=', 'rejected')->first();
+            
+            if (!$cekPresence) {
+                return response()->json(['status' => 500, 'values' => 'You are not check in yet!']);
+            }            
+        }
+
         $cekPresence = Presence::where([
-            'employee_id' => $findEmployee->id,
+            'ora_id' => $findOra->id,
             'check_date' => $requestData['check_date'],
             'check_type' => $requestData['check_type'],
-        ])->get();
+        ])
+        ->where('status', '!=', 'rejected')->get();
         
         if ($cekPresence->isNotEmpty()) {
-            return response()->json(['status' => 200, 'values' => 'You Already Checklog!']);
+            return response()->json(['status' => 500, 'values' => 'You Already Checklog!']);
         }
         // record employee check-in
 
@@ -468,6 +555,8 @@ class PresencesController extends BaseController
         $newETC->time_in_out =  $requestData['check_time'];
         $newETC->longitude =  $requestData['longitude'];
         $newETC->latitude =  $requestData['latitude'];
+        $newETC->ora_id = $findOra->id;
+        $newETC->employee_worktime_id = $findEwt->id;
         $newETC->created_by = $userId;
         $newETC->created_at = $currentDateTime;
         $newETC->updated_at = $currentDateTime;
@@ -507,15 +596,22 @@ class PresencesController extends BaseController
         }
 
         // Check organization assignments
-        $ora = OrganizationAssignment::where('employee_id', $findEmployee->id)->get();
+        $findOra = OrganizationAssignment::where([
+            'employee_id' => $findEmployee->id,
+            'default_ora' => true
+        ])->first();
+
+        if (!$findOra) {
+            return response()->json(['status' => 500, 'values' => 'No assignment found!']);
+        }
 
         $areas = [];
-        foreach ($ora as $assignment) {
-            if ($assignment->work_area_id) {
-                $area = WorkArea::find($assignment->work_area_id);
+        // foreach ($ora as $assignment) {
+            if ($findOra->work_area_id) {
+                $area = WorkArea::find($findOra->work_area_id);
                 $areas[] = $area;
             }
-        }
+        // }
 
         if ($siteHeader == 'mobile-site') {
             try {
@@ -526,14 +622,16 @@ class PresencesController extends BaseController
                 $yesterday = $date->format('Y-m-d');
         
                 $cekYesterday = Presence::where([
-                    'employee_id' => $findEmployee->id,
+                    'ora_id' => $findOra->id,
                     'check_date' => $yesterday
-                ])->get();    
+                ])
+                ->where('status', '!=', 'rejected')->get();    
                 
                 $results = Presence::where([
-                    'employee_id' => $findEmployee->id,
+                    'ora_id' => $findOra->id,
                     'check_date' => $slotdate
-                ])->get();
+                ])
+                ->where('status', '!=', 'rejected')->get();
 
                 $resan = [];
                 if (count($results) == 2) {
@@ -558,7 +656,8 @@ class PresencesController extends BaseController
                 $results = Presence::where([
                     'employee_id' => $findEmployee->id,
                     'check_date' => $slotdate
-                ])->get();            
+                ])
+                ->where('status', '!=', 'rejected')->get();            
 
                 $resData = [];
                 $resData['data'] = $results;
@@ -591,9 +690,20 @@ class PresencesController extends BaseController
         if (!$findEmployee) {
             return response()->json(['status' => 500, 'values' => 'No employee found!']);
         }
+
+        // Check organization assignments
+        $findOra = OrganizationAssignment::where([
+            'employee_id' => $findEmployee->id,
+            'default_ora' => true
+        ])->first();
+
+        if (!$findOra) {
+            return response()->json(['status' => 500, 'values' => 'No assignment found!']);
+        }
+
         try {
             $result = PresenceBackdate::where([
-                'employee_id' => $findEmployee->id,
+                'ora_id' => $findOra->id,
                 'status' => true,
                 ['date_start', '<=', $slotdate],
                 ['date_end', '>=', $slotdate],
@@ -731,5 +841,220 @@ class PresencesController extends BaseController
         return $distance;
     }
     
+    public function getSubOrdinate(Request $request) {
+        // $userId = $request->attributes->get('userAuth');
+        $userId = '56';
+        $data = array();
 
+        
+        // find nrp
+        $findNrp = user::where('id', $userId)->first();
+        
+        if (!$findNrp) {
+            return response()->json(['status' => 500, 'values' => 'No User found!']);
+        }
+
+        
+        // Find the employee by NRP
+        $findEmployee = Employee::select('ms_employees.id as emp_id', 'trx_organization_assignments.id as ora_id', 'full_name', 'nrp')
+                                ->join('trx_organization_assignments', 'ms_employees.id', '=', 'trx_organization_assignments.employee_id')
+                                ->where('end_date', '=', null)
+                                ->where('default_ora', '=', true)
+                                ->where('nrp', '=', $findNrp->username)
+                                ->first();
+		
+        if (!$findEmployee) {
+            return response()->json(['status' => 500, 'values' => 'No employee found!']);
+        }
+        $data[]= array(
+            'ora_id' => $findEmployee->ora_id,
+            'emp_id' => $findEmployee->emp_id,
+            'nrp' => $findEmployee->nrp,
+            'full_name' => $findEmployee->full_name
+        );
+
+        $get_subordinate = OrganizationAssignment::select('id')->with('childrenRecursive')
+                                                 ->where('superior_id', $findEmployee->emp_id)
+                                                 ->get()->toArray();
+        if (count($get_subordinate)>0) {
+            $employee_list = $this->array_value_recursive('id',$get_subordinate);
+            for ($i=0; $i < count($employee_list); $i++) { 
+                $get_data_emp = Employee::select('ms_employees.id as emp_id', 'trx_organization_assignments.id as ora_id', 'full_name', 'nrp')
+                                        ->join('trx_organization_assignments', 'ms_employees.id', '=', 'trx_organization_assignments.employee_id')
+                                        ->where('end_date', '=', null)
+                                        ->where('default_ora', '=', true)
+                                        ->where('trx_organization_assignments.id', '=', $employee_list[$i])
+                                        ->first();
+                if ($get_data_emp) {
+                    $data[]= array(
+                        'ora_id' => $get_data_emp->ora_id,
+                        'emp_id' => $get_data_emp->emp_id,
+                        'nrp' => $get_data_emp->nrp,
+                        'full_name' => $get_data_emp->full_name
+                    );
+                }
+            }
+        }
+        
+        // Check organization assignments
+            
+        return response()->json(['status' => 200, 'values' =>$data]);
+    } 
+
+    public function array_value_recursive($key, array $arr){
+		$val = array();
+		array_walk_recursive($arr, function ($v, $k) use($key,&$val){
+			if ($k == $key) array_push($val, $v);
+		});
+		return $val;
+	}
+
+    public function dataPresences(Request $request) {
+        $ora_id = $request->ora_id;
+        $month = $request->month;
+        $year = $request->year;
+
+        switch ($month) {
+			case 1:
+				$string_time = 'January'.$year;
+				break;
+			case 2:
+				$string_time = 'February'.$year;
+				break;
+			case 3:
+				$string_time = 'March'.$year;
+				break;
+			case 4:
+				$string_time = 'April'.$year;
+				break;
+			case 5:
+				$string_time = 'May'.$year;
+				break;
+			case 6:
+				$string_time = 'June'.$year;
+				break;
+			case 7:
+				$string_time = 'July'.$year;
+				break;
+			case 8:
+				$string_time = 'August'.$year;
+				break;
+			case 9:
+				$string_time = 'September'.$year;
+				break;
+			case 10:
+				$string_time = 'October'.$year;
+				break;
+			case 11:
+				$string_time = 'November'.$year;
+				break;
+			default:
+				$string_time = 'December'.$year;
+				break;
+		}
+
+        $data = array();
+        $time_in = '';
+        $status_in = '';
+        $time_out = '';
+        $status_out = '';
+        $from = $year.'-'.$month.'-01';
+        $to = date('Y-m-t', strtotime($string_time));
+        while (strtotime($from) <= strtotime($to)) {
+            $data_presences = Presence::select('check_type', 'time_in_out', 'status')
+                                      ->where('check_date', '=', $from)
+                                      ->where('ora_id', '=', $ora_id)
+                                      ->where('status', '!=', 'rejected')
+                                      ->get();
+
+            if ($data_presences) {
+                foreach ($data_presences as $presences) {
+                    if ($presences->check_type == 'Check-in') {
+                        $time_in = $presences->time_in_out;
+                        $status_in = $presences->status;
+                    } else {
+                        $time_out = $presences->time_in_out;
+                        $status_out = $presences->status;
+                    }
+                }
+            }
+
+            $data[] = array(
+                "ora_id" => $ora_id,
+                "date" => $from,
+                "time_in" => $time_in,
+                "status_in" => $status_in,
+                "time_out" => $time_out,
+                "status_out" => $status_out
+            );
+
+            $time_in = '';
+            $status_in = '';
+            $time_out = '';
+            $status_out = '';
+            $from = date ("Y-m-d", strtotime("+1 day", strtotime($from)));
+        }
+
+        print_r($data);
+    }
+
+    public function dataDetailPresences(Request $request) {
+        $ora_id = $request->ora_id;
+        $date = $request->date;
+
+        $data = array();
+        // $data_presences = Presence::select('ms_employees.nrp', 
+        //                                    'ms_employees.full_name',
+        //                                    'trx_presences.check_type',
+        //                                    'trx_presences.presence_type',
+        //                                    'trx_presences.check_date',
+        //                                    'trx_presences.time_in_out',
+        //                                    'trx_presences.photo',
+        //                                    'trx_presences.longitude',
+        //                                    'trx_presences.latitude',
+        //                                    'trx_presences.reason',
+        //                                    'trx_presences.status'
+        //                                 )
+        //                           ->join('ms_employees', 'trx_presences.employee_id', '=', 'ms_employees.id')
+        //                           ->where('trx_presences.ora_id', '=', $ora_id)
+        //                           ->where('trx_presences.check_date', '=', $date)
+        //                           ->get();
+
+        $data_presences = Presence::select('trx_presences.check_type',
+                                           'trx_presences.presence_type',
+                                           'trx_presences.check_date',
+                                           'trx_presences.time_in_out',
+                                           'trx_presences.photo',
+                                           'trx_presences.longitude',
+                                           'trx_presences.latitude',
+                                           'trx_presences.reason',
+                                           'trx_presences.status'
+                                        )
+                                  ->where('trx_presences.ora_id', '=', $ora_id)
+                                  ->where('trx_presences.check_date', '=', $date)
+                                  ->where('trx_presences.status', '!=', 'rejected')
+                                  ->get()->toArray();
+        print_r($data_presences); exit();
+        while (strtotime($from) <= strtotime($to)) {
+            $time_in = '';
+            $time_out = '';
+
+            $data[] = array(
+                "date" => $from,
+                "time_in" => array(
+                    "time" => $time_in,
+                    "longitude" => $time_out,
+                    "latitude" => $time_out
+                ),
+                "time_out" => array(
+                    "time" => $time_in,
+                    "longitude" => $time_out,
+                    "latitude" => $time_out
+                )
+            );
+            $from = date ("Y-m-d", strtotime("+1 day", strtotime($from)));
+        }
+
+        print_r($data);
+    }
 }

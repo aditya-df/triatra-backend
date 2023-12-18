@@ -79,6 +79,9 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
         'middleware' => 'access:EMPLOYEE TIME CARDS - VALIDATE', // Replace 'your_access_name' with the actual access name
         'uses' => 'PresencesController@pendingToSPV',
     ]);
+    $router->get('/time-cards/sub-ordinate', 'PresencesController@getSubOrdinate');
+    $router->post('/time-cards/data-presences', 'PresencesController@dataPresences');
+    $router->post('/time-cards/data-detail-presences', 'PresencesController@dataDetailPresences');
     // end empolyee time card api
 
     // end presence backdate permit
@@ -103,7 +106,10 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
         'uses' => 'BackdatesController@deleteBackdate',
     ]);
     $router->get('/presence-backdate-permit/download-template/{nrpx}', 'BackdatesController@downloadTemplate');
-    $router->post('/presence-backdate-permit/export-data', 'BackdatesController@exportData');
+    $router->post('/presence-backdate-permit/export-data', [
+        'middleware' => 'access:PRESENCE BACKDATE PERMIT - INDEX', // Replace 'your_access_name' with the actual access name
+        'uses' => 'BackdatesController@exportData',
+    ]);
     $router->post('/presence-backdate-permit/import-data', [
         'middleware' => 'access:PRESENCE BACKDATE PERMIT - UPLOAD', // Replace 'your_access_name' with the actual access name
         'uses' => 'BackdatesController@uploadFile',
@@ -132,10 +138,40 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
         'uses' => 'EmployeeWorktimesController@deleteWorkTime',
     ]);
     $router->get('/employee-worktime/download-template/{nrpx}', 'EmployeeWorktimesController@downloadTemplate');
-    $router->post('/employee-worktime/export-data', 'EmployeeWorktimesController@exportData');
+    $router->post('/employee-worktime/export-data', [
+        'middleware' => 'access:EMPLOYEE WORK TIME - INDEX', // Replace 'your_access_name' with the actual access name
+        'uses' => 'EmployeeWorktimesController@exportData',
+    ]);
     $router->post('/employee-worktime/import-data', [
         'middleware' => 'access:EMPLOYEE WORK TIME - UPLOAD', // Replace 'your_access_name' with the actual access name
         'uses' => 'EmployeeWorktimesController@uploadFile',
     ]);
     // end employee worktime
+
+    // start approval
+    $router->get('/approval/outstanding', [
+        'middleware' => 'access:APPROVAL MONITORING - INDEX', // Replace 'your_access_name' with the actual access name
+        'uses' => 'ApprovalsController@countTotalAllApproval',
+    ]);
+    $router->post('/approval/presence-approval', [
+        'middleware' => 'access:APPROVAL MONITORING - INDEX', // Replace 'your_access_name' with the actual access name
+        'uses' => 'ApprovalsController@showAllTablePresence',
+    ]);
+    $router->get('/approval/detail-presence-approval/{id}', [
+        'middleware' => 'access:APPROVAL MONITORING - INDEX', // Replace 'your_access_name' with the actual access name
+        'uses' => 'ApprovalsController@detailApprovalPresence',
+    ]);
+    $router->post('/approval/approve', [
+        'middleware' => 'access:APPROVAL MONITORING - INDEX', // Replace 'your_access_name' with the actual access name
+        'uses' => 'ApprovalsController@AcceptApproval',
+    ]);
+    $router->post('/approval/workflow-process', [
+        'middleware' => 'access:APPROVAL MONITORING - INDEX', // Replace 'your_access_name' with the actual access name
+        'uses' => 'ApprovalsController@WorkflowProcess',
+    ]);
+    $router->post('/approval/reject', [
+        'middleware' => 'access:APPROVAL MONITORING - INDEX', // Replace 'your_access_name' with the actual access name
+        'uses' => 'ApprovalsController@RejectApproval',
+    ]);
+    // end approval
 });
