@@ -23,7 +23,7 @@ class VerifyTokenMiddleware
         $token = str_replace('Bearer ', '', $bearerHeader);
 
         try {
-            $authData = JWT::decode($token, env('JWT_SECRET'), ['HS256']);
+            $authData = JWT::decode($token, config('envconfig.jwt_secret'), ['HS256']);
 
             $theUser = $authData->userId;
 

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use Illuminate\Support\Facades\DB;
+use Carbon\Carbon;
 use Laravel\Lumen\Routing\Controller as BaseController;
 use Illuminate\Http\Request;
 use App\Http\Middleware\VerifyTokenMiddleware;
@@ -10,6 +11,8 @@ use App\Http\Models\EmployeeWorktime;
 use App\Http\Models\Worktime;
 use App\Http\Models\Employee;
 use App\Http\Models\OrganizationAssignment;
+use App\Http\Models\SystemConfig;
+use App\Http\Models\User;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use PhpOffice\PhpSpreadsheet\IOFactory;
@@ -182,12 +185,49 @@ class EmployeeWorktimesController extends BaseController
     public function showAllTable(Request $request)
     {
         // Extract request data
+        $userId = $request->attributes->get('userAuth');
         $requestData = $request->all();
         $page = $requestData['page'] ?? 1;
         $pageSize = $requestData['pageSize'] ?? 10;
         $sortCol = $requestData['sortCol'] ??'id';
         $sortVal = $requestData['sortVal'] ??'asc';
-        $filters = $requestData['filter'] ?? null;
+        $filters = $requestData['filters'] ?? null;
+
+        // find nrp
+        $findNrp = User::where('id', $userId)->first();
+
+        if (!$findNrp) {
+            return response()->json(['status' => 500, 'values' => 'No User found!']);
+        }
+
+        // Find the employee by NRP
+        $findEmployee = Employee::where('nrp', $findNrp->username)->first();
+
+        if (!$findEmployee) {
+            return response()->json(['status' => 500, 'values' => 'No employee found!']);
+        }
+
+        // Check organization assignments
+        $findOra = OrganizationAssignment::where([
+            'employee_id' => $findEmployee->id,
+            'default_ora' => true
+        ])->first();
+
+        if (!$findOra) {
+            return response()->json(['status' => 500, 'values' => 'No assignment found!']);
+        }
+
+        // Find config ato see all data
+        $configAllowSeeAll = SystemConfig::where('id', 26)->first();
+
+        if (!$configAllowSeeAll) {
+            return response()->json(['status' => 500, 'values' => 'Config allow location is missing. Please contact IT!']);
+        }
+
+        $specialWhere = null;
+        if ($configAllowSeeAll->value != $findOra->work_location_id) {
+            $specialWhere = "`main-db`.empora.work_location_id = " . $findOra->work_location_id;
+        }
 
         $offset = ($page - 1) * $pageSize;
 
@@ -249,7 +289,7 @@ class EmployeeWorktimesController extends BaseController
                 `main-db`.trx_organization_assignments AS empora ON trx_employee_worktimes.ora_id = empora.id
             LEFT JOIN
                 `main-db`.ms_positions AS empposition ON empora.position_id = empposition.id
-            " . ($whereCondition ? 'WHERE ' . $whereCondition : '') . ";
+            " . ($whereCondition ? 'WHERE ' . $whereCondition . " AND " . ($specialWhere ? $specialWhere : '') : ($specialWhere ?  'WHERE ' . $specialWhere : '')) . ";
         ";
 
         // Get the total count of records that match the filter criteria
@@ -271,7 +311,7 @@ class EmployeeWorktimesController extends BaseController
                 `main-db`.trx_organization_assignments AS empora ON trx_employee_worktimes.ora_id = empora.id
             LEFT JOIN
                 `main-db`.ms_positions AS empposition ON empora.position_id = empposition.id
-            " . ($whereCondition ? 'WHERE ' . $whereCondition : '') . "
+            " . ($whereCondition ? 'WHERE ' . $whereCondition . " AND " . ($specialWhere ? $specialWhere : '') : ($specialWhere ?  'WHERE ' . $specialWhere : '')) . "
             ORDER BY
                 $sortCol $sortVal
             LIMIT
@@ -279,6 +319,9 @@ class EmployeeWorktimesController extends BaseController
             OFFSET
                 $offset;
         ";
+
+        // print_r($dataQuery);
+        // return;
 
         $data = DB::connection('ess')->select($dataQuery);
 
@@ -314,19 +357,31 @@ class EmployeeWorktimesController extends BaseController
                     'id' => $ora_id,
                 ])->orderBy('id', 'desc')->first();
 
+                $lastData = EmployeeWorktime::where('ora_id', $ora_id)->latest('id')->first();
+                
                 DB::beginTransaction();
                 
                 $newData = new EmployeeWorktime;
                 $newData->employee_id = $findEmp->employee_id;
                 $newData->worktime_id = $requestData['worktime_id'];
                 $newData->valid_from = $requestData['valid_from'];
-                $newData->valid_to = $requestData['valid_to'];
-                $newData->status = true; 
+                $newData->valid_to = '9999-12-31';
                 $newData->ora_id = $ora_id;
                 $newData->created_by = $userId;
                 $newData->created_at = $currentDateTime;
                 $newData->updated_at = $currentDateTime;
                 $newData->save();
+
+                // set yesterday of new record for valid_to last data
+                $yesterday = Carbon::createFromFormat('Y-m-d', $requestData['valid_from'])->subDay();
+
+                if ($lastData) {
+                    $lastData->update([
+                        'valid_to' => $yesterday,
+                        'updated_by' => $userId,
+                        'updated_at' => $currentDateTime,
+                    ]);
+                }
 
                 DB::commit();
             }
@@ -372,6 +427,12 @@ class EmployeeWorktimesController extends BaseController
                 'id' => $requestData['ora_id'],
             ])->orderBy('id', 'desc')->first();
 
+            $secondLastData = EmployeeWorktime::where('ora_id', $requestData['ora_id'])
+                ->latest('id')
+                ->skip(1) // Skip the latest record (index 0)
+                ->take(1) // Fetch one record (the second last)
+                ->first();
+
             $existingData = EmployeeWorktime::findOrFail($requestData['id']);
 
             // Update the existing presence code record
@@ -379,12 +440,22 @@ class EmployeeWorktimesController extends BaseController
             $existingData->worktime_id = $requestData['worktime_id'];
             $existingData->valid_from = $requestData['valid_from'];
             $existingData->valid_to = $requestData['valid_to'];
-            $existingData->status = true; 
             $existingData->ora_id = $requestData['ora_id']; 
             $existingData->created_by = $userId;
             $existingData->created_at = $currentDateTime;
             $existingData->updated_at = $currentDateTime;
             $existingData->save();
+
+            // set yesterday of new record for valid_to last data
+            $yesterday = Carbon::createFromFormat('Y-m-d', $requestData['valid_from'])->subDay();
+
+            if ($secondLastData) {
+                $secondLastData->update([
+                    'valid_to' => $yesterday,
+                    'updated_by' => $userId,
+                    'updated_at' => $currentDateTime,
+                ]);
+            }
 
             DB::commit();
             return response()->json(['status' => 200, 'values' => 'Success update data!']);
@@ -526,11 +597,48 @@ class EmployeeWorktimesController extends BaseController
     public function exportData(Request $request)
     {
         try {
+            $userId = $request->attributes->get('userAuth');
             $pagination = $request->input('pagination');
             $columns = $pagination['columns'];
             $sortCol = $pagination['sortCol'] ?? 'id';
             $sortVal = $pagination['sortVal'] ??'asc';
             $filters = $pagination['filters'] ?? null;
+            
+            // find nrp
+            $findNrp = User::where('id', $userId)->first();
+
+            if (!$findNrp) {
+                return response()->json(['status' => 500, 'values' => 'No User found!']);
+            }
+
+            // Find the employee by NRP
+            $findEmployee = Employee::where('nrp', $findNrp->username)->first();
+
+            if (!$findEmployee) {
+                return response()->json(['status' => 500, 'values' => 'No employee found!']);
+            }
+
+            // Check organization assignments
+            $findOra = OrganizationAssignment::where([
+                'employee_id' => $findEmployee->id,
+                'default_ora' => true
+            ])->first();
+
+            if (!$findOra) {
+                return response()->json(['status' => 500, 'values' => 'No assignment found!']);
+            }
+
+            // Find config ato see all data
+            $configAllowSeeAll = SystemConfig::where('id', 26)->first();
+
+            if (!$configAllowSeeAll) {
+                return response()->json(['status' => 500, 'values' => 'Config allow location is missing. Please contact IT!']);
+            }
+
+            $specialWhere = null;
+            if ($configAllowSeeAll->value != $findOra->work_location_id) {
+                $specialWhere = "`main-db`.empora.work_location_id = " . $findOra->work_location_id;
+            }
 
             // Build your where condition based on filters
             $whereCondition = '';
@@ -580,7 +688,7 @@ class EmployeeWorktimesController extends BaseController
                     `main-db`.trx_organization_assignments AS empora ON trx_employee_worktimes.ora_id = empora.id
                 LEFT JOIN
                     `main-db`.ms_positions AS empposition ON empora.position_id = empposition.id
-                $whereCondition
+                    " . ($whereCondition ? 'WHERE ' . $whereCondition . " AND " . ($specialWhere ? $specialWhere : '') : ($specialWhere ?  'WHERE ' . $specialWhere : '')) . "
                 ORDER BY
                     $sortCol $sortVal
             ";
@@ -685,7 +793,6 @@ class EmployeeWorktimesController extends BaseController
                     $newData->worktime_id = $row[2];
                     $newData->valid_from = $row[3];
                     $newData->valid_to = $row[4];
-                    $newData->status = true; 
                     $newData->ora_id = $row[0]; 
                     $newData->created_by = $userId;
                     $newData->created_at = $currentDateTime;
