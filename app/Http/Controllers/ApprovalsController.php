@@ -343,7 +343,7 @@ class ApprovalsController extends BaseController
                 ms_workflow_details AS statusApproval ON trx_approvals.workflow_detail_id = statusApproval.id
             LEFT JOIN
                 `ess-db`.trx_presences AS presenceApproval ON trx_approvals.trx_id = presenceApproval.id
-            WHERE trx_approvals.flow_name = 'presences' AND trx_approvals.processed = 'waiting' AND trx_approvals.ora_id = " . $findOra->id . " " . ($whereCondition ? 'WHERE ' . $whereCondition : '') .";
+            WHERE trx_approvals.flow_name = 'presences' AND trx_approvals.processed = 'waiting' AND trx_approvals.ora_id = " . $findOra->id . " " . ($whereCondition ? 'AND ' . $whereCondition : '') .";
         ";
 
         // Get the total count of records that match the filter criteria
@@ -363,7 +363,7 @@ class ApprovalsController extends BaseController
                 `ess-db`.trx_presences AS presenceApproval ON trx_approvals.trx_id = presenceApproval.id
             LEFT JOIN
                 ms_employees AS submitterApproval ON presenceApproval.employee_id = submitterApproval.id
-            WHERE trx_approvals.flow_name = 'presences' AND trx_approvals.processed = 'waiting' AND trx_approvals.ora_id = " . $findOra->id . " " . ($whereCondition ? 'WHERE ' . $whereCondition : '') ."
+            WHERE trx_approvals.flow_name = 'presences' AND trx_approvals.processed = 'waiting' AND trx_approvals.ora_id = " . $findOra->id . " " . ($whereCondition ? 'AND ' . $whereCondition : '') ."
             ORDER BY
                 $sortCol $sortVal
             LIMIT
