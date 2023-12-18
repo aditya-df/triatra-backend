@@ -298,10 +298,10 @@ class ApprovalsController extends BaseController
         // Extract request data
         $requestData = $request->all();
         $page = $requestData['page'] ? $requestData['page'] : 1;
-        $pageSize = $requestData['pageSize'] ? $requestData['pageSize'] : 10;
-        $sortCol = $requestData['sortCol'] ? $requestData['sortCol'] : 'id';
-        $sortVal = $requestData['sortVal'] ? $requestData['sortVal'] : 'asc';
-        $filters = $requestData['filters'] ? $requestData['filters'] : null;
+        $pageSize = $requestData['pageSize'] ??  10;
+        $sortCol = $requestData['sortCol'] ?? 'id';
+        $sortVal = $requestData['sortVal'] ?? 'asc';
+        $filters = $requestData['filters'] ?? null;
 
         $offset = ($page - 1) * $pageSize;
 
