@@ -17,6 +17,7 @@ use App\Http\Models\WorkArea;
 use App\Http\Models\PresenceBackdate;
 use App\Http\Models\PresenceCode;
 use App\Http\Models\EmployeeWorktime;
+use App\Http\Models\Holiday;
 use App\Http\Controllers\TransactionApprovalTrait;
 use Dompdf\Dompdf;
 
@@ -1040,13 +1041,68 @@ class PresencesController extends BaseController
 
     public function exportDataPresences(Request $request) {
         $ora_id = $request->ora_id;
-        $get_data_emp = Employee::select('full_name', 'nrp')
+        $month = $request->month;
+        $year = $request->year;
+        $data = array();
+        $time_in = '';
+        $status_in = '';
+        $time_out = '';
+        $status_out = '';
+        $from = $year.'-'.$month.'-01';
+
+        switch ($month) {
+            case 1:
+                $string_time = 'January'.$year;
+                break;
+            case 2:
+                $string_time = 'February'.$year;
+                break;
+            case 3:
+                $string_time = 'March'.$year;
+                break;
+            case 4:
+                $string_time = 'April'.$year;
+                break;
+            case 5:
+                $string_time = 'May'.$year;
+                break;
+            case 6:
+                $string_time = 'June'.$year;
+                break;
+            case 7:
+                $string_time = 'July'.$year;
+                break;
+            case 8:
+                $string_time = 'August'.$year;
+                break;
+            case 9:
+                $string_time = 'September'.$year;
+                break;
+            case 10:
+                $string_time = 'October'.$year;
+                break;
+            case 11:
+                $string_time = 'November'.$year;
+                break;
+            default:
+                $string_time = 'December'.$year;
+                break;
+        }
+
+        $to = date('Y-m-t', strtotime($string_time));
+        
+        $get_data_emp = Employee::select('full_name', 'nrp', 'work_location_id')
                                 ->join('trx_organization_assignments', 'ms_employees.id', '=', 'trx_organization_assignments.employee_id')
                                 ->where('end_date', '=', null)
                                 ->where('default_ora', '=', true)
                                 ->where('trx_organization_assignments.id', '=', $ora_id)
                                 ->first();
-        // $date = $request->date;
+        
+        $holidays = Holiday::where('work_location_id', '=', $get_data_emp->work_location_id)
+                           ->whereDate('holiday_date','>=', $from)
+                           ->whereDate('holiday_date','<=', $to)
+                           ->get()->toArray();
+        return $holidays; 
 
         $dompdf = new Dompdf();
         
@@ -1124,6 +1180,51 @@ class PresencesController extends BaseController
 								<td class='bordered'>Short</td>
 								<td class='bordered'>Note</td>
 							</tr>";
+
+        
+
+        
+
+        
+        while (strtotime($from) <= strtotime($to)) {
+            $data_presences = Presence::select('check_type', 'time_in_out', 'status')
+                                        ->where('check_date', '=', $from)
+                                        ->where('ora_id', '=', $ora_id)
+                                        ->where('status', '!=', 'rejected')
+                                        ->get();
+
+            if ($data_presences) {
+                foreach ($data_presences as $presences) {
+                    if ($presences->check_type == 'Check-in') {
+                        $time_in = $presences->time_in_out;
+                        $status_in = $presences->status;
+                    } else {
+                        $time_out = $presences->time_in_out;
+                        $status_out = $presences->status;
+                    }
+                }
+            }
+            
+
+            $html .= "<tr>";
+            $html .= "<td class='bottom_border left'>".date("l", strtotime($from))."</td>";
+            $html .= "<td class='bottom_border left'>".$from."</td>";
+            $html .= "<td class='bottom_border left'>type</td>";
+            $html .= "<td class='bottom_border center'>".$time_in."</td>";
+            $html .= "<td class='bottom_border center'>".$time_out."</td>";
+            $html .= "<td class='bottom_border right'>work</td>";
+            $html .= "<td class='bottom_border right'>overtime</td>";
+            $html .= "<td class='bottom_border right'>short</td>";
+            $html .= "<td class='bottom_border center'>note</td>";
+            $html .= "</tr>";
+            
+
+            $time_in = '';
+            $time_out = '';
+            $from = date ("Y-m-d", strtotime("+1 day", strtotime($from)));
+        }
+
+            
     
         return $html;
         // Memuat HTML ke Dompdf
