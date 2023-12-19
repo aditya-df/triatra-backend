@@ -788,6 +788,7 @@ class EmployeeWorktimesController extends BaseController
             $errorCount = 0;
             $failCount = 0;
             $ifError = [];
+            $ifFail = [];
 
             foreach (array_slice($values, 1) as $row) {
                 try {
@@ -802,12 +803,16 @@ class EmployeeWorktimesController extends BaseController
 
                     if ($checkEmployee) {
                         $failCount++;
+                        $ifFail[] = $checkEmployee;
                     } else {
+                        $dateImport = strtotime($row[3]); // Convert the date string to a UNIX timestamp
+                        $formattedDate = date('Y-m-d', $dateImport);
+
                         // Create a new presence code record
                         $newData = new EmployeeWorktime;
                         $newData->employee_id = $row[1];
                         $newData->worktime_id = $row[2];
-                        $newData->valid_from = $row[3];
+                        $newData->valid_from = $formattedDate;
                         $newData->valid_to = '9999-12-31';
                         $newData->ora_id = $row[0]; 
                         $newData->created_by = $userId;
@@ -829,7 +834,7 @@ class EmployeeWorktimesController extends BaseController
             unlink($filePath);
 
             if ($errorCount === 0) {
-                return response()->json(['status' => 200, 'values' => "{$successCount} Employee work times created successfully, and {$failCount} fail to upload"]);
+                return response()->json(['status' => 200, 'values' => "{$successCount} Employee work times created successfully, and {$failCount} fail to upload", 'fails' => $ifFail]);
             } else {
                 return response()->json(['status' => 500, 'values' => "{$successCount} Employee work times created. {$errorCount} data failed.", 'err' => $ifError]);
             }
