@@ -79,7 +79,7 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
         'middleware' => 'access:EMPLOYEE TIME CARDS - VALIDATE', // Replace 'your_access_name' with the actual access name
         'uses' => 'PresencesController@pendingToSPV',
     ]);
-    $router->post('/time-cards/sub-ordinate', [
+    $router->get('/time-cards/sub-ordinate', [
         'middleware' => 'access:EMPLOYEE TIME CARDS - VALIDATE', // Replace 'your_access_name' with the actual access name
         'uses' => 'PresencesController@getSubOrdinate',
     ]);
