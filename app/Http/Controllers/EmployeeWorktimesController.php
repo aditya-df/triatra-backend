@@ -805,8 +805,15 @@ class EmployeeWorktimesController extends BaseController
                         $failCount++;
                         $ifFail[] = $checkEmployee;
                     } else {
-                        $dateImport = strtotime($row[3]); // Convert the date string to a UNIX timestamp
-                        $formattedDate = date('Y-m-d', $dateImport);
+                        $dateValue = $row[3]; // Example Excel serial number for '11/30/2023'
+
+                        // Excel's date starts from January 1, 1900
+                        $excelDateBase = Carbon::createFromDate(1900, 1, 1);
+
+                        // Create a new Carbon instance by adding the number of days to the base date
+                        $importedDate = $excelDateBase->addDays($dateValue - 2);
+
+                        $formattedDate = $importedDate->format('Y-m-d'); 
 
                         // Create a new presence code record
                         $newData = new EmployeeWorktime;
