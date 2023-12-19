@@ -18,6 +18,7 @@ use App\Http\Models\PresenceBackdate;
 use App\Http\Models\PresenceCode;
 use App\Http\Models\EmployeeWorktime;
 use App\Http\Controllers\TransactionApprovalTrait;
+use Dompdf\Dompdf;
 
 class PresencesController extends BaseController
 {
@@ -1003,8 +1004,7 @@ class PresencesController extends BaseController
             $status_out = '';
             $from = date ("Y-m-d", strtotime("+1 day", strtotime($from)));
         }
-
-        print_r($data);
+        return response()->json(['status' => 200, 'values' =>$data]);
     }
 
     public function dataDetailPresences(Request $request) {
@@ -1012,24 +1012,9 @@ class PresencesController extends BaseController
         $date = $request->date;
 
         $data = array();
-        // $data_presences = Presence::select('ms_employees.nrp', 
-        //                                    'ms_employees.full_name',
-        //                                    'trx_presences.check_type',
-        //                                    'trx_presences.presence_type',
-        //                                    'trx_presences.check_date',
-        //                                    'trx_presences.time_in_out',
-        //                                    'trx_presences.photo',
-        //                                    'trx_presences.longitude',
-        //                                    'trx_presences.latitude',
-        //                                    'trx_presences.reason',
-        //                                    'trx_presences.status'
-        //                                 )
-        //                           ->join('ms_employees', 'trx_presences.employee_id', '=', 'ms_employees.id')
-        //                           ->where('trx_presences.ora_id', '=', $ora_id)
-        //                           ->where('trx_presences.check_date', '=', $date)
-        //                           ->get();
-
-        $data_presences = Presence::select('trx_presences.check_type',
+        $data_presences = Presence::select('main-db.ms_employees.nrp', 
+                                           'main-db.ms_employees.full_name',
+                                           'trx_presences.check_type',
                                            'trx_presences.presence_type',
                                            'trx_presences.check_date',
                                            'trx_presences.time_in_out',
@@ -1039,30 +1024,124 @@ class PresencesController extends BaseController
                                            'trx_presences.reason',
                                            'trx_presences.status'
                                         )
+                                  ->join('main-db.ms_employees', 'trx_presences.employee_id', '=', 'main-db.ms_employees.id')
                                   ->where('trx_presences.ora_id', '=', $ora_id)
                                   ->where('trx_presences.check_date', '=', $date)
                                   ->get()->toArray();
-        print_r($data_presences); exit();
-        while (strtotime($from) <= strtotime($to)) {
-            $time_in = '';
-            $time_out = '';
 
-            $data[] = array(
-                "date" => $from,
-                "time_in" => array(
-                    "time" => $time_in,
-                    "longitude" => $time_out,
-                    "latitude" => $time_out
-                ),
-                "time_out" => array(
-                    "time" => $time_in,
-                    "longitude" => $time_out,
-                    "latitude" => $time_out
-                )
-            );
-            $from = date ("Y-m-d", strtotime("+1 day", strtotime($from)));
-        }
+        // $data_presences = Presence::select('trx_presences.check_type',
+        //                                    'trx_presences.presence_type',
+        //                                    'trx_presences.check_date',
+        //                                    'trx_presences.time_in_out',
+        //                                    'trx_presences.photo',
+        //                                    'trx_presences.longitude',
+        //                                    'trx_presences.latitude',
+        //                                    'trx_presences.reason',
+        //                                    'trx_presences.status'
+        //                                 )
+        //                           ->where('trx_presences.ora_id', '=', $ora_id)
+        //                           ->where('trx_presences.check_date', '=', $date)
+        //                           ->get()->toArray();
+        return response()->json(['status' => 200, 'values' =>$data_presences]);
+        
+    }
 
-        print_r($data);
+    public function exportDataPresences(Request $request) {
+        $ora_id = $request->ora_id;
+        $get_data_emp = Employee::select('full_name', 'nrp')
+                                ->join('trx_organization_assignments', 'ms_employees.id', '=', 'trx_organization_assignments.employee_id')
+                                ->where('end_date', '=', null)
+                                ->where('default_ora', '=', true)
+                                ->where('trx_organization_assignments.id', '=', $ora_id)
+                                ->first();
+        // $date = $request->date;
+
+        $dompdf = new Dompdf();
+        
+        // Mengambil HTML yang akan diubah menjadi PDF
+        $html = "<head>
+							<style type='text/css'>
+							html{
+								font-size:12px;
+							}
+
+							table {
+							  border-collapse: collapse;
+							  table-layout: auto;
+  							  width: 700px !important;
+  							  line-height: 1.5;
+							}
+
+							.bordered {
+							  border: 1px dashed #d0d0d0;
+							}
+
+							.bottom_border{
+								border: 1px dashed #d0d0d0;
+								border-top-style: none;
+								border-right-style: none;
+								border-left-style: none;
+							}
+
+							.border_default tr td{
+								border: 1px solid #d0d0d0;
+							}
+
+							.center{
+								text-align: center !important;
+							}
+
+							.left{
+								text-align: left !important;
+							}
+
+							.right{
+								text-align: right !important;
+							}
+
+							img {
+							  position: absolute;
+							  width: 700px;
+							  height: auto;
+							  left: 0px;
+							  top: 0px;
+							  z-index: 99;
+							  opacity : 0.4;
+							}
+							</style>
+						</head>
+						<table border='0'>
+							<tr>
+								<td colspan='3'><font style='font-size:14; font-weight:bold;'>Employee Time Card</span></td>
+							</tr>
+							<tr>
+								<td>".$get_data_emp->nrp."</td>
+								<td align='center'>".$get_data_emp->full_name."</td>
+								<td align='right'>Generated from iRis ".date('d/m/Y H:i:s')."</td>
+							</tr>
+						</table>
+						<table class='bordered'>
+							<tr style='font-weight:bold;text-align: center;' class='bordered'>
+								<td class='bordered'>Weekday</td>
+								<td class='bordered'>Date</td>
+								<td class='bordered'>Day Type</td>
+								<td class='bordered'>In</td>
+								<td class='bordered'>Out</td>
+								<td class='bordered'>Work</td>
+								<td class='bordered'>Overtime</td>
+								<td class='bordered'>Short</td>
+								<td class='bordered'>Note</td>
+							</tr>";
+    
+        return $html;
+        // Memuat HTML ke Dompdf
+        $dompdf->loadHtml($html);
+    
+        // Render PDF
+        $dompdf->render();
+    
+        // Mengirim file PDF sebagai respons
+        return $dompdf->stream('generated-pdf.pdf');
+        
     }
 }
