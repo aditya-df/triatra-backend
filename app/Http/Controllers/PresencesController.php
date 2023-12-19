@@ -843,8 +843,8 @@ class PresencesController extends BaseController
     }
     
     public function getSubOrdinate(Request $request) {
-        // $userId = $request->attributes->get('userAuth');
-        $userId = '56';
+        $userId = $request->attributes->get('userAuth');
+        // $userId = '56';
         $data = array();
 
         
