@@ -526,7 +526,7 @@ class EmployeeWorktimesController extends BaseController
                 'startColor' => ['argb' => '87CEEB'], // Sky background color
             ],
         ];
-        $worksheet->getStyle('A1:D1')->applyFromArray($headerStyle);
+        $worksheet->getStyle('A1:E1')->applyFromArray($headerStyle);
 
         // Create another worksheet for employee list
         $worksheet2 = $workbook->createSheet();
@@ -770,6 +770,7 @@ class EmployeeWorktimesController extends BaseController
 
             $successCount = 0;
             $errorCount = 0;
+            $ifError = [];
 
             foreach (array_slice($values, 1) as $row) {
                 try {
@@ -801,9 +802,10 @@ class EmployeeWorktimesController extends BaseController
 
                     $successCount++;
                 } catch (\Exception $err) {
-                    // $errorCount++;
+                    $errorCount++;
                     // Handle the error, log, or take appropriate action
                     // You can use $err->getMessage() to get the error message
+                    $ifError[] = $err->getMessage();
                 }
             }
 
@@ -813,7 +815,7 @@ class EmployeeWorktimesController extends BaseController
             if ($errorCount === 0) {
                 return response()->json(['status' => 200, 'values' => "{$successCount} Employee work times created successfully."]);
             } else {
-                return response()->json(['status' => 500, 'values' => "{$successCount} Employee work times created. {$errorCount} data failed."]);
+                return response()->json(['status' => 500, 'values' => "{$successCount} Employee work times created. {$errorCount} data failed.", 'err' => $ifError]);
             }
         } catch (\Exception $error) {
             // Handle any errors that might occur during processing
