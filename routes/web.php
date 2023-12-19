@@ -82,6 +82,7 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     $router->get('/time-cards/sub-ordinate', 'PresencesController@getSubOrdinate');
     $router->post('/time-cards/data-presences', 'PresencesController@dataPresences');
     $router->post('/time-cards/data-detail-presences', 'PresencesController@dataDetailPresences');
+    $router->post('/time-cards/export-data-presences', 'PresencesController@exportDataPresences');
     // end empolyee time card api
 
     // end presence backdate permit
