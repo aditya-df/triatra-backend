@@ -267,6 +267,7 @@ class PresencesController extends BaseController
         $data = Presence::whereYear('check_date', $year)
             ->whereMonth('check_date', $month)
             ->where('ora_id', $findOra->id)
+            ->where('status', '!=', 'rejected')
             ->get();
 
         return response()->json(['status' => 200, 'values' =>$data]);
@@ -319,7 +320,8 @@ class PresencesController extends BaseController
             'employee_id' => $findEmployee->id,
             'check_date' => $requestData['check_date'],
             'check_type' => $requestData['check_type'],
-        ])->get();
+        ])
+        ->where('status', '!=', 'rejected')->get();
         
         if ($cekPresence->isNotEmpty()) {
             return response()->json(['status' => 200, 'values' => 'You Already Checklog!']);
@@ -375,11 +377,7 @@ class PresencesController extends BaseController
             $newETC->created_by = $userId;
             $newETC->created_at = $currentDateTime;
             $newETC->updated_at = $currentDateTime;
-            if ($request->input('presence_type') == 'Backdate') {
-                $newETC->status = 'pending';
-            } else {
-                $newETC->status = 'approved';
-            }
+            $newETC->status = 'approved';
 
             DB::beginTransaction();
 
@@ -387,22 +385,7 @@ class PresencesController extends BaseController
                 $newETC->save();
                 DB::commit();
 
-                if ($request->input('presence_type') == 'Backdate') {
-                    // add new approval data
-                    $san = $this->addnewApproval('Presences', $userId, $findOra->id,  $findEmployee->id, $findOra->work_location_id, $request->input('check_date'), $newETC->id);
-                
-                    if (!$san['status']) {
-                        return response()->json(['status' => 500, 'values' => $san]);
-                    }
-                    
-                    // update aproval_id
-                    $existingData = Presence::findOrFail($newETC->id);
-                    $existingData->approval_id = $san['values']->id;
-                    $existingData->status = 'pending ' . $san['values']->level . ' ' . $san['approverPosition'];
-
-                    $existingData->save();
-                }
-                return response()->json(['status' => 200, 'values' => 'Success record check-log!', 'distance' => $jarak]);
+                return response()->json(['status' => 200, 'values' => 'Success record check-log!', 'distance' => $jarak, 'time_now' => $currentDateTime]);
             } catch (\Exception $e) {
                 DB::rollback();
                 return response()->json(['status' => 500, 'values' => 'there is error, please contact IT!', 'error' => $e, 'check' => $newETC]);
@@ -426,6 +409,7 @@ class PresencesController extends BaseController
             }
             $newETC->ora_id = $findOra->id;
             $newETC->employee_worktime_id = $findEwt->id;
+            $newETC->reason = $request->input('reason');
             $newETC->created_by = $userId;
             $newETC->created_at = $currentDateTime;
             $newETC->updated_at = $currentDateTime;
@@ -438,9 +422,10 @@ class PresencesController extends BaseController
 
                 if ($request->input('presence_type') == 'Backdate') {
                     // add new approval data
-                    $san = $this->addnewApproval('Presences', $userId, $findOra->id,  $findEmployee->id, $findOra->work_location_id, $request->input('check_date'), $newETC->id);
+                    $san = $this->addnewApproval('Presences', $userId, $findOra->id,  $findEmployee->id, $findOra->work_location_id, $request->input('check_date'), $newETC->id, 1);
                 
                     if (!$san['status']) {
+                        DB::rollback();
                         return response()->json(['status' => 500, 'values' => $san]);
                     }
                     
@@ -452,7 +437,7 @@ class PresencesController extends BaseController
                     $existingData->save();
                 }
 
-                return response()->json(['status' => 200, 'values' => 'Success record check-log!']);
+                return response()->json(['status' => 200, 'values' => 'Success record check-log!', 'time_now' => $currentDateTime]);
             } catch (\Exception $e) {
                 DB::rollback();
                 return response()->json(['status' => 500, 'values' => 'there is error, please contact IT!', 'error' => $e]);
@@ -541,7 +526,8 @@ class PresencesController extends BaseController
                 'ora_id' => $findOra->id,
                 'check_date' => $requestData['check_date'],
                 'check_type' => 'Check-in',
-            ])->first();
+            ])
+            ->where('status', '!=', 'rejected')->first();
             
             if (!$cekPresence) {
                 return response()->json(['status' => 500, 'values' => 'You are not check in yet!']);
@@ -552,7 +538,8 @@ class PresencesController extends BaseController
             'ora_id' => $findOra->id,
             'check_date' => $requestData['check_date'],
             'check_type' => $requestData['check_type'],
-        ])->get();
+        ])
+        ->where('status', '!=', 'rejected')->get();
         
         if ($cekPresence->isNotEmpty()) {
             return response()->json(['status' => 500, 'values' => 'You Already Checklog!']);
@@ -638,12 +625,14 @@ class PresencesController extends BaseController
                 $cekYesterday = Presence::where([
                     'ora_id' => $findOra->id,
                     'check_date' => $yesterday
-                ])->get();    
+                ])
+                ->where('status', '!=', 'rejected')->get();    
                 
                 $results = Presence::where([
                     'ora_id' => $findOra->id,
                     'check_date' => $slotdate
-                ])->get();
+                ])
+                ->where('status', '!=', 'rejected')->get();
 
                 $resan = [];
                 if (count($results) == 2) {
@@ -668,7 +657,8 @@ class PresencesController extends BaseController
                 $results = Presence::where([
                     'employee_id' => $findEmployee->id,
                     'check_date' => $slotdate
-                ])->get();            
+                ])
+                ->where('status', '!=', 'rejected')->get();            
 
                 $resData = [];
                 $resData['data'] = $results;
@@ -975,6 +965,7 @@ class PresencesController extends BaseController
             $data_presences = Presence::select('check_type', 'time_in_out', 'status')
                                       ->where('check_date', '=', $from)
                                       ->where('ora_id', '=', $ora_id)
+                                      ->where('status', '!=', 'rejected')
                                       ->get();
 
             if ($data_presences) {
@@ -1027,6 +1018,7 @@ class PresencesController extends BaseController
                                   ->join('main-db.ms_employees', 'trx_presences.employee_id', '=', 'main-db.ms_employees.id')
                                   ->where('trx_presences.ora_id', '=', $ora_id)
                                   ->where('trx_presences.check_date', '=', $date)
+                                  ->where('trx_presences.status', '!=', 'rejected')
                                   ->get()->toArray();
 
         // $data_presences = Presence::select('trx_presences.check_type',

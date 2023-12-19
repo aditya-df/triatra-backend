@@ -21,87 +21,143 @@ use App\Http\Models\WorkflowDetail;
 
 trait TransactionApprovalTrait
 {
-    public function addnewApproval($type, $userId, $oraId, $employeeId, $locationId, $dateProcess, $trxId)
+    public function addnewApproval($type, $userId, $oraId, $employeeId, $locationId, $dateProcess, $trxId, $levelProcess)
     {
-        // find approval hierarchy
+        // Find approval hierarchy
         $flow = Flow::where('flow_name', $type)->first();
+
         if (!$flow) {
             return ['status' => true, 'values' => '... contact IT now!', 'cek' => $type];
         }
-        $workflow = WorkflowDetail::select(
-                'ms_workflow_details.*',
-                'detailData.id as idworkflow',
-                'detailData.valid_from',
-                'detailData.valid_to',
-                'detailData.flow_id',
-                'detailData.work_location_id'
-            )
-            ->where(['detailData.flow_id' => $flow->id, 'detailData.work_location_id' => $locationId])
-            ->where('detailData.valid_from', '>=', $dateProcess)
-            ->where('detailData.valid_to', '<=', $dateProcess)
-            ->where('ms_workflow_details.level', 1)
-            ->leftJoin('ms_workflows as detailData', 'ms_workflow_details.workflow_id', '=', 'detailData.id')
-            ->first();    
 
-        if (!$workflow) {
-            // If no records are found for the given conditions, check for entries with null valid_to
-            $workflow = WorkflowDetail::select(
-                'ms_workflow_details.*',
-                'detailData.id as idworkflow',
-                'detailData.valid_from',
-                'detailData.valid_to',
-                'detailData.flow_id',
-                'detailData.work_location_id'
-            )
-            ->where(['detailData.flow_id' => $flow->id, 'detailData.work_location_id' => $locationId])
-            ->where('detailData.valid_from', '>=', $dateProcess)
-            ->whereNull('detailData.valid_to')
-            ->where('ms_workflow_details.level', 1)
-            ->leftJoin('ms_workflows as detailData', 'ms_workflow_details.workflow_id', '=', 'detailData.id')
+        $workflowHead = Workflow::where(['flow_id' => $flow->id, 'work_location_id' => $locationId])
+            ->where('valid_from', '>=', $dateProcess)
+            ->where('valid_to', '<=', $dateProcess)
             ->first();
-            
+
+        if (!$workflowHead) {
+            $workflowHead = Workflow::where(['flow_id' => $flow->id, 'work_location_id' => $locationId])
+                ->where('valid_from', '>=', $dateProcess)
+                ->whereNull('valid_to')
+                ->first();
+            if (!$workflowHead) {
+                return ['status' => false, 'values' => 'Your location is not yet maintained for workflow!', 'cek' => $type];
+            }
         }
 
-        if (!$workflow) {
-            return ['status' => false, 'values' => 'Your location is not yet maintained for workflow!', 'cek' => $type];
-        }
+        $workflowCount = WorkflowDetail::select(
+                'ms_workflow_details.*',
+                'detailData.id as idworkflow',
+                'detailData.valid_from',
+                'detailData.valid_to',
+                'detailData.flow_id',
+                'detailData.work_location_id'
+            )
+            ->where(['detailData.id' => $workflowHead->id])
+            ->leftJoin('ms_workflows as detailData', 'ms_workflow_details.workflow_id', '=', 'detailData.id')
+            ->orderBy('ms_workflow_details.level')
+            ->get()->toArray();
 
-        // find approver
-        $approverList = explode(',', $workflow->position_id_included);
-        $approver = null;
+        // Set the maximum level count
+        $maxLevel = count($workflowCount);
+        $approverData = null;
         $approverPosition = null;
-        if ($approverList[0] == 'superior') {
-            $approver = OrganizationAssignment::select('empSpr.id as approver_employee_id', 'oraSpr.id as approver_ora_id')
-                ->where('trx_organization_assignments.id', $oraId)
-                ->leftJoin('trx_organization_assignments as oraSpr', 'trx_organization_assignments.superior_id', '=', 'oraSpr.id')
-                ->leftJoin('ms_employees as empSpr', 'oraSpr.employee_id', '=', 'empSpr.id')
+        $workflowData = null;
+
+        while ($levelProcess <= $maxLevel) {
+            $workflow = WorkflowDetail::select(
+                    'ms_workflow_details.*',
+                    'detailData.id as idworkflow',
+                    'detailData.valid_from',
+                    'detailData.valid_to',
+                    'detailData.flow_id',
+                    'detailData.work_location_id'
+                )
+                ->where(['detailData.id' => $workflowHead->id])
+                ->where('ms_workflow_details.level', $levelProcess)
+                ->leftJoin('ms_workflows as detailData', 'ms_workflow_details.workflow_id', '=', 'detailData.id')
                 ->first();
-            $approverPosition = 'superior';
-        } else {
-            $approver = OrganizationAssignment::select('empSpr.id as approver_employee_id', 'trx_organization_assignments.id as approver_ora_id, positionOra.sname as position_name')
-                ->where('position_id', $approverList[0])
-                ->where('work_location_id', $locationId)
-                ->leftJoin('ms_employees as empSpr', 'trx_organization_assignments.employee_id', '=', 'empSpr.id')
-                ->leftJoin('ms_positions as positionOra', 'trx_organization_assignments.position_id', '=', 'positionOra.id')
-                ->first();
-            $approverPosition = $approverPosition->position_name;
+
+            if (!$workflow) {
+                return ['status' => true, 'finish' => true, 'values' => 'Done approve', 'cek' => $type];
+            } else {
+                $approverList = explode(',', $workflow->position_id_included);
+                $FirstApprover = explode('-', $approverList[0]);
+
+                $workflowData = $workflow;
+
+                if ($FirstApprover[0] == 'superior') {
+                    $superiorLevel = $FirstApprover[1];
+                    $findSuperior = null;
+                    $no = 1;
+                    for ($i = 0; $i < $superiorLevel; $i++) {
+                        if ($i == 0) {
+                            $approver = OrganizationAssignment::select('empSpr.id as approver_employee_id', 'oraSpr.id as approver_ora_id')
+                                ->where('trx_organization_assignments.id', $oraId)
+                                ->leftJoin('trx_organization_assignments as oraSpr', 'trx_organization_assignments.superior_id', '=', 'oraSpr.id')
+                                ->leftJoin('ms_employees as empSpr', 'oraSpr.employee_id', '=', 'empSpr.id')
+                                ->first();
+                        
+                            $findSuperior = $approver;
+                        } else {
+                            $approver = OrganizationAssignment::select('empSpr.id as approver_employee_id', 'oraSpr.id as approver_ora_id')
+                                ->where('trx_organization_assignments.id', $findSuperior->approver_ora_id)
+                                ->leftJoin('trx_organization_assignments as oraSpr', 'trx_organization_assignments.superior_id', '=', 'oraSpr.id')
+                                ->leftJoin('ms_employees as empSpr', 'oraSpr.employee_id', '=', 'empSpr.id')
+                                ->first();
+                        
+                            $findSuperior = $approver;
+                        }
+                        $no++;
+                    }
+                    
+                    if (!$findSuperior) {
+                        $levelProcess++; // Move to the next level
+                        continue; // Continue to the next iteration of the loop
+                    }
+                    
+                    $approverPosition = $approverList[0];
+                    $approverData = $findSuperior;   
+                    break; // Break the loop if an approver is found for the current level         
+                } else {
+                    // Handle non-superior approvers
+                    $approver = OrganizationAssignment::select('empSpr.id as approver_employee_id', 'trx_organization_assignments.id as approver_ora_id', 'positionOra.sname as position_name')
+                        ->where('position_id', $approverList[0])
+                        ->where('work_location_id', $locationId)
+                        ->leftJoin('ms_employees as empSpr', 'trx_organization_assignments.employee_id', '=', 'empSpr.id')
+                        ->leftJoin('ms_positions as positionOra', 'trx_organization_assignments.position_id', '=', 'positionOra.id')
+                        ->first();
+
+                    if (!$approver) {
+                        $levelProcess++; // Move to the next level
+                        continue; // Continue to the next iteration of the loop
+                    }
+
+                    $approverPosition = $approver->position_name;
+                    $approverData = $approver;
+                }
+
+                if (!$approverData) {
+                    $levelProcess++; // Move to the next level
+                    continue; // Continue to the next iteration of the loop
+                }
+                break; // Break the loop if an approver is found for the current level
+            }
         }
 
-        if (!$approver) {
-            return ['status' => false, 'values' => 'No person find for you to approve, please contact your superior!'];
+        if ($levelProcess > $maxLevel) {
+            return ['status' => true, 'finish' => true, 'values' => 'Done approve', 'cek' => $type];
         }
 
-        // datetime now
         $currentDateTime = date('Y-m-d H:i:s');
-
-        // add new approval
+        
         $newApproval = new Approval;
         $newApproval->trx_id = $trxId;
         $newApproval->flow_name =  $type;
-        $newApproval->workflow_detail_id =  $workflow->id;
-        $newApproval->processed =  'waiting';
-        $newApproval->ora_id =  $approver->approver_ora_id;
-        $newApproval->employee_id = $approver->approver_employee_id;
+        $newApproval->workflow_detail_id =  $workflowData->id;
+        $newApproval->processed = 'waiting';
+        $newApproval->ora_id =  $approverData->approver_ora_id;
+        $newApproval->employee_id = $approverData->approver_employee_id;
         $newApproval->created_by = $userId;
         $newApproval->created_at = $currentDateTime;
         $newApproval->updated_at = $currentDateTime;
@@ -112,15 +168,13 @@ trait TransactionApprovalTrait
             $newApproval->save();
             DB::commit();
 
-            //return result logic
-            return ['status' => true, 'values' => $newApproval, 'approverPosition' => $approverPosition];
+            return ['status' => true, 'finish' => false, 'values' => $newApproval, 'approverPosition' => $approverPosition];
         } catch (\Exception $e) {
             DB::rollback();
-
-            //return result logic
-            return ['status' => false, 'values' => 'an error when creating approval, please contact IT!', 'e' => $e, 'workflow' => $workflow];
+            return ['status' => false, 'values' => 'An error occurred when creating approval, please contact IT!', 'e' => $e, 'workflow' => $workflowData, 'approver' => $approverData];
         }
     }
+
 
     public function actionApproval($datas, $type, $userId)
     {
