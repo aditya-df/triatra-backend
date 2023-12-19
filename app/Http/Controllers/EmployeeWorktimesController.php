@@ -13,6 +13,7 @@ use App\Http\Models\Employee;
 use App\Http\Models\OrganizationAssignment;
 use App\Http\Models\SystemConfig;
 use App\Http\Models\User;
+use App\Http\Models\Presence;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use PhpOffice\PhpSpreadsheet\IOFactory;
@@ -472,13 +473,21 @@ class EmployeeWorktimesController extends BaseController
             DB::beginTransaction();
 
             try {
+                // check employee
+                $checkEmployee = Presence::where([
+                    'employee_worktime_id' => $id
+                ])->first();
+
+                if ($checkEmployee) {
+                    return response()->json(['status' => 500, 'values' => 'Employee Worktime already used']);
+                }
                 $deleteData = EmployeeWorktime::where('id', $id)->delete();
                 DB::commit();
 
                 if ($deleteData > 0) {
                     return response()->json(['status' => 200, 'values' => 'Employee Worktime deleted successfully']);
                 } else {
-                    return response()->json(['status' => 200, 'values' => 'Employee Worktime not found']);
+                    return response()->json(['status' => 500, 'values' => 'Employee Worktime not found']);
                 }
             } catch (\Exception $e) {
                 DB::rollback();
@@ -514,8 +523,8 @@ class EmployeeWorktimesController extends BaseController
                 
         // Add data to the worksheet
         $worksheet->fromArray([
-            ['ORA ID', 'Employee ID', 'Worktime ID', 'Valid From', 'Valid To'],
-            ['1', '1', '1', '2023-01-31', '2023-11-30'],
+            ['ORA ID', 'Employee ID', 'Worktime ID', 'Valid From'],
+            ['1', '1', '1', '2023-01-31'],
         ]);
 
         // Apply styles to the first row (header row)
@@ -526,7 +535,14 @@ class EmployeeWorktimesController extends BaseController
                 'startColor' => ['argb' => '87CEEB'], // Sky background color
             ],
         ];
-        $worksheet->getStyle('A1:E1')->applyFromArray($headerStyle);
+        $worksheet->getStyle('A1:D1')->applyFromArray($headerStyle);
+
+        // Create another worksheet for employee list
+        $worksheetExp = $workbook->createSheet();
+        $worksheetExp->setTitle('Explanation');
+        $worksheetExp->fromArray([
+            ['WARNING, this feature only able to maintain new user worktime! if you employee ever be maintain, please use normal way to add employee work time.'],
+        ]);
 
         // Create another worksheet for employee list
         $worksheet2 = $workbook->createSheet();
@@ -770,6 +786,7 @@ class EmployeeWorktimesController extends BaseController
 
             $successCount = 0;
             $errorCount = 0;
+            $failCount = 0;
             $ifError = [];
 
             foreach (array_slice($values, 1) as $row) {
@@ -778,29 +795,28 @@ class EmployeeWorktimesController extends BaseController
                     $currentDateTime = date('Y-m-d H:i:s');
                     $currentDate = date('Y-m-d');
 
-                    // // check employee
-                    // $checkEmployee = PresenceBackdates::where([
-                    //     'employee_id' => $row[0],
-                    //     'status' => true
-                    // ])
+                    // check employee
+                    $checkEmployee = EmployeeWorktime::where([
+                        'ora_id' => $row[0]
+                    ])->first();
 
-                    // if (count($checkEmployee) > 0) {
-                    //     // do nothing
-                    // }
+                    if ($checkEmployee) {
+                        $failCount++;
+                    } else {
+                        // Create a new presence code record
+                        $newData = new EmployeeWorktime;
+                        $newData->employee_id = $row[1];
+                        $newData->worktime_id = $row[2];
+                        $newData->valid_from = $row[3];
+                        $newData->valid_to = '9999-12-31';
+                        $newData->ora_id = $row[0]; 
+                        $newData->created_by = $userId;
+                        $newData->created_at = $currentDateTime;
+                        $newData->updated_at = $currentDateTime; 
+                        $newData->save();
 
-                    // Create a new presence code record
-                    $newData = new EmployeeWorktime;
-                    $newData->employee_id = $row[1];
-                    $newData->worktime_id = $row[2];
-                    $newData->valid_from = $row[3];
-                    $newData->valid_to = $row[4];
-                    $newData->ora_id = $row[0]; 
-                    $newData->created_by = $userId;
-                    $newData->created_at = $currentDateTime;
-                    $newData->updated_at = $currentDateTime; 
-                    $newData->save();
-
-                    $successCount++;
+                        $successCount++;
+                    }
                 } catch (\Exception $err) {
                     $errorCount++;
                     // Handle the error, log, or take appropriate action
@@ -813,7 +829,7 @@ class EmployeeWorktimesController extends BaseController
             unlink($filePath);
 
             if ($errorCount === 0) {
-                return response()->json(['status' => 200, 'values' => "{$successCount} Employee work times created successfully."]);
+                return response()->json(['status' => 200, 'values' => "{$successCount} Employee work times created successfully, and {$failCount} fail to upload"]);
             } else {
                 return response()->json(['status' => 500, 'values' => "{$successCount} Employee work times created. {$errorCount} data failed.", 'err' => $ifError]);
             }
