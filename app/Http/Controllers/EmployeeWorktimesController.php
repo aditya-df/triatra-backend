@@ -526,7 +526,7 @@ class EmployeeWorktimesController extends BaseController
                 'startColor' => ['argb' => '87CEEB'], // Sky background color
             ],
         ];
-        $worksheet->getStyle('A1:D1')->applyFromArray($headerStyle);
+        $worksheet->getStyle('A1:E1')->applyFromArray($headerStyle);
 
         // Create another worksheet for employee list
         $worksheet2 = $workbook->createSheet();
