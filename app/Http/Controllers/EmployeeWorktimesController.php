@@ -290,7 +290,7 @@ class EmployeeWorktimesController extends BaseController
                 `main-db`.trx_organization_assignments AS empora ON trx_employee_worktimes.ora_id = empora.id
             LEFT JOIN
                 `main-db`.ms_positions AS empposition ON empora.position_id = empposition.id
-            " . ($whereCondition ? 'WHERE ' . $whereCondition . " AND " . ($specialWhere ? $specialWhere : '') : ($specialWhere ?  'WHERE ' . $specialWhere : '')) . ";
+            " . ($whereCondition ? 'WHERE ' . $whereCondition . ($specialWhere ? ' AND ' . $specialWhere : '') : ($specialWhere ?  'WHERE ' . $specialWhere : '')) . ";
         ";
 
         // Get the total count of records that match the filter criteria
@@ -312,7 +312,7 @@ class EmployeeWorktimesController extends BaseController
                 `main-db`.trx_organization_assignments AS empora ON trx_employee_worktimes.ora_id = empora.id
             LEFT JOIN
                 `main-db`.ms_positions AS empposition ON empora.position_id = empposition.id
-            " . ($whereCondition ? 'WHERE ' . $whereCondition . " AND " . ($specialWhere ? $specialWhere : '') : ($specialWhere ?  'WHERE ' . $specialWhere : '')) . "
+            " . ($whereCondition ? 'WHERE ' . $whereCondition . ($specialWhere ? ' AND ' . $specialWhere : '') : ($specialWhere ?  'WHERE ' . $specialWhere : '')) . "
             ORDER BY
                 $sortCol $sortVal
             LIMIT
