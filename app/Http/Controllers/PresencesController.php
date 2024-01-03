@@ -18,6 +18,8 @@ use App\Http\Models\PresenceBackdate;
 use App\Http\Models\PresenceCode;
 use App\Http\Models\EmployeeWorktime;
 use App\Http\Models\Holiday;
+use App\Http\Models\Worktime;
+use App\Http\Models\WorktimeDetail;
 use App\Http\Controllers\TransactionApprovalTrait;
 use Dompdf\Dompdf;
 
@@ -1091,23 +1093,26 @@ class PresencesController extends BaseController
 
         $to = date('Y-m-t', strtotime($string_time));
         
-        $get_data_emp = Employee::select('full_name', 'nrp', 'work_location_id')
+        $get_data_emp = Employee::select('full_name', 'nrp', 'work_location_id', 'worktime_id')
                                 ->join('trx_organization_assignments', 'ms_employees.id', '=', 'trx_organization_assignments.employee_id')
+                                ->join('ess-db.trx_employee_worktimes', 'trx_organization_assignments.id', '=', 'ess-db.trx_employee_worktimes.ora_id')
                                 ->where('end_date', '=', null)
                                 ->where('default_ora', '=', true)
                                 ->where('trx_organization_assignments.id', '=', $ora_id)
                                 ->first();
+        // print_r($get_data_emp); exit();
         $array_holiday = array();
         $holidays = Holiday::select('holiday_date')
                            ->where('work_location_id', '=', $get_data_emp->work_location_id)
-                        //    ->whereDate('holiday_date','>=', $from)
-                        //    ->whereDate('holiday_date','<=', $to)
+                           ->whereDate('holiday_date','>=', $from)
+                           ->whereDate('holiday_date','<=', $to)
                            ->get();
+        
         foreach ($holidays as $holiday) {
             array_push($array_holiday, $holiday->holiday_date);
         }
         
-        // return $holidays; 
+        // return $worktime_data; 
 
         $dompdf = new Dompdf();
         
@@ -1170,7 +1175,7 @@ class PresencesController extends BaseController
 							<tr>
 								<td>".$get_data_emp->nrp."</td>
 								<td align='center'>".$get_data_emp->full_name."</td>
-								<td align='right'>Generated from iRis ".date('d/m/Y H:i:s')."</td>
+								<td align='right'>Generated from dikantor ".date('d/m/Y H:i:s')."</td>
 							</tr>
 						</table>
 						<table class='bordered'>
@@ -1197,6 +1202,14 @@ class PresencesController extends BaseController
                                         ->where('ora_id', '=', $ora_id)
                                         ->where('status', '!=', 'rejected')
                                         ->get();
+            
+            $convert_date = date('w', strtotime($from));
+
+            $worktime_datas = WorktimeDetail::select('day_of_week', 'time_in', 'time_out', 'time_start as break_start', 'time_end as break_end')
+                                     ->leftJoin('trx_worktime_breaks', 'trx_worktime_details.id', '=', 'trx_worktime_breaks.worktime_detail_id')
+                                     ->where('trx_worktime_details.worktime_id', '=', $get_data_emp->worktime_id)
+                                     ->where('trx_worktime_details.day_of_week', '=', $convert_date)
+                                     ->get();
 
             if ($data_presences) {
                 foreach ($data_presences as $presences) {
@@ -1215,9 +1228,169 @@ class PresencesController extends BaseController
             if ($index !== false) {
                 $type_date = "Offday";
             } else {
-                $type_date = "Workday";
+                if (count($worktime_datas) > 0) {
+                    $type_date = "Workday";
+                } else {
+                    $type_date = "Offday";
+                }
+            }
+
+            $time_in_clock = date('H:i:s', strtotime($time_in));
+            $time_out_clock = date('H:i:s', strtotime($time_out));
+            $rtn_worktime = '';
+            $rtn_overtime = '';
+            $rtn_short = '';
+
+            $break = 0;
+
+            $worktime_data_in = '';
+            $worktime_data_out = '';
+
+            if ($time_in != '' && $time_out != '') {
+                foreach ($worktime_datas as $worktime_data) {
+                    $worktime_data_in = $worktime_data->time_in;
+                    $worktime_data_out = $worktime_data->time_out;
+    
+                    if ($worktime_data->break_start != '' && $worktime_data->break_end != '') {
+                        list($h,$m) = explode(':',$worktime_data->break_start);
+                        $time_1 = mktime($h,$m);
+                        list($h,$m) = explode(':',$worktime_data->break_end);
+                        $time_2 = mktime($h,$m);
+                        $total_hour = ($time_2-$time_1)-$break;
+                        $total_break= $total_hour/3600;
+        
+                        $break = $break + $total_break;
+                    }
+                }
+    
+                
+                if ($time_in_clock <= $time_out_clock) {
+                    if ($type_date == "Offday") {
+                        list($h,$m) = explode(':',$time_in_clock);
+                        $time_1 = mktime($h,$m);
+                        list($h,$m) = explode(':',$time_out_clock);
+                        $time_2 = mktime($h,$m);
+                        if ($time_in_clock > date('H:i', strtotime('12:00'))) {
+                            if ($time_out_clock < date('H:i', strtotime('12:00'))) {
+                                list($h,$m) = explode(':', date('H:i', strtotime('23:59')));
+                                $midnight = mktime($h,$m);
+                                list($h,$m) = explode(':', date('H:i', strtotime('00:00')));
+                                $at_midnight = mktime($h,$m);
+                                $total_over = (($midnight-$time_1)+($time_2-$at_midnight))-$break+60;
+                            } else {	
+                                $total_over = ($time_2-$time_1)-$break;
+                            }
+                        } else{
+                            if ($time_out_clock < date('H:i', strtotime('05:00'))) {
+                                list($h,$m) = explode(':', date('H:i', strtotime('23:59')));
+                                $midnight = mktime($h,$m);
+                                list($h,$m) = explode(':', date('H:i', strtotime('00:00')));
+                                $at_midnight = mktime($h,$m);
+                                $total_over = (($midnight-$time_1)+($time_2-$at_midnight))-$break+60;
+                            } else {	
+                                $total_over = ($time_2-$time_1)-$break;
+                            }
+                        }
+                        $overtime= $total_over/3600;		
+                        $rtn_overtime = round($overtime,2);
+                        $status_late = 0;
+                    } else {
+                        if ($worktime_data_in != '' && $worktime_data_out != '') {
+                            $worktime_time_in = $worktime_data_in;
+                            $worktime_time_out = $worktime_data_out;
+            
+                            list($h,$m) = explode(':',$worktime_time_in);
+                            $time_1 = mktime($h,$m);
+                            list($h,$m) = explode(':',$worktime_time_out);
+                            $time_2 = mktime($h,$m);
+                            $total_hour = ($time_2-$time_1);
+                            $total_worktime= $total_hour/3600;		
+                            $worktime_round = $total_worktime-$break;
+                            
+                            $status_over = 0; // digunakan untuk checking apakah memiliki overtime
+                            $go_home = date('H:i:s', strtotime($worktime_time_out)); // membuat variable untuk digunakan untuk perhitungan ketika pulang dini hari
+            
+                            if($time_in_clock > date('H:i', strtotime($worktime_time_in))){ // checking ketika waktu masuk melebihi time in
+                                $time_in_work = $time_in_clock;
+                                $status_late = 1;
+                            } else {
+                                $time_in_work = $worktime_time_in;
+                            }
+            
+                            if($time_out_clock < $go_home && $time_out_clock > date('H:i:s', strtotime($worktime_time_in))){ // checking ketika pulang lebih awal
+                                $time_out_work = $time_out_clock;
+                            } else {
+                                $time_out_work = $go_home;
+                                $status_over =$status_over + 1;
+                            }
+            
+                            // proses penghitungan work
+                            list($h,$m) = explode(':',$time_in_work);
+                            $time_1 = mktime($h,$m);
+                            list($h,$m) = explode(':',$time_out_work);
+                            $time_2 = mktime($h,$m);
+                            $total_work = ($time_2-$time_1);
+                            $worktime= $total_work/3600;		
+                            $rtn_worktime = $worktime-$break;
+            
+                            if ( $status_over == 1) {
+                                list($h,$m) = explode(':',$time_out_clock);
+                                $time_check_out = mktime($h,$m);
+                                // proses ketika pulang hingga dini hari
+                                if (stripos($worktime_data->name, 'night')) {
+                                    if ($time_out_clock < date('H:i', strtotime('12:00'))) {
+                                        list($h,$m) = explode(':',$go_home);
+                                        $time_go_home = mktime($h,$m);
+                                        list($h,$m) = explode(':', date('H:i', strtotime('00:00')));
+                                        $at_midnight = mktime($h,$m);
+                                        $total_over = ($time_check_out-$at_midnight)+60;
+                                    } else {
+                                        $total_over = ($time_check_out-$time_1)-($total_work+$break);
+                                    }
+                                } else {
+                                    if ($time_out_clock < date('H:i', strtotime('05:00'))) {
+                                        list($h,$m) = explode(':',$go_home);
+                                        $time_go_home = mktime($h,$m);
+                                        list($h,$m) = explode(':', date('H:i', strtotime('23:59')));
+                                        $midnight = mktime($h,$m);
+                                        list($h,$m) = explode(':', date('H:i', strtotime('00:00')));
+                                        $at_midnight = mktime($h,$m);
+                                        $total_over = ($midnight-$time_go_home)+($time_check_out-$at_midnight)+60;
+                                    } else {
+                                        list($h,$m) = explode(':',$worktime_time_out);
+                                        $time_1 = mktime($h,$m);
+                                        list($h,$m) = explode(':',$time_out_clock);
+                                        $time_2 = mktime($h,$m);
+                                        $total_over = ($time_2-$time_1);
+
+                                        // $total_over = abs(($time_check_out-$time_1)-($total_work-($break*3600)));
+                                    }
+                                }
+                                $overtime = $total_over/3600;
+                                $rtn_overtime = round($overtime,2);
+                            }
+            
+                            if ($rtn_worktime < $worktime_round) {
+                                $total_late = ($worktime_round*3600)-($rtn_worktime*3600);
+                                $late= $total_late/3600;		
+                                $rtn_short = abs(round($late,2));
+                            }
+                        }
+                    }
+                }
             }
             
+            if ($rtn_worktime <= 0) {
+                $rtn_worktime = '';
+            }
+            
+            if ($rtn_overtime <= 0) {
+                $rtn_overtime = '';
+            }
+            
+            if ($rtn_short <= 0) {
+                $rtn_short = '';
+            }
 
             $html .= "<tr>";
             $html .= "<td class='bottom_border left'>".date("l", strtotime($from))."</td>";
@@ -1225,21 +1398,27 @@ class PresencesController extends BaseController
             $html .= "<td class='bottom_border left'>".$type_date."</td>";
             $html .= "<td class='bottom_border center'>".$time_in."</td>";
             $html .= "<td class='bottom_border center'>".$time_out."</td>";
-            $html .= "<td class='bottom_border right'>work</td>";
-            $html .= "<td class='bottom_border right'>overtime</td>";
-            $html .= "<td class='bottom_border right'>short</td>";
-            $html .= "<td class='bottom_border center'>note</td>";
+            $html .= "<td class='bottom_border right'>".$rtn_worktime."</td>";
+            $html .= "<td class='bottom_border right'>".$rtn_overtime."</td>";
+            $html .= "<td class='bottom_border right'>".$rtn_short."</td>";
+            $html .= "<td class='bottom_border center'></td>";
             $html .= "</tr>";
             
 
             $time_in = '';
             $time_out = '';
+            $rtn_worktime = '';
+            $rtn_overtime = '';
+            $rtn_short = '';
+            $break = 0;
+            $time_in_clock = "";
+            $time_out_clock = "";
             $from = date ("Y-m-d", strtotime("+1 day", strtotime($from)));
         }
 
             
     
-        return $html;
+        // return $html;
         // Memuat HTML ke Dompdf
         $dompdf->loadHtml($html);
     
