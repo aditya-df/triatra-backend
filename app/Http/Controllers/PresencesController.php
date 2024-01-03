@@ -20,8 +20,6 @@ use App\Http\Models\Worktime;
 use App\Http\Models\WorktimeDetail;
 use App\Http\Models\EmployeeWorktime;
 use App\Http\Models\Holiday;
-use App\Http\Models\Worktime;
-use App\Http\Models\WorktimeDetail;
 use App\Http\Controllers\TransactionApprovalTrait;
 use Dompdf\Dompdf;
 
