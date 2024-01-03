@@ -1257,7 +1257,7 @@ class PresencesController extends BaseController
             $data_presences = Presence::select('check_type', 'time_in_out', 'status')
                                         ->where('check_date', '=', $from)
                                         ->where('ora_id', '=', $ora_id)
-                                        ->where('status', '!=', 'rejected')
+                                        ->where('status', '=', 'approved')
                                         ->get();
             
             $convert_date = date('w', strtotime($from));
@@ -1447,6 +1447,14 @@ class PresencesController extends BaseController
             
             if ($rtn_short <= 0) {
                 $rtn_short = '';
+            }
+
+            if ($time_in != '') {
+                 $time_in = date("d M Y, H:i", strtotime($time_in));
+            }
+
+            if ($time_out != '') {
+                $time_out = date("d M Y, H:i", strtotime($time_out));
             }
 
             $html .= "<tr>";
