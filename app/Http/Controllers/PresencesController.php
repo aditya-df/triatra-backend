@@ -890,7 +890,7 @@ class PresencesController extends BaseController
     
     public function getSubOrdinate(Request $request) {
         $userId = $request->attributes->get('userAuth');
-        // $userId = '56';
+        // $userId = '54';
         $data = array();
 
         
@@ -921,7 +921,7 @@ class PresencesController extends BaseController
         );
 
         $get_subordinate = OrganizationAssignment::select('id')->with('childrenRecursive')
-                                                 ->where('superior_id', $findEmployee->emp_id)
+                                                 ->where('superior_id', $findEmployee->ora_id)
                                                  ->get()->toArray();
         if (count($get_subordinate)>0) {
             $employee_list = $this->array_value_recursive('id',$get_subordinate);
@@ -1156,12 +1156,17 @@ class PresencesController extends BaseController
                                 ->where('default_ora', '=', true)
                                 ->where('trx_organization_assignments.id', '=', $ora_id)
                                 ->first();
+        $array_holiday = array();
+        $holidays = Holiday::select('holiday_date')
+                           ->where('work_location_id', '=', $get_data_emp->work_location_id)
+                        //    ->whereDate('holiday_date','>=', $from)
+                        //    ->whereDate('holiday_date','<=', $to)
+                           ->get();
+        foreach ($holidays as $holiday) {
+            array_push($array_holiday, $holiday->holiday_date);
+        }
         
-        $holidays = Holiday::where('work_location_id', '=', $get_data_emp->work_location_id)
-                           ->whereDate('holiday_date','>=', $from)
-                           ->whereDate('holiday_date','<=', $to)
-                           ->get()->toArray();
-        return $holidays; 
+        // return $holidays; 
 
         $dompdf = new Dompdf();
         
@@ -1263,12 +1268,20 @@ class PresencesController extends BaseController
                     }
                 }
             }
+
+            $index = array_search($from, $array_holiday);
+
+            if ($index !== false) {
+                $type_date = "Offday";
+            } else {
+                $type_date = "Workday";
+            }
             
 
             $html .= "<tr>";
             $html .= "<td class='bottom_border left'>".date("l", strtotime($from))."</td>";
             $html .= "<td class='bottom_border left'>".$from."</td>";
-            $html .= "<td class='bottom_border left'>type</td>";
+            $html .= "<td class='bottom_border left'>".$type_date."</td>";
             $html .= "<td class='bottom_border center'>".$time_in."</td>";
             $html .= "<td class='bottom_border center'>".$time_out."</td>";
             $html .= "<td class='bottom_border right'>work</td>";
