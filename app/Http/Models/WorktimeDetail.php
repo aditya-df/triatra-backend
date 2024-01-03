@@ -10,10 +10,10 @@ class WorktimeDetail extends Model
     protected $table = 'trx_worktime_details'; // Set the table name if it's different.
 
     protected $fillable = [
-        'created_by',
         'created_at',
-        'updated_by',
+        'created_by',
         'updated_at',
+        'updated_by',
         'worktime_id',
         'day_of_week',
         'time_in',
