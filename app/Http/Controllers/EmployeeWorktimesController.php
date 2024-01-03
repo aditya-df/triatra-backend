@@ -13,6 +13,7 @@ use App\Http\Models\Employee;
 use App\Http\Models\OrganizationAssignment;
 use App\Http\Models\SystemConfig;
 use App\Http\Models\User;
+use App\Http\Models\Presence;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use PhpOffice\PhpSpreadsheet\IOFactory;
@@ -289,7 +290,7 @@ class EmployeeWorktimesController extends BaseController
                 `main-db`.trx_organization_assignments AS empora ON trx_employee_worktimes.ora_id = empora.id
             LEFT JOIN
                 `main-db`.ms_positions AS empposition ON empora.position_id = empposition.id
-            " . ($whereCondition ? 'WHERE ' . $whereCondition . " AND " . ($specialWhere ? $specialWhere : '') : ($specialWhere ?  'WHERE ' . $specialWhere : '')) . ";
+            " . ($whereCondition ? 'WHERE ' . $whereCondition . ($specialWhere ? ' AND ' . $specialWhere : '') : ($specialWhere ?  'WHERE ' . $specialWhere : '')) . ";
         ";
 
         // Get the total count of records that match the filter criteria
@@ -311,7 +312,7 @@ class EmployeeWorktimesController extends BaseController
                 `main-db`.trx_organization_assignments AS empora ON trx_employee_worktimes.ora_id = empora.id
             LEFT JOIN
                 `main-db`.ms_positions AS empposition ON empora.position_id = empposition.id
-            " . ($whereCondition ? 'WHERE ' . $whereCondition . " AND " . ($specialWhere ? $specialWhere : '') : ($specialWhere ?  'WHERE ' . $specialWhere : '')) . "
+            " . ($whereCondition ? 'WHERE ' . $whereCondition . ($specialWhere ? ' AND ' . $specialWhere : '') : ($specialWhere ?  'WHERE ' . $specialWhere : '')) . "
             ORDER BY
                 $sortCol $sortVal
             LIMIT
@@ -472,13 +473,21 @@ class EmployeeWorktimesController extends BaseController
             DB::beginTransaction();
 
             try {
+                // check employee
+                $checkEmployee = Presence::where([
+                    'employee_worktime_id' => $id
+                ])->first();
+
+                if ($checkEmployee) {
+                    return response()->json(['status' => 500, 'values' => 'Employee Worktime already used']);
+                }
                 $deleteData = EmployeeWorktime::where('id', $id)->delete();
                 DB::commit();
 
                 if ($deleteData > 0) {
                     return response()->json(['status' => 200, 'values' => 'Employee Worktime deleted successfully']);
                 } else {
-                    return response()->json(['status' => 200, 'values' => 'Employee Worktime not found']);
+                    return response()->json(['status' => 500, 'values' => 'Employee Worktime not found']);
                 }
             } catch (\Exception $e) {
                 DB::rollback();
@@ -514,8 +523,8 @@ class EmployeeWorktimesController extends BaseController
                 
         // Add data to the worksheet
         $worksheet->fromArray([
-            ['ORA ID', 'Employee ID', 'Worktime ID', 'Valid From', 'Valid To'],
-            ['1', '1', '1', '2023-01-31', '2023-11-30'],
+            ['ORA ID', 'Employee ID', 'Worktime ID', 'Valid From'],
+            ['1', '1', '1', '12/31/2023'],
         ]);
 
         // Apply styles to the first row (header row)
@@ -527,6 +536,13 @@ class EmployeeWorktimesController extends BaseController
             ],
         ];
         $worksheet->getStyle('A1:D1')->applyFromArray($headerStyle);
+
+        // Create another worksheet for employee list
+        $worksheetExp = $workbook->createSheet();
+        $worksheetExp->setTitle('Explanation');
+        $worksheetExp->fromArray([
+            ['WARNING, this feature only able to maintain new user worktime!'],
+        ]);
 
         // Create another worksheet for employee list
         $worksheet2 = $workbook->createSheet();
@@ -770,40 +786,70 @@ class EmployeeWorktimesController extends BaseController
 
             $successCount = 0;
             $errorCount = 0;
+            $failCount = 0;
+            $ifError = [];
+            $ifFail = [];
 
             foreach (array_slice($values, 1) as $row) {
                 try {
-                    $mainConnection = DB::connection('ess');
-                    $currentDateTime = date('Y-m-d H:i:s');
-                    $currentDate = date('Y-m-d');
+                    $trimmedValue = trim(strval($row[0]));
 
-                    // // check employee
-                    // $checkEmployee = PresenceBackdates::where([
-                    //     'employee_id' => $row[0],
-                    //     'status' => true
-                    // ])
+                    // Check if the trimmed value is not empty
+                    if (!empty($trimmedValue)) {                    
+                        // The cell contains some non-empty value, including numbers
+                        $mainConnection = DB::connection('ess');
+                        $currentDateTime = date('Y-m-d H:i:s');
+                        $currentDate = date('Y-m-d');
 
-                    // if (count($checkEmployee) > 0) {
-                    //     // do nothing
-                    // }
+                        $checkEmployee = EmployeeWorktime::where([
+                            'ora_id' => $row[0],
+                        ])->whereRaw('DATE(created_at) = ?', [$currentDate])->first();                        
 
-                    // Create a new presence code record
-                    $newData = new EmployeeWorktime;
-                    $newData->employee_id = $row[1];
-                    $newData->worktime_id = $row[2];
-                    $newData->valid_from = $row[3];
-                    $newData->valid_to = $row[4];
-                    $newData->ora_id = $row[0]; 
-                    $newData->created_by = $userId;
-                    $newData->created_at = $currentDateTime;
-                    $newData->updated_at = $currentDateTime; 
-                    $newData->save();
+                        if ($checkEmployee) {
+                            $failCount++;
+                            $ifFail[] = $checkEmployee;
+                        } else {
+                            $dateValue = $row[3]; // Example Excel serial number for '11/30/2023'
 
-                    $successCount++;
+                            // Excel's date starts from January 1, 1900
+                            $excelDateBase = Carbon::createFromDate(1900, 1, 1);
+                            // Create a new Carbon instance by adding the number of days to the base date
+                            $importedDate = $excelDateBase->addDays($dateValue - 2);
+                            $formattedDate = $importedDate->format('Y-m-d'); 
+
+                            // get yesterday
+                            $yesterday = Carbon::createFromFormat('Y-m-d', $formattedDate)->subDay()->format('Y-m-d');
+
+                            // update last data
+                            $existingData = EmployeeWorktime::where('ora_id', $row[0])->first();
+                            if ($existingData) {
+                                // Update existing data
+                                $existingData->valid_to = $yesterday;
+                                $existingData->updated_by = $userId;
+                                $existingData->updated_at = $currentDateTime;
+                                $existingData->save();
+                            }
+
+                            // Create a new presence code record
+                            $newData = new EmployeeWorktime;
+                            $newData->employee_id = $row[1];
+                            $newData->worktime_id = $row[2];
+                            $newData->valid_from = $formattedDate;
+                            $newData->valid_to = '9999-12-31';
+                            $newData->ora_id = $row[0]; 
+                            $newData->created_by = $userId;
+                            $newData->created_at = $currentDateTime;
+                            $newData->updated_at = $currentDateTime; 
+                            $newData->save();
+
+                            $successCount++;
+                        }
+                    }
                 } catch (\Exception $err) {
-                    // $errorCount++;
+                    $errorCount++;
                     // Handle the error, log, or take appropriate action
                     // You can use $err->getMessage() to get the error message
+                    $ifError[] = $err->getMessage();
                 }
             }
 
@@ -811,9 +857,9 @@ class EmployeeWorktimesController extends BaseController
             unlink($filePath);
 
             if ($errorCount === 0) {
-                return response()->json(['status' => 200, 'values' => "{$successCount} Employee work times created successfully."]);
+                return response()->json(['status' => 200, 'values' => "{$successCount} Employee work times created successfully, and {$failCount} fail to upload", 'fails' => $ifFail]);
             } else {
-                return response()->json(['status' => 500, 'values' => "{$successCount} Employee work times created. {$errorCount} data failed."]);
+                return response()->json(['status' => 500, 'values' => "{$successCount} Employee work times created. {$errorCount} data failed.", 'err' => $ifError, 'datas' => $values]);
             }
         } catch (\Exception $error) {
             // Handle any errors that might occur during processing

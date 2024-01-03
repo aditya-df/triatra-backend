@@ -16,6 +16,8 @@ use App\Http\Models\User;
 use App\Http\Models\WorkArea;
 use App\Http\Models\PresenceBackdate;
 use App\Http\Models\PresenceCode;
+use App\Http\Models\Worktime;
+use App\Http\Models\WorktimeDetail;
 use App\Http\Models\EmployeeWorktime;
 use App\Http\Models\Holiday;
 use App\Http\Models\Worktime;
@@ -609,6 +611,25 @@ class PresencesController extends BaseController
             return response()->json(['status' => 500, 'values' => 'No assignment found!']);
         }
 
+        $findEwt = EmployeeWorktime::where('ora_id', $findOra->id)
+            ->where('valid_from', '<=', $slotdate)
+            ->where('valid_to', '>=', $slotdate)
+            ->first();
+
+        if (!$findEwt) {
+            return response()->json(['status' => 500, 'values' => 'Your worktime not found, please contact superior or HC!', 'data' => $findEwt]);
+        }
+
+        $dayOfWeek = Carbon::parse($slotdate)->dayOfWeek;
+
+        $findWorktimeDetail = WorktimeDetail::where('worktime_id', $findEwt->worktime_id)
+            ->where('day_of_week', $dayOfWeek)
+            ->first();
+
+        if (!$findWorktimeDetail) {
+            return response()->json(['status' => 500, 'values' => 'No worktime found, please COntact IT!', 'data' => $findEwt]);
+        }
+
         $areas = [];
         // foreach ($ora as $assignment) {
             if ($findOra->work_area_id) {
@@ -625,16 +646,36 @@ class PresencesController extends BaseController
                 // Get yesterday's date in 'Y-m-d' format
                 $yesterday = $date->format('Y-m-d');
         
-                $cekYesterday = Presence::where([
-                    'ora_id' => $findOra->id,
-                    'check_date' => $yesterday
+                $cekYesterday = Presence::select(
+                    'trx_presences.*',
+                    'oraPR.timezone',
+                    'wktDetail.time_in',
+                    'wktDetail.time_out'
+                )
+                ->where([
+                    'trx_presences.ora_id' => $findOra->id,
+                    'check_date' => $yesterday 
                 ])
+                ->where('wktDetail.day_of_week', $dayOfWeek)
+                ->leftJoin('main-db.trx_organization_assignments as oraPR', 'trx_presences.ora_id', '=', 'oraPR.id')
+                ->leftJoin('trx_employee_worktimes as empWkt', 'trx_presences.employee_worktime_id', '=', 'empWkt.id')
+                ->leftJoin('main-db.trx_worktime_details as wktDetail', 'empWkt.worktime_id', '=', 'wktDetail.worktime_id')
                 ->where('status', '!=', 'rejected')->get();    
                 
-                $results = Presence::where([
-                    'ora_id' => $findOra->id,
+                $results = Presence::select(
+                    'trx_presences.*',
+                    'oraPR.timezone',
+                    'wktDetail.time_in',
+                    'wktDetail.time_out'
+                )
+                ->where([
+                    'trx_presences.ora_id' => $findOra->id,
                     'check_date' => $slotdate
                 ])
+                ->where('wktDetail.day_of_week', $dayOfWeek)
+                ->leftJoin('main-db.trx_organization_assignments as oraPR', 'trx_presences.ora_id', '=', 'oraPR.id')
+                ->leftJoin('trx_employee_worktimes as empWkt', 'trx_presences.employee_worktime_id', '=', 'empWkt.id')
+                ->leftJoin('main-db.trx_worktime_details as wktDetail', 'empWkt.worktime_id', '=', 'wktDetail.worktime_id')
                 ->where('status', '!=', 'rejected')->get();
 
                 $resan = [];
@@ -651,6 +692,8 @@ class PresencesController extends BaseController
                 $resData = [];
                 $resData['data'] = $resan;
                 $resData['areas'] = $areas;
+                $resData['timezone'] = $findOra->timezone;
+                $resData['worktime'] = $findWorktimeDetail;
                 return response()->json(['status' => 200, 'values' => $resData]);
             } catch (\Exception $e) {
                 return response()->json(['status' => 500, 'values' => 'there is error, please contact IT!', 'error' => $e]);
@@ -666,6 +709,8 @@ class PresencesController extends BaseController
                 $resData = [];
                 $resData['data'] = $results;
                 $resData['areas'] = $areas;
+                $resData['timezone'] = $findOra->timezone;
+                $resData['worktime'] = $findWorktimeDetail;
                 if ($results) {
                     return response()->json(['status' => 200, 'values' => $resData]);
                 } else {
@@ -1004,40 +1049,54 @@ class PresencesController extends BaseController
     public function dataDetailPresences(Request $request) {
         $ora_id = $request->ora_id;
         $date = $request->date;
+        
+        // Check organization assignments
+        $findOra = OrganizationAssignment::where([
+            'id' => $ora_id
+        ])->first();
+
+        if (!$findOra) {
+            return response()->json(['status' => 500, 'values' => 'No assignment found!']);
+        }
+
+        $findEwt = EmployeeWorktime::where('ora_id', $ora_id)
+            ->where('valid_from', '<=', $date)
+            ->where('valid_to', '>=', $date)
+            ->first();
+
+        if (!$findEwt) {
+            return response()->json(['status' => 500, 'values' => 'Your worktime not found, please contact superior or HC!']);
+        }
+
+        $dayOfWeek = Carbon::parse($slotdate)->dayOfWeek;
+
+        $findWorktimeDetail = WorktimeDetail::where('worktime_id', $findEwt->worktime_id)
+            ->where('day_of_week', $dayOfWeek)
+            ->first();
 
         $data = array();
         $data_presences = Presence::select('main-db.ms_employees.nrp', 
-                                           'main-db.ms_employees.full_name',
-                                           'trx_presences.check_type',
-                                           'trx_presences.presence_type',
-                                           'trx_presences.check_date',
-                                           'trx_presences.time_in_out',
-                                           'trx_presences.photo',
-                                           'trx_presences.longitude',
-                                           'trx_presences.latitude',
-                                           'trx_presences.reason',
-                                           'trx_presences.status'
-                                        )
-                                  ->join('main-db.ms_employees', 'trx_presences.employee_id', '=', 'main-db.ms_employees.id')
-                                  ->where('trx_presences.ora_id', '=', $ora_id)
-                                  ->where('trx_presences.check_date', '=', $date)
-                                  ->where('trx_presences.status', '!=', 'rejected')
-                                  ->get()->toArray();
+                    'main-db.ms_employees.full_name',
+                    'trx_presences.check_type',
+                    'trx_presences.presence_type',
+                    'trx_presences.check_date',
+                    'trx_presences.time_in_out',
+                    'trx_presences.photo',
+                    'trx_presences.longitude',
+                    'trx_presences.latitude',
+                    'trx_presences.reason',
+                    'trx_presences.status'
+                )
+            ->join('main-db.ms_employees', 'trx_presences.employee_id', '=', 'main-db.ms_employees.id')
+            ->where('trx_presences.ora_id', '=', $ora_id)
+            ->where('trx_presences.check_date', '=', $date)
+            ->where('trx_presences.status', '!=', 'rejected')
+            ->where('wktDetail.day_of_week', $dayOfWeek)
+            ->leftJoin('trx_employee_worktimes as empWkt', 'trx_presences.employee_worktime_id', '=', 'empWkt.id')
+            ->leftJoin('main-db.trx_worktime_details as wktDetail', 'empWkt.worktime_id', '=', 'wktDetail.worktime_id')
+            ->get()->toArray();
 
-        // $data_presences = Presence::select('trx_presences.check_type',
-        //                                    'trx_presences.presence_type',
-        //                                    'trx_presences.check_date',
-        //                                    'trx_presences.time_in_out',
-        //                                    'trx_presences.photo',
-        //                                    'trx_presences.longitude',
-        //                                    'trx_presences.latitude',
-        //                                    'trx_presences.reason',
-        //                                    'trx_presences.status'
-        //                                 )
-        //                           ->where('trx_presences.ora_id', '=', $ora_id)
-        //                           ->where('trx_presences.check_date', '=', $date)
-        //                           ->get()->toArray();
-        return response()->json(['status' => 200, 'values' =>$data_presences]);
+        return response()->json(['status' => 200, 'values' => $data_presences]);
         
     }
 
