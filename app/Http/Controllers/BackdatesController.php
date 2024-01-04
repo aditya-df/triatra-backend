@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use Illuminate\Support\Facades\DB;
+use Carbon\Carbon;
 use Laravel\Lumen\Routing\Controller as BaseController;
 use Illuminate\Http\Request;
 use App\Http\Middleware\VerifyTokenMiddleware;
@@ -463,7 +464,7 @@ class BackdatesController extends BaseController
         // Add data to the worksheet
         $worksheet->fromArray([
             ['ORA ID', 'Employee ID', 'Start Date', 'End Date'],
-            ['1', '1', '2023-01-31', '2023-11-30'],
+            ['1', '1', '01/31/2023', '12/31/2023'],
         ]);
 
         // Apply styles to the first row (header row)
@@ -474,7 +475,7 @@ class BackdatesController extends BaseController
                 'startColor' => ['argb' => '87CEEB'], // Sky background color
             ],
         ];
-        $worksheet->getStyle('A1:C1')->applyFromArray($headerStyle);
+        $worksheet->getStyle('A1:D1')->applyFromArray($headerStyle);
 
         // Create another worksheet for explanation
         $worksheetX = $workbook->createSheet();
@@ -482,8 +483,8 @@ class BackdatesController extends BaseController
         $worksheetX->fromArray([
             ['ORA ID', 'pilih employee id dari sheet Employee List'],
             ['Employee ID', 'pilih employee id dari sheet Employee List'],
-            ['Start Date', 'isikan tanggal mulai dengan format yyyy-mm-dd'],
-            ['End Date', 'isikan tanggal berakhir dengan format yyyy-mm-dd'],
+            ['Start Date', 'isikan tanggal mulai dengan format mm/dd/yyyy'],
+            ['End Date', 'isikan tanggal berakhir dengan format mm/dd/yyyy'],
         ]);
 
         // Create another worksheet for employee list
@@ -711,21 +712,41 @@ class BackdatesController extends BaseController
 
             foreach (array_slice($values, 1) as $row) {
                 try {
-                    // // check employee
-                    // $checkEmployee = PresenceBackdate::where([
-                    //     'employee_id' => $row[0],
-                    //     'status' => true
-                    // ])
+                    // check employee
+                    $checkEmployee = PresenceBackdate::where([
+                        'ora_id' => $row[0],
+                        'status' => true
+                    ])->get();
+                    
+                    if ($checkEmployee->count() > 0) {
+                        // Update status to false for all retrieved records
+                        foreach ($checkEmployee as $employee) {
+                            $employee->status = false;
+                            $employee->updated_by = $userId;
+                            $employee->updated_at = $currentDateTime; 
+                            $employee->save();
+                        }
+                    }
 
-                    // if (count($checkEmployee) > 0) {
-                    //     // do nothing
-                    // }
+                    // Excel's date starts from January 1, 1900
+                    $excelDateBase1 = Carbon::createFromDate(1900, 1, 1);
+                    $dateValueStart = $row[2]; // Example Excel serial number for '11/30/2023'
+                    // Create a new Carbon instance by adding the number of days to the base date
+                    $importedDateStart = $excelDateBase1->addDays($dateValueStart - 2);
+                    $formattedDateStart = $importedDateStart->format('Y-m-d'); 
+
+                    // Excel's date starts from January 1, 1900
+                    $excelDateBase2 = Carbon::createFromDate(1900, 1, 1);
+                    $dateValueEnd = $row[3]; // Example Excel serial number for '11/30/2023'
+                    // Create a new Carbon instance by adding the number of days to the base date
+                    $importedDateEnd = $excelDateBase2->addDays($dateValueEnd - 2);
+                    $formattedDateEnd = $importedDateEnd->format('Y-m-d'); 
 
                     // Create a new presence code record
                     $newData = new PresenceBackdate;
                     $newData->employee_id = $row[1];
-                    $newData->date_start = date($row[2]);
-                    $newData->date_end = date($row[3]);
+                    $newData->date_start = $formattedDateStart;
+                    $newData->date_end = $formattedDateEnd;
                     $newData->status = true; 
                     $newData->ora_id = $row[0];
                     $newData->created_by = $userId;
