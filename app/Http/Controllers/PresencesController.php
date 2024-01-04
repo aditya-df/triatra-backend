@@ -624,9 +624,9 @@ class PresencesController extends BaseController
             ->where('day_of_week', $dayOfWeek)
             ->first();
 
-        if (!$findWorktimeDetail) {
-            return response()->json(['status' => 500, 'values' => 'No worktime found, please COntact IT!', 'data' => $findEwt]);
-        }
+        // if (!$findWorktimeDetail) {
+        //     return response()->json(['status' => 500, 'values' => 'No worktime found, please COntact IT!', 'data' => $findEwt]);
+        // }
 
         $areas = [];
         // foreach ($ora as $assignment) {
