@@ -446,7 +446,27 @@ class ApprovalsController extends BaseController
                 return response()->json(['status' => 500, 'values' => 'No ORA data found!']);
             }
 
-            $san = $this->addnewApproval($approvalData->flow_name, $userId, $oraData->id,  $oraData->employee_id, $oraData->work_location_id, $trxData->check_date, $trxData->id, $levelProcess);        
+            $findEmployee = Employee::where('id', $trxData->employee_id)->first();
+            if (!$findEmployee) {
+                return response()->json(['status' => 500, 'values' => 'No employee found!']);
+            }
+
+            $formattedDate = Carbon::parse($trxData->check_date)->isoFormat('D MMMM YYYY');
+            $bodyMail = "
+                <div>
+                Dengan hormat,
+                <br>
+                <br>
+                <b> $findEmployee->nrp - $findEmployee->full_name </b> telah mengajukan permintaan persetujuan presensi backdate
+                untuk tanggal $formattedDate,
+                Mohon segera melakukan proses pengecekkan.
+                <br>
+                <br> 
+                Terima kasih dan Salam Hormat,
+                <br>
+                </div>
+            ";
+            $san = $this->addnewApproval($approvalData->flow_name, $userId, $oraData->id,  $oraData->employee_id, $oraData->work_location_id, $trxData->check_date, $trxData->id, $levelProcess, $bodyMail);        
                     
             if (!$san['status']) {
                 DB::rollback();
