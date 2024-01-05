@@ -425,7 +425,22 @@ class PresencesController extends BaseController
 
                 if ($request->input('presence_type') == 'Backdate') {
                     // add new approval data
-                    $san = $this->addnewApproval('Presences', $userId, $findOra->id,  $findEmployee->id, $findOra->work_location_id, $request->input('check_date'), $newETC->id, 1);
+                    $formattedDate = Carbon::parse($today)->isoFormat('D MMMM YYYY');
+                    $bodyMail = "
+                        <div>
+                        Dengan hormat,
+                        <br>
+                        <br>
+                        <b> $findEmployee->nrp - $findEmployee->full_name </b> telah mengajukan permintaan persetujuan presensi backdate
+                        untuk tanggal $formattedDate,
+                        Mohon segera melakukan proses pengecekkan.
+                        <br>
+                        <br> 
+                        Terima kasih dan Salam Hormat,
+                        <br>
+                        </div>
+                    ";
+                    $san = $this->addnewApproval('Presences', $userId, $findOra->id,  $findEmployee->id, $findOra->work_location_id, $request->input('check_date'), $newETC->id, 1, $bodyMail);
                 
                     if (!$san['status']) {
                         DB::rollback();
@@ -1066,7 +1081,7 @@ class PresencesController extends BaseController
             return response()->json(['status' => 500, 'values' => 'Your worktime not found, please contact superior or HC!']);
         }
 
-        $dayOfWeek = Carbon::parse($slotdate)->dayOfWeek;
+        $dayOfWeek = Carbon::parse($date)->dayOfWeek;
 
         $findWorktimeDetail = WorktimeDetail::where('worktime_id', $findEwt->worktime_id)
             ->where('day_of_week', $dayOfWeek)
