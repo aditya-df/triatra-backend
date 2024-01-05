@@ -1081,7 +1081,7 @@ class PresencesController extends BaseController
             return response()->json(['status' => 500, 'values' => 'Your worktime not found, please contact superior or HC!']);
         }
 
-        $dayOfWeek = Carbon::parse($slotdate)->dayOfWeek;
+        $dayOfWeek = Carbon::parse($date)->dayOfWeek;
 
         $findWorktimeDetail = WorktimeDetail::where('worktime_id', $findEwt->worktime_id)
             ->where('day_of_week', $dayOfWeek)
