@@ -18,10 +18,11 @@ use App\Http\Models\Approval;
 use App\Http\Models\Flow;
 use App\Http\Models\Workflow;
 use App\Http\Models\WorkflowDetail;
+use App\Http\Models\EmailQueue;
 
 trait TransactionApprovalTrait
 {
-    public function addnewApproval($type, $userId, $oraId, $employeeId, $locationId, $dateProcess, $trxId, $levelProcess)
+    public function addnewApproval($type, $userId, $oraId, $employeeId, $locationId, $dateProcess, $trxId, $levelProcess, $bodyMail)
     {
         // Find approval hierarchy
         $flow = Flow::where('flow_name', $type)->first();
@@ -92,7 +93,7 @@ trait TransactionApprovalTrait
                     $no = 1;
                     for ($i = 0; $i < $superiorLevel; $i++) {
                         if ($i == 0) {
-                            $approver = OrganizationAssignment::select('empSpr.id as approver_employee_id', 'oraSpr.id as approver_ora_id')
+                            $approver = OrganizationAssignment::select('empSpr.id as approver_employee_id', 'empSpr.office_email', 'empSpr.user_id', 'oraSpr.id as approver_ora_id')
                                 ->where('trx_organization_assignments.id', $oraId)
                                 ->leftJoin('trx_organization_assignments as oraSpr', 'trx_organization_assignments.superior_id', '=', 'oraSpr.id')
                                 ->leftJoin('ms_employees as empSpr', 'oraSpr.employee_id', '=', 'empSpr.id')
@@ -100,7 +101,7 @@ trait TransactionApprovalTrait
                         
                             $findSuperior = $approver;
                         } else {
-                            $approver = OrganizationAssignment::select('empSpr.id as approver_employee_id', 'oraSpr.id as approver_ora_id')
+                            $approver = OrganizationAssignment::select('empSpr.id as approver_employee_id', 'empSpr.office_email', 'empSpr.user_id', 'oraSpr.id as approver_ora_id')
                                 ->where('trx_organization_assignments.id', $findSuperior->approver_ora_id)
                                 ->leftJoin('trx_organization_assignments as oraSpr', 'trx_organization_assignments.superior_id', '=', 'oraSpr.id')
                                 ->leftJoin('ms_employees as empSpr', 'oraSpr.employee_id', '=', 'empSpr.id')
@@ -121,7 +122,7 @@ trait TransactionApprovalTrait
                     break; // Break the loop if an approver is found for the current level         
                 } else {
                     // Handle non-superior approvers
-                    $approver = OrganizationAssignment::select('empSpr.id as approver_employee_id', 'trx_organization_assignments.id as approver_ora_id', 'positionOra.sname as position_name')
+                    $approver = OrganizationAssignment::select('empSpr.id as approver_employee_id', 'empSpr.office_email', 'empSpr.user_id', 'trx_organization_assignments.id as approver_ora_id', 'positionOra.sname as position_name')
                         ->where('position_id', $approverList[0])
                         ->where('work_location_id', $locationId)
                         ->leftJoin('ms_employees as empSpr', 'trx_organization_assignments.employee_id', '=', 'empSpr.id')
@@ -168,10 +169,24 @@ trait TransactionApprovalTrait
             $newApproval->save();
             DB::commit();
 
+            // send mail
+            $newMail = new EmailQueue;
+            $newMail->recipient_email = $approverData->office_email;
+            $newMail->subject = 'Approval Presence Backdate';
+            $newMail->user_id_target = $approverData->user_id;
+            $newMail->email_body_custom = $bodyMail;
+            $newMail->action_from = 'approval';
+            $newMail->status_send = false;
+            $newMail->created_by = $userId;
+            $newMail->created_at = $currentDateTime;
+            $newMail->updated_at = $currentDateTime;
+            
+            $newMail->save();
+
             return ['status' => true, 'finish' => false, 'values' => $newApproval, 'approverPosition' => $approverPosition];
         } catch (\Exception $e) {
-            DB::rollback();
-            return ['status' => false, 'values' => 'An error occurred when creating approval, please contact IT!', 'e' => $e, 'workflow' => $workflowData, 'approver' => $approverData];
+            // DB::rollback();
+            return ['status' => false, 'values' => 'An error occurred when creating approval, please contact IT!', 'e' => $e, 'workflow' => $workflowData, 'approver' => $approverData, 'bodyMail' => $bodyMail];
         }
     }
 
