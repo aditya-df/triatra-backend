@@ -15,7 +15,7 @@ define('CLIENT', '010');
 define('USER', 'CISHELP'); 
 
 //Password 
-define('PASSWORD', 'Lenovo11'); 
+define('PASSWORD', 'Lenovo12'); 
 
 define('SAPROUTER', '/H/103.52.45.226/S/3299/W/pass123'); 
 
