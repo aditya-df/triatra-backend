@@ -427,7 +427,7 @@ class PresencesController extends BaseController
                     // add new approval data
                     $formattedDate = Carbon::parse($today)->isoFormat('D MMMM YYYY');
                     $bodyMail = "
-                        <div>
+                        <div " . 'style="margin: 20px"' . ">
                         Dengan hormat,
                         <br>
                         <br>
