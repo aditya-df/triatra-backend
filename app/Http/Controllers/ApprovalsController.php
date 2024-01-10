@@ -23,6 +23,7 @@ use App\Http\Models\Flow;
 use App\Http\Models\Workflow;
 use App\Http\Models\WorkflowDetail;
 use App\Http\Controllers\TransactionApprovalTrait;
+use App\Http\Models\EmailQueue;
 
 class ApprovalsController extends BaseController
 {
@@ -453,12 +454,12 @@ class ApprovalsController extends BaseController
 
             $formattedDate = Carbon::parse($trxData->check_date)->isoFormat('D MMMM YYYY');
             $bodyMail = "
-                <div>
+                <div " . 'style="margin: 20px"' . ">
                 Dengan hormat,
                 <br>
                 <br>
                 <b> $findEmployee->nrp - $findEmployee->full_name </b> telah mengajukan permintaan persetujuan presensi backdate
-                untuk tanggal $formattedDate,
+                untuk tanggal $formattedDate pada jenjang ke $levelProcess,
                 Mohon segera melakukan proses pengecekkan.
                 <br>
                 <br> 
@@ -483,6 +484,33 @@ class ApprovalsController extends BaseController
             if ($san['finish'] == true) {
                 // update status at trx
                 $statusNew = 'approved';
+                $formattedDate = Carbon::parse($trxData->check_date)->isoFormat('D MMMM YYYY');
+                $bodyMail = "
+                    <div " . 'style="margin: 20px"' . ">
+                    Dengan hormat,
+                    <br>
+                    <br>
+                    Pengajuan presnsi backdate tipe $trxData->check_type anda pada tanggal $formattedDate telah di setujui 
+                    <br>
+                    <br> 
+                    Terima kasih dan Salam Hormat,
+                    <br>
+                    </div>
+                ";
+                
+                $currentDateTime = date('Y-m-d H:i:s');
+                $newMail = new EmailQueue;
+                $newMail->recipient_email = $findEmployee->office_email;
+                $newMail->subject = 'Approval Presence Backdate';
+                $newMail->user_id_target = $findEmployee->user_id;
+                $newMail->email_body_custom = $bodyMail;
+                $newMail->action_from = 'approval';
+                $newMail->status_send = false;
+                $newMail->created_by = $userId;
+                $newMail->created_at = $currentDateTime;
+                $newMail->updated_at = $currentDateTime;
+                
+                $newMail->save();
             } else {
                 $statusNew = 'pending ' . $levelProcess . ' ' . $san['approverPosition'];
             }
@@ -651,6 +679,40 @@ class ApprovalsController extends BaseController
 
             $existingData->save();
             DB::commit();
+
+            $findEmployee = Employee::where('id', $trxData->employee_id)->first();
+            if (!$findEmployee) {
+                return response()->json(['status' => 500, 'values' => 'No employee found!']);
+            }
+
+            $formattedDate = Carbon::parse($trxData->check_date)->isoFormat('D MMMM YYYY');
+            $bodyMail = "
+                <div " . 'style="margin: 20px"' . ">
+                Dengan hormat,
+                <br>
+                <br>
+                Pengajuan presnsi backdate tipe $trxData->check_type anda pada tanggal $formattedDate telah di tolak, silahkan hubungi pihak terkait. 
+                <br>
+                <br> 
+                Terima kasih dan Salam Hormat,
+                <br>
+                </div>
+            ";
+            
+            $currentDateTime = date('Y-m-d H:i:s');
+
+            $newMail = new EmailQueue;
+            $newMail->recipient_email = $findEmployee->office_email;
+            $newMail->subject = 'Rejected Presence Backdate';
+            $newMail->user_id_target = $findEmployee->user_id;
+            $newMail->email_body_custom = $bodyMail;
+            $newMail->action_from = 'approval';
+            $newMail->status_send = false;
+            $newMail->created_by = $userId;
+            $newMail->created_at = $currentDateTime;
+            $newMail->updated_at = $currentDateTime;
+            
+            $newMail->save();
 
             switch ($approvalData->flow_name) {
                 case 'Presences':
