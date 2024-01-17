@@ -24,6 +24,9 @@ class LandingsController extends BaseController
         // Access the ess database connection
         $essConnection = DB::connection('ess');
 
+        // Access the core database connection
+        $essConnection = DB::connection('core');
+
         return "Welcome to API 2 TRIATRA by SandiSinbi";
     }
 
