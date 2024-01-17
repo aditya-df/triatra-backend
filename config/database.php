@@ -75,5 +75,19 @@ return [
             'strict' => true,
             'engine' => null,
         ],
+
+        'core' => [
+            'driver' => 'mysql',
+            'database' => env('DB_DATABASE_CORE'),
+            'host' => env('DB_HOST'),
+            'port' => env('DB_PORT', '3306'),
+            'username' => env('DB_USERNAME'),
+            'password' => env('DB_PASSWORD'),
+            'charset' => 'utf8mb4',
+            'collation' => 'utf8mb4_unicode_ci',
+            'prefix' => '',
+            'strict' => true,
+            'engine' => null,
+        ],
     ],
 ];
