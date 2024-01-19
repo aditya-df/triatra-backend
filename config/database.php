@@ -89,5 +89,33 @@ return [
             'strict' => true,
             'engine' => null,
         ],
+
+        'core-master' => [
+            'driver' => 'mysql',
+            'database' => env('DB_DATABASE_CORE'),
+            'host' => env('DB_HOST_CUSTOMER_PORTAL'),
+            'port' => env('DB_PORT', '3306'),
+            'username' => env('DB_USERNAME_CUSTOMER_PORTAL'),
+            'password' => env('DB_PASSWORD_CUSTOMER_PORTAL'),
+            'charset' => 'utf8mb4',
+            'collation' => 'utf8mb4_unicode_ci',
+            'prefix' => '',
+            'strict' => true,
+            'engine' => null,
+        ],
+
+        'main-slave' => [
+            'driver' => 'mysql',
+            'database' => env('DB_DATABASE_MAIN'),
+            'host' => env('DB_HOST_CUSTOMER_PORTAL'),
+            'port' => env('DB_PORT', '3306'),
+            'username' => env('DB_USERNAME_CUSTOMER_PORTAL'),
+            'password' => env('DB_PASSWORD_CUSTOMER_PORTAL'),
+            'charset' => 'utf8mb4',
+            'collation' => 'utf8mb4_unicode_ci',
+            'prefix' => '',
+            'strict' => true,
+            'engine' => null,
+        ],
     ],
 ];
