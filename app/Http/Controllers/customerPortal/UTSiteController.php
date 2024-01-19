@@ -120,6 +120,8 @@ class UTSiteController extends BaseController
                         return "utsiteUpdate.sname $operatorValue '$value'";
                     } else if ($field == 'lcoation_name') {
                         $condition = "utsiteLocation.sname $operatorValue '$value'";
+                    } else {
+                        return "ms_ut_sites.$field $operatorValue '$value'";
                     }
                 }
             }

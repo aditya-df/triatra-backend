@@ -107,6 +107,8 @@ class WarrantiesController extends BaseController
                         return "warrantyCreate.sname $operatorValue '$value'";
                     } else if ($field == 'user_update') {
                         return "warrantyUpdate.sname $operatorValue '$value'";
+                    } else {
+                        return "ms_ut_sites.$field $operatorValue '$value'";
                     }
                 }
             }

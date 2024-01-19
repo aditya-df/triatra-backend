@@ -242,4 +242,44 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
         'uses' => 'customerPortal\UTSiteController@uploadFile',
     ]);
     // end UT site
+
+    // start MONITORING SERIAL NUMBER
+    // $router->post('/delivery-goods/show-unit', 'customerPortal\DeliveryGoodsController@showUnit');
+    $router->post('/delivery-goods/table-all', [
+        'middleware' => 'access:MONITORING SERIAL NUMBER - INDEX', 
+        'uses' => 'customerPortal\DeliveryGoodsController@showAllTable',
+    ]);
+    $router->post('/delivery-goods/show-unit', [
+        'middleware' => 'access:MONITORING SERIAL NUMBER - INDEX', 
+        'uses' => 'customerPortal\DeliveryGoodsController@showUnit',
+    ]);
+    $router->post('/delivery-goods/show-parts', [
+        'middleware' => 'access:MONITORING SERIAL NUMBER - INDEX', 
+        'uses' => 'customerPortal\DeliveryGoodsController@showParts',
+    ]);
+    $router->post('/delivery-goods/show-reman', [
+        'middleware' => 'access:MONITORING SERIAL NUMBER - INDEX', 
+        'uses' => 'customerPortal\DeliveryGoodsController@showReman',
+    ]);
+    $router->post('/delivery-goods/input-periodical', [
+        'middleware' => 'access:MONITORING SERIAL NUMBER - CREATE', 
+        'uses' => 'customerPortal\DeliveryGoodsController@periodicalCheck',
+    ]);
+    $router->post('/delivery-goods/input-hm', [
+        'middleware' => 'access:MONITORING SERIAL NUMBER - CREATE', 
+        'uses' => 'customerPortal\DeliveryGoodsController@recordHM',
+    ]);
+    $router->get('/delivery-goods/detail/{id}', [
+        'middleware' => 'access:MONITORING SERIAL NUMBER - INDEX', 
+        'uses' => 'customerPortal\DeliveryGoodsController@findOne',
+    ]);
+    $router->delete('/delivery-goods/delete/{id}', [
+        'middleware' => 'access:MONITORING SERIAL NUMBER - DELETE', 
+        'uses' => 'customerPortal\DeliveryGoodsController@deleteUTSite',
+    ]);
+    $router->post('/delivery-goods/export-data', [
+        'middleware' => 'access:MONITORING SERIAL NUMBER - INDEX', 
+        'uses' => 'customerPortal\DeliveryGoodsController@exportData',
+    ]);
+    // end UT site
 });
