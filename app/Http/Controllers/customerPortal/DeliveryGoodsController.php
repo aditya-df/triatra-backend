@@ -12,6 +12,7 @@ use App\Http\Models\Installation;
 use App\Http\Models\PeriodicalCheck;
 use App\Http\Models\HmRecord;
 use App\Http\Models\Employee;
+use App\Http\Models\UTSite;
 use App\Http\Models\OrganizationAssignment;
 use App\Http\Models\SystemConfig;
 use App\Http\Models\User;
@@ -19,6 +20,7 @@ use App\Http\Models\WorkLocation;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use PhpOffice\PhpSpreadsheet\IOFactory;
+use PhpOffice\PhpSpreadsheet\Style\Fill;
 
 class DeliveryGoodsController extends BaseController
 {
@@ -776,21 +778,38 @@ class DeliveryGoodsController extends BaseController
 
     public function findOne(Request $request, $id)
     {
-        try {
+        // try {
             $result = DeliveryGood::select('trx_delivered_goods.*', 'deliveryLocation.sname as location_name', 'deliverySite.site_name as site_name')
                 ->where('trx_delivered_goods.id', $id)
                 ->leftJoin('main-db.ms_work_locations as deliveryLocation', 'trx_delivered_goods.work_location_id', '=', 'deliveryLocation.id')
                 ->leftJoin('ms_ut_sites as deliverySite', 'trx_delivered_goods.ut_site_id', '=', 'deliverySite.id')
                 ->first();
+            
+            $findInstallation = Installation::where(
+                'delivered_good_id', $id
+            )->orderBy('id', 'desc')->first();
+
+            $findPeriodical = null;
+            $findHm = null;
+
+            if ($findInstallation) {
+                $findPeriodical = PeriodicalCheck::where(
+                    'installation_id', $findInstallation->id,
+                )->orderBy('id', 'desc')->first();
+    
+                $findHm = HmRecord::where(
+                    'installation_id', $findInstallation->id,
+                )->orderBy('id', 'desc')->first();
+            }
 
             if ($result) {
-                return response()->json(['status' => 200, 'values' => $result]);
+                return response()->json(['status' => 200, 'values' => ['detail'=> $result, 'periodical'=> $findPeriodical, 'hm'=> $findHm]]);
             } else {
                 return response()->json(['status' => 500, 'values' => 'Record not found']);
             }
-        } catch (\Exception $e) {
-            return response()->json(['status' => 500, 'values' => 'there is error, please contact IT!', 'error' => $e]);
-        }
+        // } catch (\Exception $e) {
+        //     return response()->json(['status' => 500, 'values' => 'there is error, please contact IT!', 'error' => $e]);
+        // }
     }
 
     public function periodicalCheck(Request $request)
@@ -817,9 +836,9 @@ class DeliveryGoodsController extends BaseController
             $compressedImage->save(app()->basePath('public/uploads/periodical') . '/' . $imageName);
 
             try {
-                $findInstallation = Installation::where([
-                    'delivered_good_id' => $request->input('delivered_good_id'),
-                ])->orderBy('id', 'desc')->first();
+                $findInstallation = Installation::where(
+                    'delivered_good_id', $request->input('delivered_good_id'),
+                )->orderBy('id', 'desc')->first();
                 DB::beginTransaction();
                 
                 $newData = new PeriodicalCheck;
@@ -868,9 +887,9 @@ class DeliveryGoodsController extends BaseController
             $compressedImage->save(app()->basePath('public/uploads/hm') . '/' . $imageName);
 
             try {
-                $findInstallation = Installation::where([
-                    'delivered_good_id' => $request->input('delivered_good_id'),
-                ])->orderBy('id', 'desc')->first();
+                $findInstallation = Installation::where(
+                    'delivered_good_id', $request->input('delivered_good_id'),
+                )->orderBy('id', 'desc')->first();
                 DB::beginTransaction();
                 
                 $newData = new HmRecord;
@@ -897,13 +916,13 @@ class DeliveryGoodsController extends BaseController
 
     public function exportData(Request $request)
     {
-        try {
+        // try {
             $userId = $request->attributes->get('userAuth');
             $pagination = $request->input('pagination');
-            $columns = $pagination['columns'];
             $sortCol = $pagination['sortCol'] ?? 'id';
             $sortVal = $pagination['sortVal'] ??'asc';
             $filters = $pagination['filters'] ?? null;
+            $type = $pagination['type'];
 
             // Build your where condition based on filters
             $whereCondition = '';
@@ -912,80 +931,58 @@ class DeliveryGoodsController extends BaseController
                 $whereCondition = buildCustomWhereClause($filterObj);
             }
 
-            // Build your select statement dynamically based on fieldValues
-            $fieldValues = array_column($columns, 'field');
-            // print_r($fieldValues);
-            // return response()->json(['status' => 200, 'values' => $fieldValues]);
-            $select = '';
-            foreach ($fieldValues as $key => $fieldValue) {
-                if ($fieldValue === 'user_create') {
-                    $select .= 'deliveryCreate.sname as user_create';
-                } else if ($fieldValue === 'user_update') {
-                    $select .= 'deliveryUpdate.sname as user_update';
-                } else {
-                    $select .= 'trx_delivered_goods.' . $fieldValue;
-                }
-
-                if ($key < count($fieldValues) - 1) {
-                    $select .= ', '; // Add comma unless it's the last element
-                }
-            }
-
-             // Construct your query
-             $dataQuery = "
+            // Construct your query
+            $dataQuery = "
                 SELECT
-                    $select
+                    trx_delivered_goods.*, deliveryLocation.sname as location_name, deliverySite.site_name
                 FROM
                     trx_delivered_goods
                 LEFT JOIN
                     `main-db`.ms_work_locations AS deliveryLocation ON trx_delivered_goods.work_location_id = deliveryLocation.id
                 LEFT JOIN
                     `core-db`.ms_ut_sites AS deliverySite ON trx_delivered_goods.ut_site_id = deliverySite.id
-                    " . ($whereCondition ? 'WHERE ' . $whereCondition : '') . "
+                WHERE
+                    transaction_type = '" . $type . "' " . ($whereCondition ? ' AND (' . $whereCondition .')' : '') . "
                 ORDER BY
                     $sortCol $sortVal
             ";
 
             // Execute your query
-            $WarrantiesData = DB::connection('core-master')->select($dataQuery);
+            $trxData = DB::connection('core-master')->select($dataQuery);
 
             // Create a new Excel workbook and worksheet
-            $workbook = new Spreadsheet();
-            $worksheet = $workbook->getActiveSheet();
+            $spreadsheet = new Spreadsheet();
+            $sheet = $spreadsheet->getActiveSheet();
 
-            // Set headers and populate the Excel file with data similar to your logic
-            $headerRow = []; // Array to hold headers
+            // Set header row with background color
+            $headerRow = 1;
+            $columnIndex = 1;
+            foreach ($trxData[0] as $columnName => $value) {
+                $cell = $sheet->getCellByColumnAndRow($columnIndex, $headerRow);
+                $cell->setValue($columnName);
 
-            foreach ($fieldValues as $column) {
-                $headerRow[] = $column; // Assuming 'label' represents column headers
+                // Set background color for the header row
+                $style = $cell->getStyle();
+                $style->getFill()->setFillType(Fill::FILL_SOLID);
+                $style->getFill()->getStartColor()->setARGB('FFA0A0A0'); // You can change the color code as needed
+
+                $columnIndex++;
             }
 
-            $dataRows = [];
-            $dataRows[] = $headerRow;
-            // Add data rows to the worksheet
-            foreach ($WarrantiesData as $data) {
-                $rowData = []; // Array to hold row data
-                foreach ($fieldValues as $column) {
-                    $rowData[] = $data->{$column}; // Assuming 'field' represents column data
+            // Add data rows
+            $dataRow = $headerRow + 1;
+            foreach ($trxData as $rowData) {
+                $columnIndex = 1;
+                foreach ($rowData as $value) {
+                    $sheet->setCellValueByColumnAndRow($columnIndex, $dataRow, $value);
+                    $columnIndex++;
                 }
-                $dataRows[] = $rowData;
+                $dataRow++;
             }
-
-            $worksheet->fromArray($dataRows);
-
-            // Apply styles to the first row (header row)
-            $headerStyle = [
-                'font' => ['bold' => true],
-                'fill' => [
-                    'fillType' => 'solid',
-                    'startColor' => ['argb' => '87CEEB'], // Sky background color
-                ],
-            ];
-            $worksheet->getStyle('A1:' . $worksheet->getHighestColumn() . '1')->applyFromArray($headerStyle);
 
             // Generate the Excel file buffer
             ob_start(); // Start output buffering
-            $writer = IOFactory::createWriter($workbook, 'Xlsx');
+            $writer = IOFactory::createWriter($spreadsheet, 'Xlsx');
             $writer->save('php://output');
             $excelData = ob_get_clean(); // Get the buffered output and clean the buffer
 
@@ -996,9 +993,189 @@ class DeliveryGoodsController extends BaseController
 
             // Send the Excel file buffer in the response
             return response($excelData);
+        // } catch (\Exception $error) {
+        //     // Handle any errors that might occur during export
+        //     return response()->json(['status' => 500, 'error' => 'Failed to generate Excel file']);
+        // }
+    }
+
+    public function downloadTemplate(Request $request)
+    {
+        // Create a new Spreadsheet instance
+        $workbook = new Spreadsheet();
+        $worksheet = $workbook->getActiveSheet();
+        
+        // Add data to the worksheet
+        $worksheet->fromArray([
+            ['Serial Number', 'Unit Model', 'Material Number', 'Material Desc', 'Batch', 'Work Location ID', 'Transaction Type', 'RFU Date', 'PO Customer', 'PO Customer Date', 'Delivery Order', 'GI Date', 'Shipment No', 'Sold to Party', 'Ship to Party', 'End Customer', 'Latest Stage', 'UT Site ID', 'Lifetime'],
+            [ 'SN1004', 'RED9', 'KIMEWAZA24', 'ex-aid kamen kamen chronos', 'batch 2', '25', 'reman', '01/25/2024' , 'PO366174', '01/20/2024', 'sebenar benarnya', '01/15/2024', 'MG/10/01/25', 'Sinar Cahaya Hikari', 'Subcon SCH', 'GSI', 'installed', '1', '1' ],
+        ]);
+
+        // Apply styles to the first row (header row)
+        $headerStyle = [
+            'font' => ['bold' => true],
+            'fill' => [
+                'fillType' => 'solid',
+                'startColor' => ['argb' => '87CEEB'], // Sky background color
+            ],
+        ];
+        $worksheet->getStyle('A1:S1')->applyFromArray($headerStyle);
+
+        // Create another worksheet for lcoation list
+        $worksheet2 = $workbook->createSheet();
+        $worksheet2->setTitle('Location List');
+
+        // Fetch data from the 'lcoation' table
+        $locations = WorkLocation::select('ms_work_locations.id as location_id', 'ms_work_locations.sname as location_name', 'locationUnit.id as unit_id', 'locationUnit.sname as unit_name')
+            ->leftJoin('ms_units as locationUnit', 'ms_work_locations.unit_id', '=', 'locationUnit.id')
+            ->get()->toArray();
+
+        $listLocation = [];
+        foreach ($locations as $loc) {
+            $listLocation[] = [
+                $loc['location_id'],
+                $loc['location_name'],
+                $loc['unit_name'],
+            ];
+        }
+
+        // Add the location data to the worksheet
+        $worksheet2->fromArray([
+            ['Location ID', 'Location name', 'Unit Name'],
+            ...$listLocation,
+        ]);
+
+        // Create another worksheet for ut site list
+        $worksheet3 = $workbook->createSheet();
+        $worksheet3->setTitle('Location List');
+
+        // Fetch data from the 'ut site' table
+        $sites = UTSite::select('ms_ut_sites.id', 'ms_ut_sites.site_name','siteLocation.sname as location_name')
+            ->leftJoin('main-db.ms_work_locations as siteLocation', 'ms_ut_sites.work_location_id', '=', 'siteLocation.id')
+            ->get()->toArray();
+
+        $siteList = [];
+        foreach ($sites as $ut) {
+            $siteList[] = [
+                $ut['id'],
+                $ut['site_name'],
+                $ut['location_name'],
+            ];
+        }
+
+        // Add the ut site data to the worksheet
+        $worksheet3->fromArray([
+            ['UT Site ID', 'Site name', 'Location Name'],
+            ...$siteList,
+        ]);
+
+        try {
+            $writer = new Xlsx($workbook);
+
+            // Set headers to force download the Excel file
+            header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+            header('Content-Disposition: attachment;filename=Monitoring Serial Number Template Data.xlsx');
+            header('Cache-Control: max-age=0');
+
+            $writer->save('php://output');
+            exit;
+        } catch (Exception $e) {
+            return response()->json(['status' => 500, 'values' => 'there is error, please contact IT!', 'error' => $e]);
+        }
+        return response()->json(['status' => 200, 'values' => 'Excel file generated successfully']);
+    }
+
+    public function uploadFile(Request $request)
+    {
+        try {
+            $userId = $request->attributes->get('userAuth');
+            $date = date('Y-m-d H:i:s');
+            $filePath = $request->file('file')->getRealPath();
+
+            $spreadsheet = IOFactory::load($filePath);
+            $worksheet = $spreadsheet->getActiveSheet();
+            $values = [];
+
+            foreach ($worksheet->getRowIterator() as $row) {
+                $rowValues = [];
+                foreach ($row->getCellIterator() as $cell) {
+                    $rowValues[] = $cell->getValue();
+                }
+                $values[] = $rowValues;
+            }
+
+            $successCount = 0;
+            $errorCount = 0;
+            $errMsg = '';
+
+            $mainConnection = DB::connection('ess');
+            $currentDateTime = date('Y-m-d H:i:s');
+            $currentDate = date('Y-m-d');
+
+            foreach (array_slice($values, 1) as $row) {
+                try {
+                    $rfu_date_base = Carbon::createFromDate(1900, 1, 1);
+                    $rfu_date_value = $row[7];
+                    $rfu_date_res = $rfu_date_base->addDays($rfu_date_value - 2);
+                    $rfu_date = $rfu_date_res->format('Y-m-d'); 
+
+                    $po_customer_date_base = Carbon::createFromDate(1900, 1, 1);
+                    $po_customer_date_value = $row[9];
+                    $po_customer_date_res = $po_customer_date_base->addDays($po_customer_date_value - 2);
+                    $po_customer_date = $po_customer_date_res->format('Y-m-d'); 
+
+                    $gi_date_base = Carbon::createFromDate(1900, 1, 1);
+                    $gi_date_values = $row[11];
+                    $gi_date_res = $gi_date_base->addDays($gi_date_values - 2);
+                    $gi_date = $gi_date_res->format('Y-m-d'); 
+
+                    // Create a new presence code record
+                    $newData = new DeliveryGood;
+                    $newData->serial_numbers = $row[0];
+                    $newData->unit_model = $row[1];
+                    $newData->material_number = $row[2];
+                    $newData->material_desc = $row[3];
+                    $newData->batch = $row[4];
+                    $newData->work_location_id = $row[5];
+                    $newData->transaction_type = $row[6];
+                    $newData->rfu_date = $rfu_date;
+                    $newData->po_customer = $row[8];
+                    $newData->po_customer_date = $po_customer_date;
+                    $newData->delivery_order = $row[10];
+                    $newData->gi_date = $gi_date;
+                    $newData->shipment_no = $row[12];
+                    $newData->sold_to_party = $row[13];
+                    $newData->ship_to_party = $row[14];
+                    $newData->end_customer = $row[15];
+                    $newData->latest_stage = $row[16];
+                    $newData->ut_site_id = $row[17];
+                    $newData->lifetime = $row[18];
+                    $newData->status = true; 
+                    $newData->created_by = $userId;
+                    $newData->created_at = $currentDateTime;
+                    $newData->updated_at = $currentDateTime; 
+                    $newData->save();
+
+                    $successCount++;
+                } catch (\Exception $err) {
+                    $errorCount++;
+                    $errMsg = $err->getMessage();
+                    // Handle the error, log, or take appropriate action
+                    // You can use $err->getMessage() to get the error message
+                }
+            }
+
+            // Delete the uploaded file
+            unlink($filePath);
+
+            if ($errorCount === 0) {
+                return response()->json(['status' => 200, 'values' => "{$successCount} Monitoring Serial Number Data created successfully."]);
+            } else {
+                return response()->json(['status' => 500, 'values' => "{$successCount} Monitoring Serial Number data created. {$errorCount} users failed.", 'msg' => $errMsg]);
+            }
         } catch (\Exception $error) {
-            // Handle any errors that might occur during export
-            return response()->json(['status' => 500, 'error' => 'Failed to generate Excel file']);
+            // Handle any errors that might occur during processing
+            return response()->json(['status' => 500, 'values' => 'Failed to process Excel file']);
         }
     }
 

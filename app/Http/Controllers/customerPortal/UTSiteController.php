@@ -197,7 +197,7 @@ class UTSiteController extends BaseController
                 `main-db`.ms_users AS utsiteUpdate ON ms_ut_sites.updated_by = utsiteUpdate.id
             LEFT JOIN
                 `main-db`.ms_work_locations AS utsiteLocation ON ms_ut_sites.work_location_id = utsiteUpdate.id"
-            . ($whereCondition ? 'WHERE ' . $whereCondition : '') . ";
+            . ($whereCondition ? ' WHERE ' . $whereCondition : '') . ";
         ";
         // Get the total count of records that match the filter criteria
         $totalCount = DB::connection('core')->select($countQuery)[0]->total;
@@ -217,7 +217,7 @@ class UTSiteController extends BaseController
             `main-db`.ms_users AS utsiteUpdate ON ms_ut_sites.updated_by = utsiteUpdate.id
         LEFT JOIN
             `main-db`.ms_work_locations AS utsiteLocation ON ms_ut_sites.work_location_id = utsiteUpdate.id" 
-            . ($whereCondition ? 'WHERE ' . $whereCondition : '') . "
+            . ($whereCondition ?  ' WHERE ' . $whereCondition : '') . "
         ORDER BY
             $sortCol $sortVal
         LIMIT

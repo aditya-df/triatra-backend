@@ -108,7 +108,7 @@ class WarrantiesController extends BaseController
                     } else if ($field == 'user_update') {
                         return "warrantyUpdate.sname $operatorValue '$value'";
                     } else {
-                        return "ms_ut_sites.$field $operatorValue '$value'";
+                        return "ms_std_warranties.$field $operatorValue '$value'";
                     }
                 }
             }
@@ -169,16 +169,16 @@ class WarrantiesController extends BaseController
 
         // Build the custom SQL query for count
         $countQuery = "
-            SELECT
-                COUNT(*) AS total
-            FROM
-                ms_std_warranties
-            LEFT JOIN
-                `main-db`.ms_users AS warrantyCreate ON ms_std_warranties.created_by = warrantyCreate.id
-            LEFT JOIN
-                `main-db`.ms_users AS warrantyUpdate ON ms_std_warranties.updated_by = warrantyUpdate.id"
-            . ($whereCondition ? 'WHERE ' . $whereCondition : '') . ";
-        ";
+        SELECT
+            COUNT(*) AS total
+        FROM
+            ms_std_warranties
+        LEFT JOIN
+            `main-db`.ms_users AS warrantyCreate ON ms_std_warranties.created_by = warrantyCreate.id
+        LEFT JOIN
+            `main-db`.ms_users AS warrantyUpdate ON ms_std_warranties.updated_by = warrantyUpdate.id"
+        . ($whereCondition ? ' WHERE ' . $whereCondition : '');
+
         // Get the total count of records that match the filter criteria
         $totalCount = DB::connection('core')->select($countQuery)[0]->total;
 
@@ -194,7 +194,7 @@ class WarrantiesController extends BaseController
             `main-db`.ms_users AS warrantyCreate ON ms_std_warranties.created_by = warrantyCreate.id
         LEFT JOIN
             `main-db`.ms_users AS warrantyUpdate ON ms_std_warranties.updated_by = warrantyUpdate.id" 
-            . ($whereCondition ? 'WHERE ' . $whereCondition : '') . "
+            . ($whereCondition ? ' WHERE ' . $whereCondition : '') . "
             ORDER BY
                 $sortCol $sortVal
             LIMIT
