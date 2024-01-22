@@ -281,5 +281,18 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
         'middleware' => 'access:MONITORING SERIAL NUMBER - INDEX', 
         'uses' => 'customerPortal\DeliveryGoodsController@exportData',
     ]);
+    $router->get('/delivery-goods/download-template', 'customerPortal\DeliveryGoodsController@downloadTemplate');
+    $router->post('/delivery-goods/import-data', [
+        'middleware' => 'access:MONITORING SERIAL NUMBER - UPLOAD', 
+        'uses' => 'customerPortal\DeliveryGoodsController@uploadFile',
+    ]);
     // end UT site
+
+    // start ETR
+    // $router->post('/etr/table-all', 'customerPortal\EmergencyTroubleReportsCOntroller@showAllTable');
+    $router->post('/etr/table-all', [
+        'middleware' => 'access:EMERGENCY TROUBLE REPORT - INDEX', 
+        'uses' => 'customerPortal\DeliveryGoodsController@showAllTable',
+    ]);
+    // end ETR
 });
