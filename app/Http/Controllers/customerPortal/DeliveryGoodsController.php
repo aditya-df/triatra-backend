@@ -796,11 +796,11 @@ class DeliveryGoodsController extends BaseController
             if ($findInstallation) {
                 $findPeriodical = PeriodicalCheck::where(
                     'installation_id', $findInstallation->id,
-                )->orderBy('id', 'desc')->get();
+                )->orderBy('id', 'asc')->get();
     
                 $findHm = HmRecord::where(
                     'installation_id', $findInstallation->id,
-                )->orderBy('id', 'desc')->get();
+                )->orderBy('id', 'asc')->get();
             }
 
             if ($result) {
@@ -844,7 +844,7 @@ class DeliveryGoodsController extends BaseController
                 $newData->installation_id = $findInstallation->id;
                 $newData->hm_checked = $request->input('hm_checked');
                 $newData->count_checked = $request->input('count_checked');
-                $newData->pc_doc = $pdfPath; // Assuming 'pdf_path' is the column to store the PDF file path
+                $newData->pc_doc = $pdfName; // Assuming 'pdf_path' is the column to store the PDF file path
                 $newData->remark = $request->input('remark');
                 $newData->created_by = $userId;
                 $newData->created_at = $currentDateTime;

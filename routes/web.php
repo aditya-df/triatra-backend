@@ -39,6 +39,10 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
 
     $router->get('/images/{filename}', 'LandingsController@getImage');
 
+    $router->get('/image-hm/{filename}', 'LandingsController@getImageHm');
+
+    $router->get('/pdf-periodical/{filename}', 'LandingsController@getImagePeriodical');
+
     // start presence code api
     $router->post('/presence-code/tableAll', [
         'middleware' => 'access:PRESENCE CODES - INDEX', 

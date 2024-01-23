@@ -50,4 +50,34 @@ class LandingsController extends BaseController
             abort(404);
         }
     }
+
+    public function getImageHm($filename)
+    {
+        $path = app()->basePath('public/uploads/hm') . '/' . $filename;
+
+        if (file_exists($path)) {
+            $file = file_get_contents($path);
+            $type = mime_content_type($path);
+
+            return response($file)->header('Content-Type', $type);
+        } else {
+            // Handle cases where the image does not exist
+            abort(404);
+        }
+    }
+
+    public function getImagePeriodical($filename)
+    {
+        $path = app()->basePath('public/uploads/periodical') . '/' . $filename;
+
+        if (file_exists($path)) {
+            $file = file_get_contents($path);
+            $type = mime_content_type($path);
+
+            return response($file)->header('Content-Type', $type);
+        } else {
+            // Handle cases where the image does not exist
+            abort(404);
+        }
+    }
 }
