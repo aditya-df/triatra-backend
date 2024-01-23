@@ -5,6 +5,7 @@ namespace App\Http\Controllers\customerPortal;
 use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
 use Laravel\Lumen\Routing\Controller as BaseController;
+use Intervention\Image\ImageManagerStatic as Image;
 use Illuminate\Http\Request;
 use App\Http\Middleware\VerifyTokenMiddleware;
 use App\Http\Models\DeliveryGood;
@@ -795,11 +796,11 @@ class DeliveryGoodsController extends BaseController
             if ($findInstallation) {
                 $findPeriodical = PeriodicalCheck::where(
                     'installation_id', $findInstallation->id,
-                )->orderBy('id', 'desc')->first();
+                )->orderBy('id', 'desc')->get();
     
                 $findHm = HmRecord::where(
                     'installation_id', $findInstallation->id,
-                )->orderBy('id', 'desc')->first();
+                )->orderBy('id', 'desc')->get();
             }
 
             if ($result) {
@@ -817,46 +818,45 @@ class DeliveryGoodsController extends BaseController
         $userId = $request->attributes->get('userAuth');
         $requestData = $request->all();
 
-        $mainConnection = DB::connection('core');
         $currentDateTime = date('Y-m-d H:i:s');
         $currentDate = date('Y-m-d');
 
         if ($request->hasFile('image')) {
-            $image = $request->file('image');
-            $imageName = $userId . '-' . time() . '_' . uniqid() . '.' . $image->getClientOriginalExtension();
+            $pdf = $request->file('image');
+            $pdfName = $userId . '-' . time() . '_' . uniqid() . '.pdf'; // Assuming PDF extension
 
-            // Compress and resize the image
-            $compressedImage = Image::make($image)
-            ->resize(800, null, function ($constraint) {
-                $constraint->aspectRatio();
-            })
-            ->encode('jpg', 80); // Adjust the format and quality as needed
+            $pdfPath = app()->basePath('public/uploads/periodical') . '/' . $pdfName;
 
-            // Save the compressed image
-            $compressedImage->save(app()->basePath('public/uploads/periodical') . '/' . $imageName);
+            // Move the uploaded PDF to the specified path
+            $pdf->move(app()->basePath('public/uploads/periodical'), $pdfName);
 
             try {
-                $findInstallation = Installation::where(
-                    'delivered_good_id', $request->input('delivered_good_id'),
-                )->orderBy('id', 'desc')->first();
+                $findInstallation = Installation::where('delivered_good_id', $request->input('delivered_good_id'))
+                    ->orderBy('id', 'desc')->first();
+
+                if (!$findInstallation) {
+                    return response()->json(['status' => 404, 'error' => 'Installation record not found']);
+                }
+
                 DB::beginTransaction();
-                
+
                 $newData = new PeriodicalCheck;
                 $newData->installation_id = $findInstallation->id;
                 $newData->hm_checked = $request->input('hm_checked');
                 $newData->count_checked = $request->input('count_checked');
-                $newData->pc_doc = $imageName;
+                $newData->pc_doc = $pdfPath; // Assuming 'pdf_path' is the column to store the PDF file path
                 $newData->remark = $request->input('remark');
                 $newData->created_by = $userId;
                 $newData->created_at = $currentDateTime;
                 $newData->updated_at = $currentDateTime;
                 $newData->save();
-    
+
                 DB::commit();
+
                 return response()->json(['status' => 200, 'values' => 'Success add Data.']);
             } catch (\Exception $e) {
                 DB::rollback();
-                return response()->json(['status' => 500, 'values' => 'there is error, please contact IT!', 'error' => $e]);
+                return response()->json(['status' => 500, 'values' => 'There is an error, please contact IT!', 'error' => $e]);
             }
         } else {
             return response()->json(['status' => 500, 'values' => 'No File uploaded!']);
@@ -868,7 +868,6 @@ class DeliveryGoodsController extends BaseController
         $userId = $request->attributes->get('userAuth');
         $requestData = $request->all();
 
-        $mainConnection = DB::connection('core');
         $currentDateTime = date('Y-m-d H:i:s');
         $currentDate = date('Y-m-d');
 
