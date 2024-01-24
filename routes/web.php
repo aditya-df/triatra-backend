@@ -293,10 +293,22 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     // end UT site
 
     // start ETR
-    // $router->post('/etr/table-all', 'customerPortal\EmergencyTroubleReportsCOntroller@showAllTable');
+    // $router->post('/etr/show-units', 'customerPortal\EmergencyTroubleReportsCOntroller@showUnits');
     $router->post('/etr/table-all', [
         'middleware' => 'access:EMERGENCY TROUBLE REPORT - INDEX', 
-        'uses' => 'customerPortal\DeliveryGoodsController@showAllTable',
+        'uses' => 'customerPortal\EmergencyTroubleReportsCOntroller@showAllTable',
+    ]);
+    $router->post('/etr/show-units', [
+        'middleware' => 'access:EMERGENCY TROUBLE REPORT - INDEX', 
+        'uses' => 'customerPortal\EmergencyTroubleReportsCOntroller@showUnits',
+    ]);
+    $router->post('/etr/show-parts', [
+        'middleware' => 'access:EMERGENCY TROUBLE REPORT - INDEX', 
+        'uses' => 'customerPortal\EmergencyTroubleReportsCOntroller@showParts',
+    ]);
+    $router->post('/etr/show-reman', [
+        'middleware' => 'access:EMERGENCY TROUBLE REPORT - INDEX', 
+        'uses' => 'customerPortal\EmergencyTroubleReportsCOntroller@showReman',
     ]);
     // end ETR
 });
