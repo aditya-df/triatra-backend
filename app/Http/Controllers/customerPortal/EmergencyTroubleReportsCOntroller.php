@@ -286,7 +286,7 @@ class EmergencyTroubleReportsCOntroller extends BaseController
             . ($whereCondition ? ' WHERE ' . $whereCondition : '') . ";
         ";
         // Get the total count of records that match the filter criteria
-        $totalCount = DB::connection('core-master')->select($countQuery)[0]->total;
+        $totalCount = DB::connection('core-slave')->select($countQuery)[0]->total;
 
         // Build the custom SQL query for data retrieval
         // missing query
@@ -324,7 +324,7 @@ class EmergencyTroubleReportsCOntroller extends BaseController
             $offset;
         ";  
 
-        $data = DB::connection('core-master')->select($dataQuery);
+        $data = DB::connection('core-slave')->select($dataQuery);
 
         $pagination = [
             'currentPage' => $page,

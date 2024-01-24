@@ -25,10 +25,10 @@ class LandingsController extends BaseController
         $essConnection = DB::connection('ess');
 
         // Access the core database connection
-        $essConnection = DB::connection('core');
+        $essConnection = DB::connection('core-master');
 
         // Access the ess database connection
-        $essConnection = DB::connection('core-master');
+        $essConnection = DB::connection('core-slave');
 
         // Access the core database connection
         $essConnection = DB::connection('main-slave');

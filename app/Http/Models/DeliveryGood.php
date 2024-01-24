@@ -36,7 +36,7 @@ class DeliveryGood extends Model
         'status'
     ];
 
-    protected $connection = 'core-master';
+    protected $connection = 'core-slave';
 
     // // assosiation
     // public function user()

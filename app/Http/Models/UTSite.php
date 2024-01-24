@@ -18,7 +18,7 @@ class UTSite extends Model
         'site_name',
     ];
 
-    protected $connection = 'core';
+    protected $connection = 'core-master';
 
     // // assosiation
     // public function user()

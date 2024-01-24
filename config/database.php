@@ -76,7 +76,7 @@ return [
             'engine' => null,
         ],
 
-        'core' => [
+        'core-master' => [
             'driver' => 'mysql',
             'database' => env('DB_DATABASE_CORE'),
             'host' => env('DB_HOST'),
@@ -90,7 +90,7 @@ return [
             'engine' => null,
         ],
 
-        'core-master' => [
+        'core-slave' => [
             'driver' => 'mysql',
             'database' => env('DB_DATABASE_CORE'),
             'host' => env('DB_HOST_CUSTOMER_PORTAL'),
