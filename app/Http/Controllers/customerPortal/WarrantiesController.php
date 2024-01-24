@@ -180,7 +180,7 @@ class WarrantiesController extends BaseController
         . ($whereCondition ? ' WHERE ' . $whereCondition : '');
 
         // Get the total count of records that match the filter criteria
-        $totalCount = DB::connection('core')->select($countQuery)[0]->total;
+        $totalCount = DB::connection('core-master')->select($countQuery)[0]->total;
 
         // Build the custom SQL query for data retrieval
         $dataQuery = "
@@ -203,7 +203,7 @@ class WarrantiesController extends BaseController
                 $offset;
         ";  
 
-        $data = DB::connection('core')->select($dataQuery);
+        $data = DB::connection('core-master')->select($dataQuery);
 
         $pagination = [
             'currentPage' => $page,
@@ -226,7 +226,7 @@ class WarrantiesController extends BaseController
         $userId = $request->attributes->get('userAuth');
         $requestData = $request->all();
 
-        $mainConnection = DB::connection('core');
+        $mainConnection = DB::connection('core-master');
         $currentDateTime = date('Y-m-d H:i:s');
         $currentDate = date('Y-m-d');
 
@@ -272,7 +272,7 @@ class WarrantiesController extends BaseController
         $userId = $request->attributes->get('userAuth');
         $requestData = $request->all();
 
-        $mainConnection = DB::connection('core');
+        $mainConnection = DB::connection('core-master');
         $currentDateTime = date('Y-m-d H:i:s');
 
         DB::beginTransaction();
@@ -417,7 +417,7 @@ class WarrantiesController extends BaseController
             ;";
 
             // Execute your query
-            $WarrantiesData = DB::connection('core')->select($dataQuery);
+            $WarrantiesData = DB::connection('core-master')->select($dataQuery);
 
 
             // Create a new Excel workbook and worksheet
@@ -496,7 +496,7 @@ class WarrantiesController extends BaseController
             $errorCount = 0;
             $errMsg = '';
 
-            $mainConnection = DB::connection('core');
+            $mainConnection = DB::connection('core-master');
             $currentDateTime = date('Y-m-d H:i:s');
             $currentDate = date('Y-m-d');
 
