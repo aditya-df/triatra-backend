@@ -779,7 +779,7 @@ class DeliveryGoodsController extends BaseController
 
     public function findOne(Request $request, $id)
     {
-        // try {
+        try {
             $result = DeliveryGood::select('trx_delivered_goods.*', 'deliveryLocation.sname as location_name', 'deliverySite.site_name as site_name')
                 ->where('trx_delivered_goods.id', $id)
                 ->leftJoin('main-db.ms_work_locations as deliveryLocation', 'trx_delivered_goods.work_location_id', '=', 'deliveryLocation.id')
@@ -808,9 +808,9 @@ class DeliveryGoodsController extends BaseController
             } else {
                 return response()->json(['status' => 500, 'values' => 'Record not found']);
             }
-        // } catch (\Exception $e) {
-        //     return response()->json(['status' => 500, 'values' => 'there is error, please contact IT!', 'error' => $e]);
-        // }
+        } catch (\Exception $e) {
+            return response()->json(['status' => 500, 'values' => 'there is error, please contact IT!', 'error' => $e]);
+        }
     }
 
     public function periodicalCheck(Request $request)
