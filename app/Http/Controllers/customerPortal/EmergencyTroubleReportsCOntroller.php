@@ -460,31 +460,50 @@ class EmergencyTroubleReportsCOntroller extends BaseController
         //     `main-db`.ms_users AS deliveryUpdate ON trx_etr_forms.updated_by = deliveryUpdate.id
 
         $dataQuery = "
-        SELECT
-            trx_etr_forms.*, 
-            etrInstallation.installation_date,
-            etrDelivery.serial_numbers,
-            deliveryLocation.sname as location_name,
-            deliverySite.site_name 
-        FROM
-            trx_etr_forms
-        LEFT JOIN
-            trx_installations AS etrInstallation ON trx_etr_forms.installation_id = etrInstallation.id
-        LEFT JOIN
-            trx_delivered_goods AS etrDelivery ON etrInstallation.delivered_good_id = etrDelivery.id
-        LEFT JOIN
-            `main-db`.ms_work_locations AS deliveryLocation ON etrDelivery.work_location_id = deliveryLocation.id
-        LEFT JOIN
-            `core-db`.ms_ut_sites AS deliverySite ON etrDelivery.ut_site_id = deliverySite.id
-        WHERE
-            etrDelivery.transaction_type = 'units' " . ($whereCondition ? ' AND (' . $whereCondition . ')': '') . "
-        ORDER BY
-            $sortCol $sortVal
-        LIMIT
-            $pageSize
-        OFFSET
-            $offset;
-        ";  
+            SELECT
+                trx_etr_forms.*, 
+                etrInstallation.installation_date,
+                etrDelivery.serial_numbers,
+                deliveryLocation.sname as location_name,
+                deliverySite.site_name, 
+                resolutionLogs.resolution_status
+            FROM
+                trx_etr_forms
+            LEFT JOIN
+                trx_installations AS etrInstallation ON trx_etr_forms.installation_id = etrInstallation.id
+            LEFT JOIN
+                trx_delivered_goods AS etrDelivery ON etrInstallation.delivered_good_id = etrDelivery.id
+            LEFT JOIN
+                `main-db`.ms_work_locations AS deliveryLocation ON etrDelivery.work_location_id = deliveryLocation.id
+            LEFT JOIN
+                `core-db`.ms_ut_sites AS deliverySite ON etrDelivery.ut_site_id = deliverySite.id
+            LEFT JOIN (
+                SELECT
+                    MAX(id) AS max_resolution_id,
+                    etr_form_id,
+                    MAX(`status`) AS resolution_status
+                FROM
+                    trx_resolution_logs
+                GROUP BY
+                    etr_form_id
+            ) AS maxResolution ON trx_etr_forms.id = maxResolution.etr_form_id
+            LEFT JOIN (
+                SELECT
+                    id AS max_resolution_id,
+                    etr_form_id,
+                    `status` AS resolution_status
+                FROM
+                    trx_resolution_logs
+            ) AS resolutionLogs ON maxResolution.max_resolution_id = resolutionLogs.max_resolution_id
+            WHERE
+                etrDelivery.transaction_type = 'units' " . ($whereCondition ? ' AND (' . $whereCondition . ')' : '') . "
+            ORDER BY
+                $sortCol $sortVal
+            LIMIT
+                $pageSize
+            OFFSET
+                $offset;
+        ";
 
         $data = DB::connection('core-slave')->select($dataQuery);
 
@@ -618,31 +637,50 @@ class EmergencyTroubleReportsCOntroller extends BaseController
         //     `main-db`.ms_users AS deliveryUpdate ON trx_etr_forms.updated_by = deliveryUpdate.id
 
         $dataQuery = "
-        SELECT
-            trx_etr_forms.*, 
-            etrInstallation.installation_date,
-            etrDelivery.serial_numbers,
-            deliveryLocation.sname as location_name,
-            deliverySite.site_name 
-        FROM
-            trx_etr_forms
-        LEFT JOIN
-            trx_installations AS etrInstallation ON trx_etr_forms.installation_id = etrInstallation.id
-        LEFT JOIN
-            trx_delivered_goods AS etrDelivery ON etrInstallation.delivered_good_id = etrDelivery.id
-        LEFT JOIN
-            `main-db`.ms_work_locations AS deliveryLocation ON etrDelivery.work_location_id = deliveryLocation.id
-        LEFT JOIN
-            `core-db`.ms_ut_sites AS deliverySite ON etrDelivery.ut_site_id = deliverySite.id
-        WHERE
-            etrDelivery.transaction_type = 'parts' " . ($whereCondition ? ' AND (' . $whereCondition . ')': '') . "
-        ORDER BY
-            $sortCol $sortVal
-        LIMIT
-            $pageSize
-        OFFSET
-            $offset;
-        ";  
+            SELECT
+                trx_etr_forms.*, 
+                etrInstallation.installation_date,
+                etrDelivery.serial_numbers,
+                deliveryLocation.sname as location_name,
+                deliverySite.site_name, 
+                resolutionLogs.resolution_status
+            FROM
+                trx_etr_forms
+            LEFT JOIN
+                trx_installations AS etrInstallation ON trx_etr_forms.installation_id = etrInstallation.id
+            LEFT JOIN
+                trx_delivered_goods AS etrDelivery ON etrInstallation.delivered_good_id = etrDelivery.id
+            LEFT JOIN
+                `main-db`.ms_work_locations AS deliveryLocation ON etrDelivery.work_location_id = deliveryLocation.id
+            LEFT JOIN
+                `core-db`.ms_ut_sites AS deliverySite ON etrDelivery.ut_site_id = deliverySite.id
+            LEFT JOIN (
+                SELECT
+                    MAX(id) AS max_resolution_id,
+                    etr_form_id,
+                    MAX(`status`) AS resolution_status
+                FROM
+                    trx_resolution_logs
+                GROUP BY
+                    etr_form_id
+            ) AS maxResolution ON trx_etr_forms.id = maxResolution.etr_form_id
+            LEFT JOIN (
+                SELECT
+                    id AS max_resolution_id,
+                    etr_form_id,
+                    `status` AS resolution_status
+                FROM
+                    trx_resolution_logs
+            ) AS resolutionLogs ON maxResolution.max_resolution_id = resolutionLogs.max_resolution_id
+            WHERE
+                etrDelivery.transaction_type = 'parts' " . ($whereCondition ? ' AND (' . $whereCondition . ')' : '') . "
+            ORDER BY
+                $sortCol $sortVal
+            LIMIT
+                $pageSize
+            OFFSET
+                $offset;
+        ";
 
         $data = DB::connection('core-slave')->select($dataQuery);
 
@@ -776,31 +814,50 @@ class EmergencyTroubleReportsCOntroller extends BaseController
         //     `main-db`.ms_users AS deliveryUpdate ON trx_etr_forms.updated_by = deliveryUpdate.id
 
         $dataQuery = "
-        SELECT
-            trx_etr_forms.*, 
-            etrInstallation.installation_date,
-            etrDelivery.serial_numbers,
-            deliveryLocation.sname as location_name,
-            deliverySite.site_name 
-        FROM
-            trx_etr_forms
-        LEFT JOIN
-            trx_installations AS etrInstallation ON trx_etr_forms.installation_id = etrInstallation.id
-        LEFT JOIN
-            trx_delivered_goods AS etrDelivery ON etrInstallation.delivered_good_id = etrDelivery.id
-        LEFT JOIN
-            `main-db`.ms_work_locations AS deliveryLocation ON etrDelivery.work_location_id = deliveryLocation.id
-        LEFT JOIN
-            `core-db`.ms_ut_sites AS deliverySite ON etrDelivery.ut_site_id = deliverySite.id
-        WHERE
-            etrDelivery.transaction_type = 'reman' " . ($whereCondition ? ' AND (' . $whereCondition . ')': '') . "
-        ORDER BY
-            $sortCol $sortVal
-        LIMIT
-            $pageSize
-        OFFSET
-            $offset;
-        ";  
+            SELECT
+                trx_etr_forms.*, 
+                etrInstallation.installation_date,
+                etrDelivery.serial_numbers,
+                deliveryLocation.sname as location_name,
+                deliverySite.site_name, 
+                resolutionLogs.resolution_status
+            FROM
+                trx_etr_forms
+            LEFT JOIN
+                trx_installations AS etrInstallation ON trx_etr_forms.installation_id = etrInstallation.id
+            LEFT JOIN
+                trx_delivered_goods AS etrDelivery ON etrInstallation.delivered_good_id = etrDelivery.id
+            LEFT JOIN
+                `main-db`.ms_work_locations AS deliveryLocation ON etrDelivery.work_location_id = deliveryLocation.id
+            LEFT JOIN
+                `core-db`.ms_ut_sites AS deliverySite ON etrDelivery.ut_site_id = deliverySite.id
+            LEFT JOIN (
+                SELECT
+                    MAX(id) AS max_resolution_id,
+                    etr_form_id,
+                    MAX(`status`) AS resolution_status
+                FROM
+                    trx_resolution_logs
+                GROUP BY
+                    etr_form_id
+            ) AS maxResolution ON trx_etr_forms.id = maxResolution.etr_form_id
+            LEFT JOIN (
+                SELECT
+                    id AS max_resolution_id,
+                    etr_form_id,
+                    `status` AS resolution_status
+                FROM
+                    trx_resolution_logs
+            ) AS resolutionLogs ON maxResolution.max_resolution_id = resolutionLogs.max_resolution_id
+            WHERE
+                etrDelivery.transaction_type = 'units' " . ($whereCondition ? ' AND (' . $whereCondition . ')' : '') . "
+            ORDER BY
+                $sortCol $sortVal
+            LIMIT
+                $pageSize
+            OFFSET
+                $offset;
+        ";
 
         $data = DB::connection('core-slave')->select($dataQuery);
 
@@ -881,9 +938,9 @@ class EmergencyTroubleReportsCOntroller extends BaseController
             $newData = new EtrLog;
             $newData->etr_form_id = $requestData['id'];
             if ($requestData['valid']) {
-                $newData->status = 'validate';
+                $newData->status = 'Validate';
             } else {
-                $newData->status = 'not valid';
+                $newData->status = 'Not Valid';
             }
             $newData->remark = $requestData['remark'];
             $newData->created_by = $userId;
@@ -895,9 +952,9 @@ class EmergencyTroubleReportsCOntroller extends BaseController
             $existingData = ETR::findOrFail($requestData['id']);
 
             if ($requestData['valid']) {
-                $existingData->latest_status = 'validate';
+                $existingData->latest_status = 'Validate';
             } else {
-                $existingData->latest_status = 'not valid';
+                $existingData->latest_status = 'Not Valid';
             }
             $existingData->updated_by = $userId;
             $existingData->updated_at = $currentDateTime;
@@ -987,24 +1044,34 @@ class EmergencyTroubleReportsCOntroller extends BaseController
         $currentDateTime = date('Y-m-d H:i:s');
         $currentDate = date('Y-m-d');
 
-        try {
-            DB::beginTransaction();
-            
-            $existingData = ETR::findOrFail($requestData['id']);
+        if ($request->hasFile('pdf')) {
+            $pdf = $request->file('pdf');
+            $pdfName = $userId . '-' . time() . '_' . uniqid() . '.pdf'; // Assuming PDF extension
 
-            $existingData->technical_decision = $requestData['technical_decision'];
-            $existingData->tfr_attachment = $pdfName;
-            $existingData->updated_by = $userId;
-            $existingData->updated_at = $currentDateTime;
+            // Move the uploaded PDF to the specified path
+            $pdf->move(app()->basePath('public/uploads/technical_desicion'), $pdfName);
 
-            $existingData->save();
+            try {
+                DB::beginTransaction();
+                
+                $existingData = ETR::findOrFail($requestData['id']);
 
-            DB::commit();
+                $existingData->technical_decision = $requestData['technical_decision'];
+                $existingData->tfr_attachment = $pdfName;
+                $existingData->updated_by = $userId;
+                $existingData->updated_at = $currentDateTime;
 
-            return response()->json(['status' => 200, 'values' => 'Success add Data.']);
-        } catch (\Exception $e) {
-            DB::rollback();
-            return response()->json(['status' => 500, 'values' => 'There is an error, please contact IT!', 'error' => $e]);
+                $existingData->save();
+
+                DB::commit();
+
+                return response()->json(['status' => 200, 'values' => 'Success add Data.']);
+            } catch (\Exception $e) {
+                DB::rollback();
+                return response()->json(['status' => 500, 'values' => 'There is an error, please contact IT!', 'error' => $e]);
+            }
+        } else {
+            return response()->json(['status' => 500, 'values' => 'No File uploaded!']);
         }
     }
 
@@ -1057,7 +1124,7 @@ class EmergencyTroubleReportsCOntroller extends BaseController
 
             DB::commit();
 
-            return response()->json(['status' => 200, 'values' => 'Success Cose Report!.']);
+            return response()->json(['status' => 200, 'values' => 'Success Close Report!']);
         } catch (\Exception $e) {
             DB::rollback();
             return response()->json(['status' => 500, 'values' => 'There is an error, please contact IT!', 'error' => $e]);
