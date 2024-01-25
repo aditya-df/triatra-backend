@@ -850,7 +850,7 @@ class EmergencyTroubleReportsCOntroller extends BaseController
                     trx_resolution_logs
             ) AS resolutionLogs ON maxResolution.max_resolution_id = resolutionLogs.max_resolution_id
             WHERE
-                etrDelivery.transaction_type = 'units' " . ($whereCondition ? ' AND (' . $whereCondition . ')' : '') . "
+                etrDelivery.transaction_type = 'reman' " . ($whereCondition ? ' AND (' . $whereCondition . ')' : '') . "
             ORDER BY
                 $sortCol $sortVal
             LIMIT
