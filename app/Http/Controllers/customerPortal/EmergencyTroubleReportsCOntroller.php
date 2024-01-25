@@ -926,7 +926,7 @@ class EmergencyTroubleReportsCOntroller extends BaseController
             
             $newData = new ResolutionLog;
             $newData->etr_form_id = $requestData['id'];
-            $newData->status = 'open';
+            $newData->status = 'Open';
             $newData->created_by = $userId;
             $newData->created_at = $currentDateTime;
             $newData->updated_at = $currentDateTime;
