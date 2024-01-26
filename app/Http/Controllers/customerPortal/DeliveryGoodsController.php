@@ -700,7 +700,7 @@ class DeliveryGoodsController extends BaseController
                 `main-db`.ms_work_locations AS deliveryLocation ON trx_delivered_goods.work_location_id = deliveryLocation.id
             LEFT JOIN
                 `core-db`.ms_ut_sites AS deliverySite ON trx_delivered_goods.ut_site_id = deliverySite.id
-            WHERE transaction_type = 'reman' ". ($whereCondition ? ' AND (' . $whereCondition . ')': '') . ";
+            WHERE (transaction_type = 'Sales Rem. Switching' OR transaction_type = 'Service Rem. Ordinary' OR transaction_type = 'Sales Rem. Trading' OR transaction_type = 'Sales Rem. DC' )". ($whereCondition ? ' AND (' . $whereCondition . ')': '') . ";
         ";
         // Get the total count of records that match the filter criteria
         $totalCount = DB::connection('core-slave')->select($countQuery)[0]->total;
@@ -750,7 +750,7 @@ class DeliveryGoodsController extends BaseController
                     installation_id
             ) AS subquery ON trx_installations.id = subquery.installation_id
             WHERE
-                transaction_type = 'reman' " . ($whereCondition ? ' AND (' . $whereCondition .')' : '') . "
+                (transaction_type = 'Sales Rem. Switching' OR transaction_type = 'Service Rem. Ordinary' OR transaction_type = 'Sales Rem. Trading' OR transaction_type = 'Sales Rem. DC' ) " . ($whereCondition ? ' AND (' . $whereCondition .')' : '') . "
             ORDER BY
                 $sortCol $sortVal
             LIMIT

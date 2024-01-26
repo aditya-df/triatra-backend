@@ -18,7 +18,7 @@ class Warranty extends Model
         'hour_meter',
     ];
 
-    protected $connection = 'core';
+    protected $connection = 'core-master';
 
     // // assosiation
     // public function user()

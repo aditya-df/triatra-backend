@@ -21,7 +21,7 @@ class PeriodicalCheck extends Model
         'remark',
     ];
 
-    protected $connection = 'core-master';
+    protected $connection = 'core-slave';
 
     // // assosiation
     // public function user()

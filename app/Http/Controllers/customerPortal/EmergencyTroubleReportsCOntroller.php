@@ -798,7 +798,7 @@ class EmergencyTroubleReportsCOntroller extends BaseController
             LEFT JOIN
                 `core-db`.ms_ut_sites AS deliverySite ON etrDelivery.ut_site_id = deliverySite.id
             WHERE
-                etrDelivery.transaction_type = 'reman' " . ($whereCondition ? ' AND (' . $whereCondition . ')': '') . " 
+                (etrDelivery.transaction_type = 'Sales Rem. Switching' OR etrDelivery.transaction_type = 'Service Rem. Ordinary' OR etrDelivery.transaction_type = 'Sales Rem. Trading' OR etrDelivery.transaction_type = 'Sales Rem. DC' ) " . ($whereCondition ? ' AND (' . $whereCondition . ')': '') . " 
         ";
         // Get the total count of records that match the filter criteria
         $totalCount = DB::connection('core-slave')->select($countQuery)[0]->total;
@@ -850,7 +850,7 @@ class EmergencyTroubleReportsCOntroller extends BaseController
                     trx_resolution_logs
             ) AS resolutionLogs ON maxResolution.max_resolution_id = resolutionLogs.max_resolution_id
             WHERE
-                etrDelivery.transaction_type = 'reman' " . ($whereCondition ? ' AND (' . $whereCondition . ')' : '') . "
+            (etrDelivery.transaction_type = 'Sales Rem. Switching' OR etrDelivery.transaction_type = 'Service Rem. Ordinary' OR etrDelivery.transaction_type = 'Sales Rem. Trading' OR etrDelivery.transaction_type = 'Sales Rem. DC') " . ($whereCondition ? ' AND (' . $whereCondition . ')' : '') . "
             ORDER BY
                 $sortCol $sortVal
             LIMIT
