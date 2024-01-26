@@ -20,6 +20,7 @@ class DeliveryGood extends Model
         'material_desc',
         'batch',
         'work_location_id',
+        'business_type',
         'transaction_type',
         'rfu_date',
         'po_customer',

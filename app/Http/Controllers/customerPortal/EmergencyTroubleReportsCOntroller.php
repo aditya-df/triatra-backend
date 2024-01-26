@@ -444,7 +444,7 @@ class EmergencyTroubleReportsCOntroller extends BaseController
             LEFT JOIN
                 `core-db`.ms_ut_sites AS deliverySite ON etrDelivery.ut_site_id = deliverySite.id
             WHERE
-                etrDelivery.transaction_type = 'units' " . ($whereCondition ? ' AND (' . $whereCondition . ')': '') . " 
+                etrDelivery.business_type = 'Unit' " . ($whereCondition ? ' AND (' . $whereCondition . ')': '') . " 
         ";
         // Get the total count of records that match the filter criteria
         $totalCount = DB::connection('core-slave')->select($countQuery)[0]->total;
@@ -496,7 +496,7 @@ class EmergencyTroubleReportsCOntroller extends BaseController
                     trx_resolution_logs
             ) AS resolutionLogs ON maxResolution.max_resolution_id = resolutionLogs.max_resolution_id
             WHERE
-                etrDelivery.transaction_type = 'units' " . ($whereCondition ? ' AND (' . $whereCondition . ')' : '') . "
+                etrDelivery.business_type = 'Unit' " . ($whereCondition ? ' AND (' . $whereCondition . ')' : '') . "
             ORDER BY
                 $sortCol $sortVal
             LIMIT
@@ -621,7 +621,7 @@ class EmergencyTroubleReportsCOntroller extends BaseController
             LEFT JOIN
                 `core-db`.ms_ut_sites AS deliverySite ON etrDelivery.ut_site_id = deliverySite.id
             WHERE
-                etrDelivery.transaction_type = 'parts' " . ($whereCondition ? ' AND (' . $whereCondition . ')': '') . " 
+                etrDelivery.business_type = 'Part' " . ($whereCondition ? ' AND (' . $whereCondition . ')': '') . " 
         ";
         // Get the total count of records that match the filter criteria
         $totalCount = DB::connection('core-slave')->select($countQuery)[0]->total;
@@ -673,7 +673,7 @@ class EmergencyTroubleReportsCOntroller extends BaseController
                     trx_resolution_logs
             ) AS resolutionLogs ON maxResolution.max_resolution_id = resolutionLogs.max_resolution_id
             WHERE
-                etrDelivery.transaction_type = 'parts' " . ($whereCondition ? ' AND (' . $whereCondition . ')' : '') . "
+                etrDelivery.business_type = 'Part' " . ($whereCondition ? ' AND (' . $whereCondition . ')' : '') . "
             ORDER BY
                 $sortCol $sortVal
             LIMIT
@@ -798,7 +798,7 @@ class EmergencyTroubleReportsCOntroller extends BaseController
             LEFT JOIN
                 `core-db`.ms_ut_sites AS deliverySite ON etrDelivery.ut_site_id = deliverySite.id
             WHERE
-                (etrDelivery.transaction_type = 'Sales Rem. Switching' OR etrDelivery.transaction_type = 'Service Rem. Ordinary' OR etrDelivery.transaction_type = 'Sales Rem. Trading' OR etrDelivery.transaction_type = 'Sales Rem. DC' ) " . ($whereCondition ? ' AND (' . $whereCondition . ')': '') . " 
+                etrDelivery.business_type = 'Switching' " . ($whereCondition ? ' AND (' . $whereCondition . ')': '') . " 
         ";
         // Get the total count of records that match the filter criteria
         $totalCount = DB::connection('core-slave')->select($countQuery)[0]->total;
@@ -850,7 +850,184 @@ class EmergencyTroubleReportsCOntroller extends BaseController
                     trx_resolution_logs
             ) AS resolutionLogs ON maxResolution.max_resolution_id = resolutionLogs.max_resolution_id
             WHERE
-            (etrDelivery.transaction_type = 'Sales Rem. Switching' OR etrDelivery.transaction_type = 'Service Rem. Ordinary' OR etrDelivery.transaction_type = 'Sales Rem. Trading' OR etrDelivery.transaction_type = 'Sales Rem. DC') " . ($whereCondition ? ' AND (' . $whereCondition . ')' : '') . "
+                etrDelivery.business_type = 'Switching' " . ($whereCondition ? ' AND (' . $whereCondition . ')' : '') . "
+            ORDER BY
+                $sortCol $sortVal
+            LIMIT
+                $pageSize
+            OFFSET
+                $offset;
+        ";
+
+        $data = DB::connection('core-slave')->select($dataQuery);
+
+        $pagination = [
+            'currentPage' => $page,
+            'pageSize' => $pageSize,
+            'totalPages' => ceil(($totalCount ? $totalCount : 1) / $pageSize),
+            'totalRecord' => $totalCount,
+        ];
+
+        if (count($data) > 0) {
+            $connectionRespond = ['data' => $data, 'pagination' => $pagination, 'related' => $related];
+            return response()->json(['status' => 200, 'values' => $connectionRespond]);
+        } else {
+            $connectionRespond = ['data' => [$dataNull], 'pagination' => $paginationEmpty, 'related' => $related];
+            return response()->json(['status' => 200, 'values' => $connectionRespond]);
+        }
+    }
+    
+    public function showService(Request $request)
+    {
+        // Extract request data
+        $userId = $request->attributes->get('userAuth');
+        $requestData = $request->all();
+        $page = $requestData['page'] ?? 1;
+        $pageSize = $requestData['pageSize'] ?? 10;
+        $sortCol = $requestData['sortCol'] ??'id';
+        $sortVal = $requestData['sortVal'] ??'asc';
+        $filters = $requestData['filters'] ?? null;
+
+        $offset = ($page - 1) * $pageSize;
+
+        $paginationEmpty = [
+            'currentPage' => (int)$page,
+            'pageSize' => (int)$pageSize,
+            'totalPages' => 1,
+            'totalRecord' => 0,
+        ];
+
+        $dataNull = [
+            'id' => null,
+            'serial_numbers' => null,
+            'unit_model' => null,
+            'material_number' => null,
+            'material_desc' => null,
+            'batch' => null,
+            'work_location_id' => null,
+            'location_name' => null,
+            'transaction_type' => null,
+            'rfu_date' => null,
+            'po_customer' => null,
+            'delivery_order' => null,
+            'gi_date' => null,
+            'shipment_no' => null,
+            'sold_to_party' => null,
+            'ship_to_party' => null,
+            'latest_stage' => null,
+            'ut_site_id' => null,
+            'lifetime' => null,
+            'status' => null,
+            'created_at' => null,
+            'created_by' => null,
+            'updated_at' => null,
+            'updated_by' => null,
+            // 'user_create' => null,
+            // 'user_update' => null,
+        ];
+
+        $related = [
+            // [
+            //     'model' => 'users',
+            //     'fields' => ['user_create', 'user_update'],
+            // ],
+            // [
+            //     'model' => 'employees',
+            //     'fields' => ['employee_name', 'nrp'],
+            // ],
+            [
+                'model' => 'SN Monitoring',
+                'fields' => ['serial_numbers'],
+            ],
+            [
+                'model' => 'Installation',
+                'fields' => ['installation_date'],
+            ],
+            [
+                'model' => 'location',
+                'fields' => ['location_name'],
+            ],
+            [
+                'model' => 'UT site',
+                'fields' => ['site_name'],
+            ],
+            // Add more related models and fields as needed
+        ];
+
+        $whereCondition = '';
+        if ($filters) {
+            $filterObj = json_decode($filters, true);
+            $whereCondition = $this->buildCustomWhereClause($filterObj);
+        }
+
+        // Build the custom SQL query for count
+        $countQuery = "
+            SELECT
+                COUNT(*) AS total
+            FROM
+                trx_etr_forms
+            LEFT JOIN
+                trx_installations AS etrInstallation ON trx_etr_forms.installation_id = etrInstallation.id
+            LEFT JOIN
+                trx_delivered_goods AS etrDelivery ON etrInstallation.delivered_good_id = etrDelivery.id
+            LEFT JOIN
+                `main-db`.ms_work_locations AS deliveryLocation ON etrDelivery.work_location_id = deliveryLocation.id
+            LEFT JOIN
+                `core-db`.ms_ut_sites AS deliverySite ON etrDelivery.ut_site_id = deliverySite.id
+            WHERE
+                etrDelivery.business_type = 'Service' " . ($whereCondition ? ' AND (' . $whereCondition . ')': '') . " 
+        ";
+        // Get the total count of records that match the filter criteria
+        $totalCount = DB::connection('core-slave')->select($countQuery)[0]->total;
+
+        // Build the custom SQL query for data retrieval
+        // missing query
+        
+        // deliveryCreate.sname AS user_create, 
+        // deliveryUpdate.sname AS user_update,
+        // LEFT JOIN
+        //     `main-db`.ms_users AS deliveryCreate ON trx_etr_forms.created_by = deliveryCreate.id
+        // LEFT JOIN
+        //     `main-db`.ms_users AS deliveryUpdate ON trx_etr_forms.updated_by = deliveryUpdate.id
+
+        $dataQuery = "
+            SELECT
+                trx_etr_forms.*, 
+                etrInstallation.installation_date,
+                etrDelivery.serial_numbers,
+                deliveryLocation.sname as location_name,
+                deliverySite.site_name, 
+                resolutionLogs.resolution_status
+            FROM
+                trx_etr_forms
+            LEFT JOIN
+                trx_installations AS etrInstallation ON trx_etr_forms.installation_id = etrInstallation.id
+            LEFT JOIN
+                trx_delivered_goods AS etrDelivery ON etrInstallation.delivered_good_id = etrDelivery.id
+            LEFT JOIN
+                `main-db`.ms_work_locations AS deliveryLocation ON etrDelivery.work_location_id = deliveryLocation.id
+            LEFT JOIN
+                `core-db`.ms_ut_sites AS deliverySite ON etrDelivery.ut_site_id = deliverySite.id
+            LEFT JOIN (
+                SELECT
+                    MAX(id) AS max_resolution_id,
+                    etr_form_id,
+                    MAX(`status`) AS resolution_status
+                FROM
+                    trx_resolution_logs
+                GROUP BY
+                    etr_form_id
+            ) AS maxResolution ON trx_etr_forms.id = maxResolution.etr_form_id
+            LEFT JOIN (
+                SELECT
+                    id AS max_resolution_id,
+                    etr_form_id,
+                    `status` AS resolution_status
+                FROM
+                    trx_resolution_logs
+            ) AS resolutionLogs ON maxResolution.max_resolution_id = resolutionLogs.max_resolution_id
+            WHERE
+                etrDelivery.business_type = 'Service' " . ($whereCondition ? ' AND (' . $whereCondition . ')' : '') . "
             ORDER BY
                 $sortCol $sortVal
             LIMIT
@@ -921,6 +1098,118 @@ class EmergencyTroubleReportsCOntroller extends BaseController
         } catch (\Exception $e) {
             return response()->json(['status' => 500, 'values' => 'there is error, please contact IT!', 'error' => $e]);
         }
+    }
+
+    public function exportData(Request $request)
+    {
+        // try {
+            $userId = $request->attributes->get('userAuth');
+            $pagination = $request->input('pagination');
+            $sortCol = $pagination['sortCol'] ?? 'id';
+            $sortVal = $pagination['sortVal'] ??'asc';
+            $filters = $pagination['filters'] ?? null;
+            $type = $pagination['type'];
+
+            // Build your where condition based on filters
+            $whereCondition = '';
+            if ($filters) {
+                $filterObj = json_decode($filters, true);
+                $whereCondition = buildCustomWhereClause($filterObj);
+            }
+
+            // Construct your query
+            $dataQuery = "
+                SELECT
+                    trx_etr_forms.*, 
+                    etrInstallation.installation_date,
+                    etrDelivery.serial_numbers,
+                    deliveryLocation.sname as location_name,
+                    deliverySite.site_name, 
+                    resolutionLogs.resolution_status
+                FROM
+                    trx_etr_forms
+                LEFT JOIN
+                    trx_installations AS etrInstallation ON trx_etr_forms.installation_id = etrInstallation.id
+                LEFT JOIN
+                    trx_delivered_goods AS etrDelivery ON etrInstallation.delivered_good_id = etrDelivery.id
+                LEFT JOIN
+                    `main-db`.ms_work_locations AS deliveryLocation ON etrDelivery.work_location_id = deliveryLocation.id
+                LEFT JOIN
+                    `core-db`.ms_ut_sites AS deliverySite ON etrDelivery.ut_site_id = deliverySite.id
+                LEFT JOIN (
+                    SELECT
+                        MAX(id) AS max_resolution_id,
+                        etr_form_id,
+                        MAX(`status`) AS resolution_status
+                    FROM
+                        trx_resolution_logs
+                    GROUP BY
+                        etr_form_id
+                ) AS maxResolution ON trx_etr_forms.id = maxResolution.etr_form_id
+                LEFT JOIN (
+                    SELECT
+                        id AS max_resolution_id,
+                        etr_form_id,
+                        `status` AS resolution_status
+                    FROM
+                        trx_resolution_logs
+                ) AS resolutionLogs ON maxResolution.max_resolution_id = resolutionLogs.max_resolution_id
+                WHERE
+                    business_type = '" . $type . "' ". ($whereCondition ? ' AND (' . $whereCondition .')' : '') . "
+                ORDER BY
+                    $sortCol $sortVal
+            ";
+
+            // Execute your query
+            $trxData = DB::connection('core-slave')->select($dataQuery);
+
+            // Create a new Excel workbook and worksheet
+            $spreadsheet = new Spreadsheet();
+            $sheet = $spreadsheet->getActiveSheet();
+
+            // Set header row with background color
+            $headerRow = 1;
+            $columnIndex = 1;
+            foreach ($trxData[0] as $columnName => $value) {
+                $cell = $sheet->getCellByColumnAndRow($columnIndex, $headerRow);
+                $cell->setValue($columnName);
+
+                // Set background color for the header row
+                $style = $cell->getStyle();
+                $style->getFill()->setFillType(Fill::FILL_SOLID);
+                $style->getFill()->getStartColor()->setARGB('FFA0A0A0'); // You can change the color code as needed
+
+                $columnIndex++;
+            }
+
+            // Add data rows
+            $dataRow = $headerRow + 1;
+            foreach ($trxData as $rowData) {
+                $columnIndex = 1;
+                foreach ($rowData as $value) {
+                    $sheet->setCellValueByColumnAndRow($columnIndex, $dataRow, $value);
+                    $columnIndex++;
+                }
+                $dataRow++;
+            }
+
+            // Generate the Excel file buffer
+            ob_start(); // Start output buffering
+            $writer = IOFactory::createWriter($spreadsheet, 'Xlsx');
+            $writer->save('php://output');
+            $excelData = ob_get_clean(); // Get the buffered output and clean the buffer
+
+            // Set the response headers for file download
+            header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+            header('Content-Disposition: attachment; filename=Trouble Summary.xlsx');
+            header('Cache-Control: max-age=0');
+
+            // Send the Excel file buffer in the response
+            return response($excelData);
+        // } catch (\Exception $error) {
+        //     // Handle any errors that might occur during export
+        //     return response()->json(['status' => 500, 'error' => 'Failed to generate Excel file']);
+        // }
     }
 
     public function etrValidation(Request $request)
