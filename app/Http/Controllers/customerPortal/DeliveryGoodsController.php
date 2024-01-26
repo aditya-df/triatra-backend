@@ -804,7 +804,7 @@ class DeliveryGoodsController extends BaseController
             }
 
             if ($result) {
-                return response()->json(['status' => 200, 'values' => ['detail'=> $result, 'periodical'=> $findPeriodical, 'hm'=> $findHm]]);
+                return response()->json(['status' => 200, 'values' => ['detail'=> $result, 'installation' => $findInstallation, 'periodical'=> $findPeriodical, 'hm'=> $findHm]]);
             } else {
                 return response()->json(['status' => 500, 'values' => 'Record not found']);
             }
