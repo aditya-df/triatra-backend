@@ -265,9 +265,13 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
         'middleware' => 'access:MONITORING SERIAL NUMBER - INDEX', 
         'uses' => 'customerPortal\DeliveryGoodsController@showReman',
     ]);
+    $router->post('/delivery-goods/show-service', [
+        'middleware' => 'access:MONITORING SERIAL NUMBER - INDEX', 
+        'uses' => 'customerPortal\DeliveryGoodsController@showService',
+    ]);
     $router->post('/delivery-goods/input-periodical', [
         'middleware' => 'access:MONITORING SERIAL NUMBER - CREATE', 
-        'uses' => 'customerPortal\DeliveryGoodsController@periodicalCheck',
+        'uses' => 'customerPortal\DeliveryGoodsController@periodicalCheckInput',
     ]);
     $router->post('/delivery-goods/input-hm', [
         'middleware' => 'access:MONITORING SERIAL NUMBER - CREATE', 
@@ -295,47 +299,51 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     // start ETR
     // $router->post('/etr/show-units', 'customerPortal\EmergencyTroubleReportsCOntroller@showUnits');
     $router->post('/etr/table-all', [
-        'middleware' => 'access:EMERGENCY TROUBLE REPORT - INDEX', 
+        'middleware' => 'access:TROUBLE ID - INDEX', 
         'uses' => 'customerPortal\EmergencyTroubleReportsCOntroller@showAllTable',
     ]);
     $router->post('/etr/show-units', [
-        'middleware' => 'access:EMERGENCY TROUBLE REPORT - INDEX', 
+        'middleware' => 'access:TROUBLE ID - INDEX', 
         'uses' => 'customerPortal\EmergencyTroubleReportsCOntroller@showUnits',
     ]);
     $router->post('/etr/show-parts', [
-        'middleware' => 'access:EMERGENCY TROUBLE REPORT - INDEX', 
+        'middleware' => 'access:TROUBLE ID - INDEX', 
         'uses' => 'customerPortal\EmergencyTroubleReportsCOntroller@showParts',
     ]);
     $router->post('/etr/show-reman', [
-        'middleware' => 'access:EMERGENCY TROUBLE REPORT - INDEX', 
+        'middleware' => 'access:TROUBLE ID - INDEX', 
         'uses' => 'customerPortal\EmergencyTroubleReportsCOntroller@showReman',
     ]);
+    $router->post('/etr/show-service', [
+        'middleware' => 'access:TROUBLE ID - INDEX', 
+        'uses' => 'customerPortal\EmergencyTroubleReportsCOntroller@showService',
+    ]);
     $router->get('/etr/detail/{id}', [
-        'middleware' => 'access:EMERGENCY TROUBLE REPORT - INDEX', 
+        'middleware' => 'access:TROUBLE ID - INDEX', 
         'uses' => 'customerPortal\EmergencyTroubleReportsCOntroller@findOne',
     ]);
     $router->post('/etr/validation', [
-        'middleware' => 'access:EMERGENCY TROUBLE REPORT - CREATE', 
+        'middleware' => 'access:TROUBLE ID - CREATE', 
         'uses' => 'customerPortal\EmergencyTroubleReportsCOntroller@etrValidation',
     ]);
     $router->post('/etr/submit-resolution', [
-        'middleware' => 'access:EMERGENCY TROUBLE REPORT - CREATE', 
+        'middleware' => 'access:TROUBLE ID - CREATE', 
         'uses' => 'customerPortal\EmergencyTroubleReportsCOntroller@submitResolution',
     ]);
     $router->post('/etr/update-resolution-progress', [
-        'middleware' => 'access:EMERGENCY TROUBLE REPORT - CREATE', 
+        'middleware' => 'access:TROUBLE ID - CREATE', 
         'uses' => 'customerPortal\EmergencyTroubleReportsCOntroller@submitProgressResolution',
     ]);
     $router->post('/etr/submit-technical-decision', [
-        'middleware' => 'access:EMERGENCY TROUBLE REPORT - CREATE', 
+        'middleware' => 'access:TROUBLE ID - CREATE', 
         'uses' => 'customerPortal\EmergencyTroubleReportsCOntroller@submitTechnicalDecision',
     ]);
     $router->post('/etr/submit-final-decision', [
-        'middleware' => 'access:EMERGENCY TROUBLE REPORT - CREATE', 
+        'middleware' => 'access:TROUBLE ID - CREATE', 
         'uses' => 'customerPortal\EmergencyTroubleReportsCOntroller@submitFinalDecision',
     ]);
     $router->post('/etr/close-data', [
-        'middleware' => 'access:EMERGENCY TROUBLE REPORT - UPDATE', 
+        'middleware' => 'access:TROUBLE ID - UPDATE', 
         'uses' => 'customerPortal\EmergencyTroubleReportsCOntroller@closeETR',
     ]);
     // end ETR
