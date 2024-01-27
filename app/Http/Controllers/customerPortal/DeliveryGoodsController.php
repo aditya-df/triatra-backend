@@ -997,7 +997,7 @@ class DeliveryGoodsController extends BaseController
             // Move the uploaded PDF to the specified path
             $pdf->move(app()->basePath('public/uploads/periodical'), $pdfName);
 
-            // try {
+            try {
                 $findInstallation = Installation::where('delivered_good_id', $request->input('delivered_good_id'))
                     ->orderBy('id', 'desc')->first();
 
@@ -1020,71 +1020,81 @@ class DeliveryGoodsController extends BaseController
 
                 DB::commit();
 
+                $today = Carbon::createFromFormat('Y-m-d', $currentDate);
+                $formattedDate = $today->format('j F Y');
+
+                $deliveryGoods = DeliveryGood::where('id', $request->input('delivered_good_id'))->first();
+
                 $findAllEmailTarget = UserCore::select('users.email', 'siteDeliver.serial_numbers', 'siteDeliver.serial_numbers')
                     ->where('siteDeliver.id', $request->input('delivered_good_id'))
                     ->leftJoin('ms_ut_sites as userSite', 'users.ut_site_id', '=', 'userSite.id')
                     ->leftJoin('trx_delivered_goods as siteDeliver', 'siteDeliver.ut_site_id', '=', 'userSite.id')
                     ->get();
                 
-                foreach($findAllEmailTarget as $mail) {
-                    $bodyMail = "
-                        <div style='margin: 20px;'>
-                            Dengan hormat PIC Delivery Goods,
-                            <br>
-                            <br>
-                            Kami Informasikan bahwa sudah ada Periodical Check pada $currentDateTime Delivery dengan nomor: <br>$mail->serial_numbers
-                            <br>
-                            <br>
-                            Jika Anda ingin melihat data detail silahkan klik pada file attachment di atas 
-                            <br>
-                            <br>
-                            Terima kasih dan Salam Hormat,
-                            <br>
-                            <b>Dikantor</b>
-                        </div>
-                    ";
+                $url = env('api1') . '/system-monitoring/add-mail-queue';
+
+                $bodyMail = "
+                    <div style='margin: 20px;'>
+                        Dengan hormat PIC Delivery Goods,
+                        <br>
+                        <br>
+                        Kami Informasikan bahwa sudah ada Periodical Check pada $formattedDate Delivery dengan nomor: <b>$deliveryGoods->serial_numbers</b>
+                        <br>
+                        Terima kasih dan Salam Hormat,
+                        <br>
+                        <b>Dikantor</b>
+                    </div>
+                ";
                 
-                    // send mail
-                    $url = env('api1') . '/system-monitoring/add-mail-queue';
-                
-                    $data = [
-                        'email_target' => $mail->email,
-                        'subject' => 'Periodical Check for Serial Number: ' . $mail->serial_numbers,
-                        'email_body' => $bodyMail,
-                        'source' => 'Customer Portal MSN',
-                    ];
-                
-                    $options = [
-                        CURLOPT_URL => $url,
-                        CURLOPT_RETURNTRANSFER => true,
-                        CURLOPT_POST => true,
-                        CURLOPT_POSTFIELDS => http_build_query($data),
-                    ];
-                
-                    $curl = curl_init();
-                    curl_setopt_array($curl, $options);
-                    $result = curl_exec($curl);
-                
-                    // Check the HTTP status code
-                    $httpStatusCode = curl_getinfo($curl, CURLINFO_HTTP_CODE);
-                
-                    // Handle the result based on the HTTP status code
-                    if ($httpStatusCode >= 200 && $httpStatusCode < 300) {
-                        // Success
-                        echo "Request was successful. HTTP Status Code: $httpStatusCode\n";
-                    } else {
-                        // Error
-                        echo "Request failed. HTTP Status Code: $httpStatusCode\n";
+                $mailList = '';
+                foreach ($findAllEmailTarget as $index => $mail) {
+                    // Add a semicolon if this is not the first email
+                    if ($index > 0) {
+                        $mailList .= ';';
                     }
-                
-                    curl_close($curl);
+
+                    // Append each email to the $mailList string
+                    $mailList .= $mail->email;
+                }           
+
+                // send mail
+                $data = [
+                    'email_target' => $mailList,
+                    'subject' => 'Periodical Check for Serial Number: ' . $deliveryGoods->serial_numbers,
+                    'email_body' => $bodyMail,
+                    'source' => 'Customer Portal MSN',
+                ];
+            
+                $options = [
+                    CURLOPT_URL => $url,
+                    CURLOPT_RETURNTRANSFER => true,
+                    CURLOPT_POST => true,
+                    CURLOPT_POSTFIELDS => http_build_query($data),
+                ];
+            
+                $curl = curl_init();
+                curl_setopt_array($curl, $options);
+                $result = curl_exec($curl);
+            
+                // Check the HTTP status code
+                $httpStatusCode = curl_getinfo($curl, CURLINFO_HTTP_CODE);
+            
+                // Handle the result based on the HTTP status code
+                if ($httpStatusCode >= 200 && $httpStatusCode < 300) {
+                    // Success
+                    // echo "Request was successful. HTTP Status Code: $httpStatusCode\n";
+                } else {
+                    // Error
+                    // echo "Request failed. HTTP Status Code: $httpStatusCode\n";
                 }
+            
+                curl_close($curl);
 
                 return response()->json(['status' => 200, 'values' => 'Success add Data.']);
-            // } catch (\Exception $e) {
-            //     DB::rollback();
-            //     return response()->json(['status' => 500, 'values' => 'There is an error, please contact IT!', 'error' => $e]);
-            // }
+            } catch (\Exception $e) {
+                DB::rollback();
+                return response()->json(['status' => 500, 'values' => 'There is an error, please contact IT!', 'error' => $e]);
+            }
         } else {
             return response()->json(['status' => 500, 'values' => 'No File uploaded!']);
         }
@@ -1130,6 +1140,76 @@ class DeliveryGoodsController extends BaseController
                 $newData->save();
     
                 DB::commit();
+
+                $today = Carbon::createFromFormat('Y-m-d', $request->input('record_date'));
+                $formattedDate = $today->format('j F Y');
+
+                $deliveryGoods = DeliveryGood::where('id', $request->input('delivered_good_id'))->first();
+
+                $findAllEmailTarget = UserCore::select('users.email', 'siteDeliver.serial_numbers', 'siteDeliver.serial_numbers')
+                    ->where('siteDeliver.id', $request->input('delivered_good_id'))
+                    ->leftJoin('ms_ut_sites as userSite', 'users.ut_site_id', '=', 'userSite.id')
+                    ->leftJoin('trx_delivered_goods as siteDeliver', 'siteDeliver.ut_site_id', '=', 'userSite.id')
+                    ->get();
+                
+                $url = env('api1') . '/system-monitoring/add-mail-queue';
+
+                $bodyMail = "
+                    <div style='margin: 20px;'>
+                        Dengan hormat PIC Delivery Goods,
+                        <br>
+                        <br>
+                        Kami Informasikan bahwa ada record HM pada $formattedDate Delivery dengan nomor: <b>$deliveryGoods->serial_numbers</b>
+                        <br>
+                        Terima kasih dan Salam Hormat,
+                        <br>
+                        <b>Dikantor</b>
+                    </div>
+                ";
+                
+                $mailList = '';
+                foreach ($findAllEmailTarget as $index => $mail) {
+                    // Add a semicolon if this is not the first email
+                    if ($index > 0) {
+                        $mailList .= ';';
+                    }
+
+                    // Append each email to the $mailList string
+                    $mailList .= $mail->email;
+                }
+
+                $data = [
+                    'email_target' => $mailList,
+                    'subject' => 'Record HM for Serial Number: ' . $deliveryGoods->serial_numbers,
+                    'email_body' => $bodyMail,
+                    'source' => 'Customer Portal MSN',
+                ];
+            
+                $options = [
+                    CURLOPT_URL => $url,
+                    CURLOPT_RETURNTRANSFER => true,
+                    CURLOPT_POST => true,
+                    CURLOPT_POSTFIELDS => http_build_query($data),
+                ];
+            
+                $curl = curl_init();
+                curl_setopt_array($curl, $options);
+                $result = curl_exec($curl);
+            
+                // Check the HTTP status code
+                $httpStatusCode = curl_getinfo($curl, CURLINFO_HTTP_CODE);
+            
+                // Handle the result based on the HTTP status code
+                if ($httpStatusCode >= 200 && $httpStatusCode < 300) {
+                    // Success
+                    // echo "Request was successful. HTTP Status Code: $httpStatusCode\n";
+                } else {
+                    // Error
+                    // echo "Request failed. HTTP Status Code: $httpStatusCode\n";
+                }
+            
+                curl_close($curl);
+
                 return response()->json(['status' => 200, 'values' => 'Success add Data.']);
             } catch (\Exception $e) {
                 DB::rollback();
@@ -1142,7 +1222,7 @@ class DeliveryGoodsController extends BaseController
 
     public function exportData(Request $request)
     {
-        // try {
+        try {
             $userId = $request->attributes->get('userAuth');
             $pagination = $request->input('pagination');
             $sortCol = $pagination['sortCol'] ?? 'id';
@@ -1219,10 +1299,10 @@ class DeliveryGoodsController extends BaseController
 
             // Send the Excel file buffer in the response
             return response($excelData);
-        // } catch (\Exception $error) {
-        //     // Handle any errors that might occur during export
-        //     return response()->json(['status' => 500, 'error' => 'Failed to generate Excel file']);
-        // }
+        } catch (\Exception $error) {
+            // Handle any errors that might occur during export
+            return response()->json(['status' => 500, 'error' => 'Failed to generate Excel file']);
+        }
     }
 
     public function downloadTemplate(Request $request)

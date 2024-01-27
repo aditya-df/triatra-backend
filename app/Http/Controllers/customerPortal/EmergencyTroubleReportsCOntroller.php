@@ -7,6 +7,7 @@ use Carbon\Carbon;
 use Laravel\Lumen\Routing\Controller as BaseController;
 use Illuminate\Http\Request;
 use App\Http\Middleware\VerifyTokenMiddleware;
+use App\Http\Models\DeliveryGood;
 use App\Http\Models\ETR;
 use App\Http\Models\CauseOfFailure;
 use App\Http\Models\EtrPhoto;
@@ -17,6 +18,7 @@ use App\Http\Models\PeriodicalCheck;
 use App\Http\Models\HmRecord;
 use App\Http\Models\Employee;
 use App\Http\Models\UTSite;
+use App\Http\Models\UserCore;
 use App\Http\Models\OrganizationAssignment;
 use App\Http\Models\SystemConfig;
 use App\Http\Models\User;
@@ -1219,8 +1221,9 @@ class EmergencyTroubleReportsCOntroller extends BaseController
 
         $mainConnection = DB::connection('core-master');
         $currentDateTime = date('Y-m-d H:i:s');
+        $currentDate = date('Y-m-d');
 
-        try {
+        // try {
             // Create a new presence code record
             DB::beginTransaction();
             
@@ -1239,11 +1242,15 @@ class EmergencyTroubleReportsCOntroller extends BaseController
 
             // Update the existing presence code record
             $existingData = ETR::findOrFail($requestData['id']);
+            $partOfBodyMail = '';
 
             if ($requestData['valid']) {
                 $existingData->latest_status = 'Validate';
+                $partOfBodyMail = 'telah <b>disetujui</b>';
+                // return response()->json(['status' => 500, 'values' => 'there is error, please contact IT!']);
             } else {
                 $existingData->latest_status = 'Not Valid';
+                $partOfBodyMail = 'telah <b>tidak disetujui</b>';
             }
             $existingData->updated_by = $userId;
             $existingData->updated_at = $currentDateTime;
@@ -1251,11 +1258,83 @@ class EmergencyTroubleReportsCOntroller extends BaseController
             $existingData->save();
 
             DB::commit();
+
+            $today = Carbon::createFromFormat('Y-m-d', $currentDate);
+            $formattedDate = $today->format('j F Y');
+
+            $ETRData = ETR::where('id', $requestData['id'])->first();
+
+            $installationData = Installation::where('id', $ETRData->installation_id)->first();
+
+            $deliveryGoods = DeliveryGood::where('id', $installationData->delivered_good_id)->first();
+
+            $findAllEmailTarget = UserCore::select('users.email')
+                ->where('id', $ETRData->created_by)
+                ->get();
+            
+            $url = env('api1') . '/system-monitoring/add-mail-queue';
+
+            $bodyMail = "
+                <div style='margin: 20px;'>
+                    Dengan hormat PIC ETR,
+                    <br>
+                    <br>
+                    Kami Sampaikan bahwa Trouble ID: <b>$ETRData->etr_no</b> anda $partOfBodyMail
+                    <br>
+                    Terima kasih dan Salam Hormat,
+                    <br>
+                    <b>Dikantor</b>
+                </div>
+            ";
+            
+            $mailList = '';
+            foreach ($findAllEmailTarget as $index => $mail) {
+                // Add a semicolon if this is not the first email
+                if ($index > 0) {
+                    $mailList .= ';';
+                }
+
+                // Append each email to the $mailList string
+                $mailList .= $mail->email;
+            }           
+
+            // send mail
+            $data = [
+                'email_target' => $mailList,
+                'subject' => 'Periodical Check for Serial Number: ' . $deliveryGoods->serial_numbers,
+                'email_body' => $bodyMail,
+                'source' => 'Customer Portal MSN',
+            ];
+        
+            $options = [
+                CURLOPT_URL => $url,
+                CURLOPT_RETURNTRANSFER => true,
+                CURLOPT_POST => true,
+                CURLOPT_POSTFIELDS => http_build_query($data),
+            ];
+        
+            $curl = curl_init();
+            curl_setopt_array($curl, $options);
+            $result = curl_exec($curl);
+        
+            // Check the HTTP status code
+            $httpStatusCode = curl_getinfo($curl, CURLINFO_HTTP_CODE);
+        
+            // Handle the result based on the HTTP status code
+            if ($httpStatusCode >= 200 && $httpStatusCode < 300) {
+                // Success
+                // echo "Request was successful. HTTP Status Code: $httpStatusCode\n";
+            } else {
+                // Error
+                // echo "Request failed. HTTP Status Code: $httpStatusCode\n";
+            }
+        
+            curl_close($curl);
             return response()->json(['status' => 200, 'values' => 'Success update data!']);
-        } catch (\Exception $e) {
-            DB::rollback();
-            return response()->json(['status' => 500, 'values' => 'there is error, please contact IT!', 'error' => $e]);
-        }
+        // } catch (\Exception $e) {
+        //     DB::rollback();
+        //     return response()->json(['status' => 500, 'values' => 'there is error, please contact IT!', 'error' => $e]);
+        // }
     }
 
     public function submitResolution(Request $request)
@@ -1265,14 +1344,16 @@ class EmergencyTroubleReportsCOntroller extends BaseController
 
         $mainConnection = DB::connection('core-master');
         $currentDateTime = date('Y-m-d H:i:s');
+        $currentDate = date('Y-m-d');
 
-        try {
+        // try {
             // Create a new presence code record
             DB::beginTransaction();
             
             $newData = new ResolutionLog;
             $newData->etr_form_id = $requestData['id'];
             $newData->status = 'Open';
+            $newData->remark = $requestData['remark'];
             $newData->created_by = $userId;
             $newData->created_at = $currentDateTime;
             $newData->updated_at = $currentDateTime;
@@ -1289,11 +1370,85 @@ class EmergencyTroubleReportsCOntroller extends BaseController
             $existingData->save();
 
             DB::commit();
+
+            $today = Carbon::createFromFormat('Y-m-d', $currentDate);
+            $formattedDate = $today->format('j F Y');
+
+            $ETRData = ETR::where('id', $requestData['id'])->first();
+
+            $installationData = Installation::where('id', $ETRData->installation_id)->first();
+
+            $deliveryGoods = DeliveryGood::where('id', $installationData->delivered_good_id)->first();
+
+            $findAllEmailTarget = UserCore::select('users.email')
+                ->where('id', $ETRData->created_by)
+                ->get();
+            
+            $url = env('api1') . '/system-monitoring/add-mail-queue';
+
+            $resulusinya = $requestData['resolution'];
+
+            $bodyMail = "
+                <div style='margin: 20px;'>
+                    Dengan hormat PIC ETR,
+                    <br>
+                    <br>
+                    Kami Sampaikan bahwa Trouble ID: <b>$ETRData->etr_no</b> anda telah mendapatkan resolusi yaitu: <b>$resulusinya</b>
+                    <br>
+                    Terima kasih dan Salam Hormat,
+                    <br>
+                    <b>Dikantor</b>
+                </div>
+            ";
+            
+            $mailList = '';
+            foreach ($findAllEmailTarget as $index => $mail) {
+                // Add a semicolon if this is not the first email
+                if ($index > 0) {
+                    $mailList .= ';';
+                }
+
+                // Append each email to the $mailList string
+                $mailList .= $mail->email;
+            }           
+
+            // send mail
+            $data = [
+                'email_target' => $mailList,
+                'subject' => 'Periodical Check for Serial Number: ' . $deliveryGoods->serial_numbers,
+                'email_body' => $bodyMail,
+                'source' => 'Customer Portal MSN',
+            ];
+        
+            $options = [
+                CURLOPT_URL => $url,
+                CURLOPT_RETURNTRANSFER => true,
+                CURLOPT_POST => true,
+                CURLOPT_POSTFIELDS => http_build_query($data),
+            ];
+        
+            $curl = curl_init();
+            curl_setopt_array($curl, $options);
+            $result = curl_exec($curl);
+        
+            // Check the HTTP status code
+            $httpStatusCode = curl_getinfo($curl, CURLINFO_HTTP_CODE);
+        
+            // Handle the result based on the HTTP status code
+            if ($httpStatusCode >= 200 && $httpStatusCode < 300) {
+                // Success
+                // echo "Request was successful. HTTP Status Code: $httpStatusCode\n";
+            } else {
+                // Error
+                // echo "Request failed. HTTP Status Code: $httpStatusCode\n";
+            }
+        
+            curl_close($curl);
             return response()->json(['status' => 200, 'values' => 'Success update data!']);
-        } catch (\Exception $e) {
-            DB::rollback();
-            return response()->json(['status' => 500, 'values' => 'there is error, please contact IT!', 'error' => $e]);
-        }
+        // } catch (\Exception $e) {
+        //     DB::rollback();
+        //     return response()->json(['status' => 500, 'values' => 'there is error, please contact IT!', 'error' => $e]);
+        // }
     }
 
     public function submitProgressResolution(Request $request)
@@ -1317,6 +1472,80 @@ class EmergencyTroubleReportsCOntroller extends BaseController
             $newData->save();
 
             DB::commit();
+
+            $today = Carbon::createFromFormat('Y-m-d', $currentDate);
+            $formattedDate = $today->format('j F Y');
+
+            $ETRData = ETR::where('id', $requestData['id'])->first();
+
+            $installationData = Installation::where('id', $ETRData->installation_id)->first();
+
+            $deliveryGoods = DeliveryGood::where('id', $installationData->delivered_good_id)->first();
+
+            $findAllEmailTarget = UserCore::select('users.email')
+                ->where('id', $ETRData->created_by)
+                ->get();
+            
+            $url = env('api1') . '/system-monitoring/add-mail-queue';
+
+            $resulusinya = $requestData['status'];
+
+            $bodyMail = "
+                <div style='margin: 20px;'>
+                    Dengan hormat PIC ETR,
+                    <br>
+                    <br>
+                    Kami Sampaikan bahwa Trouble ID: <b>$ETRData->etr_no</b> anda telah pada proses <b>$resulusinya</b>
+                    <br>
+                    Terima kasih dan Salam Hormat,
+                    <br>
+                    <b>Dikantor</b>
+                </div>
+            ";
+            
+            $mailList = '';
+            foreach ($findAllEmailTarget as $index => $mail) {
+                // Add a semicolon if this is not the first email
+                if ($index > 0) {
+                    $mailList .= ';';
+                }
+
+                // Append each email to the $mailList string
+                $mailList .= $mail->email;
+            }           
+
+            // send mail
+            $data = [
+                'email_target' => $mailList,
+                'subject' => 'Periodical Check for Serial Number: ' . $deliveryGoods->serial_numbers,
+                'email_body' => $bodyMail,
+                'source' => 'Customer Portal MSN',
+            ];
+        
+            $options = [
+                CURLOPT_URL => $url,
+                CURLOPT_RETURNTRANSFER => true,
+                CURLOPT_POST => true,
+                CURLOPT_POSTFIELDS => http_build_query($data),
+            ];
+        
+            $curl = curl_init();
+            curl_setopt_array($curl, $options);
+            $result = curl_exec($curl);
+        
+            // Check the HTTP status code
+            $httpStatusCode = curl_getinfo($curl, CURLINFO_HTTP_CODE);
+        
+            // Handle the result based on the HTTP status code
+            if ($httpStatusCode >= 200 && $httpStatusCode < 300) {
+                // Success
+                // echo "Request was successful. HTTP Status Code: $httpStatusCode\n";
+            } else {
+                // Error
+                // echo "Request failed. HTTP Status Code: $httpStatusCode\n";
+            }
+        
+            curl_close($curl);
 
             return response()->json(['status' => 200, 'values' => 'Success add Data.']);
         } catch (\Exception $e) {
