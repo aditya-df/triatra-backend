@@ -1415,7 +1415,7 @@ class EmergencyTroubleReportsCOntroller extends BaseController
             // send mail
             $data = [
                 'email_target' => $mailList,
-                'subject' => 'Periodical Check for Serial Number: ' . $deliveryGoods->serial_numbers,
+                'subject' => 'RESPONSE FOR Trouble ID: ' . $ETRData->etr_no,
                 'email_body' => $bodyMail,
                 'source' => 'Customer Portal MSN',
             ];
@@ -1517,7 +1517,7 @@ class EmergencyTroubleReportsCOntroller extends BaseController
             // send mail
             $data = [
                 'email_target' => $mailList,
-                'subject' => 'Periodical Check for Serial Number: ' . $deliveryGoods->serial_numbers,
+                'subject' => 'PROGRESS FOR Trouble ID: ' . $ETRData->etr_no,
                 'email_body' => $bodyMail,
                 'source' => 'Customer Portal MSN',
             ];
