@@ -62,16 +62,16 @@ class GetDataDelivery extends Command
             ];
             $c = new SapConnection($config, $options);
             
-            $f = $c->getFunction('ZTSPFM_SD001');
+            $f = $c->getFunction('ZTSPFM_SD002');
             
             $query = $f->invoke([
-                'FI_FROMDATE' => date('Ymd', strtotime('-1 day')),
-                'FI_TODATE' => date('Ymd', strtotime('-1 day'))
+                'FI_FROMDATE' => '20231201',
+                'FI_TODATE' => '27012024'
             ]);
 
             $c->close();
 
-            // print_r($query['FT_DELCOMP']);
+            // print_r($query['FT_DELCOMP']);exit();
             // $data['message'] = 'Successfully processed!';
             $updated_data = 0;
             $created_data = 0;
@@ -194,6 +194,12 @@ class GetDataDelivery extends Command
                         } else {
                             $update_data->end_customer = '-';
                         }
+
+                        if (trim($value['BUSINESS_TYPE']) != null && trim($value['BUSINESS_TYPE'] != '')) {
+                            $update_data->business_type = trim($value['BUSINESS_TYPE']);
+                        } else {
+                            $update_data->business_type = '-';
+                        }
                         
                         $update_data->latest_stage = 'delivered';
                         $update_data->lifetime = 0;
@@ -207,6 +213,7 @@ class GetDataDelivery extends Command
                         $skipted_data++;
                     }
                 } else {
+                    // print_r($value);
                     # ketika No PO tidak ditemukan maka akan create data baru
                     $new_data = new DeliveryGood;
                     $new_data->serial_numbers = $serial_numbers;
@@ -237,7 +244,7 @@ class GetDataDelivery extends Command
                     if (trim($value['TRANSACTION_TYPE']) != null && trim($value['TRANSACTION_TYPE'] != '')) {
                         $new_data->transaction_type = trim($value['TRANSACTION_TYPE']);
                     } else {
-                        $new_data->transaction_type = '-';
+                        $new_data->transaction_type = 'test';
                     }
 
                     if ($value['RFU_DATE'] != '00000000') {
@@ -306,7 +313,13 @@ class GetDataDelivery extends Command
                     } else {
                         $new_data->end_customer = '-';
                     }
-                    
+
+                    if (trim($value['BUSINESS_TYPE']) != null && trim($value['BUSINESS_TYPE'] != '')) {
+                        $new_data->business_type = trim($value['BUSINESS_TYPE']);
+                    } else {
+                        $new_data->business_type = '-';
+                    }
+
                     $new_data->latest_stage = 'delivered';
                     $new_data->lifetime = 0;
                     $new_data->created_by = 54;
@@ -321,7 +334,7 @@ class GetDataDelivery extends Command
             
             echo 'Created : '.$created_data.', Updated : '.$updated_data.', Skipted : '.$skipted_data;
         } catch(SapException $ex) {
-            
+            echo $ex;
         }
     }
 }
