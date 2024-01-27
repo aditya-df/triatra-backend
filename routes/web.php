@@ -318,6 +318,10 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
         'middleware' => 'access:TROUBLE ID - INDEX', 
         'uses' => 'customerPortal\EmergencyTroubleReportsCOntroller@showService',
     ]);
+    $router->post('/etr/export-data', [
+        'middleware' => 'access:TROUBLE ID - INDEX', 
+        'uses' => 'customerPortal\EmergencyTroubleReportsCOntroller@exportData',
+    ]);
     $router->get('/etr/detail/{id}', [
         'middleware' => 'access:TROUBLE ID - INDEX', 
         'uses' => 'customerPortal\EmergencyTroubleReportsCOntroller@findOne',
