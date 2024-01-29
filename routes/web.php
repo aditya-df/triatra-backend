@@ -43,6 +43,8 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
 
     $router->get('/pdf-periodical/{filename}', 'LandingsController@getImagePeriodical');
 
+    $router->get('/etr-technical/{filename}', 'LandingsController@getPdfTechnicalDesicion');
+
     // start presence code api
     $router->post('/presence-code/tableAll', [
         'middleware' => 'access:PRESENCE CODES - INDEX', 
@@ -299,55 +301,55 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     // start ETR
     // $router->post('/etr/show-units', 'customerPortal\EmergencyTroubleReportsCOntroller@showUnits');
     $router->post('/etr/table-all', [
-        'middleware' => 'access:TROUBLE ID - INDEX', 
+        'middleware' => 'access:TROUBLE REPORT - INDEX', 
         'uses' => 'customerPortal\EmergencyTroubleReportsCOntroller@showAllTable',
     ]);
     $router->post('/etr/show-units', [
-        'middleware' => 'access:TROUBLE ID - INDEX', 
+        'middleware' => 'access:TROUBLE REPORT - INDEX', 
         'uses' => 'customerPortal\EmergencyTroubleReportsCOntroller@showUnits',
     ]);
     $router->post('/etr/show-parts', [
-        'middleware' => 'access:TROUBLE ID - INDEX', 
+        'middleware' => 'access:TROUBLE REPORT - INDEX', 
         'uses' => 'customerPortal\EmergencyTroubleReportsCOntroller@showParts',
     ]);
     $router->post('/etr/show-reman', [
-        'middleware' => 'access:TROUBLE ID - INDEX', 
+        'middleware' => 'access:TROUBLE REPORT - INDEX', 
         'uses' => 'customerPortal\EmergencyTroubleReportsCOntroller@showReman',
     ]);
     $router->post('/etr/show-service', [
-        'middleware' => 'access:TROUBLE ID - INDEX', 
+        'middleware' => 'access:TROUBLE REPORT - INDEX', 
         'uses' => 'customerPortal\EmergencyTroubleReportsCOntroller@showService',
     ]);
     $router->post('/etr/export-data', [
-        'middleware' => 'access:TROUBLE ID - INDEX', 
+        'middleware' => 'access:TROUBLE REPORT - INDEX', 
         'uses' => 'customerPortal\EmergencyTroubleReportsCOntroller@exportData',
     ]);
     $router->get('/etr/detail/{id}', [
-        'middleware' => 'access:TROUBLE ID - INDEX', 
+        'middleware' => 'access:TROUBLE REPORT - INDEX', 
         'uses' => 'customerPortal\EmergencyTroubleReportsCOntroller@findOne',
     ]);
     $router->post('/etr/validation', [
-        'middleware' => 'access:TROUBLE ID - CREATE', 
+        'middleware' => 'access:TROUBLE REPORT - CREATE', 
         'uses' => 'customerPortal\EmergencyTroubleReportsCOntroller@etrValidation',
     ]);
     $router->post('/etr/submit-resolution', [
-        'middleware' => 'access:TROUBLE ID - CREATE', 
+        'middleware' => 'access:TROUBLE REPORT - CREATE', 
         'uses' => 'customerPortal\EmergencyTroubleReportsCOntroller@submitResolution',
     ]);
     $router->post('/etr/update-resolution-progress', [
-        'middleware' => 'access:TROUBLE ID - CREATE', 
+        'middleware' => 'access:TROUBLE REPORT - CREATE', 
         'uses' => 'customerPortal\EmergencyTroubleReportsCOntroller@submitProgressResolution',
     ]);
     $router->post('/etr/submit-technical-decision', [
-        'middleware' => 'access:TROUBLE ID - CREATE', 
+        'middleware' => 'access:TROUBLE REPORT - CREATE', 
         'uses' => 'customerPortal\EmergencyTroubleReportsCOntroller@submitTechnicalDecision',
     ]);
     $router->post('/etr/submit-final-decision', [
-        'middleware' => 'access:TROUBLE ID - CREATE', 
+        'middleware' => 'access:TROUBLE REPORT - CREATE', 
         'uses' => 'customerPortal\EmergencyTroubleReportsCOntroller@submitFinalDecision',
     ]);
     $router->post('/etr/close-data', [
-        'middleware' => 'access:TROUBLE ID - UPDATE', 
+        'middleware' => 'access:TROUBLE REPORT - UPDATE', 
         'uses' => 'customerPortal\EmergencyTroubleReportsCOntroller@closeETR',
     ]);
     // end ETR
