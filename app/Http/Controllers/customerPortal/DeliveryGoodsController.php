@@ -620,6 +620,32 @@ class DeliveryGoodsController extends BaseController
     
     public function showReman(Request $request)
     {
+        $userId = $request->attributes->get('userAuth');
+
+        // find nrp
+        $findNrp = user::where('id', $userId)->first();
+
+        if (!$findNrp) {
+            return response()->json(['status' => 500, 'values' => 'No User found!']);
+        }
+
+        // Find the employee by NRP
+        $findEmployee = Employee::where('nrp', $findNrp->username)->first();
+
+        if (!$findEmployee) {
+            return response()->json(['status' => 500, 'values' => 'No employee found!']);
+        }
+
+        // Check organization assignments
+        $findOra = OrganizationAssignment::where([
+            'employee_id' => $findEmployee->id,
+            'default_ora' => true
+        ])->first();
+
+        if (!$findOra) {
+            return response()->json(['status' => 500, 'values' => 'No assignment found. Please contact HC!']);
+        }
+
         // Extract request data
         $userId = $request->attributes->get('userAuth');
         $requestData = $request->all();
@@ -693,6 +719,17 @@ class DeliveryGoodsController extends BaseController
             $whereCondition = $this->buildCustomWhereClause($filterObj);
         }
 
+        // Find config ato see all data
+        $configAllowSeeAll = SystemConfig::where('id', 26)->first();
+        if (!$configAllowSeeAll) {
+            return response()->json(['status' => 500, 'values' => 'Config allow location is missing. Please contact IT!']);
+        }
+
+        $firstWhere = '';
+        if ($configAllowSeeAll->value != $findOra->work_location_id) {
+            $firstWhere = " AND trx_delivered_goods.work_location_id = " . $findOra->work_location_id;
+        }
+
         // Build the custom SQL query for count
         $countQuery = "
             SELECT
@@ -704,7 +741,7 @@ class DeliveryGoodsController extends BaseController
             LEFT JOIN
                 `core-db`.ms_ut_sites AS deliverySite ON trx_delivered_goods.ut_site_id = deliverySite.id
             WHERE 
-                business_type = 'Switching' ". ($whereCondition ? ' AND (' . $whereCondition . ')': '') . ";
+                business_type = 'Switching' " . $firstWhere . ($whereCondition ? ' AND (' . $whereCondition . ')': '') . ";
         ";
         // Get the total count of records that match the filter criteria
         $totalCount = DB::connection('core-slave')->select($countQuery)[0]->total;
@@ -754,9 +791,9 @@ class DeliveryGoodsController extends BaseController
                     installation_id
             ) AS subquery ON trx_installations.id = subquery.installation_id
             WHERE
-                business_type = 'Switching' " . ($whereCondition ? ' AND (' . $whereCondition .')' : '') . "
+                business_type = 'Switching' " . $firstWhere . ($whereCondition ? ' AND (' . $whereCondition .')' : '') . "
             ORDER BY
-                $sortCol $sortVal
+                trx_delivered_goods.updated_at DESC
             LIMIT
                 $pageSize
             OFFSET

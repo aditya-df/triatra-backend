@@ -704,6 +704,32 @@ class EmergencyTroubleReportsCOntroller extends BaseController
 
     public function showReman(Request $request)
     {
+        $userId = $request->attributes->get('userAuth');
+
+        // find nrp
+        $findNrp = user::where('id', $userId)->first();
+
+        if (!$findNrp) {
+            return response()->json(['status' => 500, 'values' => 'No User found!']);
+        }
+
+        // Find the employee by NRP
+        $findEmployee = Employee::where('nrp', $findNrp->username)->first();
+
+        if (!$findEmployee) {
+            return response()->json(['status' => 500, 'values' => 'No employee found!']);
+        }
+
+        // Check organization assignments
+        $findOra = OrganizationAssignment::where([
+            'employee_id' => $findEmployee->id,
+            'default_ora' => true
+        ])->first();
+
+        if (!$findOra) {
+            return response()->json(['status' => 500, 'values' => 'No assignment found. Please contact HC!']);
+        }
+        
         // Extract request data
         $userId = $request->attributes->get('userAuth');
         $requestData = $request->all();
@@ -785,6 +811,18 @@ class EmergencyTroubleReportsCOntroller extends BaseController
             $whereCondition = $this->buildCustomWhereClause($filterObj);
         }
 
+        // Find config ato see all data
+        $configAllowSeeAll = SystemConfig::where('id', 26)->first();
+        if (!$configAllowSeeAll) {
+            return response()->json(['status' => 500, 'values' => 'Config allow location is missing. Please contact IT!']);
+        }
+
+        $firstWhere = '';
+        if ($configAllowSeeAll->value != $findOra->work_location_id) {
+            $firstWhere = " AND trx_delivered_goods.work_location_id = " . $findOra->work_location_id;
+        }
+           
+
         // Build the custom SQL query for count
         $countQuery = "
             SELECT
@@ -800,7 +838,7 @@ class EmergencyTroubleReportsCOntroller extends BaseController
             LEFT JOIN
                 `core-db`.ms_ut_sites AS deliverySite ON etrDelivery.ut_site_id = deliverySite.id
             WHERE
-                etrDelivery.business_type = 'Switching' " . ($whereCondition ? ' AND (' . $whereCondition . ')': '') . " 
+                etrDelivery.business_type = 'Switching' " . $firstWhere . ($whereCondition ? ' AND (' . $whereCondition . ')': '') . " 
         ";
         // Get the total count of records that match the filter criteria
         $totalCount = DB::connection('core-slave')->select($countQuery)[0]->total;
@@ -852,9 +890,9 @@ class EmergencyTroubleReportsCOntroller extends BaseController
                     trx_resolution_logs
             ) AS resolutionLogs ON maxResolution.max_resolution_id = resolutionLogs.max_resolution_id
             WHERE
-                etrDelivery.business_type = 'Switching' " . ($whereCondition ? ' AND (' . $whereCondition . ')' : '') . "
+                etrDelivery.business_type = 'Switching' " . $firstWhere . ($whereCondition ? ' AND (' . $whereCondition . ')' : '') . "
             ORDER BY
-                $sortCol $sortVal
+                trx_etr_forms.updated_at DESC
             LIMIT
                 $pageSize
             OFFSET
