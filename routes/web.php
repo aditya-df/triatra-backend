@@ -353,4 +353,36 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
         'uses' => 'customerPortal\EmergencyTroubleReportsCOntroller@closeETR',
     ]);
     // end ETR
+
+    // start UT site
+    $router->post('/sla-warranty/table-all', [
+        'middleware' => 'access:SERVICE LEVEL AGREEMENT - INDEX', 
+        'uses' => 'customerPortal\SLAWarrantiesController@showAllTable',
+    ]);
+    $router->post('/sla-warranty/create', [
+        'middleware' => 'access:SERVICE LEVEL AGREEMENT - CREATE', 
+        'uses' => 'customerPortal\SLAWarrantiesController@createSlaWarranty',
+    ]);
+    $router->get('/sla-warranty/detail/{id}', [
+        'middleware' => 'access:SERVICE LEVEL AGREEMENT - INDEX', 
+        'uses' => 'customerPortal\SLAWarrantiesController@findOne',
+    ]);
+    $router->post('/sla-warranty/update', [
+        'middleware' => 'access:SERVICE LEVEL AGREEMENT - UPDATE', 
+        'uses' => 'customerPortal\SLAWarrantiesController@updateSlaWarranty',
+    ]);
+    $router->delete('/sla-warranty/delete/{id}', [
+        'middleware' => 'access:SERVICE LEVEL AGREEMENT - DELETE', 
+        'uses' => 'customerPortal\SLAWarrantiesController@deleteSlaWarranty',
+    ]);
+    $router->get('/sla-warranty/download-template', 'customerPortal\SLAWarrantiesController@downloadTemplate');
+    $router->post('/sla-warranty/export-data', [
+        'middleware' => 'access:SERVICE LEVEL AGREEMENT - INDEX', 
+        'uses' => 'customerPortal\SLAWarrantiesController@exportData',
+    ]);
+    $router->post('/sla-warranty/import-data', [
+        'middleware' => 'access:SERVICE LEVEL AGREEMENT - UPLOAD', 
+        'uses' => 'customerPortal\SLAWarrantiesController@uploadFile',
+    ]);
+    // end UT site
 });
