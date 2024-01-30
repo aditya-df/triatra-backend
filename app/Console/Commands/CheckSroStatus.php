@@ -84,15 +84,15 @@ class CheckSroStatus extends Command
             }else {
                 // print_r($decode2->value);exit();
                 // include_once '../resources/user_sap/CISHELP_PROD.php'; //untuk production
-                include_once '../resources/user_sap/IT_SUPPORT_QA.php'; //untuk development
+                // include_once '../resources/user_sap/IT_SUPPORT_QA.php'; //untuk development
                 $config = [
-                            'ashost' => AHOST,
-                            'sysnr'  => SYSNR,
-                            'client' => CLIENT,
-                            'user'   => USER,
-                            'passwd' => PASSWORD,
+                            'ashost' => env('SAP_AHOST'),
+                            'sysnr'  => env('SAP_SYSNR'),
+                            'client' => env('SAP_CLIENT'),
+                            'user'   => env('SAP_USER'),
+                            'passwd' => env('SAP_PASSWORD'),
                             'trace'  => SapConnection::TRACE_LEVEL_OFF,
-                            'saprouter' => SAPROUTER,
+                            'saprouter' => env('SAP_SAPROUTER'),
                         ];
                 $options = [
                                 'use_function_desc_cache' => false,
