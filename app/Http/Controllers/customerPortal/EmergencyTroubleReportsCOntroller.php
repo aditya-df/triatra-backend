@@ -1,0 +1,1690 @@
+<?php
+
+namespace App\Http\Controllers\customerPortal;
+
+use Illuminate\Support\Facades\DB;
+use Carbon\Carbon;
+use Laravel\Lumen\Routing\Controller as BaseController;
+use Illuminate\Http\Request;
+use App\Http\Middleware\VerifyTokenMiddleware;
+use App\Http\Models\DeliveryGood;
+use App\Http\Models\ETR;
+use App\Http\Models\CauseOfFailure;
+use App\Http\Models\EtrPhoto;
+use App\Http\Models\EtrLog;
+use App\Http\Models\ResolutionLog;
+use App\Http\Models\Installation;
+use App\Http\Models\PeriodicalCheck;
+use App\Http\Models\HmRecord;
+use App\Http\Models\Employee;
+use App\Http\Models\UTSite;
+use App\Http\Models\UserCore;
+use App\Http\Models\OrganizationAssignment;
+use App\Http\Models\SystemConfig;
+use App\Http\Models\User;
+use App\Http\Models\WorkLocation;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
+use PhpOffice\PhpSpreadsheet\IOFactory;
+use PhpOffice\PhpSpreadsheet\Style\Fill;
+
+class EmergencyTroubleReportsCOntroller extends BaseController
+{
+    public function index(){    
+        return "Welcome to API 2 Delivery Goods TRIATRA by SandiSinbi";
+    }
+
+    private function buildCustomWhereClause($filterObj)
+    {
+        $rules = $filterObj['rules'];
+        $combinator = $filterObj['combinator'];
+
+        $conditions = collect($rules)->map(function ($rule) {
+            if (isset($rule['rules'])) {
+                // Handle nested rules
+                $nestedConditions = $this->buildCustomWhereClause($rule);
+                return "($nestedConditions)";
+            } else {
+                $field = $rule['field'];
+                $value = $rule['value'];
+                $operator = $rule['operator'];
+                $condition = '';
+
+                switch ($operator) {
+                    case '=':
+                        $operatorValue = '=';
+                        if ($field == 'serial_numbers') {
+                            $condition = "etrDelivery.serial_numbers = '$value'";
+                        } else if($field == 'installation_date') {
+                            $condition = "etrInstallation.installation_date = '$value'";
+                        } else if($field == 'location_name') {
+                            $condition = "deliveryLocation.sname = '$value'";
+                        } else if($field == 'site_name') {
+                            $condition = "deliverySite.site_name = '$value'";
+                        }
+                        break;
+                    case '!=':
+                        $operatorValue = '!=';
+                        break;
+                    case '>':
+                        $operatorValue = '>';
+                        break;
+                    case '<':
+                        $operatorValue = '<';
+                        break;
+                    case '>=':
+                        $operatorValue = '>=';
+                        break;
+                    case '<=':
+                        $operatorValue = '<=';
+                        break;
+                    case 'contains':
+                        $operatorValue = 'LIKE';
+                        // if ($field == 'user_create') {
+                        //     $condition = "deliveryCreate.sname LIKE '%$value%'";
+                        // } else if ($field == 'user_update') {
+                        //     $condition = "deliveryUpdate.sname LIKE '%$value%'";
+                        // } else 
+                        if ($field == 'serial_numbers') {
+                            $condition = "etrDelivery.serial_numbers LIKE '%$value%'";
+                        } else if($field == 'installation_date') {
+                            $condition = "etrInstallation.installation_date LIKE '%$value%'";
+                        } else if($field == 'location_name') {
+                            $condition = "deliveryLocation.sname LIKE '%$value%'";
+                        } else if($field == 'site_name') {
+                            $condition = "deliverySite.site_name LIKE '%$value%'";
+                        }
+                        break;
+                    case 'beginsWith':
+                        $operatorValue = 'ILIKE';
+                        // if ($field == 'user_create') {
+                        //     $condition = "deliveryCreate.sname ILIKE '$value%'";
+                        // } else if ($field == 'user_update') {
+                        //     $condition = "deliveryUpdate.sname ILIKE '$value%'";
+                        // } else 
+                        if ($field == 'serial_numbers') {
+                            $condition = "etrDelivery.serial_numbers ILIKE '$value%'";
+                        } else if($field == 'installation_date') {
+                            $condition = "etrInstallation.installation_date ILIKE '$value%'";
+                        } else if($field == 'location_name') {
+                            $condition = "deliveryLocation.sname ILIKE '$value%'";
+                        } else if($field == 'site_name') {
+                            $condition = "deliverySite.site_name ILIKE '$value%'";
+                        }
+                        break;
+                    case 'endsWith':
+                        $operatorValue = 'ILIKE';
+                        // if ($field == 'user_create') {
+                        //     $condition = "deliveryCreate.sname ILIKE '%$value'";
+                        // } else if ($field == 'user_update') {
+                        //     $condition = "deliveryUpdate.sname ILIKE '%$value'";
+                        // } else 
+                        if ($field == 'serial_numbers') {
+                            $condition = "etrDelivery.serial_numbers ILIKE '%$value'";
+                        } else if($field == 'installation_date') {
+                            $condition = "etrInstallation.installation_date ILIKE '%$value'";
+                        } else if($field == 'location_name') {
+                            $condition = "deliveryLocation.sname ILIKE '%$value'";
+                        } else if($field == 'site_name') {
+                            $condition = "deliverySite.site_name ILIKE '%$value'";
+                        }
+                        break;
+                    case 'null':
+                        $operatorValue = 'IS';
+                        // if ($field == 'user_create') {
+                        //     $condition = "deliveryCreate.sname IS NULL";
+                        // } else if ($field == 'user_update') {
+                        //     $condition = "deliveryUpdate.sname IS NULL";
+                        // } else 
+                        if ($field == 'serial_numbers') {
+                            $condition = "etrDelivery.serial_numbers  IS NULL";
+                        } else if($field == 'installation_date') {
+                            $condition = "etrInstallation.installation_date  IS NULL";
+                        } else if($field == 'location_name') {
+                            $condition = "deliveryLocation.sname  IS NULL";
+                        } else if($field == 'site_name') {
+                            $condition = "deliverySite.site_name  IS NULL";
+                        }
+                        break;
+                    case 'notNull':
+                        $operatorValue = 'IS NOT';
+                        // if ($field == 'user_create') {
+                        //     $condition = "deliveryCreate.sname IS NOT NULL";
+                        // } else if ($field == 'user_update') {
+                        //     $condition = "deliveryUpdate.sname IS NOT NULL";
+                        // } else 
+                        if ($field == 'serial_numbers') {
+                            $condition = "etrDelivery.serial_numbers  IS NOT NULL";
+                        } else if($field == 'installation_date') {
+                            $condition = "etrInstallation.installation_date  IS NOT NULL";
+                        } else if($field == 'location_name') {
+                            $condition = "deliveryLocation.sname  IS NOT NULL";
+                        } else if($field == 'site_name') {
+                            $condition = "deliverySite.site_name  IS NOT NULL";
+                        }
+                        break;
+                    // Add more cases for other operators as needed
+                }
+
+                if ($condition) {
+                    return $condition;
+                } else {
+                    // if ($field == 'user_create') {
+                    //     return "deliveryCreate.sname $operatorValue '$value'";
+                    // } else if ($field == 'user_update') {
+                    //     return "deliveryUpdate.sname $operatorValue '$value'";
+                    // } else 
+                    if ($field == 'serial_numbers') {
+                        return "etrDelivery.serial_numbers $operatorValue '$value'";
+                    } else if ($field == 'installation_date') {
+                        return "etrInstallation.installation_date $operatorValue '$value'";
+                    } else if ($field == 'location_name') {
+                        return "deliveryLocation.sname $operatorValue '$value'";
+                    } else if ($field == 'site_name') {
+                        return "deliverySite.site_name $operatorValue '$value'";
+                    } else {
+                        return "trx_etr_forms.$field $operatorValue '$value'";
+                    }
+                }
+            }
+        });
+
+        return $conditions->implode(" $combinator ");
+    }
+
+    public function showAllTable(Request $request)
+    {
+        // Extract request data
+        $userId = $request->attributes->get('userAuth');
+        $requestData = $request->all();
+        $page = $requestData['page'] ?? 1;
+        $pageSize = $requestData['pageSize'] ?? 10;
+        $sortCol = $requestData['sortCol'] ??'id';
+        $sortVal = $requestData['sortVal'] ??'asc';
+        $filters = $requestData['filters'] ?? null;
+
+        $offset = ($page - 1) * $pageSize;
+
+        $paginationEmpty = [
+            'currentPage' => (int)$page,
+            'pageSize' => (int)$pageSize,
+            'totalPages' => 1,
+            'totalRecord' => 0,
+        ];
+
+        $dataNull = [
+            'id' => null,
+            'serial_numbers' => null,
+            'unit_model' => null,
+            'material_number' => null,
+            'material_desc' => null,
+            'batch' => null,
+            'work_location_id' => null,
+            'location_name' => null,
+            'transaction_type' => null,
+            'rfu_date' => null,
+            'po_customer' => null,
+            'delivery_order' => null,
+            'gi_date' => null,
+            'shipment_no' => null,
+            'sold_to_party' => null,
+            'ship_to_party' => null,
+            'latest_stage' => null,
+            'ut_site_id' => null,
+            'lifetime' => null,
+            'status' => null,
+            'created_at' => null,
+            'created_by' => null,
+            'updated_at' => null,
+            'updated_by' => null,
+            // 'user_create' => null,
+            // 'user_update' => null,
+        ];
+
+        $related = [
+            // [
+            //     'model' => 'users',
+            //     'fields' => ['user_create', 'user_update'],
+            // ],
+            // [
+            //     'model' => 'employees',
+            //     'fields' => ['employee_name', 'nrp'],
+            // ],
+            [
+                'model' => 'SN Monitoring',
+                'fields' => ['serial_numbers'],
+            ],
+            [
+                'model' => 'Installation',
+                'fields' => ['installation_date'],
+            ],
+            [
+                'model' => 'location',
+                'fields' => ['location_name'],
+            ],
+            [
+                'model' => 'UT site',
+                'fields' => ['site_name'],
+            ],
+            // Add more related models and fields as needed
+        ];
+
+        $whereCondition = '';
+        if ($filters) {
+            $filterObj = json_decode($filters, true);
+            $whereCondition = $this->buildCustomWhereClause($filterObj);
+        }
+
+        // Build the custom SQL query for count
+        $countQuery = "
+            SELECT
+                COUNT(*) AS total
+            FROM
+                trx_etr_forms
+            LEFT JOIN
+                trx_installations AS etrInstallation ON trx_etr_forms.installation_id = etrInstallation.id
+            LEFT JOIN
+                trx_delivered_goods AS etrDelivery ON etrInstallation.delivered_good_id = etrDelivery.id
+            LEFT JOIN
+                `main-db`.ms_work_locations AS deliveryLocation ON etrDelivery.work_location_id = deliveryLocation.id
+            LEFT JOIN
+                `core-db`.ms_ut_sites AS deliverySite ON etrDelivery.ut_site_id = deliverySite.id"
+            . ($whereCondition ? ' WHERE ' . $whereCondition : '') . ";
+        ";
+        // Get the total count of records that match the filter criteria
+        $totalCount = DB::connection('core-slave')->select($countQuery)[0]->total;
+
+        // Build the custom SQL query for data retrieval
+        // missing query
+        
+        // deliveryCreate.sname AS user_create, 
+        // deliveryUpdate.sname AS user_update,
+        // LEFT JOIN
+        //     `main-db`.ms_users AS deliveryCreate ON trx_etr_forms.created_by = deliveryCreate.id
+        // LEFT JOIN
+        //     `main-db`.ms_users AS deliveryUpdate ON trx_etr_forms.updated_by = deliveryUpdate.id
+
+        $dataQuery = "
+        SELECT
+            trx_etr_forms.*, 
+            etrInstallation.installation_date,
+            etrDelivery.serial_numbers,
+            deliveryLocation.sname as location_name,
+            deliverySite.site_name 
+        FROM
+            trx_etr_forms
+        LEFT JOIN
+            trx_installations AS etrInstallation ON trx_etr_forms.installation_id = etrInstallation.id
+        LEFT JOIN
+            trx_delivered_goods AS etrDelivery ON etrInstallation.delivered_good_id = etrDelivery.id
+        LEFT JOIN
+            `main-db`.ms_work_locations AS deliveryLocation ON etrDelivery.work_location_id = deliveryLocation.id
+        LEFT JOIN
+            `core-db`.ms_ut_sites AS deliverySite ON etrDelivery.ut_site_id = deliverySite.id"
+            . ($whereCondition ? ' WHERE ' . $whereCondition : '') . "
+        ORDER BY
+            $sortCol $sortVal
+        LIMIT
+            $pageSize
+        OFFSET
+            $offset;
+        ";  
+
+        $data = DB::connection('core-slave')->select($dataQuery);
+
+        $pagination = [
+            'currentPage' => $page,
+            'pageSize' => $pageSize,
+            'totalPages' => ceil(($totalCount ? $totalCount : 1) / $pageSize),
+            'totalRecord' => $totalCount,
+        ];
+
+        if (count($data) > 0) {
+            $connectionRespond = ['data' => $data, 'pagination' => $pagination, 'related' => $related];
+            return response()->json(['status' => 200, 'values' => $connectionRespond]);
+        } else {
+            $connectionRespond = ['data' => [$dataNull], 'pagination' => $paginationEmpty, 'related' => $related];
+            return response()->json(['status' => 200, 'values' => $connectionRespond]);
+        }
+    }
+
+    public function showUnits(Request $request)
+    {
+        // Extract request data
+        $userId = $request->attributes->get('userAuth');
+        $requestData = $request->all();
+        $page = $requestData['page'] ?? 1;
+        $pageSize = $requestData['pageSize'] ?? 10;
+        $sortCol = $requestData['sortCol'] ??'id';
+        $sortVal = $requestData['sortVal'] ??'asc';
+        $filters = $requestData['filters'] ?? null;
+
+        $offset = ($page - 1) * $pageSize;
+
+        $paginationEmpty = [
+            'currentPage' => (int)$page,
+            'pageSize' => (int)$pageSize,
+            'totalPages' => 1,
+            'totalRecord' => 0,
+        ];
+
+        $dataNull = [
+            'id' => null,
+            'serial_numbers' => null,
+            'unit_model' => null,
+            'material_number' => null,
+            'material_desc' => null,
+            'batch' => null,
+            'work_location_id' => null,
+            'location_name' => null,
+            'transaction_type' => null,
+            'rfu_date' => null,
+            'po_customer' => null,
+            'delivery_order' => null,
+            'gi_date' => null,
+            'shipment_no' => null,
+            'sold_to_party' => null,
+            'ship_to_party' => null,
+            'latest_stage' => null,
+            'ut_site_id' => null,
+            'lifetime' => null,
+            'status' => null,
+            'created_at' => null,
+            'created_by' => null,
+            'updated_at' => null,
+            'updated_by' => null,
+            // 'user_create' => null,
+            // 'user_update' => null,
+        ];
+
+        $related = [
+            // [
+            //     'model' => 'users',
+            //     'fields' => ['user_create', 'user_update'],
+            // ],
+            // [
+            //     'model' => 'employees',
+            //     'fields' => ['employee_name', 'nrp'],
+            // ],
+            [
+                'model' => 'SN Monitoring',
+                'fields' => ['serial_numbers'],
+            ],
+            [
+                'model' => 'Installation',
+                'fields' => ['installation_date'],
+            ],
+            [
+                'model' => 'location',
+                'fields' => ['location_name'],
+            ],
+            [
+                'model' => 'UT site',
+                'fields' => ['site_name'],
+            ],
+            // Add more related models and fields as needed
+        ];
+
+        $whereCondition = '';
+        if ($filters) {
+            $filterObj = json_decode($filters, true);
+            $whereCondition = $this->buildCustomWhereClause($filterObj);
+        }
+
+        // Build the custom SQL query for count
+        $countQuery = "
+            SELECT
+                COUNT(*) AS total
+            FROM
+                trx_etr_forms
+            LEFT JOIN
+                trx_installations AS etrInstallation ON trx_etr_forms.installation_id = etrInstallation.id
+            LEFT JOIN
+                trx_delivered_goods AS etrDelivery ON etrInstallation.delivered_good_id = etrDelivery.id
+            LEFT JOIN
+                `main-db`.ms_work_locations AS deliveryLocation ON etrDelivery.work_location_id = deliveryLocation.id
+            LEFT JOIN
+                `core-db`.ms_ut_sites AS deliverySite ON etrDelivery.ut_site_id = deliverySite.id
+            WHERE
+                etrDelivery.business_type = 'Unit' " . ($whereCondition ? ' AND (' . $whereCondition . ')': '') . " 
+        ";
+        // Get the total count of records that match the filter criteria
+        $totalCount = DB::connection('core-slave')->select($countQuery)[0]->total;
+
+        // Build the custom SQL query for data retrieval
+        // missing query
+        
+        // deliveryCreate.sname AS user_create, 
+        // deliveryUpdate.sname AS user_update,
+        // LEFT JOIN
+        //     `main-db`.ms_users AS deliveryCreate ON trx_etr_forms.created_by = deliveryCreate.id
+        // LEFT JOIN
+        //     `main-db`.ms_users AS deliveryUpdate ON trx_etr_forms.updated_by = deliveryUpdate.id
+
+        $dataQuery = "
+            SELECT
+                trx_etr_forms.*, 
+                etrInstallation.installation_date,
+                etrDelivery.serial_numbers,
+                deliveryLocation.sname as location_name,
+                deliverySite.site_name, 
+                resolutionLogs.resolution_status
+            FROM
+                trx_etr_forms
+            LEFT JOIN
+                trx_installations AS etrInstallation ON trx_etr_forms.installation_id = etrInstallation.id
+            LEFT JOIN
+                trx_delivered_goods AS etrDelivery ON etrInstallation.delivered_good_id = etrDelivery.id
+            LEFT JOIN
+                `main-db`.ms_work_locations AS deliveryLocation ON etrDelivery.work_location_id = deliveryLocation.id
+            LEFT JOIN
+                `core-db`.ms_ut_sites AS deliverySite ON etrDelivery.ut_site_id = deliverySite.id
+            LEFT JOIN (
+                SELECT
+                    MAX(id) AS max_resolution_id,
+                    etr_form_id,
+                    MAX(`status`) AS resolution_status
+                FROM
+                    trx_resolution_logs
+                GROUP BY
+                    etr_form_id
+            ) AS maxResolution ON trx_etr_forms.id = maxResolution.etr_form_id
+            LEFT JOIN (
+                SELECT
+                    id AS max_resolution_id,
+                    etr_form_id,
+                    `status` AS resolution_status
+                FROM
+                    trx_resolution_logs
+            ) AS resolutionLogs ON maxResolution.max_resolution_id = resolutionLogs.max_resolution_id
+            WHERE
+                etrDelivery.business_type = 'Unit' " . ($whereCondition ? ' AND (' . $whereCondition . ')' : '') . "
+            ORDER BY
+                $sortCol $sortVal
+            LIMIT
+                $pageSize
+            OFFSET
+                $offset;
+        ";
+
+        $data = DB::connection('core-slave')->select($dataQuery);
+
+        $pagination = [
+            'currentPage' => $page,
+            'pageSize' => $pageSize,
+            'totalPages' => ceil(($totalCount ? $totalCount : 1) / $pageSize),
+            'totalRecord' => $totalCount,
+        ];
+
+        if (count($data) > 0) {
+            $connectionRespond = ['data' => $data, 'pagination' => $pagination, 'related' => $related];
+            return response()->json(['status' => 200, 'values' => $connectionRespond]);
+        } else {
+            $connectionRespond = ['data' => [$dataNull], 'pagination' => $paginationEmpty, 'related' => $related];
+            return response()->json(['status' => 200, 'values' => $connectionRespond]);
+        }
+    }
+
+    public function showParts(Request $request)
+    {
+        // Extract request data
+        $userId = $request->attributes->get('userAuth');
+        $requestData = $request->all();
+        $page = $requestData['page'] ?? 1;
+        $pageSize = $requestData['pageSize'] ?? 10;
+        $sortCol = $requestData['sortCol'] ??'id';
+        $sortVal = $requestData['sortVal'] ??'asc';
+        $filters = $requestData['filters'] ?? null;
+
+        $offset = ($page - 1) * $pageSize;
+
+        $paginationEmpty = [
+            'currentPage' => (int)$page,
+            'pageSize' => (int)$pageSize,
+            'totalPages' => 1,
+            'totalRecord' => 0,
+        ];
+
+        $dataNull = [
+            'id' => null,
+            'serial_numbers' => null,
+            'unit_model' => null,
+            'material_number' => null,
+            'material_desc' => null,
+            'batch' => null,
+            'work_location_id' => null,
+            'location_name' => null,
+            'transaction_type' => null,
+            'rfu_date' => null,
+            'po_customer' => null,
+            'delivery_order' => null,
+            'gi_date' => null,
+            'shipment_no' => null,
+            'sold_to_party' => null,
+            'ship_to_party' => null,
+            'latest_stage' => null,
+            'ut_site_id' => null,
+            'lifetime' => null,
+            'status' => null,
+            'created_at' => null,
+            'created_by' => null,
+            'updated_at' => null,
+            'updated_by' => null,
+            // 'user_create' => null,
+            // 'user_update' => null,
+        ];
+
+        $related = [
+            // [
+            //     'model' => 'users',
+            //     'fields' => ['user_create', 'user_update'],
+            // ],
+            // [
+            //     'model' => 'employees',
+            //     'fields' => ['employee_name', 'nrp'],
+            // ],
+            [
+                'model' => 'SN Monitoring',
+                'fields' => ['serial_numbers'],
+            ],
+            [
+                'model' => 'Installation',
+                'fields' => ['installation_date'],
+            ],
+            [
+                'model' => 'location',
+                'fields' => ['location_name'],
+            ],
+            [
+                'model' => 'UT site',
+                'fields' => ['site_name'],
+            ],
+            // Add more related models and fields as needed
+        ];
+
+        $whereCondition = '';
+        if ($filters) {
+            $filterObj = json_decode($filters, true);
+            $whereCondition = $this->buildCustomWhereClause($filterObj);
+        }
+
+        // Build the custom SQL query for count
+        $countQuery = "
+            SELECT
+                COUNT(*) AS total
+            FROM
+                trx_etr_forms
+            LEFT JOIN
+                trx_installations AS etrInstallation ON trx_etr_forms.installation_id = etrInstallation.id
+            LEFT JOIN
+                trx_delivered_goods AS etrDelivery ON etrInstallation.delivered_good_id = etrDelivery.id
+            LEFT JOIN
+                `main-db`.ms_work_locations AS deliveryLocation ON etrDelivery.work_location_id = deliveryLocation.id
+            LEFT JOIN
+                `core-db`.ms_ut_sites AS deliverySite ON etrDelivery.ut_site_id = deliverySite.id
+            WHERE
+                etrDelivery.business_type = 'Part' " . ($whereCondition ? ' AND (' . $whereCondition . ')': '') . " 
+        ";
+        // Get the total count of records that match the filter criteria
+        $totalCount = DB::connection('core-slave')->select($countQuery)[0]->total;
+
+        // Build the custom SQL query for data retrieval
+        // missing query
+        
+        // deliveryCreate.sname AS user_create, 
+        // deliveryUpdate.sname AS user_update,
+        // LEFT JOIN
+        //     `main-db`.ms_users AS deliveryCreate ON trx_etr_forms.created_by = deliveryCreate.id
+        // LEFT JOIN
+        //     `main-db`.ms_users AS deliveryUpdate ON trx_etr_forms.updated_by = deliveryUpdate.id
+
+        $dataQuery = "
+            SELECT
+                trx_etr_forms.*, 
+                etrInstallation.installation_date,
+                etrDelivery.serial_numbers,
+                deliveryLocation.sname as location_name,
+                deliverySite.site_name, 
+                resolutionLogs.resolution_status
+            FROM
+                trx_etr_forms
+            LEFT JOIN
+                trx_installations AS etrInstallation ON trx_etr_forms.installation_id = etrInstallation.id
+            LEFT JOIN
+                trx_delivered_goods AS etrDelivery ON etrInstallation.delivered_good_id = etrDelivery.id
+            LEFT JOIN
+                `main-db`.ms_work_locations AS deliveryLocation ON etrDelivery.work_location_id = deliveryLocation.id
+            LEFT JOIN
+                `core-db`.ms_ut_sites AS deliverySite ON etrDelivery.ut_site_id = deliverySite.id
+            LEFT JOIN (
+                SELECT
+                    MAX(id) AS max_resolution_id,
+                    etr_form_id,
+                    MAX(`status`) AS resolution_status
+                FROM
+                    trx_resolution_logs
+                GROUP BY
+                    etr_form_id
+            ) AS maxResolution ON trx_etr_forms.id = maxResolution.etr_form_id
+            LEFT JOIN (
+                SELECT
+                    id AS max_resolution_id,
+                    etr_form_id,
+                    `status` AS resolution_status
+                FROM
+                    trx_resolution_logs
+            ) AS resolutionLogs ON maxResolution.max_resolution_id = resolutionLogs.max_resolution_id
+            WHERE
+                etrDelivery.business_type = 'Part' " . ($whereCondition ? ' AND (' . $whereCondition . ')' : '') . "
+            ORDER BY
+                $sortCol $sortVal
+            LIMIT
+                $pageSize
+            OFFSET
+                $offset;
+        ";
+
+        $data = DB::connection('core-slave')->select($dataQuery);
+
+        $pagination = [
+            'currentPage' => $page,
+            'pageSize' => $pageSize,
+            'totalPages' => ceil(($totalCount ? $totalCount : 1) / $pageSize),
+            'totalRecord' => $totalCount,
+        ];
+
+        if (count($data) > 0) {
+            $connectionRespond = ['data' => $data, 'pagination' => $pagination, 'related' => $related];
+            return response()->json(['status' => 200, 'values' => $connectionRespond]);
+        } else {
+            $connectionRespond = ['data' => [$dataNull], 'pagination' => $paginationEmpty, 'related' => $related];
+            return response()->json(['status' => 200, 'values' => $connectionRespond]);
+        }
+    }
+
+    public function showReman(Request $request)
+    {
+        $userId = $request->attributes->get('userAuth');
+
+        // find nrp
+        $findNrp = user::where('id', $userId)->first();
+
+        if (!$findNrp) {
+            return response()->json(['status' => 500, 'values' => 'No User found!']);
+        }
+
+        // Find the employee by NRP
+        $findEmployee = Employee::where('nrp', $findNrp->username)->first();
+
+        if (!$findEmployee) {
+            return response()->json(['status' => 500, 'values' => 'No employee found!']);
+        }
+
+        // Check organization assignments
+        $findOra = OrganizationAssignment::where([
+            'employee_id' => $findEmployee->id,
+            'default_ora' => true
+        ])->first();
+
+        if (!$findOra) {
+            return response()->json(['status' => 500, 'values' => 'No assignment found. Please contact HC!']);
+        }
+        
+        // Extract request data
+        $userId = $request->attributes->get('userAuth');
+        $requestData = $request->all();
+        $page = $requestData['page'] ?? 1;
+        $pageSize = $requestData['pageSize'] ?? 10;
+        $sortCol = $requestData['sortCol'] ??'id';
+        $sortVal = $requestData['sortVal'] ??'asc';
+        $filters = $requestData['filters'] ?? null;
+
+        $offset = ($page - 1) * $pageSize;
+
+        $paginationEmpty = [
+            'currentPage' => (int)$page,
+            'pageSize' => (int)$pageSize,
+            'totalPages' => 1,
+            'totalRecord' => 0,
+        ];
+
+        $dataNull = [
+            'id' => null,
+            'serial_numbers' => null,
+            'unit_model' => null,
+            'material_number' => null,
+            'material_desc' => null,
+            'batch' => null,
+            'work_location_id' => null,
+            'location_name' => null,
+            'transaction_type' => null,
+            'rfu_date' => null,
+            'po_customer' => null,
+            'delivery_order' => null,
+            'gi_date' => null,
+            'shipment_no' => null,
+            'sold_to_party' => null,
+            'ship_to_party' => null,
+            'latest_stage' => null,
+            'ut_site_id' => null,
+            'lifetime' => null,
+            'status' => null,
+            'created_at' => null,
+            'created_by' => null,
+            'updated_at' => null,
+            'updated_by' => null,
+            // 'user_create' => null,
+            // 'user_update' => null,
+        ];
+
+        $related = [
+            // [
+            //     'model' => 'users',
+            //     'fields' => ['user_create', 'user_update'],
+            // ],
+            // [
+            //     'model' => 'employees',
+            //     'fields' => ['employee_name', 'nrp'],
+            // ],
+            [
+                'model' => 'SN Monitoring',
+                'fields' => ['serial_numbers'],
+            ],
+            [
+                'model' => 'Installation',
+                'fields' => ['installation_date'],
+            ],
+            [
+                'model' => 'location',
+                'fields' => ['location_name'],
+            ],
+            [
+                'model' => 'UT site',
+                'fields' => ['site_name'],
+            ],
+            // Add more related models and fields as needed
+        ];
+
+        $whereCondition = '';
+        if ($filters) {
+            $filterObj = json_decode($filters, true);
+            $whereCondition = $this->buildCustomWhereClause($filterObj);
+        }
+
+        // Find config ato see all data
+        $configAllowSeeAll = SystemConfig::where('id', 26)->first();
+        if (!$configAllowSeeAll) {
+            return response()->json(['status' => 500, 'values' => 'Config allow location is missing. Please contact IT!']);
+        }
+
+        $firstWhere = '';
+        if ($configAllowSeeAll->value != $findOra->work_location_id) {
+            $firstWhere = " AND trx_delivered_goods.work_location_id = " . $findOra->work_location_id;
+        }
+           
+
+        // Build the custom SQL query for count
+        $countQuery = "
+            SELECT
+                COUNT(*) AS total
+            FROM
+                trx_etr_forms
+            LEFT JOIN
+                trx_installations AS etrInstallation ON trx_etr_forms.installation_id = etrInstallation.id
+            LEFT JOIN
+                trx_delivered_goods AS etrDelivery ON etrInstallation.delivered_good_id = etrDelivery.id
+            LEFT JOIN
+                `main-db`.ms_work_locations AS deliveryLocation ON etrDelivery.work_location_id = deliveryLocation.id
+            LEFT JOIN
+                `core-db`.ms_ut_sites AS deliverySite ON etrDelivery.ut_site_id = deliverySite.id
+            WHERE
+                etrDelivery.business_type = 'Switching' " . $firstWhere . ($whereCondition ? ' AND (' . $whereCondition . ')': '') . " 
+        ";
+        // Get the total count of records that match the filter criteria
+        $totalCount = DB::connection('core-slave')->select($countQuery)[0]->total;
+
+        // Build the custom SQL query for data retrieval
+        // missing query
+        
+        // deliveryCreate.sname AS user_create, 
+        // deliveryUpdate.sname AS user_update,
+        // LEFT JOIN
+        //     `main-db`.ms_users AS deliveryCreate ON trx_etr_forms.created_by = deliveryCreate.id
+        // LEFT JOIN
+        //     `main-db`.ms_users AS deliveryUpdate ON trx_etr_forms.updated_by = deliveryUpdate.id
+
+        $dataQuery = "
+            SELECT
+                trx_etr_forms.*, 
+                etrInstallation.installation_date,
+                etrDelivery.serial_numbers,
+                deliveryLocation.sname as location_name,
+                deliverySite.site_name, 
+                resolutionLogs.resolution_status
+            FROM
+                trx_etr_forms
+            LEFT JOIN
+                trx_installations AS etrInstallation ON trx_etr_forms.installation_id = etrInstallation.id
+            LEFT JOIN
+                trx_delivered_goods AS etrDelivery ON etrInstallation.delivered_good_id = etrDelivery.id
+            LEFT JOIN
+                `main-db`.ms_work_locations AS deliveryLocation ON etrDelivery.work_location_id = deliveryLocation.id
+            LEFT JOIN
+                `core-db`.ms_ut_sites AS deliverySite ON etrDelivery.ut_site_id = deliverySite.id
+            LEFT JOIN (
+                SELECT
+                    MAX(id) AS max_resolution_id,
+                    etr_form_id,
+                    MAX(`status`) AS resolution_status
+                FROM
+                    trx_resolution_logs
+                GROUP BY
+                    etr_form_id
+            ) AS maxResolution ON trx_etr_forms.id = maxResolution.etr_form_id
+            LEFT JOIN (
+                SELECT
+                    id AS max_resolution_id,
+                    etr_form_id,
+                    `status` AS resolution_status
+                FROM
+                    trx_resolution_logs
+            ) AS resolutionLogs ON maxResolution.max_resolution_id = resolutionLogs.max_resolution_id
+            WHERE
+                etrDelivery.business_type = 'Switching' " . $firstWhere . ($whereCondition ? ' AND (' . $whereCondition . ')' : '') . "
+            ORDER BY
+                trx_etr_forms.updated_at DESC
+            LIMIT
+                $pageSize
+            OFFSET
+                $offset;
+        ";
+
+        $data = DB::connection('core-slave')->select($dataQuery);
+
+        $pagination = [
+            'currentPage' => $page,
+            'pageSize' => $pageSize,
+            'totalPages' => ceil(($totalCount ? $totalCount : 1) / $pageSize),
+            'totalRecord' => $totalCount,
+        ];
+
+        if (count($data) > 0) {
+            $connectionRespond = ['data' => $data, 'pagination' => $pagination, 'related' => $related];
+            return response()->json(['status' => 200, 'values' => $connectionRespond]);
+        } else {
+            $connectionRespond = ['data' => [$dataNull], 'pagination' => $paginationEmpty, 'related' => $related];
+            return response()->json(['status' => 200, 'values' => $connectionRespond]);
+        }
+    }
+    
+    public function showService(Request $request)
+    {
+        // Extract request data
+        $userId = $request->attributes->get('userAuth');
+        $requestData = $request->all();
+        $page = $requestData['page'] ?? 1;
+        $pageSize = $requestData['pageSize'] ?? 10;
+        $sortCol = $requestData['sortCol'] ??'id';
+        $sortVal = $requestData['sortVal'] ??'asc';
+        $filters = $requestData['filters'] ?? null;
+
+        $offset = ($page - 1) * $pageSize;
+
+        $paginationEmpty = [
+            'currentPage' => (int)$page,
+            'pageSize' => (int)$pageSize,
+            'totalPages' => 1,
+            'totalRecord' => 0,
+        ];
+
+        $dataNull = [
+            'id' => null,
+            'serial_numbers' => null,
+            'unit_model' => null,
+            'material_number' => null,
+            'material_desc' => null,
+            'batch' => null,
+            'work_location_id' => null,
+            'location_name' => null,
+            'transaction_type' => null,
+            'rfu_date' => null,
+            'po_customer' => null,
+            'delivery_order' => null,
+            'gi_date' => null,
+            'shipment_no' => null,
+            'sold_to_party' => null,
+            'ship_to_party' => null,
+            'latest_stage' => null,
+            'ut_site_id' => null,
+            'lifetime' => null,
+            'status' => null,
+            'created_at' => null,
+            'created_by' => null,
+            'updated_at' => null,
+            'updated_by' => null,
+            // 'user_create' => null,
+            // 'user_update' => null,
+        ];
+
+        $related = [
+            // [
+            //     'model' => 'users',
+            //     'fields' => ['user_create', 'user_update'],
+            // ],
+            // [
+            //     'model' => 'employees',
+            //     'fields' => ['employee_name', 'nrp'],
+            // ],
+            [
+                'model' => 'SN Monitoring',
+                'fields' => ['serial_numbers'],
+            ],
+            [
+                'model' => 'Installation',
+                'fields' => ['installation_date'],
+            ],
+            [
+                'model' => 'location',
+                'fields' => ['location_name'],
+            ],
+            [
+                'model' => 'UT site',
+                'fields' => ['site_name'],
+            ],
+            // Add more related models and fields as needed
+        ];
+
+        $whereCondition = '';
+        if ($filters) {
+            $filterObj = json_decode($filters, true);
+            $whereCondition = $this->buildCustomWhereClause($filterObj);
+        }
+
+        // Build the custom SQL query for count
+        $countQuery = "
+            SELECT
+                COUNT(*) AS total
+            FROM
+                trx_etr_forms
+            LEFT JOIN
+                trx_installations AS etrInstallation ON trx_etr_forms.installation_id = etrInstallation.id
+            LEFT JOIN
+                trx_delivered_goods AS etrDelivery ON etrInstallation.delivered_good_id = etrDelivery.id
+            LEFT JOIN
+                `main-db`.ms_work_locations AS deliveryLocation ON etrDelivery.work_location_id = deliveryLocation.id
+            LEFT JOIN
+                `core-db`.ms_ut_sites AS deliverySite ON etrDelivery.ut_site_id = deliverySite.id
+            WHERE
+                etrDelivery.business_type = 'Service' " . ($whereCondition ? ' AND (' . $whereCondition . ')': '') . " 
+        ";
+        // Get the total count of records that match the filter criteria
+        $totalCount = DB::connection('core-slave')->select($countQuery)[0]->total;
+
+        // Build the custom SQL query for data retrieval
+        // missing query
+        
+        // deliveryCreate.sname AS user_create, 
+        // deliveryUpdate.sname AS user_update,
+        // LEFT JOIN
+        //     `main-db`.ms_users AS deliveryCreate ON trx_etr_forms.created_by = deliveryCreate.id
+        // LEFT JOIN
+        //     `main-db`.ms_users AS deliveryUpdate ON trx_etr_forms.updated_by = deliveryUpdate.id
+
+        $dataQuery = "
+            SELECT
+                trx_etr_forms.*, 
+                etrInstallation.installation_date,
+                etrDelivery.serial_numbers,
+                deliveryLocation.sname as location_name,
+                deliverySite.site_name, 
+                resolutionLogs.resolution_status
+            FROM
+                trx_etr_forms
+            LEFT JOIN
+                trx_installations AS etrInstallation ON trx_etr_forms.installation_id = etrInstallation.id
+            LEFT JOIN
+                trx_delivered_goods AS etrDelivery ON etrInstallation.delivered_good_id = etrDelivery.id
+            LEFT JOIN
+                `main-db`.ms_work_locations AS deliveryLocation ON etrDelivery.work_location_id = deliveryLocation.id
+            LEFT JOIN
+                `core-db`.ms_ut_sites AS deliverySite ON etrDelivery.ut_site_id = deliverySite.id
+            LEFT JOIN (
+                SELECT
+                    MAX(id) AS max_resolution_id,
+                    etr_form_id,
+                    MAX(`status`) AS resolution_status
+                FROM
+                    trx_resolution_logs
+                GROUP BY
+                    etr_form_id
+            ) AS maxResolution ON trx_etr_forms.id = maxResolution.etr_form_id
+            LEFT JOIN (
+                SELECT
+                    id AS max_resolution_id,
+                    etr_form_id,
+                    `status` AS resolution_status
+                FROM
+                    trx_resolution_logs
+            ) AS resolutionLogs ON maxResolution.max_resolution_id = resolutionLogs.max_resolution_id
+            WHERE
+                etrDelivery.business_type = 'Service' " . ($whereCondition ? ' AND (' . $whereCondition . ')' : '') . "
+            ORDER BY
+                $sortCol $sortVal
+            LIMIT
+                $pageSize
+            OFFSET
+                $offset;
+        ";
+
+        $data = DB::connection('core-slave')->select($dataQuery);
+
+        $pagination = [
+            'currentPage' => $page,
+            'pageSize' => $pageSize,
+            'totalPages' => ceil(($totalCount ? $totalCount : 1) / $pageSize),
+            'totalRecord' => $totalCount,
+        ];
+
+        if (count($data) > 0) {
+            $connectionRespond = ['data' => $data, 'pagination' => $pagination, 'related' => $related];
+            return response()->json(['status' => 200, 'values' => $connectionRespond]);
+        } else {
+            $connectionRespond = ['data' => [$dataNull], 'pagination' => $paginationEmpty, 'related' => $related];
+            return response()->json(['status' => 200, 'values' => $connectionRespond]);
+        }
+    }
+
+    public function findOne(Request $request, $id)
+    {
+        try {
+            $result = ETR::select('trx_etr_forms.*', 'etrInstall.installation_date', 'etrDelivery.serial_numbers', 'deliveryLocation.sname as location_name', 'deliverySite.site_name')
+                ->where('trx_etr_forms.id', $id)
+                ->leftJoin('trx_installations as etrInstall', 'trx_etr_forms.installation_id', '=', 'etrInstall.id')
+                ->leftJoin('trx_delivered_goods as etrDelivery', 'etrInstall.delivered_good_id', '=', 'etrDelivery.id')
+                ->leftJoin('main-db.ms_work_locations as deliveryLocation', 'etrDelivery.work_location_id', '=', 'deliveryLocation.id')
+                ->leftJoin('ms_ut_sites as deliverySite', 'etrDelivery.ut_site_id', '=', 'deliverySite.id')
+                ->first();
+                
+            $cof = CauseOfFailure::where(
+                'etr_form_id', $id,
+            )->orderBy('id', 'asc')->get();
+
+            $ep = EtrPhoto::where(
+                'etr_form_id', $id,
+            )->orderBy('id', 'asc')->get();
+
+            $el = EtrLog::where(
+                'etr_form_id', $id,
+            )->orderBy('id', 'asc')->get();
+
+            $rl = ResolutionLog::where(
+                'etr_form_id', $id,
+            )->orderBy('id', 'asc')->get();
+
+            $currectResolution = ResolutionLog::where(
+                'etr_form_id', $id,
+            )->orderBy('id', 'desc')->first();
+
+            $currStat = 'nothing';
+            if($currectResolution) {
+                $currStat = $currectResolution->status;
+            }
+
+            if ($result) {
+                return response()->json(['status' => 200, 'values' => ['detail'=> $result, 'cause'=> $cof, 'photo'=> $ep, 'etr_log' => $el, 'resolution' => $rl, 'status_resolution' => $currStat ]]);
+            } else {
+                return response()->json(['status' => 500, 'values' => 'Record not found']);
+            }
+        } catch (\Exception $e) {
+            return response()->json(['status' => 500, 'values' => 'there is error, please contact IT!', 'error' => $e]);
+        }
+    }
+
+    public function exportData(Request $request)
+    {
+        // try {
+            $userId = $request->attributes->get('userAuth');
+            $pagination = $request->input('pagination');
+            $sortCol = $pagination['sortCol'] ?? 'id';
+            $sortVal = $pagination['sortVal'] ??'asc';
+            $filters = $pagination['filters'] ?? null;
+            $type = $pagination['type'];
+
+            // Build your where condition based on filters
+            $whereCondition = '';
+            if ($filters) {
+                $filterObj = json_decode($filters, true);
+                $whereCondition = buildCustomWhereClause($filterObj);
+            }
+
+            // Construct your query
+            $dataQuery = "
+                SELECT
+                    trx_etr_forms.*, 
+                    etrInstallation.installation_date,
+                    etrDelivery.serial_numbers,
+                    deliveryLocation.sname as location_name,
+                    deliverySite.site_name, 
+                    resolutionLogs.resolution_status
+                FROM
+                    trx_etr_forms
+                LEFT JOIN
+                    trx_installations AS etrInstallation ON trx_etr_forms.installation_id = etrInstallation.id
+                LEFT JOIN
+                    trx_delivered_goods AS etrDelivery ON etrInstallation.delivered_good_id = etrDelivery.id
+                LEFT JOIN
+                    `main-db`.ms_work_locations AS deliveryLocation ON etrDelivery.work_location_id = deliveryLocation.id
+                LEFT JOIN
+                    `core-db`.ms_ut_sites AS deliverySite ON etrDelivery.ut_site_id = deliverySite.id
+                LEFT JOIN (
+                    SELECT
+                        MAX(id) AS max_resolution_id,
+                        etr_form_id,
+                        MAX(`status`) AS resolution_status
+                    FROM
+                        trx_resolution_logs
+                    GROUP BY
+                        etr_form_id
+                ) AS maxResolution ON trx_etr_forms.id = maxResolution.etr_form_id
+                LEFT JOIN (
+                    SELECT
+                        id AS max_resolution_id,
+                        etr_form_id,
+                        `status` AS resolution_status
+                    FROM
+                        trx_resolution_logs
+                ) AS resolutionLogs ON maxResolution.max_resolution_id = resolutionLogs.max_resolution_id
+                WHERE
+                    business_type = '" . $type . "' ". ($whereCondition ? ' AND (' . $whereCondition .')' : '') . "
+                ORDER BY
+                    $sortCol $sortVal
+            ";
+
+            // Execute your query
+            $trxData = DB::connection('core-slave')->select($dataQuery);
+
+            // Create a new Excel workbook and worksheet
+            $spreadsheet = new Spreadsheet();
+            $sheet = $spreadsheet->getActiveSheet();
+
+            // Set header row with background color
+            $headerRow = 1;
+            $columnIndex = 1;
+            foreach ($trxData[0] as $columnName => $value) {
+                $cell = $sheet->getCellByColumnAndRow($columnIndex, $headerRow);
+                $cell->setValue($columnName);
+
+                // Set background color for the header row
+                $style = $cell->getStyle();
+                $style->getFill()->setFillType(Fill::FILL_SOLID);
+                $style->getFill()->getStartColor()->setARGB('FFA0A0A0'); // You can change the color code as needed
+
+                $columnIndex++;
+            }
+
+            // Add data rows
+            $dataRow = $headerRow + 1;
+            foreach ($trxData as $rowData) {
+                $columnIndex = 1;
+                foreach ($rowData as $value) {
+                    $sheet->setCellValueByColumnAndRow($columnIndex, $dataRow, $value);
+                    $columnIndex++;
+                }
+                $dataRow++;
+            }
+
+            // Generate the Excel file buffer
+            ob_start(); // Start output buffering
+            $writer = IOFactory::createWriter($spreadsheet, 'Xlsx');
+            $writer->save('php://output');
+            $excelData = ob_get_clean(); // Get the buffered output and clean the buffer
+
+            // Set the response headers for file download
+            header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+            header('Content-Disposition: attachment; filename=Trouble Summary.xlsx');
+            header('Cache-Control: max-age=0');
+
+            // Send the Excel file buffer in the response
+            return response($excelData);
+        // } catch (\Exception $error) {
+        //     // Handle any errors that might occur during export
+        //     return response()->json(['status' => 500, 'error' => 'Failed to generate Excel file']);
+        // }
+    }
+
+    public function etrValidation(Request $request)
+    {
+        $userId = $request->attributes->get('userAuth');
+        $requestData = $request->all();
+
+        $mainConnection = DB::connection('core-master');
+        $currentDateTime = date('Y-m-d H:i:s');
+        $currentDate = date('Y-m-d');
+
+        // try {
+            // Create a new presence code record
+            DB::beginTransaction();
+            
+            $newData = new EtrLog;
+            $newData->etr_form_id = $requestData['id'];
+            if ($requestData['valid']) {
+                $newData->status = 'Validate';
+            } else {
+                $newData->status = 'Not Valid';
+            }
+            $newData->remark = $requestData['remark'];
+            $newData->created_by = $userId;
+            $newData->created_at = $currentDateTime;
+            $newData->updated_at = $currentDateTime;
+            $newData->save();
+
+            // Update the existing presence code record
+            $existingData = ETR::findOrFail($requestData['id']);
+            $partOfBodyMail = '';
+
+            if ($requestData['valid']) {
+                $existingData->latest_status = 'Validate';
+                $partOfBodyMail = 'telah <b>disetujui</b>';
+                // return response()->json(['status' => 500, 'values' => 'there is error, please contact IT!']);
+            } else {
+                $existingData->latest_status = 'Not Valid';
+                $partOfBodyMail = 'telah <b>tidak disetujui</b>';
+            }
+            $existingData->updated_by = $userId;
+            $existingData->updated_at = $currentDateTime;
+
+            $existingData->save();
+
+            DB::commit();
+
+            $today = Carbon::createFromFormat('Y-m-d', $currentDate);
+            $formattedDate = $today->format('j F Y');
+
+            $ETRData = ETR::where('id', $requestData['id'])->first();
+
+            $installationData = Installation::where('id', $ETRData->installation_id)->first();
+
+            $deliveryGoods = DeliveryGood::where('id', $installationData->delivered_good_id)->first();
+
+            $findAllEmailTarget = UserCore::select('users.email')
+                ->where('id', $ETRData->created_by)
+                ->get();
+            
+            $url = env('api1') . '/system-monitoring/add-mail-queue';
+
+            $bodyMail = "
+                <div style='margin: 20px;'>
+                    Dengan hormat PIC ETR,
+                    <br>
+                    <br>
+                    Kami Sampaikan bahwa Trouble ID: <b>$ETRData->etr_no</b> anda $partOfBodyMail
+                    <br>
+                    Terima kasih dan Salam Hormat,
+                    <br>
+                    <b>Dikantor</b>
+                </div>
+            ";
+            
+            $mailList = '';
+            foreach ($findAllEmailTarget as $index => $mail) {
+                // Add a semicolon if this is not the first email
+                if ($index > 0) {
+                    $mailList .= ';';
+                }
+
+                // Append each email to the $mailList string
+                $mailList .= $mail->email;
+            }           
+
+            // send mail
+            $data = [
+                'email_target' => $mailList,
+                'subject' => 'Periodical Check for Serial Number: ' . $deliveryGoods->serial_numbers,
+                'email_body' => $bodyMail,
+                'source' => 'Customer Portal MSN',
+            ];
+        
+            $options = [
+                CURLOPT_URL => $url,
+                CURLOPT_RETURNTRANSFER => true,
+                CURLOPT_POST => true,
+                CURLOPT_POSTFIELDS => http_build_query($data),
+            ];
+        
+            $curl = curl_init();
+            curl_setopt_array($curl, $options);
+            $result = curl_exec($curl);
+        
+            // Check the HTTP status code
+            $httpStatusCode = curl_getinfo($curl, CURLINFO_HTTP_CODE);
+        
+            // Handle the result based on the HTTP status code
+            if ($httpStatusCode >= 200 && $httpStatusCode < 300) {
+                // Success
+                // echo "Request was successful. HTTP Status Code: $httpStatusCode\n";
+            } else {
+                // Error
+                // echo "Request failed. HTTP Status Code: $httpStatusCode\n";
+            }
+        
+            curl_close($curl);
+            return response()->json(['status' => 200, 'values' => 'Success update data!']);
+        // } catch (\Exception $e) {
+        //     DB::rollback();
+        //     return response()->json(['status' => 500, 'values' => 'there is error, please contact IT!', 'error' => $e]);
+        // }
+    }
+
+    public function submitResolution(Request $request)
+    {
+        $userId = $request->attributes->get('userAuth');
+        $requestData = $request->all();
+
+        $mainConnection = DB::connection('core-master');
+        $currentDateTime = date('Y-m-d H:i:s');
+        $currentDate = date('Y-m-d');
+
+        // try {
+            // Create a new presence code record
+            DB::beginTransaction();
+            
+            $newData = new ResolutionLog;
+            $newData->etr_form_id = $requestData['id'];
+            $newData->status = 'Open';
+            $newData->remark = $requestData['remark'];
+            $newData->created_by = $userId;
+            $newData->created_at = $currentDateTime;
+            $newData->updated_at = $currentDateTime;
+            $newData->save();
+
+            // Update the existing presence code record
+            $existingData = ETR::findOrFail($requestData['id']);
+
+            $existingData->resolution = $requestData['resolution'];
+            $existingData->latest_status = 'Resolution';
+            $existingData->updated_by = $userId;
+            $existingData->updated_at = $currentDateTime;
+
+            $existingData->save();
+
+            DB::commit();
+
+            $today = Carbon::createFromFormat('Y-m-d', $currentDate);
+            $formattedDate = $today->format('j F Y');
+
+            $ETRData = ETR::where('id', $requestData['id'])->first();
+
+            $installationData = Installation::where('id', $ETRData->installation_id)->first();
+
+            $deliveryGoods = DeliveryGood::where('id', $installationData->delivered_good_id)->first();
+
+            $findAllEmailTarget = UserCore::select('users.email')
+                ->where('id', $ETRData->created_by)
+                ->get();
+            
+            $url = env('api1') . '/system-monitoring/add-mail-queue';
+
+            $resulusinya = $requestData['resolution'];
+
+            $bodyMail = "
+                <div style='margin: 20px;'>
+                    Dengan hormat PIC ETR,
+                    <br>
+                    <br>
+                    Kami Sampaikan bahwa Trouble ID: <b>$ETRData->etr_no</b> anda telah mendapatkan resolusi yaitu: <b>$resulusinya</b>
+                    <br>
+                    Terima kasih dan Salam Hormat,
+                    <br>
+                    <b>Dikantor</b>
+                </div>
+            ";
+            
+            $mailList = '';
+            foreach ($findAllEmailTarget as $index => $mail) {
+                // Add a semicolon if this is not the first email
+                if ($index > 0) {
+                    $mailList .= ';';
+                }
+
+                // Append each email to the $mailList string
+                $mailList .= $mail->email;
+            }           
+
+            // send mail
+            $data = [
+                'email_target' => $mailList,
+                'subject' => 'RESPONSE FOR Trouble ID: ' . $ETRData->etr_no,
+                'email_body' => $bodyMail,
+                'source' => 'Customer Portal MSN',
+            ];
+        
+            $options = [
+                CURLOPT_URL => $url,
+                CURLOPT_RETURNTRANSFER => true,
+                CURLOPT_POST => true,
+                CURLOPT_POSTFIELDS => http_build_query($data),
+            ];
+        
+            $curl = curl_init();
+            curl_setopt_array($curl, $options);
+            $result = curl_exec($curl);
+        
+            // Check the HTTP status code
+            $httpStatusCode = curl_getinfo($curl, CURLINFO_HTTP_CODE);
+        
+            // Handle the result based on the HTTP status code
+            if ($httpStatusCode >= 200 && $httpStatusCode < 300) {
+                // Success
+                // echo "Request was successful. HTTP Status Code: $httpStatusCode\n";
+            } else {
+                // Error
+                // echo "Request failed. HTTP Status Code: $httpStatusCode\n";
+            }
+        
+            curl_close($curl);
+            return response()->json(['status' => 200, 'values' => 'Success update data!']);
+        // } catch (\Exception $e) {
+        //     DB::rollback();
+        //     return response()->json(['status' => 500, 'values' => 'there is error, please contact IT!', 'error' => $e]);
+        // }
+    }
+
+    public function submitProgressResolution(Request $request)
+    {
+        $userId = $request->attributes->get('userAuth');
+        $requestData = $request->all();
+
+        $currentDateTime = date('Y-m-d H:i:s');
+        $currentDate = date('Y-m-d');
+
+        try {
+            DB::beginTransaction();
+            
+            $newData = new ResolutionLog;
+            $newData->etr_form_id = $requestData['id'];
+            $newData->status = $requestData['status'];
+            $newData->remark = $requestData['remark'];
+            $newData->created_by = $userId;
+            $newData->created_at = $currentDateTime;
+            $newData->updated_at = $currentDateTime;
+            $newData->save();
+
+            DB::commit();
+
+            $today = Carbon::createFromFormat('Y-m-d', $currentDate);
+            $formattedDate = $today->format('j F Y');
+
+            $ETRData = ETR::where('id', $requestData['id'])->first();
+
+            $installationData = Installation::where('id', $ETRData->installation_id)->first();
+
+            $deliveryGoods = DeliveryGood::where('id', $installationData->delivered_good_id)->first();
+
+            $findAllEmailTarget = UserCore::select('users.email')
+                ->where('id', $ETRData->created_by)
+                ->get();
+            
+            $url = env('api1') . '/system-monitoring/add-mail-queue';
+
+            $resulusinya = $requestData['status'];
+
+            $bodyMail = "
+                <div style='margin: 20px;'>
+                    Dengan hormat PIC ETR,
+                    <br>
+                    <br>
+                    Kami Sampaikan bahwa Trouble ID: <b>$ETRData->etr_no</b> anda telah pada proses <b>$resulusinya</b>
+                    <br>
+                    Terima kasih dan Salam Hormat,
+                    <br>
+                    <b>Dikantor</b>
+                </div>
+            ";
+            
+            $mailList = '';
+            foreach ($findAllEmailTarget as $index => $mail) {
+                // Add a semicolon if this is not the first email
+                if ($index > 0) {
+                    $mailList .= ';';
+                }
+
+                // Append each email to the $mailList string
+                $mailList .= $mail->email;
+            }           
+
+            // send mail
+            $data = [
+                'email_target' => $mailList,
+                'subject' => 'PROGRESS FOR Trouble ID: ' . $ETRData->etr_no,
+                'email_body' => $bodyMail,
+                'source' => 'Customer Portal MSN',
+            ];
+        
+            $options = [
+                CURLOPT_URL => $url,
+                CURLOPT_RETURNTRANSFER => true,
+                CURLOPT_POST => true,
+                CURLOPT_POSTFIELDS => http_build_query($data),
+            ];
+        
+            $curl = curl_init();
+            curl_setopt_array($curl, $options);
+            $result = curl_exec($curl);
+        
+            // Check the HTTP status code
+            $httpStatusCode = curl_getinfo($curl, CURLINFO_HTTP_CODE);
+        
+            // Handle the result based on the HTTP status code
+            if ($httpStatusCode >= 200 && $httpStatusCode < 300) {
+                // Success
+                // echo "Request was successful. HTTP Status Code: $httpStatusCode\n";
+            } else {
+                // Error
+                // echo "Request failed. HTTP Status Code: $httpStatusCode\n";
+            }
+        
+            curl_close($curl);
+
+            return response()->json(['status' => 200, 'values' => 'Success add Data.']);
+        } catch (\Exception $e) {
+            DB::rollback();
+            return response()->json(['status' => 500, 'values' => 'There is an error, please contact IT!', 'error' => $e]);
+        }
+    }
+
+    public function submitTechnicalDecision(Request $request)
+    {
+        $userId = $request->attributes->get('userAuth');
+        $requestData = $request->all();
+
+        $currentDateTime = date('Y-m-d H:i:s');
+        $currentDate = date('Y-m-d');
+
+        if ($request->hasFile('pdf')) {
+            $pdf = $request->file('pdf');
+            $pdfName = $userId . '-' . time() . '_' . uniqid() . '.pdf'; // Assuming PDF extension
+
+            // Move the uploaded PDF to the specified path
+            $pdf->move(app()->basePath('public/uploads/technical_desicion'), $pdfName);
+
+            try {
+                DB::beginTransaction();
+                
+                $existingData = ETR::findOrFail($requestData['id']);
+
+                $existingData->technical_decision = $requestData['technical_decision'];
+                $existingData->tfr_attachment = $pdfName;
+                $existingData->updated_by = $userId;
+                $existingData->updated_at = $currentDateTime;
+
+                $existingData->save();
+
+                DB::commit();
+
+                return response()->json(['status' => 200, 'values' => 'Success add Data.']);
+            } catch (\Exception $e) {
+                DB::rollback();
+                return response()->json(['status' => 500, 'values' => 'There is an error, please contact IT!', 'error' => $e]);
+            }
+        } else {
+            return response()->json(['status' => 500, 'values' => 'No File uploaded!']);
+        }
+    }
+
+    public function submitFinalDecision(Request $request)
+    {
+        $userId = $request->attributes->get('userAuth');
+        $requestData = $request->all();
+
+        $currentDateTime = date('Y-m-d H:i:s');
+        $currentDate = date('Y-m-d');
+
+        try {
+            DB::beginTransaction();
+            
+            $existingData = ETR::findOrFail($requestData['id']);
+
+            $existingData->final_decision = $requestData['final_decision'];
+            $existingData->updated_by = $userId;
+            $existingData->updated_at = $currentDateTime;
+
+            $existingData->save();
+
+            DB::commit();
+
+            return response()->json(['status' => 200, 'values' => 'Success add Data.']);
+        } catch (\Exception $e) {
+            DB::rollback();
+            return response()->json(['status' => 500, 'values' => 'There is an error, please contact IT!', 'error' => $e]);
+        }
+    }
+
+    public function closeETR(Request $request)
+    {
+        $userId = $request->attributes->get('userAuth');
+        $requestData = $request->all();
+
+        $currentDateTime = date('Y-m-d H:i:s');
+        $currentDate = date('Y-m-d');
+
+        try {
+            DB::beginTransaction();
+            
+            $existingData = ETR::findOrFail($requestData['id']);
+
+            $existingData->latest_status = 'Closed';
+            $existingData->updated_by = $userId;
+            $existingData->updated_at = $currentDateTime;
+
+            $existingData->save();
+
+            DB::commit();
+
+            return response()->json(['status' => 200, 'values' => 'Success Close Report!']);
+        } catch (\Exception $e) {
+            DB::rollback();
+            return response()->json(['status' => 500, 'values' => 'There is an error, please contact IT!', 'error' => $e]);
+        }
+    }
+
+}

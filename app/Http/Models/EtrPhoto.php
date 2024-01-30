@@ -1,0 +1,29 @@
+<?php
+namespace App\Http\Models;
+
+use Illuminate\database\Eloquent\Model;
+
+class EtrPhoto extends Model
+{
+    // Define your model properties and relationships here.
+
+    protected $table = 'trx_etr_photos'; // Set the table name if it's different.
+
+    protected $fillable = [
+        'created_by',
+        'created_at',
+        'updated_by',
+        'updated_at',
+        'etr_form_id',
+        'photo',
+        'description',
+    ];
+
+    protected $connection = 'core-slave';
+
+    // // assosiation
+    // public function user()
+    // {
+    //     return $this->belongsTo(User::class, 'user_id');
+    // }
+}
