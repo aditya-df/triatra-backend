@@ -24,12 +24,66 @@ class LandingsController extends BaseController
         // Access the ess database connection
         $essConnection = DB::connection('ess');
 
+        // Access the core database connection
+        $essConnection = DB::connection('core-master');
+
+        // Access the ess database connection
+        $essConnection = DB::connection('core-slave');
+
+        // Access the core database connection
+        $essConnection = DB::connection('main-slave');
+
         return "Welcome to API 2 TRIATRA by SandiSinbi";
     }
 
     public function getImage($filename)
     {
         $path = app()->basePath('public/uploads/etc') . '/' . $filename;
+
+        if (file_exists($path)) {
+            $file = file_get_contents($path);
+            $type = mime_content_type($path);
+
+            return response($file)->header('Content-Type', $type);
+        } else {
+            // Handle cases where the image does not exist
+            abort(404);
+        }
+    }
+
+    public function getImageHm($filename)
+    {
+        $path = app()->basePath('public/uploads/hm') . '/' . $filename;
+
+        if (file_exists($path)) {
+            $file = file_get_contents($path);
+            $type = mime_content_type($path);
+
+            return response($file)->header('Content-Type', $type);
+        } else {
+            // Handle cases where the image does not exist
+            abort(404);
+        }
+    }
+
+    public function getImagePeriodical($filename)
+    {
+        $path = app()->basePath('public/uploads/periodical') . '/' . $filename;
+
+        if (file_exists($path)) {
+            $file = file_get_contents($path);
+            $type = mime_content_type($path);
+
+            return response($file)->header('Content-Type', $type);
+        } else {
+            // Handle cases where the image does not exist
+            abort(404);
+        }
+    }
+
+    public function getPdfTechnicalDesicion($filename)
+    {
+        $path = app()->basePath('public/uploads/technical_desicion') . '/' . $filename;
 
         if (file_exists($path)) {
             $file = file_get_contents($path);

@@ -42,17 +42,17 @@ class VerifyTokenMiddleware
                         $request->attributes->add(['userAuth' => $authData->userId]);
                         return $next($request);
                     } else {
-                        return response()->json(['status' => 403, 'values' => 'Forbidden!']);
+                        return response()->json(['status' => 403, 'values' => '1 Forbidden!']);
                     }
                 } else {
-                    return response()->json(['status' => 403, 'values' => 'Forbidden!']);
+                    return response()->json(['status' => 403, 'values' => '2 Forbidden!']);
                 }
             } else {
                 $request->attributes->add(['userAuth' => $authData->userId]);
                 return $next($request);
             }
         } catch (\Exception $e) {
-            return response()->json(['status' => 403, 'values' => 'Forbidden!']);
+            return response()->json(['status' => 403, 'values' => '3 Forbidden!']);
         }
     }
 }
