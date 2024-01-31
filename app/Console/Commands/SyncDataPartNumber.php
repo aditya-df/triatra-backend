@@ -210,7 +210,7 @@ class SyncDataPartNumber extends Command
                     $token = $get_token_crm;
                     for ($i=0; $i < count($final_result); $i++) { 
                         $defaultuomscheduleid = SystemConfig::where('id', '29')->first()->value; //dev&prod
-                        $defaultuomid = SystemConfig::where('id', '300')->first()->value; //dev&prod
+                        $defaultuomid = SystemConfig::where('id', '30')->first()->value; //dev&prod
                         $data = array(
                                     "name" => $final_result[$i]['pn_desc'],
                                     "productnumber" => $final_result[$i]['pn'],
