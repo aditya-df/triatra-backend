@@ -209,6 +209,8 @@ class SyncDataPartNumber extends Command
                     // Do something with the response (e.g., display or process it)
                     $token = $get_token_crm;
                     for ($i=0; $i < count($final_result); $i++) { 
+                        $defaultuomscheduleid = SystemConfig::where('id', '29')->first()->value; //dev&prod
+                        $defaultuomid = SystemConfig::where('id', '300')->first()->value; //dev&prod
                         $data = array(
                                     "name" => $final_result[$i]['pn_desc'],
                                     "productnumber" => $final_result[$i]['pn'],
@@ -216,10 +218,8 @@ class SyncDataPartNumber extends Command
                                     "kre_hierarchycode" => $final_result[$i]['product_hierarchy'],
                                     "kre_sapstatus" => "1",
                                     "kre_costprice" => 1,
-                                    "defaultuomscheduleid@odata.bind" => "/uomschedules(f5937dc5-94ad-4c8e-a96f-8e67298aa6ac)", //dev
-                                    "defaultuomid@odata.bind" => "/uoms(b6bb7868-a8b2-e911-a84d-000d3a80e519)", //dev
-                                    // "defaultuomscheduleid@odata.bind" => "/uomschedules(f244148e-b922-4f62-bc32-9f596ed41b94)", //prod
-                                    // "defaultuomid@odata.bind" => "/uoms(7682d310-c1d2-e911-a812-000d3a82bec6)", //prod
+                                    "defaultuomscheduleid@odata.bind" => $defaultuomscheduleid,
+                                    "defaultuomid@odata.bind" => $defaultuomid,
                                     "kre_defaultuomtext" => $final_result[$i]['uom'],
                                     "kre_materialgrouptext" => $final_result[$i]['material_group'],
                                     "kre_materialtypetext" => $final_result[$i]['material_type']
