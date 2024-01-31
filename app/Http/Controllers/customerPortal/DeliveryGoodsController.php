@@ -9,8 +9,13 @@ use Intervention\Image\ImageManagerStatic as Image;
 use Illuminate\Http\Request;
 use App\Http\Middleware\VerifyTokenMiddleware;
 use App\Http\Models\DeliveryGood;
+use App\Http\Models\GoodReceipt;
 use App\Http\Models\UserCore;
 use App\Http\Models\Installation;
+use App\Http\Models\InstallationPhoto;
+use App\Http\Models\DcReturn;
+use App\Http\Models\DcReturnPhotos;
+use App\Http\Models\Warranty;
 use App\Http\Models\PeriodicalCheck;
 use App\Http\Models\HmRecord;
 use App\Http\Models\Employee;
@@ -1005,10 +1010,33 @@ class DeliveryGoodsController extends BaseController
                 $findHm = HmRecord::where(
                     'installation_id', $findInstallation->id,
                 )->orderBy('id', 'asc')->get();
+
+                $receipt = GoodReceipt::where(
+                    'delivered_good_id', $id,
+                )->orderBy('id', 'asc')->get();
+                
+                $installPhoto = InstallationPhoto::where(
+                    'installation_id', $findInstallation->id,
+                )->orderBy('id', 'asc')->get();
+                
+                $warranty = Warranty::where(
+                    'id', $findInstallation->std_warranty_id,
+                )->orderBy('id', 'asc')->first();
+                
+                $dcr = DcReturn::where(
+                    'delivered_good_id', $id,
+                )->orderBy('id', 'asc')->first();
+                
+                $dcrDetail = null;
+                if ($dcr) {
+                    $dcrDetail = DcReturnPhotos::where(
+                        'dc_return_id', $dcr->id,
+                    )->orderBy('id', 'asc')->get();
+                }
             }
 
             if ($result) {
-                return response()->json(['status' => 200, 'values' => ['detail'=> $result, 'installation' => $findInstallation, 'periodical'=> $findPeriodical, 'hm'=> $findHm]]);
+                return response()->json(['status' => 200, 'values' => ['detail'=> $result, 'installation' => $findInstallation, 'periodical'=> $findPeriodical, 'hm'=> $findHm, 'receipt' => $receipt, 'installPhoto' => $installPhoto, 'warranty' => $warranty, 'dcReturn' => $dcr, 'dcReturnPhotos' => $dcrDetail]]);
             } else {
                 return response()->json(['status' => 500, 'values' => 'Record not found']);
             }
@@ -1048,12 +1076,25 @@ class DeliveryGoodsController extends BaseController
                 $newData->installation_id = $findInstallation->id;
                 $newData->hm_checked = $request->input('hm_checked');
                 $newData->count_checked = $request->input('count_checked');
+                $newData->check_date = $request->input('check_date');
                 $newData->pc_doc = $pdfName; // Assuming 'pdf_path' is the column to store the PDF file path
                 $newData->remark = $request->input('remark');
                 $newData->created_by = $userId;
                 $newData->created_at = $currentDateTime;
                 $newData->updated_at = $currentDateTime;
                 $newData->save();
+
+                $findPeriodical = PeriodicalCheck::where(
+                    'installation_id', $findInstallation->id,
+                )->orderBy('id', 'asc')->get();
+
+                if (count($findPeriodical) > 2) {
+                    $editData = DeliveryGood::findOrFail($request->input('delivered_good_id'));
+                    $editData->latest_stage = 'periodical_checked';
+                    $editData->updated_by = $userId;
+                    $editData->updated_at = $currentDateTime;
+                    $editData->save();
+                }
 
                 DB::commit();
 
