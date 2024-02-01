@@ -1310,7 +1310,7 @@ class EmergencyTroubleReportsCOntroller extends BaseController
 
         // try {
             // Create a new presence code record
-            $sla = SlaWarranty::where('trouble_status', 'validate')->first();
+            $sla = SlaWarranty::where('trouble_status', 'validated')->first();
             $now = Carbon::now();
             $now->setTime($now->hour, 0, 0);
             $now->addHours($sla->sla_hour);
@@ -1336,7 +1336,7 @@ class EmergencyTroubleReportsCOntroller extends BaseController
             $partOfBodyMail = '';
 
             if ($requestData['valid']) {
-                $existingData->latest_status = 'validate';
+                $existingData->latest_status = 'validated';
                 $partOfBodyMail = 'telah <b>disetujui</b>';
                 // return response()->json(['status' => 500, 'values' => 'there is error, please contact IT!']);
             } else {
@@ -1472,6 +1472,7 @@ class EmergencyTroubleReportsCOntroller extends BaseController
 
             $existingData->resolution = $requestData['resolution'];
             $existingData->latest_status = 'resolution';
+            $existingData->resolution_progress = 'open';
             $existingData->due_date = $now;
             $existingData->updated_by = $userId;
             $existingData->updated_at = $currentDateTime;
