@@ -8,15 +8,20 @@ use Laravel\Lumen\Routing\Controller as BaseController;
 use Illuminate\Http\Request;
 use App\Http\Middleware\VerifyTokenMiddleware;
 use App\Http\Models\DeliveryGood;
+use App\Http\Models\GoodReceipt;
+use App\Http\Models\Installation;
+use App\Http\Models\InstallationPhoto;
+use App\Http\Models\DcReturn;
+use App\Http\Models\DcReturnPhotos;
+use App\Http\Models\Warranty;
+use App\Http\Models\PeriodicalCheck;
+use App\Http\Models\HmRecord;
 use App\Http\Models\ETR;
 use App\Http\Models\CauseOfFailure;
 use App\Http\Models\EtrPhoto;
 use App\Http\Models\EtrLog;
 use App\Http\Models\SlaWarranty;
 use App\Http\Models\ResolutionLog;
-use App\Http\Models\Installation;
-use App\Http\Models\PeriodicalCheck;
-use App\Http\Models\HmRecord;
 use App\Http\Models\Employee;
 use App\Http\Models\UTSite;
 use App\Http\Models\UserCore;
@@ -1131,8 +1136,49 @@ class EmergencyTroubleReportsCOntroller extends BaseController
                 $currStat = $currectResolution->status;
             }
 
+            $findPeriodical = null;
+            $findHm = null;
+            $receipt = null;
+            $installPhoto = null;
+            $warranty = null;
+            $dcr = null;
+            $dcrDetail = null;
+
+            $findInstallation = Installation::where(
+                'id', $result->installation_id
+            )->orderBy('id', 'desc')->first();
+            
+            if ($findInstallation) {
+                $findPeriodical = PeriodicalCheck::where(
+                    'installation_id', $findInstallation->id,
+                )->orderBy('id', 'asc')->get();
+    
+                $findHm = HmRecord::where(
+                    'installation_id', $findInstallation->id,
+                )->orderBy('id', 'asc')->get();
+                
+                $installPhoto = InstallationPhoto::where(
+                    'installation_id', $findInstallation->id,
+                )->orderBy('id', 'asc')->get();
+                
+                $warranty = Warranty::where(
+                    'id', $findInstallation->std_warranty_id,
+                )->orderBy('id', 'asc')->first();
+                
+                $dcr = DcReturn::where(
+                    'delivered_good_id', $id,
+                )->orderBy('id', 'asc')->first();
+                
+                $dcrDetail = null;
+                if ($dcr) {
+                    $dcrDetail = DcReturnPhotos::where(
+                        'dc_return_id', $dcr->id,
+                    )->orderBy('id', 'asc')->get();
+                }
+            }
+
             if ($result) {
-                return response()->json(['status' => 200, 'values' => ['detail'=> $result, 'cause'=> $cof, 'photo'=> $ep, 'etr_log' => $el, 'resolution' => $rl, 'status_resolution' => $currStat ]]);
+                return response()->json(['status' => 200, 'values' => ['detail'=> $result, 'cause'=> $cof, 'photo'=> $ep, 'etr_log' => $el, 'resolution' => $rl, 'status_resolution' => $currStat, 'installation' => $findInstallation, 'periodical'=> $findPeriodical, 'hm'=> $findHm, 'receipt' => $receipt, 'installPhoto' => $installPhoto, 'warranty' => $warranty, 'dcReturn' => $dcr, 'dcReturnPhotos' => $dcrDetail ]]);
             } else {
                 return response()->json(['status' => 500, 'values' => 'Record not found']);
             }
@@ -1264,7 +1310,7 @@ class EmergencyTroubleReportsCOntroller extends BaseController
 
         // try {
             // Create a new presence code record
-            $sla = SlaWarranty::where('trouble_status', 'validate')->first();
+            $sla = SlaWarranty::where('trouble_status', 'validated')->first();
             $now = Carbon::now();
             $now->setTime($now->hour, 0, 0);
             $now->addHours($sla->sla_hour);
@@ -1274,7 +1320,7 @@ class EmergencyTroubleReportsCOntroller extends BaseController
             $newData = new EtrLog;
             $newData->etr_form_id = $requestData['id'];
             if ($requestData['valid']) {
-                $newData->status = 'validate';
+                $newData->status = 'validated';
             } else {
                 $newData->status = 'Not Valid';
             }
@@ -1290,7 +1336,7 @@ class EmergencyTroubleReportsCOntroller extends BaseController
             $partOfBodyMail = '';
 
             if ($requestData['valid']) {
-                $existingData->latest_status = 'validate';
+                $existingData->latest_status = 'validated';
                 $partOfBodyMail = 'telah <b>disetujui</b>';
                 // return response()->json(['status' => 500, 'values' => 'there is error, please contact IT!']);
             } else {
@@ -1393,7 +1439,7 @@ class EmergencyTroubleReportsCOntroller extends BaseController
         $currentDateTime = date('Y-m-d H:i:s');
         $currentDate = date('Y-m-d');
 
-        // try {
+        try {
             $sla = SlaWarranty::where('trouble_status', 'resolution')->first();
             $now = Carbon::now();
             $now->setTime($now->hour, 0, 0);
@@ -1402,7 +1448,8 @@ class EmergencyTroubleReportsCOntroller extends BaseController
             // Create a new presence code record
             DB::beginTransaction();
 
-            $newData = EtrLog::findOrFail($requestData['id']);
+            $newData = new EtrLog;
+            $newData->etr_form_id = $requestData['id'];
             $newData->status = 'resolution';
             $newData->remark = $requestData['remark'];
             $newData->due_date = $now;
@@ -1411,20 +1458,21 @@ class EmergencyTroubleReportsCOntroller extends BaseController
             $newData->updated_at = $currentDateTime;
             $newData->save();
             
-            $newData = new ResolutionLog;
-            $newData->etr_form_id = $requestData['id'];
-            $newData->status = 'Open';
-            $newData->remark = $requestData['remark'];
-            $newData->created_by = $userId;
-            $newData->created_at = $currentDateTime;
-            $newData->updated_at = $currentDateTime;
-            $newData->save();
+            $newData2 = new ResolutionLog;
+            $newData2->etr_form_id = $requestData['id'];
+            $newData2->status = 'Open';
+            $newData2->remark = $requestData['remark'];
+            $newData2->created_by = $userId;
+            $newData2->created_at = $currentDateTime;
+            $newData2->updated_at = $currentDateTime;
+            $newData2->save();
 
             // Update the existing presence code record
             $existingData = ETR::findOrFail($requestData['id']);
 
             $existingData->resolution = $requestData['resolution'];
             $existingData->latest_status = 'resolution';
+            $existingData->resolution_progress = 'open';
             $existingData->due_date = $now;
             $existingData->updated_by = $userId;
             $existingData->updated_at = $currentDateTime;
@@ -1507,10 +1555,10 @@ class EmergencyTroubleReportsCOntroller extends BaseController
         
             curl_close($curl);
             return response()->json(['status' => 200, 'values' => 'Success update data!']);
-        // } catch (\Exception $e) {
-        //     DB::rollback();
-        //     return response()->json(['status' => 500, 'values' => 'there is error, please contact IT!', 'error' => $e]);
-        // }
+        } catch (\Exception $e) {
+            DB::rollback();
+            return response()->json(['status' => 500, 'values' => 'there is error, please contact IT!', 'error' => $e]);
+        }
     }
 
     public function submitProgressResolution(Request $request)
@@ -1634,9 +1682,10 @@ class EmergencyTroubleReportsCOntroller extends BaseController
             try {
                 DB::beginTransaction();
 
-                $newData = EtrLog::findOrFail($requestData['id']);
+                $newData = new EtrLog;
+                $newData->etr_form_id = $requestData['id'];
                 $newData->status = 'technical_decision';
-                $newData->remark = $requestData['remark'];
+                $newData->remark = 'technical_decision';
                 $newData->due_date = $requestData['due'];
                 $newData->created_by = $userId;
                 $newData->created_at = $currentDateTime;
@@ -1649,7 +1698,6 @@ class EmergencyTroubleReportsCOntroller extends BaseController
                 $existingData->due_date = $requestData['due'];
                 $existingData->tfr_attachment = $pdfName;
                 $existingData->updated_by = $userId;
-                $existingData->due_date = $now;
                 $existingData->updated_at = $currentDateTime;
                 $existingData->save();
 
@@ -1676,9 +1724,10 @@ class EmergencyTroubleReportsCOntroller extends BaseController
         try {
             DB::beginTransaction();
 
-            $newData = EtrLog::findOrFail($requestData['id']);
+            $newData = new EtrLog;
+            $newData->etr_form_id = $requestData['id'];
             $newData->status = 'final_decision';
-            $newData->remark = $requestData['remark'];
+            $newData->remark = 'final';
             $newData->due_date = $requestData['due'];
             $newData->created_by = $userId;
             $newData->created_at = $currentDateTime;
@@ -1711,8 +1760,18 @@ class EmergencyTroubleReportsCOntroller extends BaseController
         $currentDateTime = date('Y-m-d H:i:s');
         $currentDate = date('Y-m-d');
 
-        try {
+        // try {
             DB::beginTransaction();
+
+            $newData = new EtrLog;
+            $newData->etr_form_id = $requestData['id'];
+            $newData->status = 'close';
+            $newData->remark = 'close';
+            $newData->due_date = $requestData['due'];
+            $newData->created_by = $userId;
+            $newData->created_at = $currentDateTime;
+            $newData->updated_at = $currentDateTime;
+            $newData->save();
             
             $existingData = ETR::findOrFail($requestData['id']);
 
@@ -1726,10 +1785,10 @@ class EmergencyTroubleReportsCOntroller extends BaseController
             DB::commit();
 
             return response()->json(['status' => 200, 'values' => 'Success Close Report!']);
-        } catch (\Exception $e) {
-            DB::rollback();
-            return response()->json(['status' => 500, 'values' => 'There is an error, please contact IT!', 'error' => $e]);
-        }
+        // } catch (\Exception $e) {
+        //     DB::rollback();
+        //     return response()->json(['status' => 500, 'values' => 'There is an error, please contact IT!', 'error' => $e]);
+        // }
     }
 
 }
