@@ -1007,6 +1007,10 @@ class DeliveryGoodsController extends BaseController
             $dcr = null;
             $dcrDetail = null;
 
+            $receipt = GoodReceipt::where(
+                'delivered_good_id', $id,
+            )->orderBy('id', 'asc')->get();
+
             if ($findInstallation) {
                 $findPeriodical = PeriodicalCheck::where(
                     'installation_id', $findInstallation->id,
@@ -1014,10 +1018,6 @@ class DeliveryGoodsController extends BaseController
     
                 $findHm = HmRecord::where(
                     'installation_id', $findInstallation->id,
-                )->orderBy('id', 'asc')->get();
-
-                $receipt = GoodReceipt::where(
-                    'delivered_good_id', $id,
                 )->orderBy('id', 'asc')->get();
                 
                 $installPhoto = InstallationPhoto::where(
