@@ -403,7 +403,7 @@ class DeliveryGoodsController extends BaseController
                 trx_delivered_goods.*,
                 deliveryLocation.sname AS location_name,
                 CASE
-                    WHEN trx_delivered_goods.latest_stage = 'installed' THEN
+                    WHEN trx_delivered_goods.latest_stage = 'installed' OR trx_delivered_goods.latest_stage ='dc_returned' OR trx_delivered_goods.latest_stage = 'periodical_checked' THEN
                         CASE
                             WHEN subquery.periodical_checks_count IS NULL THEN
                                 'enter periodical'
@@ -566,7 +566,7 @@ class DeliveryGoodsController extends BaseController
                 trx_delivered_goods.*,
                 deliveryLocation.sname AS location_name,
                 CASE
-                    WHEN trx_delivered_goods.latest_stage = 'installed' THEN
+                    WHEN trx_delivered_goods.latest_stage = 'installed' OR trx_delivered_goods.latest_stage ='dc_returned' OR trx_delivered_goods.latest_stage = 'periodical_checked' THEN
                         CASE
                             WHEN subquery.periodical_checks_count IS NULL THEN
                                 'enter periodical'
@@ -766,7 +766,7 @@ class DeliveryGoodsController extends BaseController
                 trx_delivered_goods.*,
                 deliveryLocation.sname AS location_name,
                 CASE
-                    WHEN trx_delivered_goods.latest_stage = 'installed' THEN
+                    WHEN trx_delivered_goods.latest_stage = 'installed' OR trx_delivered_goods.latest_stage ='dc_returned' OR trx_delivered_goods.latest_stage = 'periodical_checked' THEN
                         CASE
                             WHEN subquery.periodical_checks_count IS NULL THEN
                                 'enter periodical'
@@ -929,7 +929,7 @@ class DeliveryGoodsController extends BaseController
                 trx_delivered_goods.*,
                 deliveryLocation.sname AS location_name,
                 CASE
-                    WHEN trx_delivered_goods.latest_stage = 'installed' THEN
+                    WHEN trx_delivered_goods.latest_stage = 'installed' OR trx_delivered_goods.latest_stage ='dc_returned' OR trx_delivered_goods.latest_stage = 'periodical_checked' THEN
                         CASE
                             WHEN subquery.periodical_checks_count IS NULL THEN
                                 'enter periodical'
@@ -1067,7 +1067,7 @@ class DeliveryGoodsController extends BaseController
             // Move the uploaded PDF to the specified path
             $pdf->move(app()->basePath('public/uploads/periodical'), $pdfName);
 
-            try {
+            // try {
                 $findInstallation = Installation::where('delivered_good_id', $request->input('delivered_good_id'))
                     ->orderBy('id', 'desc')->first();
 
@@ -1108,6 +1108,9 @@ class DeliveryGoodsController extends BaseController
 
                 $deliveryGoods = DeliveryGood::where('id', $request->input('delivered_good_id'))->first();
 
+                $POCust = Carbon::createFromFormat('Y-m-d', $deliveryGoods->po_customer_date);
+                $POCustDate = $POCust->format('j F Y');
+
                 $findAllEmailTarget = UserCore::select('users.email', 'siteDeliver.serial_numbers', 'siteDeliver.serial_numbers')
                     ->where('siteDeliver.id', $request->input('delivered_good_id'))
                     ->leftJoin('ms_ut_sites as userSite', 'users.ut_site_id', '=', 'userSite.id')
@@ -1117,15 +1120,59 @@ class DeliveryGoodsController extends BaseController
                 $url = env('api1') . '/system-monitoring/add-mail-queue';
 
                 $bodyMail = "
-                    <div style='margin: 20px;'>
-                        Dengan hormat PIC Delivery Goods,
-                        <br>
-                        <br>
-                        Kami Informasikan bahwa sudah ada Periodical Check pada $formattedDate Delivery dengan nomor: <b>$deliveryGoods->serial_numbers</b>
-                        <br>
-                        Terima kasih dan Salam Hormat,
-                        <br>
-                        <b>Dikantor</b>
+                    <div style='margin: 20px; font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #ddd; border-radius: 8px; background-color: #fff;'>
+
+                        <p>Salam Hangat Customer,</p>
+
+                        <p>Kami Informasikan bahwa Produk anda:</p>
+
+                        <table style='width: 100%; border-collapse: collapse; margin-bottom: 20px;'>
+                            <tr>
+                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>SN</th>
+                                <td style='padding: 10px; text-align: left;'>$deliveryGoods->serial_numbers</td>
+                            </tr>
+                            <tr>
+                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>Material No</th>
+                                <td style='padding: 10px; text-align: left;'>$deliveryGoods->material_number</td>
+                            </tr>
+                            <tr>
+                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>Material Desc</th>
+                                <td style='padding: 10px; text-align: left;'>$deliveryGoods->material_desc</td>
+                            </tr>
+                            <tr>
+                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>PO Customer</th>
+                                <td style='padding: 10px; text-align: left;'>$deliveryGoods->po_customer</td>
+                            </tr>
+                            <tr>
+                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>PO Date</th>
+                                <td style='padding: 10px; text-align: left;'>$POCustDate</td>
+                            </tr>
+                        </table>
+
+                        <p>Sudah kami lakukan \"Periodical Check\" ke-1 pada tanggal $formattedDate dengan detail informasi seperti berikut:</p>
+
+                        <table style='width: 100%; border-collapse: collapse; margin-bottom: 20px;'>
+                            <tr>
+                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>HM Checked</th>
+                                <td style='padding: 10px; text-align: left;'>$newData->hm_checked</td>
+                            </tr>
+                            <tr>
+                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>Count Checked</th>
+                                <td style='padding: 10px; text-align: left;'>$newData->count_checked</td>
+                            </tr>
+                            <tr>
+                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>Remark</th>
+                                <td style='padding: 10px; text-align: left;'>$newData->remark</td>
+                            </tr>
+                            <tr>
+                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>Periodical Check Doc</th>
+                                <td style='padding: 10px; text-align: left;'>Terlampir di attachment Email</td>
+                            </tr>
+                        </table>
+
+                        <p>Terima kasih dan Salam Hormat,</p>
+
+                        <p><strong>Product Support Team<br>PT. Triatra Sinergia Pratama</strong></p>
                     </div>
                 ";
                 
@@ -1146,22 +1193,24 @@ class DeliveryGoodsController extends BaseController
                     'subject' => 'Periodical Check for Serial Number: ' . $deliveryGoods->serial_numbers,
                     'email_body' => $bodyMail,
                     'source' => 'Customer Portal MSN',
+                    'file_name' => 'Periodical Check '.$deliveryGoods->serial_numbers.'.pdf',
+                    'file' => new \CURLFile($pdfPath), // Provide the full path to the file
                 ];
-            
+                
                 $options = [
                     CURLOPT_URL => $url,
                     CURLOPT_RETURNTRANSFER => true,
                     CURLOPT_POST => true,
-                    CURLOPT_POSTFIELDS => http_build_query($data),
+                    CURLOPT_POSTFIELDS => $data,
                 ];
-            
+                
                 $curl = curl_init();
                 curl_setopt_array($curl, $options);
                 $result = curl_exec($curl);
-            
+                
                 // Check the HTTP status code
                 $httpStatusCode = curl_getinfo($curl, CURLINFO_HTTP_CODE);
-            
+                
                 // Handle the result based on the HTTP status code
                 if ($httpStatusCode >= 200 && $httpStatusCode < 300) {
                     // Success
@@ -1170,14 +1219,14 @@ class DeliveryGoodsController extends BaseController
                     // Error
                     // echo "Request failed. HTTP Status Code: $httpStatusCode\n";
                 }
-            
+                
                 curl_close($curl);
 
                 return response()->json(['status' => 200, 'values' => 'Success add Data.']);
-            } catch (\Exception $e) {
-                DB::rollback();
-                return response()->json(['status' => 500, 'values' => 'There is an error, please contact IT!', 'error' => $e]);
-            }
+            // } catch (\Exception $e) {
+            //     DB::rollback();
+            //     return response()->json(['status' => 500, 'values' => 'There is an error, please contact IT!', 'error' => $e]);
+            // }
         } else {
             return response()->json(['status' => 500, 'values' => 'No File uploaded!']);
         }
@@ -1228,7 +1277,9 @@ class DeliveryGoodsController extends BaseController
                 $formattedDate = $today->format('j F Y');
 
                 $deliveryGoods = DeliveryGood::where('id', $request->input('delivered_good_id'))->first();
-
+                $POCust = Carbon::createFromFormat('Y-m-d', $deliveryGoods->po_customer_date);
+                $POCustDate = $POCust->format('j F Y');
+                
                 $findAllEmailTarget = UserCore::select('users.email', 'siteDeliver.serial_numbers', 'siteDeliver.serial_numbers')
                     ->where('siteDeliver.id', $request->input('delivered_good_id'))
                     ->leftJoin('ms_ut_sites as userSite', 'users.ut_site_id', '=', 'userSite.id')
@@ -1238,15 +1289,51 @@ class DeliveryGoodsController extends BaseController
                 $url = env('api1') . '/system-monitoring/add-mail-queue';
 
                 $bodyMail = "
-                    <div style='margin: 20px;'>
-                        Dengan hormat PIC Delivery Goods,
-                        <br>
-                        <br>
-                        Kami Informasikan bahwa ada record HM pada $formattedDate Delivery dengan nomor: <b>$deliveryGoods->serial_numbers</b>
-                        <br>
-                        Terima kasih dan Salam Hormat,
-                        <br>
-                        <b>Dikantor</b>
+                    <div style='margin: 20px; font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #ddd; border-radius: 8px; background-color: #fff;'>
+
+                        <p>Salam Hangat Customer,</p>
+
+                        <p>Kami Informasikan bahwa Produk anda:</p>
+
+                        <table style='width: 100%; border-collapse: collapse; margin-bottom: 20px;'>
+                            <tr>
+                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>SN</th>
+                                <td style='padding: 10px; text-align: left;'>$deliveryGoods->serial_numbers</td>
+                            </tr>
+                            <tr>
+                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>Material No</th>
+                                <td style='padding: 10px; text-align: left;'>$deliveryGoods->material_number</td>
+                            </tr>
+                            <tr>
+                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>Material Desc</th>
+                                <td style='padding: 10px; text-align: left;'>$deliveryGoods->material_desc</td>
+                            </tr>
+                            <tr>
+                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>PO Customer</th>
+                                <td style='padding: 10px; text-align: left;'>$deliveryGoods->po_customer</td>
+                            </tr>
+                            <tr>
+                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>PO Date</th>
+                                <td style='padding: 10px; text-align: left;'>$POCustDate</td>
+                            </tr>
+                        </table>
+
+                        <p>Sudah kami lakukan \"Record HM\" pada tanggal $formattedDate dengan detail informasi seperti berikut:</p>
+
+                        <table style='width: 100%; border-collapse: collapse; margin-bottom: 20px;'>
+                            <tr>
+                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>HM Record</th>
+                                <td style='padding: 10px; text-align: left;'>$newData->hm_recorded</td>
+                            </tr>
+                            <tr>
+                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>Remark</th>
+                                <td style='padding: 10px; text-align: left;'>$newData->remark</td>
+                            </tr>
+                        </table>
+
+                        <p>Terima kasih dan Salam Hormat,</p>
+
+                        <p><strong>Product Support Team<br>PT. Triatra Sinergia Pratama</strong></p>
                     </div>
                 ";
                 
