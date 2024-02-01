@@ -988,7 +988,7 @@ class DeliveryGoodsController extends BaseController
 
     public function findOne(Request $request, $id)
     {
-        try {
+        // try {
             $result = DeliveryGood::select('trx_delivered_goods.*', 'deliveryLocation.sname as location_name', 'deliverySite.site_name as site_name')
                 ->where('trx_delivered_goods.id', $id)
                 ->leftJoin('main-db.ms_work_locations as deliveryLocation', 'trx_delivered_goods.work_location_id', '=', 'deliveryLocation.id')
@@ -1001,6 +1001,15 @@ class DeliveryGoodsController extends BaseController
 
             $findPeriodical = null;
             $findHm = null;
+            $receipt = null;
+            $installPhoto = null;
+            $warranty = null;
+            $dcr = null;
+            $dcrDetail = null;
+
+            $receipt = GoodReceipt::where(
+                'delivered_good_id', $id,
+            )->orderBy('id', 'asc')->get();
 
             if ($findInstallation) {
                 $findPeriodical = PeriodicalCheck::where(
@@ -1009,10 +1018,6 @@ class DeliveryGoodsController extends BaseController
     
                 $findHm = HmRecord::where(
                     'installation_id', $findInstallation->id,
-                )->orderBy('id', 'asc')->get();
-
-                $receipt = GoodReceipt::where(
-                    'delivered_good_id', $id,
                 )->orderBy('id', 'asc')->get();
                 
                 $installPhoto = InstallationPhoto::where(
@@ -1040,9 +1045,9 @@ class DeliveryGoodsController extends BaseController
             } else {
                 return response()->json(['status' => 500, 'values' => 'Record not found']);
             }
-        } catch (\Exception $e) {
-            return response()->json(['status' => 500, 'values' => 'there is error, please contact IT!', 'error' => $e]);
-        }
+        // } catch (\Exception $e) {
+        //     return response()->json(['status' => 500, 'values' => 'there is error, please contact IT!', 'error' => $e]);
+        // }
     }
 
     public function periodicalCheckInput(Request $request)
