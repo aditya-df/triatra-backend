@@ -1148,6 +1148,10 @@ class EmergencyTroubleReportsCOntroller extends BaseController
                 'id', $result->installation_id
             )->orderBy('id', 'desc')->first();
             
+            $receipt = GoodReceipt::where(
+                'delivered_good_id', $findInstallation->delivered_good_id,
+            )->orderBy('id', 'asc')->get();
+
             if ($findInstallation) {
                 $findPeriodical = PeriodicalCheck::where(
                     'installation_id', $findInstallation->id,
@@ -1189,7 +1193,7 @@ class EmergencyTroubleReportsCOntroller extends BaseController
 
     public function exportData(Request $request)
     {
-        // try {
+        try {
             $userId = $request->attributes->get('userAuth');
             $pagination = $request->input('pagination');
             $sortCol = $pagination['sortCol'] ?? 'id';
@@ -1293,10 +1297,10 @@ class EmergencyTroubleReportsCOntroller extends BaseController
 
             // Send the Excel file buffer in the response
             return response($excelData);
-        // } catch (\Exception $error) {
-        //     // Handle any errors that might occur during export
-        //     return response()->json(['status' => 500, 'error' => 'Failed to generate Excel file']);
-        // }
+        } catch (\Exception $error) {
+            // Handle any errors that might occur during export
+            return response()->json(['status' => 500, 'error' => 'Failed to generate Excel file']);
+        }
     }
 
     public function etrValidation(Request $request)
@@ -1308,7 +1312,7 @@ class EmergencyTroubleReportsCOntroller extends BaseController
         $currentDateTime = date('Y-m-d H:i:s');
         $currentDate = date('Y-m-d');
 
-        // try {
+        try {
             // Create a new presence code record
             $sla = SlaWarranty::where('trouble_status', 'validated')->first();
             $now = Carbon::now();
@@ -1360,6 +1364,9 @@ class EmergencyTroubleReportsCOntroller extends BaseController
             $installationData = Installation::where('id', $ETRData->installation_id)->first();
 
             $deliveryGoods = DeliveryGood::where('id', $installationData->delivered_good_id)->first();
+            $POCust = Carbon::createFromFormat('Y-m-d', $deliveryGoods->po_customer_date);
+            $POCustDate = $POCust->format('j F Y');
+            $dueDateNew = $now->format('j F Y');
 
             $findAllEmailTarget = UserCore::select('users.email')
                 ->where('id', $ETRData->created_by)
@@ -1368,15 +1375,40 @@ class EmergencyTroubleReportsCOntroller extends BaseController
             $url = env('api1') . '/system-monitoring/add-mail-queue';
 
             $bodyMail = "
-                <div style='margin: 20px;'>
-                    Dengan hormat PIC ETR,
-                    <br>
-                    <br>
-                    Kami Sampaikan bahwa Trouble ID: <b>$ETRData->etr_no</b> anda $partOfBodyMail
-                    <br>
-                    Terima kasih dan Salam Hormat,
-                    <br>
-                    <b>Dikantor</b>
+                <div style='margin: 20px; font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #ddd; border-radius: 8px; background-color: #fff;'>
+
+                    <p>Salam Hangat Customer,</p>
+
+                    <p>Trouble Report dengan No \"$this->etr_no\" berikut sudah Kami validasi dan segera akan kami infokan resolusinya maksimal di tanggal \"$dueDateNew\"</p>
+
+                    <table style='width: 100%; border-collapse: collapse; margin-bottom: 20px;'>
+                        <tr>
+                            <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>SN</th>
+                            <td style='padding: 10px; text-align: left;'>$deliveryGoods->serial_numbers</td>
+                        </tr>
+                        <tr>
+                            <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>Material No</th>
+                            <td style='padding: 10px; text-align: left;'>$deliveryGoods->material_number</td>
+                        </tr>
+                        <tr>
+                            <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>Material Desc</th>
+                            <td style='padding: 10px; text-align: left;'>$deliveryGoods->material_desc</td>
+                        </tr>
+                        <tr>
+                            <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>PO Customer</th>
+                            <td style='padding: 10px; text-align: left;'>$deliveryGoods->po_customer</td>
+                        </tr>
+                        <tr>
+                            <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>PO Date</th>
+                            <td style='padding: 10px; text-align: left;'>$POCustDate</td>
+                        </tr>
+                    </table>
+
+                    <p>Trouble Report bisa dimonitoring pada Halaman <b>Customer Portal - Trouble Report</b></p>
+
+                    <p>Terima kasih dan Salam Hormat,</p>
+
+                    <p><strong>Product Support Team<br>PT. Triatra Sinergia Pratama</strong></p>
                 </div>
             ";
             
@@ -1424,10 +1456,10 @@ class EmergencyTroubleReportsCOntroller extends BaseController
         
             curl_close($curl);
             return response()->json(['status' => 200, 'values' => 'Success update data!']);
-        // } catch (\Exception $e) {
-        //     DB::rollback();
-        //     return response()->json(['status' => 500, 'values' => 'there is error, please contact IT!', 'error' => $e]);
-        // }
+        } catch (\Exception $e) {
+            DB::rollback();
+            return response()->json(['status' => 500, 'values' => 'there is error, please contact IT!', 'error' => $e]);
+        }
     }
 
     public function submitResolution(Request $request)
@@ -1439,7 +1471,7 @@ class EmergencyTroubleReportsCOntroller extends BaseController
         $currentDateTime = date('Y-m-d H:i:s');
         $currentDate = date('Y-m-d');
 
-        // try {
+        try {
             $sla = SlaWarranty::where('trouble_status', 'resolution')->first();
 
             // Create a new presence code record
@@ -1552,10 +1584,10 @@ class EmergencyTroubleReportsCOntroller extends BaseController
         
             curl_close($curl);
             return response()->json(['status' => 200, 'values' => 'Success update data!']);
-        // } catch (\Exception $e) {
-        //     DB::rollback();
-        //     return response()->json(['status' => 500, 'values' => 'there is error, please contact IT!', 'error' => $e]);
-        // }
+        } catch (\Exception $e) {
+            DB::rollback();
+            return response()->json(['status' => 500, 'values' => 'there is error, please contact IT!', 'error' => $e]);
+        }
     }
 
     public function submitProgressResolution(Request $request)
@@ -1688,7 +1720,7 @@ class EmergencyTroubleReportsCOntroller extends BaseController
                 $newData = new EtrLog;
                 $newData->etr_form_id = $requestData['id'];
                 $newData->status = 'technical_decision';
-                $newData->remark = $requestData['technical_decision'];
+                $newData->remark = $requestData['remark'];
                 $newData->due_date = $requestData['due'];
                 $newData->created_by = $userId;
                 $newData->created_at = $currentDateTime;
@@ -1730,7 +1762,7 @@ class EmergencyTroubleReportsCOntroller extends BaseController
             $newData = new EtrLog;
             $newData->etr_form_id = $requestData['id'];
             $newData->status = 'final_decision';
-            $newData->remark = 'final';
+            $newData->remark = $requestData['remark'];
             $newData->due_date = $requestData['due'];
             $newData->created_by = $userId;
             $newData->created_at = $currentDateTime;
@@ -1763,14 +1795,13 @@ class EmergencyTroubleReportsCOntroller extends BaseController
         $currentDateTime = date('Y-m-d H:i:s');
         $currentDate = date('Y-m-d');
 
-        // try {
+        try {
             DB::beginTransaction();
 
             $newData = new EtrLog;
             $newData->etr_form_id = $requestData['id'];
             $newData->status = 'closed';
-            $newData->remark = 'closed';
-            $newData->due_date = $requestData['due'];
+            $newData->remark = $requestData['remark'];
             $newData->created_by = $userId;
             $newData->created_at = $currentDateTime;
             $newData->updated_at = $currentDateTime;
@@ -1779,7 +1810,6 @@ class EmergencyTroubleReportsCOntroller extends BaseController
             $existingData = ETR::findOrFail($requestData['id']);
 
             $existingData->latest_status = 'closed';
-            $existingData->due_date = $requestData['due'];
             $existingData->updated_by = $userId;
             $existingData->updated_at = $currentDateTime;
 
@@ -1788,10 +1818,10 @@ class EmergencyTroubleReportsCOntroller extends BaseController
             DB::commit();
 
             return response()->json(['status' => 200, 'values' => 'Success Close Report!']);
-        // } catch (\Exception $e) {
-        //     DB::rollback();
-        //     return response()->json(['status' => 500, 'values' => 'There is an error, please contact IT!', 'error' => $e]);
-        // }
+        } catch (\Exception $e) {
+            DB::rollback();
+            return response()->json(['status' => 500, 'values' => 'There is an error, please contact IT!', 'error' => $e]);
+        }
     }
 
 }
