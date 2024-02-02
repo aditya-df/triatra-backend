@@ -1439,7 +1439,7 @@ class EmergencyTroubleReportsCOntroller extends BaseController
         $currentDateTime = date('Y-m-d H:i:s');
         $currentDate = date('Y-m-d');
 
-        try {
+        // try {
             $sla = SlaWarranty::where('trouble_status', 'resolution')->first();
 
             // Create a new presence code record
@@ -1552,10 +1552,10 @@ class EmergencyTroubleReportsCOntroller extends BaseController
         
             curl_close($curl);
             return response()->json(['status' => 200, 'values' => 'Success update data!']);
-        } catch (\Exception $e) {
-            DB::rollback();
-            return response()->json(['status' => 500, 'values' => 'there is error, please contact IT!', 'error' => $e]);
-        }
+        // } catch (\Exception $e) {
+        //     DB::rollback();
+        //     return response()->json(['status' => 500, 'values' => 'there is error, please contact IT!', 'error' => $e]);
+        // }
     }
 
     public function submitProgressResolution(Request $request)
@@ -1778,7 +1778,7 @@ class EmergencyTroubleReportsCOntroller extends BaseController
             
             $existingData = ETR::findOrFail($requestData['id']);
 
-            $existingData->latest_status = 'closeds';
+            $existingData->latest_status = 'closed';
             $existingData->due_date = $requestData['due'];
             $existingData->updated_by = $userId;
             $existingData->updated_at = $currentDateTime;
