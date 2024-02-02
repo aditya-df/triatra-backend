@@ -1379,7 +1379,7 @@ class EmergencyTroubleReportsCOntroller extends BaseController
 
                     <p>Salam Hangat Customer,</p>
 
-                    <p>Trouble Report dengan No \"$this->etr_no\" berikut sudah Kami validasi dan segera akan kami infokan resolusinya maksimal di tanggal \"$dueDateNew\"</p>
+                    <p>Trouble Report dengan No \"$ETRData->etr_no\" berikut sudah Kami validasi dan segera akan kami infokan resolusinya maksimal di tanggal \"$dueDateNew\"</p>
 
                     <table style='width: 100%; border-collapse: collapse; margin-bottom: 20px;'>
                         <tr>
