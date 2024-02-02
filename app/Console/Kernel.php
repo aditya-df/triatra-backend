@@ -19,7 +19,8 @@ class Kernel extends ConsoleKernel
         Commands\CheckSnUpdate::class,
         Commands\CheckSnCreate::class,
         Commands\SyncDataPartNumber::class,
-        Commands\GetDataDelivery::class
+        Commands\GetDataDelivery::class,
+        Commands\GetDataFillUp::class
     ];
 
     /**
@@ -35,5 +36,6 @@ class Kernel extends ConsoleKernel
         $schedule->command('Sro:status-check')->everyThirtyMinutes();
         $schedule->command('PartNumber:data-sync')->everyFiveMinutes();  
         $schedule->command('CP:get-data-delivery')->daily();  
+        $schedule->command('CP:get-data-fill-up')->daily();  
     }
 }
