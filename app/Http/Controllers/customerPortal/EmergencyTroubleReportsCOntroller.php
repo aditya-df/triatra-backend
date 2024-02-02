@@ -1394,7 +1394,7 @@ class EmergencyTroubleReportsCOntroller extends BaseController
             // send mail
             $data = [
                 'email_target' => $mailList,
-                'subject' => 'Periodical Check for Serial Number: ' . $deliveryGoods->serial_numbers,
+                'subject' => 'Feedback Trouble Report: ' . $ETRData->etr_no,
                 'email_body' => $bodyMail,
                 'source' => 'Customer Portal MSN',
             ];
@@ -1441,9 +1441,6 @@ class EmergencyTroubleReportsCOntroller extends BaseController
 
         try {
             $sla = SlaWarranty::where('trouble_status', 'resolution')->first();
-            $now = Carbon::now();
-            $now->setTime($now->hour, 0, 0);
-            $now->addHours($sla->sla_hour);
 
             // Create a new presence code record
             DB::beginTransaction();
@@ -1452,7 +1449,7 @@ class EmergencyTroubleReportsCOntroller extends BaseController
             $newData->etr_form_id = $requestData['id'];
             $newData->status = 'resolution';
             $newData->remark = $requestData['remark'];
-            $newData->due_date = $now;
+            $newData->due_date = $requestData['due'];
             $newData->created_by = $userId;
             $newData->created_at = $currentDateTime;
             $newData->updated_at = $currentDateTime;
@@ -1473,7 +1470,7 @@ class EmergencyTroubleReportsCOntroller extends BaseController
             $existingData->resolution = $requestData['resolution'];
             $existingData->latest_status = 'resolution';
             $existingData->resolution_progress = 'open';
-            $existingData->due_date = $now;
+            $existingData->due_date = $requestData['due'];
             $existingData->updated_by = $userId;
             $existingData->updated_at = $currentDateTime;
 
@@ -1581,6 +1578,12 @@ class EmergencyTroubleReportsCOntroller extends BaseController
             $newData->updated_at = $currentDateTime;
             $newData->save();
 
+            // Update the existing presence code record
+            $existingData = ETR::findOrFail($requestData['id']);
+            $existingData->resolution_progress = $requestData['status'];
+            $existingData->updated_by = $userId;
+            $existingData->updated_at = $currentDateTime;
+            
             DB::commit();
 
             $today = Carbon::createFromFormat('Y-m-d', $currentDate);
@@ -1685,7 +1688,7 @@ class EmergencyTroubleReportsCOntroller extends BaseController
                 $newData = new EtrLog;
                 $newData->etr_form_id = $requestData['id'];
                 $newData->status = 'technical_decision';
-                $newData->remark = 'technical_decision';
+                $newData->remark = $requestData['technical_decision'];
                 $newData->due_date = $requestData['due'];
                 $newData->created_by = $userId;
                 $newData->created_at = $currentDateTime;
@@ -1765,8 +1768,8 @@ class EmergencyTroubleReportsCOntroller extends BaseController
 
             $newData = new EtrLog;
             $newData->etr_form_id = $requestData['id'];
-            $newData->status = 'close';
-            $newData->remark = 'close';
+            $newData->status = 'closed';
+            $newData->remark = 'closed';
             $newData->due_date = $requestData['due'];
             $newData->created_by = $userId;
             $newData->created_at = $currentDateTime;
@@ -1775,7 +1778,7 @@ class EmergencyTroubleReportsCOntroller extends BaseController
             
             $existingData = ETR::findOrFail($requestData['id']);
 
-            $existingData->latest_status = 'Closed';
+            $existingData->latest_status = 'closeds';
             $existingData->due_date = $requestData['due'];
             $existingData->updated_by = $userId;
             $existingData->updated_at = $currentDateTime;
