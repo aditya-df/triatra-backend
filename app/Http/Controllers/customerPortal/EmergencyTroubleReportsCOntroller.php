@@ -922,6 +922,221 @@ class EmergencyTroubleReportsCOntroller extends BaseController
             return response()->json(['status' => 200, 'values' => $connectionRespond]);
         }
     }
+
+    public function showBackup(Request $request)
+    {
+        $userId = $request->attributes->get('userAuth');
+
+        // find nrp
+        $findNrp = user::where('id', $userId)->first();
+
+        if (!$findNrp) {
+            return response()->json(['status' => 500, 'values' => 'No User found!']);
+        }
+
+        // Find the employee by NRP
+        $findEmployee = Employee::where('nrp', $findNrp->username)->first();
+
+        if (!$findEmployee) {
+            return response()->json(['status' => 500, 'values' => 'No employee found!']);
+        }
+
+        // Check organization assignments
+        $findOra = OrganizationAssignment::where([
+            'employee_id' => $findEmployee->id,
+            'default_ora' => true
+        ])->first();
+
+        if (!$findOra) {
+            return response()->json(['status' => 500, 'values' => 'No assignment found. Please contact HC!']);
+        }
+        
+        // Extract request data
+        $userId = $request->attributes->get('userAuth');
+        $requestData = $request->all();
+        $page = $requestData['page'] ?? 1;
+        $pageSize = $requestData['pageSize'] ?? 10;
+        $sortCol = $requestData['sortCol'] ??'id';
+        $sortVal = $requestData['sortVal'] ??'asc';
+        $filters = $requestData['filters'] ?? null;
+
+        $offset = ($page - 1) * $pageSize;
+
+        $paginationEmpty = [
+            'currentPage' => (int)$page,
+            'pageSize' => (int)$pageSize,
+            'totalPages' => 1,
+            'totalRecord' => 0,
+        ];
+
+        $dataNull = [
+            'id' => null,
+            'serial_numbers' => null,
+            'unit_model' => null,
+            'material_number' => null,
+            'material_desc' => null,
+            'batch' => null,
+            'work_location_id' => null,
+            'location_name' => null,
+            'transaction_type' => null,
+            'rfu_date' => null,
+            'po_customer' => null,
+            'delivery_order' => null,
+            'gi_date' => null,
+            'shipment_no' => null,
+            'sold_to_party' => null,
+            'ship_to_party' => null,
+            'latest_stage' => null,
+            'ut_site_id' => null,
+            'lifetime' => null,
+            'status' => null,
+            'created_at' => null,
+            'created_by' => null,
+            'updated_at' => null,
+            'updated_by' => null,
+            // 'user_create' => null,
+            // 'user_update' => null,
+        ];
+
+        $related = [
+            // [
+            //     'model' => 'users',
+            //     'fields' => ['user_create', 'user_update'],
+            // ],
+            // [
+            //     'model' => 'employees',
+            //     'fields' => ['employee_name', 'nrp'],
+            // ],
+            [
+                'model' => 'SN Monitoring',
+                'fields' => ['serial_numbers'],
+            ],
+            [
+                'model' => 'Installation',
+                'fields' => ['installation_date'],
+            ],
+            [
+                'model' => 'location',
+                'fields' => ['location_name'],
+            ],
+            [
+                'model' => 'UT site',
+                'fields' => ['site_name'],
+            ],
+            // Add more related models and fields as needed
+        ];
+
+        $whereCondition = '';
+        if ($filters) {
+            $filterObj = json_decode($filters, true);
+            $whereCondition = $this->buildCustomWhereClause($filterObj);
+        }
+
+        // Find config ato see all data
+        $configAllowSeeAll = SystemConfig::where('id', 26)->first();
+        if (!$configAllowSeeAll) {
+            return response()->json(['status' => 500, 'values' => 'Config allow location is missing. Please contact IT!']);
+        }
+
+        $firstWhere = '';
+        if ($configAllowSeeAll->value != $findOra->work_location_id) {
+            $firstWhere = " AND trx_delivered_goods.work_location_id = " . $findOra->work_location_id;
+        }
+           
+
+        // Build the custom SQL query for count
+        $countQuery = "
+            SELECT
+                COUNT(*) AS total
+            FROM
+                trx_etr_forms
+            LEFT JOIN
+                trx_installations AS etrInstallation ON trx_etr_forms.installation_id = etrInstallation.id
+            LEFT JOIN
+                trx_delivered_goods AS etrDelivery ON etrInstallation.delivered_good_id = etrDelivery.id
+            LEFT JOIN
+                `main-db`.ms_work_locations AS deliveryLocation ON etrDelivery.work_location_id = deliveryLocation.id
+            LEFT JOIN
+                `core-db`.ms_ut_sites AS deliverySite ON etrDelivery.ut_site_id = deliverySite.id
+            WHERE
+                etrDelivery.business_type = 'Backup Product' " . $firstWhere . ($whereCondition ? ' AND (' . $whereCondition . ')': '') . " 
+        ";
+        // Get the total count of records that match the filter criteria
+        $totalCount = DB::connection('core-slave')->select($countQuery)[0]->total;
+
+        // Build the custom SQL query for data retrieval
+        // missing query
+        
+        // deliveryCreate.sname AS user_create, 
+        // deliveryUpdate.sname AS user_update,
+        // LEFT JOIN
+        //     `main-db`.ms_users AS deliveryCreate ON trx_etr_forms.created_by = deliveryCreate.id
+        // LEFT JOIN
+        //     `main-db`.ms_users AS deliveryUpdate ON trx_etr_forms.updated_by = deliveryUpdate.id
+
+        $dataQuery = "
+            SELECT
+                trx_etr_forms.*, 
+                etrInstallation.installation_date,
+                etrDelivery.serial_numbers,
+                deliveryLocation.sname as location_name,
+                deliverySite.site_name, 
+                resolutionLogs.resolution_status
+            FROM
+                trx_etr_forms
+            LEFT JOIN
+                trx_installations AS etrInstallation ON trx_etr_forms.installation_id = etrInstallation.id
+            LEFT JOIN
+                trx_delivered_goods AS etrDelivery ON etrInstallation.delivered_good_id = etrDelivery.id
+            LEFT JOIN
+                `main-db`.ms_work_locations AS deliveryLocation ON etrDelivery.work_location_id = deliveryLocation.id
+            LEFT JOIN
+                `core-db`.ms_ut_sites AS deliverySite ON etrDelivery.ut_site_id = deliverySite.id
+            LEFT JOIN (
+                SELECT
+                    MAX(id) AS max_resolution_id,
+                    etr_form_id,
+                    MAX(`status`) AS resolution_status
+                FROM
+                    trx_resolution_logs
+                GROUP BY
+                    etr_form_id
+            ) AS maxResolution ON trx_etr_forms.id = maxResolution.etr_form_id
+            LEFT JOIN (
+                SELECT
+                    id AS max_resolution_id,
+                    etr_form_id,
+                    `status` AS resolution_status
+                FROM
+                    trx_resolution_logs
+            ) AS resolutionLogs ON maxResolution.max_resolution_id = resolutionLogs.max_resolution_id
+            WHERE
+                etrDelivery.business_type = 'Backup Product' " . $firstWhere . ($whereCondition ? ' AND (' . $whereCondition . ')' : '') . "
+            ORDER BY
+                trx_etr_forms.updated_at DESC
+            LIMIT
+                $pageSize
+            OFFSET
+                $offset;
+        ";
+
+        $data = DB::connection('core-slave')->select($dataQuery);
+
+        $pagination = [
+            'currentPage' => $page,
+            'pageSize' => $pageSize,
+            'totalPages' => ceil(($totalCount ? $totalCount : 1) / $pageSize),
+            'totalRecord' => $totalCount,
+        ];
+
+        if (count($data) > 0) {
+            $connectionRespond = ['data' => $data, 'pagination' => $pagination, 'related' => $related];
+            return response()->json(['status' => 200, 'values' => $connectionRespond]);
+        } else {
+            $connectionRespond = ['data' => [$dataNull], 'pagination' => $paginationEmpty, 'related' => $related];
+            return response()->json(['status' => 200, 'values' => $connectionRespond]);
+        }
+    }
     
     public function showService(Request $request)
     {
@@ -1562,6 +1777,10 @@ class EmergencyTroubleReportsCOntroller extends BaseController
             $installationData = Installation::where('id', $ETRData->installation_id)->first();
 
             $deliveryGoods = DeliveryGood::where('id', $installationData->delivered_good_id)->first();
+            $POCust = Carbon::createFromFormat('Y-m-d', $deliveryGoods->po_customer_date);
+            $POCustDate = $POCust->format('j F Y');
+            $now = Carbon::createFromFormat('Y-m-d H:i', $requestData['due']);
+            $dueDateNew = $now->format('j F Y H:i');
 
             $findAllEmailTarget = UserCore::select('users.email')
                 ->where('id', $ETRData->created_by)
@@ -1572,15 +1791,61 @@ class EmergencyTroubleReportsCOntroller extends BaseController
             $resulusinya = $requestData['resolution'];
 
             $bodyMail = "
-                <div style='margin: 20px;'>
-                    Dengan hormat PIC ETR,
-                    <br>
-                    <br>
-                    Kami Sampaikan bahwa Trouble ID: <b>$ETRData->etr_no</b> anda telah mendapatkan resolusi yaitu: <b>$resulusinya</b>
-                    <br>
-                    Terima kasih dan Salam Hormat,
-                    <br>
-                    <b>Dikantor</b>
+                <div style='margin: 20px; font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #ddd; border-radius: 8px; background-color: #fff;'>
+
+                    <p>Salam Hangat Customer,</p>
+
+                    <p>Berikut Resolusi yang akan kami lakukan atas Trouble Report dengan No  \"$ETRData->etr_no\" berikut</p>
+
+                    <table style='width: 100%; border-collapse: collapse; margin-bottom: 20px;'>
+                        <tr>
+                            <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>Action</th>
+                            <td style='padding: 10px; text-align: left;'>$existingData->resolution</td>
+                        </tr>
+                        <tr>
+                            <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>Progress</th>
+                            <td style='padding: 10px; text-align: left;'>Open</td>
+                        </tr>
+                        <tr>
+                            <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>Est. Resolved Date</th>
+                            <td style='padding: 10px; text-align: left;'>$dueDateNew</td>
+                        </tr>
+                        <tr>
+                            <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>Remark </th>
+                            <td style='padding: 10px; text-align: left;'>$newData2->remark</td>
+                        </tr>
+                    </table>
+
+                    <p><u>Informasi Produk</u></p>
+
+                    <table style='width: 100%; border-collapse: collapse; margin-bottom: 20px;'>
+                        <tr>
+                            <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>SN</th>
+                            <td style='padding: 10px; text-align: left;'>$deliveryGoods->serial_numbers</td>
+                        </tr>
+                        <tr>
+                            <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>Material No</th>
+                            <td style='padding: 10px; text-align: left;'>$deliveryGoods->material_number</td>
+                        </tr>
+                        <tr>
+                            <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>Material Desc</th>
+                            <td style='padding: 10px; text-align: left;'>$deliveryGoods->material_desc</td>
+                        </tr>
+                        <tr>
+                            <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>PO Customer</th>
+                            <td style='padding: 10px; text-align: left;'>$deliveryGoods->po_customer</td>
+                        </tr>
+                        <tr>
+                            <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>PO Date</th>
+                            <td style='padding: 10px; text-align: left;'>$POCustDate</td>
+                        </tr>
+                    </table>
+
+                    <p>Trouble Report bisa dimonitoring pada Halaman <b>Customer Portal - Trouble Report</b></p>
+
+                    <p>Terima kasih dan Salam Hormat,</p>
+
+                    <p><strong>Product Support Team<br>PT. Triatra Sinergia Pratama</strong></p>
                 </div>
             ";
             
@@ -1671,70 +1936,70 @@ class EmergencyTroubleReportsCOntroller extends BaseController
 
             $deliveryGoods = DeliveryGood::where('id', $installationData->delivered_good_id)->first();
 
-            $findAllEmailTarget = UserCore::select('users.email')
-                ->where('id', $ETRData->created_by)
-                ->get();
+            // $findAllEmailTarget = UserCore::select('users.email')
+            //     ->where('id', $ETRData->created_by)
+            //     ->get();
             
-            $url = env('api1') . '/system-monitoring/add-mail-queue';
+            // $url = env('api1') . '/system-monitoring/add-mail-queue';
 
-            $resulusinya = $requestData['status'];
+            // $resulusinya = $requestData['status'];
 
-            $bodyMail = "
-                <div style='margin: 20px;'>
-                    Dengan hormat PIC ETR,
-                    <br>
-                    <br>
-                    Kami Sampaikan bahwa Trouble ID: <b>$ETRData->etr_no</b> anda telah pada proses <b>$resulusinya</b>
-                    <br>
-                    Terima kasih dan Salam Hormat,
-                    <br>
-                    <b>Dikantor</b>
-                </div>
-            ";
+            // $bodyMail = "
+            //     <div style='margin: 20px;'>
+            //         Dengan hormat PIC ETR,
+            //         <br>
+            //         <br>
+            //         Kami Sampaikan bahwa Trouble ID: <b>$ETRData->etr_no</b> anda telah pada proses <b>$resulusinya</b>
+            //         <br>
+            //         Terima kasih dan Salam Hormat,
+            //         <br>
+            //         <b>Dikantor</b>
+            //     </div>
+            // ";
             
-            $mailList = '';
-            foreach ($findAllEmailTarget as $index => $mail) {
-                // Add a semicolon if this is not the first email
-                if ($index > 0) {
-                    $mailList .= ';';
-                }
+            // $mailList = '';
+            // foreach ($findAllEmailTarget as $index => $mail) {
+            //     // Add a semicolon if this is not the first email
+            //     if ($index > 0) {
+            //         $mailList .= ';';
+            //     }
 
-                // Append each email to the $mailList string
-                $mailList .= $mail->email;
-            }           
+            //     // Append each email to the $mailList string
+            //     $mailList .= $mail->email;
+            // }           
 
-            // send mail
-            $data = [
-                'email_target' => $mailList,
-                'subject' => 'PROGRESS FOR Trouble ID: ' . $ETRData->etr_no,
-                'email_body' => $bodyMail,
-                'source' => 'Customer Portal MSN',
-            ];
+            // // send mail
+            // $data = [
+            //     'email_target' => $mailList,
+            //     'subject' => 'PROGRESS FOR Trouble ID: ' . $ETRData->etr_no,
+            //     'email_body' => $bodyMail,
+            //     'source' => 'Customer Portal MSN',
+            // ];
         
-            $options = [
-                CURLOPT_URL => $url,
-                CURLOPT_RETURNTRANSFER => true,
-                CURLOPT_POST => true,
-                CURLOPT_POSTFIELDS => http_build_query($data),
-            ];
+            // $options = [
+            //     CURLOPT_URL => $url,
+            //     CURLOPT_RETURNTRANSFER => true,
+            //     CURLOPT_POST => true,
+            //     CURLOPT_POSTFIELDS => http_build_query($data),
+            // ];
         
-            $curl = curl_init();
-            curl_setopt_array($curl, $options);
-            $result = curl_exec($curl);
+            // $curl = curl_init();
+            // curl_setopt_array($curl, $options);
+            // $result = curl_exec($curl);
         
-            // Check the HTTP status code
-            $httpStatusCode = curl_getinfo($curl, CURLINFO_HTTP_CODE);
+            // // Check the HTTP status code
+            // $httpStatusCode = curl_getinfo($curl, CURLINFO_HTTP_CODE);
         
-            // Handle the result based on the HTTP status code
-            if ($httpStatusCode >= 200 && $httpStatusCode < 300) {
-                // Success
-                // echo "Request was successful. HTTP Status Code: $httpStatusCode\n";
-            } else {
-                // Error
-                // echo "Request failed. HTTP Status Code: $httpStatusCode\n";
-            }
+            // // Handle the result based on the HTTP status code
+            // if ($httpStatusCode >= 200 && $httpStatusCode < 300) {
+            //     // Success
+            //     // echo "Request was successful. HTTP Status Code: $httpStatusCode\n";
+            // } else {
+            //     // Error
+            //     // echo "Request failed. HTTP Status Code: $httpStatusCode\n";
+            // }
         
-            curl_close($curl);
+            // curl_close($curl);
 
             return response()->json(['status' => 200, 'values' => 'Success add Data.']);
         } catch (\Exception $e) {
@@ -1782,6 +2047,123 @@ class EmergencyTroubleReportsCOntroller extends BaseController
 
                 DB::commit();
 
+                $ETRData = ETR::where('id', $requestData['id'])->first();
+                $deliveryGoods = DeliveryGood::where('id', $installationData->delivered_good_id)->first();
+                $POCust = Carbon::createFromFormat('Y-m-d', $deliveryGoods->po_customer_date);
+                $POCustDate = $POCust->format('j F Y');
+                $now = Carbon::createFromFormat('Y-m-d H:i', $requestData['due']);
+                $dueDateNew = $now->format('j F Y H:i');
+
+                $findAllEmailTarget = UserCore::select('users.email')
+                    ->where('id', $ETRData->created_by)
+                    ->get();
+                
+                $url = env('api1') . '/system-monitoring/add-mail-queue';
+
+                $resulusinya = $requestData['resolution'];
+
+                $bodyMail = "
+                    <div style='margin: 20px; font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #ddd; border-radius: 8px; background-color: #fff;'>
+
+                        <p>Salam Hangat Customer,</p>
+
+                        <p>Berikut keputusan Triatra terkait Trouble Report dengan No  \"$ETRData->etr_no\" berikut</p>
+
+                        <table style='width: 100%; border-collapse: collapse; margin-bottom: 20px;'>
+                            <tr>
+                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>Action</th>
+                                <td style='padding: 10px; text-align: left;'>$existingData->technical_decision</td>
+                            </tr>
+                            <tr>
+                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>Progress</th>
+                                <td style='padding: 10px; text-align: left;'>Open</td>
+                            </tr>
+                            <tr>
+                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>Est. Resolved Date</th>
+                                <td style='padding: 10px; text-align: left;'>$dueDateNew</td>
+                            </tr>
+                            <tr>
+                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>Remark </th>
+                                <td style='padding: 10px; text-align: left;'>$newData2->remark</td>
+                            </tr>
+                        </table>
+
+                        <p><u>Informasi Produk</u></p>
+
+                        <table style='width: 100%; border-collapse: collapse; margin-bottom: 20px;'>
+                            <tr>
+                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>SN</th>
+                                <td style='padding: 10px; text-align: left;'>$deliveryGoods->serial_numbers</td>
+                            </tr>
+                            <tr>
+                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>Material No</th>
+                                <td style='padding: 10px; text-align: left;'>$deliveryGoods->material_number</td>
+                            </tr>
+                            <tr>
+                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>Material Desc</th>
+                                <td style='padding: 10px; text-align: left;'>$deliveryGoods->material_desc</td>
+                            </tr>
+                            <tr>
+                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>PO Customer</th>
+                                <td style='padding: 10px; text-align: left;'>$deliveryGoods->po_customer</td>
+                            </tr>
+                            <tr>
+                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>PO Date</th>
+                                <td style='padding: 10px; text-align: left;'>$POCustDate</td>
+                            </tr>
+                        </table>
+
+                        <p>Trouble Report bisa dimonitoring pada Halaman <b>Customer Portal - Trouble Report</b></p>
+
+                        <p>Terima kasih dan Salam Hormat,</p>
+
+                        <p><strong>Product Support Team<br>PT. Triatra Sinergia Pratama</strong></p>
+                    </div>
+                ";
+                
+                $mailList = '';
+                foreach ($findAllEmailTarget as $index => $mail) {
+                    // Add a semicolon if this is not the first email
+                    if ($index > 0) {
+                        $mailList .= ';';
+                    }
+
+                    // Append each email to the $mailList string
+                    $mailList .= $mail->email;
+                }           
+
+                // send mail
+                $data = [
+                    'email_target' => $mailList,
+                    'subject' => 'RESPONSE FOR Trouble ID: ' . $ETRData->etr_no,
+                    'email_body' => $bodyMail,
+                    'source' => 'Customer Portal MSN',
+                ];
+            
+                $options = [
+                    CURLOPT_URL => $url,
+                    CURLOPT_RETURNTRANSFER => true,
+                    CURLOPT_POST => true,
+                    CURLOPT_POSTFIELDS => http_build_query($data),
+                ];
+            
+                $curl = curl_init();
+                curl_setopt_array($curl, $options);
+                $result = curl_exec($curl);
+            
+                // Check the HTTP status code
+                $httpStatusCode = curl_getinfo($curl, CURLINFO_HTTP_CODE);
+            
+                // Handle the result based on the HTTP status code
+                if ($httpStatusCode >= 200 && $httpStatusCode < 300) {
+                    // Success
+                    // echo "Request was successful. HTTP Status Code: $httpStatusCode\n";
+                } else {
+                    // Error
+                    // echo "Request failed. HTTP Status Code: $httpStatusCode\n";
+                }
+            
+                curl_close($curl);
                 return response()->json(['status' => 200, 'values' => 'Success add Data.']);
             } catch (\Exception $e) {
                 DB::rollback();
