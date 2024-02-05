@@ -267,6 +267,10 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
         'middleware' => 'access:MONITORING SERIAL NUMBER - INDEX', 
         'uses' => 'customerPortal\DeliveryGoodsController@showReman',
     ]);
+    $router->post('/delivery-goods/show-backup', [
+        'middleware' => 'access:MONITORING SERIAL NUMBER - INDEX', 
+        'uses' => 'customerPortal\DeliveryGoodsController@showBackup',
+    ]);
     $router->post('/delivery-goods/show-service', [
         'middleware' => 'access:MONITORING SERIAL NUMBER - INDEX', 
         'uses' => 'customerPortal\DeliveryGoodsController@showService',
@@ -315,6 +319,10 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     $router->post('/etr/show-reman', [
         'middleware' => 'access:TROUBLE REPORT - INDEX', 
         'uses' => 'customerPortal\EmergencyTroubleReportsCOntroller@showReman',
+    ]);
+    $router->post('/etr/show-backup', [
+        'middleware' => 'access:TROUBLE REPORT - INDEX', 
+        'uses' => 'customerPortal\EmergencyTroubleReportsCOntroller@showBackup',
     ]);
     $router->post('/etr/show-service', [
         'middleware' => 'access:TROUBLE REPORT - INDEX', 
