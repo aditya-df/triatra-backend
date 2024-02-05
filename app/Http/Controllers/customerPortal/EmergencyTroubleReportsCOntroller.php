@@ -1366,7 +1366,7 @@ class EmergencyTroubleReportsCOntroller extends BaseController
             $deliveryGoods = DeliveryGood::where('id', $installationData->delivered_good_id)->first();
             $POCust = Carbon::createFromFormat('Y-m-d', $deliveryGoods->po_customer_date);
             $POCustDate = $POCust->format('j F Y');
-            $dueDateNew = $now->format('j F Y');
+            $dueDateNew = $now->format('j F Y H:i');
 
             $findAllEmailTarget = UserCore::select('users.email')
                 ->where('id', $ETRData->created_by)
@@ -1374,43 +1374,87 @@ class EmergencyTroubleReportsCOntroller extends BaseController
             
             $url = env('api1') . '/system-monitoring/add-mail-queue';
 
-            $bodyMail = "
-                <div style='margin: 20px; font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #ddd; border-radius: 8px; background-color: #fff;'>
+            if ($requestData['valid']) {
+                $bodyMail = "
+                    <div style='margin: 20px; font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #ddd; border-radius: 8px; background-color: #fff;'>
 
-                    <p>Salam Hangat Customer,</p>
+                        <p>Salam Hangat Customer,</p>
 
-                    <p>Trouble Report dengan No \"$ETRData->etr_no\" berikut sudah Kami validasi dan segera akan kami infokan resolusinya maksimal di tanggal \"$dueDateNew\"</p>
+                        <p>Trouble Report dengan No \"$ETRData->etr_no\" berikut sudah Kami validasi dan segera akan kami infokan resolusinya maksimal di tanggal \"$dueDateNew\"</p>
 
-                    <table style='width: 100%; border-collapse: collapse; margin-bottom: 20px;'>
-                        <tr>
-                            <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>SN</th>
-                            <td style='padding: 10px; text-align: left;'>$deliveryGoods->serial_numbers</td>
-                        </tr>
-                        <tr>
-                            <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>Material No</th>
-                            <td style='padding: 10px; text-align: left;'>$deliveryGoods->material_number</td>
-                        </tr>
-                        <tr>
-                            <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>Material Desc</th>
-                            <td style='padding: 10px; text-align: left;'>$deliveryGoods->material_desc</td>
-                        </tr>
-                        <tr>
-                            <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>PO Customer</th>
-                            <td style='padding: 10px; text-align: left;'>$deliveryGoods->po_customer</td>
-                        </tr>
-                        <tr>
-                            <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>PO Date</th>
-                            <td style='padding: 10px; text-align: left;'>$POCustDate</td>
-                        </tr>
-                    </table>
+                        <table style='width: 100%; border-collapse: collapse; margin-bottom: 20px;'>
+                            <tr>
+                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>SN</th>
+                                <td style='padding: 10px; text-align: left;'>$deliveryGoods->serial_numbers</td>
+                            </tr>
+                            <tr>
+                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>Material No</th>
+                                <td style='padding: 10px; text-align: left;'>$deliveryGoods->material_number</td>
+                            </tr>
+                            <tr>
+                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>Material Desc</th>
+                                <td style='padding: 10px; text-align: left;'>$deliveryGoods->material_desc</td>
+                            </tr>
+                            <tr>
+                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>PO Customer</th>
+                                <td style='padding: 10px; text-align: left;'>$deliveryGoods->po_customer</td>
+                            </tr>
+                            <tr>
+                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>PO Date</th>
+                                <td style='padding: 10px; text-align: left;'>$POCustDate</td>
+                            </tr>
+                        </table>
 
-                    <p>Trouble Report bisa dimonitoring pada Halaman <b>Customer Portal - Trouble Report</b></p>
+                        <p>Trouble Report bisa dimonitoring pada Halaman <b>Customer Portal - Trouble Report</b></p>
 
-                    <p>Terima kasih dan Salam Hormat,</p>
+                        <p>Terima kasih dan Salam Hormat,</p>
 
-                    <p><strong>Product Support Team<br>PT. Triatra Sinergia Pratama</strong></p>
-                </div>
-            ";
+                        <p><strong>Product Support Team<br>PT. Triatra Sinergia Pratama</strong></p>
+                    </div>
+                ";
+            } else {
+                $bodyMail = "
+                    <div style='margin: 20px; font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #ddd; border-radius: 8px; background-color: #fff;'>
+
+                        <p>Salam Hangat Customer,</p>
+
+                        <p>Mohon maaf sebelumnya,</p>
+
+                        <p>Trouble Report dengan No \"$ETRData->etr_no\" belum lengkap dengan keterangan berikut \"<b>$newData->remark</b>\"</p>
+
+                        <table style='width: 100%; border-collapse: collapse; margin-bottom: 20px;'>
+                            <tr>
+                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>SN</th>
+                                <td style='padding: 10px; text-align: left;'>$deliveryGoods->serial_numbers</td>
+                            </tr>
+                            <tr>
+                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>Material No</th>
+                                <td style='padding: 10px; text-align: left;'>$deliveryGoods->material_number</td>
+                            </tr>
+                            <tr>
+                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>Material Desc</th>
+                                <td style='padding: 10px; text-align: left;'>$deliveryGoods->material_desc</td>
+                            </tr>
+                            <tr>
+                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>PO Customer</th>
+                                <td style='padding: 10px; text-align: left;'>$deliveryGoods->po_customer</td>
+                            </tr>
+                            <tr>
+                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>PO Date</th>
+                                <td style='padding: 10px; text-align: left;'>$POCustDate</td>
+                            </tr>
+                        </table>
+
+                        <p>Silahkan lakukan revisi Trouble Report pada Halaman <b>Customer Portal - Trouble Report</b></p>
+
+                        <p>Terima kasih dan Salam Hormat,</p>
+
+                        <p><strong>Product Support Team<br>PT. Triatra Sinergia Pratama</strong></p>
+                    </div>
+                ";
+            }
+
+            
             
             $mailList = '';
             foreach ($findAllEmailTarget as $index => $mail) {
