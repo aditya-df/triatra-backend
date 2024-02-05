@@ -99,6 +99,7 @@ class GetDataFillUp extends Command
                                                 'trx_etr_forms.id',
                                                 'trx_etr_forms.po_backup',
                                                 'trx_etr_forms.po_backup_date',
+                                                'trx_etr_forms.sro_warranty',
                                                 'trx_delivered_goods.transaction_type',
                                                 'trx_delivered_goods.business_type',
                                                 'trx_delivered_goods.po_customer',
@@ -148,12 +149,8 @@ class GetDataFillUp extends Command
                         $new_data->material_desc = '-';
                     }
                     
-                    if (trim($value['BATCH']) != null && trim($value['BATCH'] != '')) {
-                        $new_data->batch = trim($value['BATCH']);
-                    } else {
-                        $new_data->batch = '-';
-                    }
-                    
+                    $new_data->batch = $get_delivery_good->sro_warranty;
+             
                     // $new_data->transaction_type = trim($value['LOCATION_ID']);
                     $get_work_location = WorkLocation::select('id')->where('sname', 'LIKE', trim($value['TRIATRA_SITE']).'%')->first();
                     $new_data->work_location_id = $get_work_location->id;
