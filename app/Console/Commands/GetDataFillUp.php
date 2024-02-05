@@ -150,7 +150,7 @@ class GetDataFillUp extends Command
                     }
                     
                     $new_data->batch = $get_delivery_good->sro_warranty;
-                    
+             
                     // $new_data->transaction_type = trim($value['LOCATION_ID']);
                     $get_work_location = WorkLocation::select('id')->where('sname', 'LIKE', trim($value['TRIATRA_SITE']).'%')->first();
                     $new_data->work_location_id = $get_work_location->id;
