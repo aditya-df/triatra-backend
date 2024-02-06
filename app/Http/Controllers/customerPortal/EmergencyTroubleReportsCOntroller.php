@@ -1351,6 +1351,7 @@ class EmergencyTroubleReportsCOntroller extends BaseController
                 $currStat = $currectResolution->status;
             }
 
+            $deliveryGoods = null;
             $findPeriodical = null;
             $findHm = null;
             $receipt = null;
@@ -1368,6 +1369,10 @@ class EmergencyTroubleReportsCOntroller extends BaseController
             )->orderBy('id', 'asc')->get();
 
             if ($findInstallation) {
+                $deliveryGoods = DeliveryGood::where(
+                    'id', $findInstallation->delivered_good_id,
+                )->orderBy('id', 'asc')->get();
+
                 $findPeriodical = PeriodicalCheck::where(
                     'installation_id', $findInstallation->id,
                 )->orderBy('id', 'asc')->get();
@@ -1397,7 +1402,7 @@ class EmergencyTroubleReportsCOntroller extends BaseController
             }
 
             if ($result) {
-                return response()->json(['status' => 200, 'values' => ['detail'=> $result, 'cause'=> $cof, 'photo'=> $ep, 'etr_log' => $el, 'resolution' => $rl, 'status_resolution' => $currStat, 'installation' => $findInstallation, 'periodical'=> $findPeriodical, 'hm'=> $findHm, 'receipt' => $receipt, 'installPhoto' => $installPhoto, 'warranty' => $warranty, 'dcReturn' => $dcr, 'dcReturnPhotos' => $dcrDetail ]]);
+                return response()->json(['status' => 200, 'values' => ['detail'=> $result, 'cause'=> $cof, 'photo'=> $ep, 'etr_log' => $el, 'resolution' => $rl, 'status_resolution' => $currStat, 'installation' => $findInstallation, 'periodical'=> $findPeriodical, 'hm'=> $findHm, 'receipt' => $receipt, 'installPhoto' => $installPhoto, 'warranty' => $warranty, 'dcReturn' => $dcr, 'dcReturnPhotos' => $dcrDetail, 'deliveryGoods' => $deliveryGoods ]]);
             } else {
                 return response()->json(['status' => 500, 'values' => 'Record not found']);
             }
@@ -1907,7 +1912,7 @@ class EmergencyTroubleReportsCOntroller extends BaseController
         $currentDateTime = date('Y-m-d H:i:s');
         $currentDate = date('Y-m-d');
 
-        // try {
+        try {
             DB::beginTransaction();
             
             $newData = new ResolutionLog;
@@ -2054,10 +2059,10 @@ class EmergencyTroubleReportsCOntroller extends BaseController
             curl_close($curl);
 
             return response()->json(['status' => 200, 'values' => 'Success add Data.']);
-        // } catch (\Exception $e) {
-        //     DB::rollback();
-        //     return response()->json(['status' => 500, 'values' => 'There is an error, please contact IT!', 'error' => $e]);
-        // }
+        } catch (\Exception $e) {
+            DB::rollback();
+            return response()->json(['status' => 500, 'values' => 'There is an error, please contact IT!', 'error' => $e]);
+        }
     }
 
     public function submitTechnicalDecision(Request $request)
@@ -2075,7 +2080,7 @@ class EmergencyTroubleReportsCOntroller extends BaseController
             // Move the uploaded PDF to the specified path
             $pdf->move(app()->basePath('public/uploads/technical_desicion'), $pdfName);
 
-            // try {
+            try {
                 DB::beginTransaction();
 
                 $newData = new EtrLog;
@@ -2211,10 +2216,10 @@ class EmergencyTroubleReportsCOntroller extends BaseController
             
                 curl_close($curl);
                 return response()->json(['status' => 200, 'values' => 'Success add Data.']);
-            // } catch (\Exception $e) {
-            //     DB::rollback();
-            //     return response()->json(['status' => 500, 'values' => 'There is an error, please contact IT!', 'error' => $e]);
-            // }
+            } catch (\Exception $e) {
+                DB::rollback();
+                return response()->json(['status' => 500, 'values' => 'There is an error, please contact IT!', 'error' => $e]);
+            }
         } else {
             return response()->json(['status' => 500, 'values' => 'No File uploaded!']);
         }
@@ -2247,7 +2252,6 @@ class EmergencyTroubleReportsCOntroller extends BaseController
             $existingData->due_date = $requestData['due'];
             $existingData->updated_by = $userId;
             $existingData->updated_at = $currentDateTime;
-
             $existingData->save();
 
             DB::commit();
@@ -2264,8 +2268,6 @@ class EmergencyTroubleReportsCOntroller extends BaseController
                 ->get();   
             
             $url = env('API1') . '/system-monitoring/add-mail-queue';
-
-            $resulusinya = $requestData['resolution'];
 
             $bodyMail = "
                 <div style='margin: 20px; font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #ddd; border-radius: 8px; background-color: #fff;'>
@@ -2409,8 +2411,6 @@ class EmergencyTroubleReportsCOntroller extends BaseController
                 ->get();   
             
             $url = env('API1') . '/system-monitoring/add-mail-queue';
-
-            $resulusinya = $requestData['resolution'];
 
             $bodyMail = "
                 <div style='margin: 20px; font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #ddd; border-radius: 8px; background-color: #fff;'>
