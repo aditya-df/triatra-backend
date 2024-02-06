@@ -1942,8 +1942,9 @@ class EmergencyTroubleReportsCOntroller extends BaseController
             $dueDateNew = $now->format('j F Y H:i');
 
             $findAllEmailTarget = UserCore::select('users.email')
-                ->where('id', $ETRData->created_by)
-                ->get();
+                ->where('usersite.ut_site_id', $deliveryGoods->ut_site_id)
+                ->join('trx_user_sites as usersite', 'users.id', '=', 'usersite.user_id')
+                ->get();   
             
             $url = env('API1') . '/system-monitoring/add-mail-queue';
 
