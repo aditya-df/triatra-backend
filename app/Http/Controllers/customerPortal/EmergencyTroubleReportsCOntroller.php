@@ -1950,19 +1950,6 @@ class EmergencyTroubleReportsCOntroller extends BaseController
             $resulusinya = $requestData['status'];
 
             $bodyMail = "
-                <div style='margin: 20px;'>
-                    Dengan hormat PIC ETR,
-                    <br>
-                    <br>
-                    Kami Sampaikan bahwa Trouble ID: <b>$ETRData->etr_no</b> anda telah pada proses <b>$resulusinya</b>
-                    <br>
-                    Terima kasih dan Salam Hormat,
-                    <br>
-                    <b>Dikantor</b>
-                </div>
-            ";
-
-            $bodyMail = "
                 <div style='margin: 20px; font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #ddd; border-radius: 8px; background-color: #fff;'>
 
                     <p>Salam Hangat Customer,</p>
@@ -2016,7 +2003,7 @@ class EmergencyTroubleReportsCOntroller extends BaseController
             // send mail
             $data = [
                 'email_target' => $mailList,
-                'subject' => 'PROGRESS FOR Trouble ID: ' . $ETRData->etr_no,
+                'subject' => $resulusinya . ' FOR Trouble ID: ' . $ETRData->etr_no,
                 'email_body' => $bodyMail,
                 'source' => 'Customer Portal MSN',
             ];
