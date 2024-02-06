@@ -14,10 +14,7 @@ class CheckInOut extends Model
         'checktime',
         'checktype',
         'verifycode',
-        'serialno',
-        'workcode',
-        'reserved',
-        'flag'
+        'serialno'
     ];
 
     protected $connection = 'webster';

@@ -1534,9 +1534,12 @@ class PresencesController extends BaseController
             $new_webster->checktype = '0';
             $new_webster->verifycode = 1;
             $new_webster->serialno = '8888888_dikantor';
-            $new_webster->save();
+            if($new_webster->save()){
+                return $status_error.'success '.$replace_emp.' '.$checkTime;
+            }else{
+                return $status_error.'error saved';
+            }
             
-            return $status_error.'success '.$replace_emp.' '.$checkTime;
         } catch (\Exception $th) {
             return $status_error.$th;
         }
