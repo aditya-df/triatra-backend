@@ -1907,7 +1907,7 @@ class EmergencyTroubleReportsCOntroller extends BaseController
         $currentDateTime = date('Y-m-d H:i:s');
         $currentDate = date('Y-m-d');
 
-        try {
+        // try {
             DB::beginTransaction();
             
             $newData = new ResolutionLog;
@@ -1938,8 +1938,6 @@ class EmergencyTroubleReportsCOntroller extends BaseController
             $deliveryGoods = DeliveryGood::where('id', $installationData->delivered_good_id)->first();
             $POCust = Carbon::createFromFormat('Y-m-d', $deliveryGoods->po_customer_date);
             $POCustDate = $POCust->format('j F Y');
-            $now = Carbon::createFromFormat('Y-m-d H:i', $requestData['due']);
-            $dueDateNew = $now->format('j F Y H:i');
 
             $findAllEmailTarget = UserCore::select('users.email')
                 ->where('usersite.ut_site_id', $deliveryGoods->ut_site_id)
@@ -2035,10 +2033,10 @@ class EmergencyTroubleReportsCOntroller extends BaseController
             curl_close($curl);
 
             return response()->json(['status' => 200, 'values' => 'Success add Data.']);
-        } catch (\Exception $e) {
-            DB::rollback();
-            return response()->json(['status' => 500, 'values' => 'There is an error, please contact IT!', 'error' => $e]);
-        }
+        // } catch (\Exception $e) {
+        //     DB::rollback();
+        //     return response()->json(['status' => 500, 'values' => 'There is an error, please contact IT!', 'error' => $e]);
+        // }
     }
 
     public function submitTechnicalDecision(Request $request)
