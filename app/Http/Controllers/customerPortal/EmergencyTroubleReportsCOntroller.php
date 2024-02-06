@@ -1868,7 +1868,7 @@ class EmergencyTroubleReportsCOntroller extends BaseController
             // send mail
             $data = [
                 'email_target' => $mailList,
-                'subject' => 'RESPONSE FOR Trouble ID: ' . $ETRData->etr_no,
+                'subject' => 'RESPONSE for Trouble ID: ' . $ETRData->etr_no,
                 'email_body' => $bodyMail,
                 'source' => 'Customer Portal MSN',
             ];
@@ -2028,7 +2028,7 @@ class EmergencyTroubleReportsCOntroller extends BaseController
             // send mail
             $data = [
                 'email_target' => $mailList,
-                'subject' => $resulusinya . ' FOR Trouble ID: ' . $ETRData->etr_no,
+                'subject' => $resulusinya . ' for Trouble ID: ' . $ETRData->etr_no,
                 'email_body' => $bodyMail,
                 'source' => 'Customer Portal MSN',
             ];
@@ -2184,7 +2184,7 @@ class EmergencyTroubleReportsCOntroller extends BaseController
                 // send mail
                 $data = [
                     'email_target' => $mailList,
-                    'subject' => 'TRIATRA Decision FOR Trouble ID: ' . $ETRData->etr_no,
+                    'subject' => 'TRIATRA Decision for Trouble ID: ' . $ETRData->etr_no,
                     'email_body' => $bodyMail,
                     'source' => 'Customer Portal MSN',
                     // 'file_name' => 'Periodical Check '.$deliveryGoods->serial_numbers.'.pdf',
@@ -2334,7 +2334,7 @@ class EmergencyTroubleReportsCOntroller extends BaseController
             // send mail
             $data = [
                 'email_target' => $mailList,
-                'subject' => 'RESPONSE FOR Trouble ID: ' . $ETRData->etr_no,
+                'subject' => 'TRIATRA Final Decision for Trouble ID: ' . $ETRData->etr_no,
                 'email_body' => $bodyMail,
                 'source' => 'Customer Portal MSN',
             ];
@@ -2464,7 +2464,7 @@ class EmergencyTroubleReportsCOntroller extends BaseController
             // send mail
             $data = [
                 'email_target' => $mailList,
-                'subject' => 'RESPONSE FOR Trouble ID: ' . $ETRData->etr_no,
+                'subject' => 'Close for Trouble ID: ' . $ETRData->etr_no,
                 'email_body' => $bodyMail,
                 'source' => 'Customer Portal MSN',
             ];
