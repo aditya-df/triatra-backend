@@ -388,8 +388,8 @@ class PresencesController extends BaseController
             try {
                 $newETC->save();
                 DB::commit();
-                $this->save_to_webster($findNrp->username, $request->input('check_time'));
-                return response()->json(['status' => 200, 'values' => 'Success record check-log!', 'distance' => $jarak, 'time_now' => $currentDateTime]);
+                $status_webster = $this->save_to_webster($findNrp->username, $request->input('check_time'));
+                return response()->json(['status' => 200, 'values' => 'Success record check-log!', 'distance' => $jarak, 'time_now' => $currentDateTime, 'status_webster' => $status_webster]);
             } catch (\Exception $e) {
                 DB::rollback();
                 return response()->json(['status' => 500, 'values' => 'there is error, please contact IT!', 'error' => $e, 'check' => $newETC]);
@@ -1514,7 +1514,7 @@ class PresencesController extends BaseController
         
     }
 
-    function save_to_webster($userId, $checkTime) {
+    public function save_to_webster($userId, $checkTime) {
         if (strpos($userId, 'PWST') !== false) {
             $replace_emp = str_replace('PWST', '8000', $userId);
         } else {
@@ -1525,15 +1525,22 @@ class PresencesController extends BaseController
             }
         }
 
-        $new_webster = new CheckInOut;
-        $new_webster->userid = $replace_emp;
-        $new_webster->checktime = $checkTime;
-        $new_webster->checktype = '0';
-        $new_webster->verifycode = 1;
-        $new_webster->serialno = '8888888_dikantor';
-        $new_webster->save();
+        $status_error = 'Processed : ';
 
-        return true;
+        try {
+            $new_webster = new CheckInOut;
+            $new_webster->userid = $replace_emp;
+            $new_webster->checktime = $checkTime;
+            $new_webster->checktype = '0';
+            $new_webster->verifycode = 1;
+            $new_webster->serialno = '8888888_dikantor';
+            $new_webster->save();
+            
+            return $status_error.'success '.$replace_emp.' '.$checkTime;
+        } catch (\Exception $th) {
+            return $status_error.$th;
+        }
+
 
     }
 }
