@@ -582,5 +582,4 @@ class UTSiteController extends BaseController
             return response()->json(['status' => 500, 'values' => 'Failed to process Excel file']);
         }
     }
-
 }
