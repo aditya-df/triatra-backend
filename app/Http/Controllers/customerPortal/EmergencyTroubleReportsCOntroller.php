@@ -2402,6 +2402,7 @@ class EmergencyTroubleReportsCOntroller extends BaseController
             DB::commit();
 
             $ETRData = ETR::where('id', $requestData['id'])->first();
+            $installationData = Installation::where('id', $ETRData->installation_id)->first();
             $deliveryGoods = DeliveryGood::where('id', $installationData->delivered_good_id)->first();
             $POCust = Carbon::createFromFormat('Y-m-d', $deliveryGoods->po_customer_date);
             $POCustDate = $POCust->format('j F Y');
