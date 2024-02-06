@@ -822,6 +822,206 @@ class DeliveryGoodsController extends BaseController
             return response()->json(['status' => 200, 'values' => $connectionRespond]);
         }
     }
+
+    public function showBackup(Request $request)
+    {
+        $userId = $request->attributes->get('userAuth');
+
+        // find nrp
+        $findNrp = user::where('id', $userId)->first();
+
+        if (!$findNrp) {
+            return response()->json(['status' => 500, 'values' => 'No User found!']);
+        }
+
+        // Find the employee by NRP
+        $findEmployee = Employee::where('nrp', $findNrp->username)->first();
+
+        if (!$findEmployee) {
+            return response()->json(['status' => 500, 'values' => 'No employee found!']);
+        }
+
+        // Check organization assignments
+        $findOra = OrganizationAssignment::where([
+            'employee_id' => $findEmployee->id,
+            'default_ora' => true
+        ])->first();
+
+        if (!$findOra) {
+            return response()->json(['status' => 500, 'values' => 'No assignment found. Please contact HC!']);
+        }
+
+        // Extract request data
+        $userId = $request->attributes->get('userAuth');
+        $requestData = $request->all();
+        $page = $requestData['page'] ?? 1;
+        $pageSize = $requestData['pageSize'] ?? 10;
+        $sortCol = $requestData['sortCol'] ??'id';
+        $sortVal = $requestData['sortVal'] ??'asc';
+        $filters = $requestData['filters'] ?? null;
+
+        $offset = ($page - 1) * $pageSize;
+
+        $paginationEmpty = [
+            'currentPage' => (int)$page,
+            'pageSize' => (int)$pageSize,
+            'totalPages' => 1,
+            'totalRecord' => 0,
+        ];
+
+        $dataNull = [
+            'id' => null,
+            'serial_numbers' => null,
+            'unit_model' => null,
+            'material_number' => null,
+            'material_desc' => null,
+            'batch' => null,
+            'work_location_id' => null,
+            'location_name' => null,
+            'transaction_type' => null,
+            'rfu_date' => null,
+            'po_customer' => null,
+            'delivery_order' => null,
+            'gi_date' => null,
+            'shipment_no' => null,
+            'sold_to_party' => null,
+            'ship_to_party' => null,
+            'latest_stage' => null,
+            'ut_site_id' => null,
+            'lifetime' => null,
+            'status' => null,
+            'created_at' => null,
+            'created_by' => null,
+            'updated_at' => null,
+            'updated_by' => null,
+            // 'user_create' => null,
+            // 'user_update' => null,
+        ];
+
+        $related = [
+            // [
+            //     'model' => 'users',
+            //     'fields' => ['user_create', 'user_update'],
+            // ],
+            // [
+            //     'model' => 'employees',
+            //     'fields' => ['employee_name', 'nrp'],
+            // ],
+            [
+                'model' => 'location',
+                'fields' => ['location_name'],
+            ],
+            [
+                'model' => 'UT site',
+                'fields' => ['site_name'],
+            ],
+            // Add more related models and fields as needed
+        ];
+
+        $whereCondition = '';
+        if ($filters) {
+            $filterObj = json_decode($filters, true);
+            $whereCondition = $this->buildCustomWhereClause($filterObj);
+        }
+
+        // Find config ato see all data
+        $configAllowSeeAll = SystemConfig::where('id', 26)->first();
+        if (!$configAllowSeeAll) {
+            return response()->json(['status' => 500, 'values' => 'Config allow location is missing. Please contact IT!']);
+        }
+
+        $firstWhere = '';
+        if ($configAllowSeeAll->value != $findOra->work_location_id) {
+            $firstWhere = " AND trx_delivered_goods.work_location_id = " . $findOra->work_location_id;
+        }
+
+        // Build the custom SQL query for count
+        $countQuery = "
+            SELECT
+                COUNT(*) AS total
+            FROM
+                trx_delivered_goods
+            LEFT JOIN
+                `main-db`.ms_work_locations AS deliveryLocation ON trx_delivered_goods.work_location_id = deliveryLocation.id
+            LEFT JOIN
+                `core-db`.ms_ut_sites AS deliverySite ON trx_delivered_goods.ut_site_id = deliverySite.id
+            WHERE 
+                business_type = 'Backup Product' " . $firstWhere . ($whereCondition ? ' AND (' . $whereCondition . ')': '') . ";
+        ";
+        // Get the total count of records that match the filter criteria
+        $totalCount = DB::connection('core-slave')->select($countQuery)[0]->total;
+
+        // Build the custom SQL query for data retrieval
+        // missing query
+        
+        // deliveryCreate.sname AS user_create, 
+        // deliveryUpdate.sname AS user_update,
+        // LEFT JOIN
+        //     `main-db`.ms_users AS deliveryCreate ON trx_delivered_goods.created_by = deliveryCreate.id
+        // LEFT JOIN
+        //     `main-db`.ms_users AS deliveryUpdate ON trx_delivered_goods.updated_by = deliveryUpdate.id
+
+        $dataQuery = "
+            SELECT
+                trx_delivered_goods.*,
+                deliveryLocation.sname AS location_name,
+                CASE
+                    WHEN trx_delivered_goods.latest_stage = 'installed' OR trx_delivered_goods.latest_stage ='dc_returned' OR trx_delivered_goods.latest_stage = 'periodical_checked' THEN
+                        CASE
+                            WHEN subquery.periodical_checks_count IS NULL THEN
+                                'enter periodical'
+                            WHEN subquery.periodical_checks_count < 3 THEN
+                                'enter periodical'
+                            ELSE
+                                'enter hm'
+                        END
+                    ELSE
+                        'not installed'
+                END AS data_position_process
+            FROM
+                trx_delivered_goods
+            LEFT JOIN
+                `main-db`.ms_work_locations AS deliveryLocation ON trx_delivered_goods.work_location_id = deliveryLocation.id
+            LEFT JOIN
+                `core-db`.ms_ut_sites AS deliverySite ON trx_delivered_goods.ut_site_id = deliverySite.id
+            LEFT JOIN
+                trx_installations ON trx_delivered_goods.id = trx_installations.delivered_good_id
+            LEFT JOIN (
+                SELECT
+                    installation_id,
+                    COUNT(id) AS periodical_checks_count
+                FROM
+                    `core-db`.trx_periodical_checks
+                GROUP BY
+                    installation_id
+            ) AS subquery ON trx_installations.id = subquery.installation_id
+            WHERE
+                business_type = 'Backup Product' " . $firstWhere . ($whereCondition ? ' AND (' . $whereCondition .')' : '') . "
+            ORDER BY
+                trx_delivered_goods.updated_at DESC
+            LIMIT
+                $pageSize
+            OFFSET
+                $offset;
+        ";
+
+        $data = DB::connection('core-slave')->select($dataQuery);
+
+        $pagination = [
+            'currentPage' => $page,
+            'pageSize' => $pageSize,
+            'totalPages' => ceil(($totalCount ? $totalCount : 1) / $pageSize),
+            'totalRecord' => $totalCount,
+        ];
+
+        if (count($data) > 0) {
+            $connectionRespond = ['data' => $data, 'pagination' => $pagination, 'related' => $related];
+            return response()->json(['status' => 200, 'values' => $connectionRespond]);
+        } else {
+            $connectionRespond = ['data' => [$dataNull], 'pagination' => $paginationEmpty, 'related' => $related];
+            return response()->json(['status' => 200, 'values' => $connectionRespond]);
+        }
+    }
     
     public function showService(Request $request)
     {
@@ -1067,7 +1267,7 @@ class DeliveryGoodsController extends BaseController
             // Move the uploaded PDF to the specified path
             $pdf->move(app()->basePath('public/uploads/periodical'), $pdfName);
 
-            // try {
+            try {
                 $findInstallation = Installation::where('delivered_good_id', $request->input('delivered_good_id'))
                     ->orderBy('id', 'desc')->first();
 
@@ -1111,13 +1311,12 @@ class DeliveryGoodsController extends BaseController
                 $POCust = Carbon::createFromFormat('Y-m-d', $deliveryGoods->po_customer_date);
                 $POCustDate = $POCust->format('j F Y');
 
-                $findAllEmailTarget = UserCore::select('users.email', 'siteDeliver.serial_numbers', 'siteDeliver.serial_numbers')
-                    ->where('siteDeliver.id', $request->input('delivered_good_id'))
-                    ->leftJoin('ms_ut_sites as userSite', 'users.ut_site_id', '=', 'userSite.id')
-                    ->leftJoin('trx_delivered_goods as siteDeliver', 'siteDeliver.ut_site_id', '=', 'userSite.id')
-                    ->get();
+                $findAllEmailTarget = UserCore::select('users.email')
+                    ->where('usersite.ut_site_id', $deliveryGoods->ut_site_id)
+                    ->join('trx_user_sites as usersite', 'users.id', '=', 'usersite.user_id')
+                    ->get();           
                 
-                $url = env('api1') . '/system-monitoring/add-mail-queue';
+                $url = env('API1') . '/system-monitoring/add-mail-queue';
 
                 $bodyMail = "
                     <div style='margin: 20px; font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #ddd; border-radius: 8px; background-color: #fff;'>
@@ -1128,23 +1327,23 @@ class DeliveryGoodsController extends BaseController
 
                         <table style='width: 100%; border-collapse: collapse; margin-bottom: 20px;'>
                             <tr>
-                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>SN</th>
+                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left; width: 150px;'>SN</th>
                                 <td style='padding: 10px; text-align: left;'>$deliveryGoods->serial_numbers</td>
                             </tr>
                             <tr>
-                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>Material No</th>
+                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left; width: 150px;'>Material No</th>
                                 <td style='padding: 10px; text-align: left;'>$deliveryGoods->material_number</td>
                             </tr>
                             <tr>
-                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>Material Desc</th>
+                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left; width: 150px;'>Material Desc</th>
                                 <td style='padding: 10px; text-align: left;'>$deliveryGoods->material_desc</td>
                             </tr>
                             <tr>
-                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>PO Customer</th>
+                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left; width: 150px;'>PO Customer</th>
                                 <td style='padding: 10px; text-align: left;'>$deliveryGoods->po_customer</td>
                             </tr>
                             <tr>
-                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>PO Date</th>
+                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left; width: 150px;'>PO Date</th>
                                 <td style='padding: 10px; text-align: left;'>$POCustDate</td>
                             </tr>
                         </table>
@@ -1153,19 +1352,19 @@ class DeliveryGoodsController extends BaseController
 
                         <table style='width: 100%; border-collapse: collapse; margin-bottom: 20px;'>
                             <tr>
-                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>HM Checked</th>
+                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left; width: 150px;'>HM Checked</th>
                                 <td style='padding: 10px; text-align: left;'>$newData->hm_checked</td>
                             </tr>
                             <tr>
-                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>Count Checked</th>
+                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left; width: 150px;'>Count Checked</th>
                                 <td style='padding: 10px; text-align: left;'>$newData->count_checked</td>
                             </tr>
                             <tr>
-                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>Remark</th>
+                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left; width: 150px;'>Remark</th>
                                 <td style='padding: 10px; text-align: left;'>$newData->remark</td>
                             </tr>
                             <tr>
-                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>Periodical Check Doc</th>
+                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left; width: 150px;'>Periodical Check Doc</th>
                                 <td style='padding: 10px; text-align: left;'>Terlampir di attachment Email</td>
                             </tr>
                         </table>
@@ -1223,10 +1422,10 @@ class DeliveryGoodsController extends BaseController
                 curl_close($curl);
 
                 return response()->json(['status' => 200, 'values' => 'Success add Data.']);
-            // } catch (\Exception $e) {
-            //     DB::rollback();
-            //     return response()->json(['status' => 500, 'values' => 'There is an error, please contact IT!', 'error' => $e]);
-            // }
+            } catch (\Exception $e) {
+                DB::rollback();
+                return response()->json(['status' => 500, 'values' => 'There is an error, please contact IT!', 'error' => $e]);
+            }
         } else {
             return response()->json(['status' => 500, 'values' => 'No File uploaded!']);
         }
@@ -1243,8 +1442,9 @@ class DeliveryGoodsController extends BaseController
         if ($request->hasFile('image')) {
             $image = $request->file('image');
             $imageName = $userId . '-' . time() . '_' . uniqid() . '.' . $image->getClientOriginalExtension();
+            $imageNameToSend = $userId . '-' . time() . '_' . uniqid();
 
-            // Compress and resize the image
+            // Compress and resize the image    
             $compressedImage = Image::make($image)
             ->resize(800, null, function ($constraint) {
                 $constraint->aspectRatio();
@@ -1280,13 +1480,13 @@ class DeliveryGoodsController extends BaseController
                 $POCust = Carbon::createFromFormat('Y-m-d', $deliveryGoods->po_customer_date);
                 $POCustDate = $POCust->format('j F Y');
                 
-                $findAllEmailTarget = UserCore::select('users.email', 'siteDeliver.serial_numbers', 'siteDeliver.serial_numbers')
-                    ->where('siteDeliver.id', $request->input('delivered_good_id'))
-                    ->leftJoin('ms_ut_sites as userSite', 'users.ut_site_id', '=', 'userSite.id')
-                    ->leftJoin('trx_delivered_goods as siteDeliver', 'siteDeliver.ut_site_id', '=', 'userSite.id')
-                    ->get();
+                $findAllEmailTarget = UserCore::select('users.email')
+                    ->where('usersite.ut_site_id', $deliveryGoods->ut_site_id)
+                    ->join('trx_user_sites as usersite', 'users.id', '=', 'usersite.user_id')
+                    ->get();   
                 
-                $url = env('api1') . '/system-monitoring/add-mail-queue';
+                $url = env('API1') . '/system-monitoring/add-mail-queue';
+                $imagePath = app()->basePath('public/uploads/hm') . '/' . $imageNameToSend;
 
                 $bodyMail = "
                     <div style='margin: 20px; font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #ddd; border-radius: 8px; background-color: #fff;'>
@@ -1297,36 +1497,36 @@ class DeliveryGoodsController extends BaseController
 
                         <table style='width: 100%; border-collapse: collapse; margin-bottom: 20px;'>
                             <tr>
-                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>SN</th>
+                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left; width: 150px;'>SN</th>
                                 <td style='padding: 10px; text-align: left;'>$deliveryGoods->serial_numbers</td>
                             </tr>
                             <tr>
-                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>Material No</th>
+                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left; width: 150px;'>Material No</th>
                                 <td style='padding: 10px; text-align: left;'>$deliveryGoods->material_number</td>
                             </tr>
                             <tr>
-                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>Material Desc</th>
+                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left; width: 150px;'>Material Desc</th>
                                 <td style='padding: 10px; text-align: left;'>$deliveryGoods->material_desc</td>
                             </tr>
                             <tr>
-                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>PO Customer</th>
+                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left; width: 150px;'>PO Customer</th>
                                 <td style='padding: 10px; text-align: left;'>$deliveryGoods->po_customer</td>
                             </tr>
                             <tr>
-                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>PO Date</th>
+                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left; width: 150px;'>PO Date</th>
                                 <td style='padding: 10px; text-align: left;'>$POCustDate</td>
                             </tr>
                         </table>
 
                         <p>Sudah kami lakukan \"Record HM\" pada tanggal $formattedDate dengan detail informasi seperti berikut:</p>
 
-                        <table style='width: 100%; border-collapse: collapse; margin-bottom: 20px;'>
+                        <table style='width: 100%; border-collapse: collapse; margin-bottom: 20px; width: 150px;'>
                             <tr>
-                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>HM Record</th>
+                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left; width: 150px;'>HM Record</th>
                                 <td style='padding: 10px; text-align: left;'>$newData->hm_recorded</td>
                             </tr>
                             <tr>
-                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>Remark</th>
+                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left; width: 150px;'>Remark</th>
                                 <td style='padding: 10px; text-align: left;'>$newData->remark</td>
                             </tr>
                         </table>
@@ -1353,6 +1553,8 @@ class DeliveryGoodsController extends BaseController
                     'subject' => 'Record HM for Serial Number: ' . $deliveryGoods->serial_numbers,
                     'email_body' => $bodyMail,
                     'source' => 'Customer Portal MSN',
+                    'file_name' => 'HM Record '.$deliveryGoods->serial_numbers, 
+                    'file' => new \CURLFile($imagePath), // Provide the full path to the file
                 ];
             
                 $options = [

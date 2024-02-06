@@ -117,5 +117,19 @@ return [
             'strict' => true,
             'engine' => null,
         ],
+
+        'webster' => [
+            'driver' => 'mysql',
+            'database' => env('DB_DATABASE_WEBSTER'),
+            'host' => env('DB_HOST_WEBSTER'),
+            'port' => env('DB_PORT', '3306'),
+            'username' => env('DB_USERNAME_WEBSTER'),
+            'password' => env('DB_PASSWORD_WEBSTER'),
+            'charset' => 'utf8mb4',
+            'collation' => 'utf8mb4_unicode_ci',
+            'prefix' => '',
+            'strict' => true,
+            'engine' => null,
+        ],
     ],
 ];
