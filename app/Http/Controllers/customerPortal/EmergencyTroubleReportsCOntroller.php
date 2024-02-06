@@ -1588,7 +1588,7 @@ class EmergencyTroubleReportsCOntroller extends BaseController
                 ->join('trx_user_sites as usersite', 'users.id', '=', 'usersite.user_id')
                 ->get();   
             
-            $url = env('api1') . '/system-monitoring/add-mail-queue';
+            $url = env('API1') . '/system-monitoring/add-mail-queue';
 
             if ($requestData['valid']) {
                 $bodyMail = "
@@ -1786,7 +1786,7 @@ class EmergencyTroubleReportsCOntroller extends BaseController
                 ->join('trx_user_sites as usersite', 'users.id', '=', 'usersite.user_id')
                 ->get();   
             
-            $url = env('api1') . '/system-monitoring/add-mail-queue';
+            $url = env('API1') . '/system-monitoring/add-mail-queue';
 
             $resulusinya = $requestData['resolution'];
 
@@ -1940,7 +1940,7 @@ class EmergencyTroubleReportsCOntroller extends BaseController
             //     ->where('id', $ETRData->created_by)
             //     ->get();
             
-            // $url = env('api1') . '/system-monitoring/add-mail-queue';
+            // $url = env('API1') . '/system-monitoring/add-mail-queue';
 
             // $resulusinya = $requestData['status'];
 
@@ -2060,7 +2060,7 @@ class EmergencyTroubleReportsCOntroller extends BaseController
                     ->join('trx_user_sites as usersite', 'users.id', '=', 'usersite.user_id')
                     ->get();   
                 
-                $url = env('api1') . '/system-monitoring/add-mail-queue';
+                $url = env('API1') . '/system-monitoring/add-mail-queue';
 
                 $resulusinya = $requestData['resolution'];
 
@@ -2211,7 +2211,7 @@ class EmergencyTroubleReportsCOntroller extends BaseController
                 ->join('trx_user_sites as usersite', 'users.id', '=', 'usersite.user_id')
                 ->get();   
             
-            $url = env('api1') . '/system-monitoring/add-mail-queue';
+            $url = env('API1') . '/system-monitoring/add-mail-queue';
 
             $resulusinya = $requestData['resolution'];
 
@@ -2356,7 +2356,7 @@ class EmergencyTroubleReportsCOntroller extends BaseController
                 ->join('trx_user_sites as usersite', 'users.id', '=', 'usersite.user_id')
                 ->get();   
             
-            $url = env('api1') . '/system-monitoring/add-mail-queue';
+            $url = env('API1') . '/system-monitoring/add-mail-queue';
 
             $resulusinya = $requestData['resolution'];
 
