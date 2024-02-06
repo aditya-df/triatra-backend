@@ -305,10 +305,17 @@ class GetDataDelivery extends Command
                     if (trim($value['SHIP_TO_PARTY']) != null && trim($value['SHIP_TO_PARTY'] != '')) {
                         $new_data->ship_to_party = trim($value['SHIP_TO_PARTY']);
                         $get_ut_site = UTSite::select('id')->where('site_name', '=', trim($value['SHIP_TO_PARTY']))->first();
+                        
                         if ($get_ut_site) {
                             $new_data->ut_site_id = $get_ut_site->id;
                         } else {
-                            $new_data->ut_site_id = 1;
+                            $new_ut_site = new UTSite;
+                            $new_ut_site->site_name = trim($value['SHIP_TO_PARTY']);
+                            $new_ut_site->work_location_id = 25;
+                            $new_ut_site->created_by = 1;
+                            $new_ut_site->save();
+
+                            $new_data->ut_site_id = $new_ut_site->id;
                         }
                     } else {
                         $new_data->ship_to_party = '-';
