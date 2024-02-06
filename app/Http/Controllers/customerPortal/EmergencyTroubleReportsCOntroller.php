@@ -1351,6 +1351,7 @@ class EmergencyTroubleReportsCOntroller extends BaseController
                 $currStat = $currectResolution->status;
             }
 
+            $deliveryGoods = null;
             $findPeriodical = null;
             $findHm = null;
             $receipt = null;
@@ -1368,6 +1369,10 @@ class EmergencyTroubleReportsCOntroller extends BaseController
             )->orderBy('id', 'asc')->get();
 
             if ($findInstallation) {
+                $deliveryGoods = DeliveryGood::where(
+                    'id', $findInstallation->delivered_good_id,
+                )->orderBy('id', 'asc')->get();
+
                 $findPeriodical = PeriodicalCheck::where(
                     'installation_id', $findInstallation->id,
                 )->orderBy('id', 'asc')->get();
@@ -1397,7 +1402,7 @@ class EmergencyTroubleReportsCOntroller extends BaseController
             }
 
             if ($result) {
-                return response()->json(['status' => 200, 'values' => ['detail'=> $result, 'cause'=> $cof, 'photo'=> $ep, 'etr_log' => $el, 'resolution' => $rl, 'status_resolution' => $currStat, 'installation' => $findInstallation, 'periodical'=> $findPeriodical, 'hm'=> $findHm, 'receipt' => $receipt, 'installPhoto' => $installPhoto, 'warranty' => $warranty, 'dcReturn' => $dcr, 'dcReturnPhotos' => $dcrDetail ]]);
+                return response()->json(['status' => 200, 'values' => ['detail'=> $result, 'cause'=> $cof, 'photo'=> $ep, 'etr_log' => $el, 'resolution' => $rl, 'status_resolution' => $currStat, 'installation' => $findInstallation, 'periodical'=> $findPeriodical, 'hm'=> $findHm, 'receipt' => $receipt, 'installPhoto' => $installPhoto, 'warranty' => $warranty, 'dcReturn' => $dcr, 'dcReturnPhotos' => $dcrDetail, 'deliveryGoods' => $deliveryGoods ]]);
             } else {
                 return response()->json(['status' => 500, 'values' => 'Record not found']);
             }
@@ -1588,7 +1593,7 @@ class EmergencyTroubleReportsCOntroller extends BaseController
                 ->join('trx_user_sites as usersite', 'users.id', '=', 'usersite.user_id')
                 ->get();   
             
-            $url = env('api1') . '/system-monitoring/add-mail-queue';
+            $url = env('API1') . '/system-monitoring/add-mail-queue';
 
             if ($requestData['valid']) {
                 $bodyMail = "
@@ -1786,7 +1791,7 @@ class EmergencyTroubleReportsCOntroller extends BaseController
                 ->join('trx_user_sites as usersite', 'users.id', '=', 'usersite.user_id')
                 ->get();   
             
-            $url = env('api1') . '/system-monitoring/add-mail-queue';
+            $url = env('API1') . '/system-monitoring/add-mail-queue';
 
             $resulusinya = $requestData['resolution'];
 
@@ -1863,7 +1868,7 @@ class EmergencyTroubleReportsCOntroller extends BaseController
             // send mail
             $data = [
                 'email_target' => $mailList,
-                'subject' => 'RESPONSE FOR Trouble ID: ' . $ETRData->etr_no,
+                'subject' => 'RESPONSE for Trouble ID: ' . $ETRData->etr_no,
                 'email_body' => $bodyMail,
                 'source' => 'Customer Portal MSN',
             ];
@@ -1924,6 +1929,7 @@ class EmergencyTroubleReportsCOntroller extends BaseController
             $existingData->resolution_progress = $requestData['status'];
             $existingData->updated_by = $userId;
             $existingData->updated_at = $currentDateTime;
+            $existingData->save();
             
             DB::commit();
 
@@ -1935,71 +1941,122 @@ class EmergencyTroubleReportsCOntroller extends BaseController
             $installationData = Installation::where('id', $ETRData->installation_id)->first();
 
             $deliveryGoods = DeliveryGood::where('id', $installationData->delivered_good_id)->first();
+            $POCust = Carbon::createFromFormat('Y-m-d', $deliveryGoods->po_customer_date);
+            $POCustDate = $POCust->format('j F Y');
+            $now = Carbon::createFromFormat('Y-m-d H:i:s', $existingData->due_date);
+            $dueDateNew = $now->format('j F Y H:i');
 
-            // $findAllEmailTarget = UserCore::select('users.email')
-            //     ->where('id', $ETRData->created_by)
-            //     ->get();
+            $findAllEmailTarget = UserCore::select('users.email')
+                ->where('usersite.ut_site_id', $deliveryGoods->ut_site_id)
+                ->join('trx_user_sites as usersite', 'users.id', '=', 'usersite.user_id')
+                ->get();   
             
-            // $url = env('api1') . '/system-monitoring/add-mail-queue';
+            $url = env('API1') . '/system-monitoring/add-mail-queue';
 
-            // $resulusinya = $requestData['status'];
+            $resulusinya = $requestData['status'];
 
-            // $bodyMail = "
-            //     <div style='margin: 20px;'>
-            //         Dengan hormat PIC ETR,
-            //         <br>
-            //         <br>
-            //         Kami Sampaikan bahwa Trouble ID: <b>$ETRData->etr_no</b> anda telah pada proses <b>$resulusinya</b>
-            //         <br>
-            //         Terima kasih dan Salam Hormat,
-            //         <br>
-            //         <b>Dikantor</b>
-            //     </div>
-            // ";
+            $bodyMail = "
+                <div style='margin: 20px; font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #ddd; border-radius: 8px; background-color: #fff;'>
+
+                    <p>Salam Hangat Customer,</p>
+
+                    <p>Kami Sampaikan bahwa Trouble ID: <b>$ETRData->etr_no</b> dengan detail seperti berikut</p>
+
+                    <table style='width: 100%; border-collapse: collapse; margin-bottom: 20px;'>
+                        <tr>
+                            <th style='background-color: #f2f2f2; padding: 10px; text-align: left; width: 150px;'>Action</th>
+                            <td style='padding: 10px; text-align: left;'>$existingData->resolution</td>
+                        </tr>
+                        <tr>
+                            <th style='background-color: #f2f2f2; padding: 10px; text-align: left; width: 150px;'>Progress</th>
+                            <td style='padding: 10px; text-align: left;'>$resulusinya</td>
+                        </tr>
+                        <tr>
+                            <th style='background-color: #f2f2f2; padding: 10px; text-align: left; width: 150px;'>Est. Resolved Date</th>
+                            <td style='padding: 10px; text-align: left;'>$dueDateNew</td>
+                        </tr>
+                        <tr>
+                            <th style='background-color: #f2f2f2; padding: 10px; text-align: left; width: 150px;'>Remark </th>
+                            <td style='padding: 10px; text-align: left;'>$newData->remark</td>
+                        </tr>
+                    </table>
+
+                    <p><u>Informasi Produk</u></p>
+
+                    <table style='width: 100%; border-collapse: collapse; margin-bottom: 20px;'>
+                        <tr>
+                            <th style='background-color: #f2f2f2; padding: 10px; text-align: left; width: 150px;'>SN</th>
+                            <td style='padding: 10px; text-align: left;'>$deliveryGoods->serial_numbers</td>
+                        </tr>
+                        <tr>
+                            <th style='background-color: #f2f2f2; padding: 10px; text-align: left; width: 150px;'>Material No</th>
+                            <td style='padding: 10px; text-align: left;'>$deliveryGoods->material_number</td>
+                        </tr>
+                        <tr>
+                            <th style='background-color: #f2f2f2; padding: 10px; text-align: left; width: 150px;'>Material Desc</th>
+                            <td style='padding: 10px; text-align: left;'>$deliveryGoods->material_desc</td>
+                        </tr>
+                        <tr>
+                            <th style='background-color: #f2f2f2; padding: 10px; text-align: left; width: 150px;'>PO Customer</th>
+                            <td style='padding: 10px; text-align: left;'>$deliveryGoods->po_customer</td>
+                        </tr>
+                        <tr>
+                            <th style='background-color: #f2f2f2; padding: 10px; text-align: left; width: 150px;'>PO Date</th>
+                            <td style='padding: 10px; text-align: left;'>$POCustDate</td>
+                        </tr>
+                    </table>
+
+                    <p>Trouble Report bisa dimonitoring pada Halaman <b>Customer Portal - Trouble Report</b></p>
+
+                    <p>Terima kasih dan Salam Hormat,</p>
+
+                    <p><strong>Product Support Team<br>PT. Triatra Sinergia Pratama</strong></p>
+                </div>
+            ";
             
-            // $mailList = '';
-            // foreach ($findAllEmailTarget as $index => $mail) {
-            //     // Add a semicolon if this is not the first email
-            //     if ($index > 0) {
-            //         $mailList .= ';';
-            //     }
+            $mailList = '';
+            foreach ($findAllEmailTarget as $index => $mail) {
+                // Add a semicolon if this is not the first email
+                if ($index > 0) {
+                    $mailList .= ';';
+                }
 
-            //     // Append each email to the $mailList string
-            //     $mailList .= $mail->email;
-            // }           
+                // Append each email to the $mailList string
+                $mailList .= $mail->email;
+            }           
 
-            // // send mail
-            // $data = [
-            //     'email_target' => $mailList,
-            //     'subject' => 'PROGRESS FOR Trouble ID: ' . $ETRData->etr_no,
-            //     'email_body' => $bodyMail,
-            //     'source' => 'Customer Portal MSN',
-            // ];
+            // send mail
+            $data = [
+                'email_target' => $mailList,
+                'subject' => $resulusinya . ' for Trouble ID: ' . $ETRData->etr_no,
+                'email_body' => $bodyMail,
+                'source' => 'Customer Portal MSN',
+            ];
         
-            // $options = [
-            //     CURLOPT_URL => $url,
-            //     CURLOPT_RETURNTRANSFER => true,
-            //     CURLOPT_POST => true,
-            //     CURLOPT_POSTFIELDS => http_build_query($data),
-            // ];
+            $options = [
+                CURLOPT_URL => $url,
+                CURLOPT_RETURNTRANSFER => true,
+                CURLOPT_POST => true,
+                CURLOPT_POSTFIELDS => http_build_query($data),
+            ];
         
-            // $curl = curl_init();
-            // curl_setopt_array($curl, $options);
-            // $result = curl_exec($curl);
+            $curl = curl_init();
+            curl_setopt_array($curl, $options);
+            $result = curl_exec($curl);
         
-            // // Check the HTTP status code
-            // $httpStatusCode = curl_getinfo($curl, CURLINFO_HTTP_CODE);
+            // Check the HTTP status code
+            $httpStatusCode = curl_getinfo($curl, CURLINFO_HTTP_CODE);
         
-            // // Handle the result based on the HTTP status code
-            // if ($httpStatusCode >= 200 && $httpStatusCode < 300) {
-            //     // Success
-            //     // echo "Request was successful. HTTP Status Code: $httpStatusCode\n";
-            // } else {
-            //     // Error
-            //     // echo "Request failed. HTTP Status Code: $httpStatusCode\n";
-            // }
+            // Handle the result based on the HTTP status code
+            if ($httpStatusCode >= 200 && $httpStatusCode < 300) {
+                // Success
+                // echo "Request was successful. HTTP Status Code: $httpStatusCode\n";
+            } else {
+                // Error
+                // echo "Request failed. HTTP Status Code: $httpStatusCode\n";
+            }
         
-            // curl_close($curl);
+            curl_close($curl);
 
             return response()->json(['status' => 200, 'values' => 'Success add Data.']);
         } catch (\Exception $e) {
@@ -2019,7 +2076,7 @@ class EmergencyTroubleReportsCOntroller extends BaseController
         if ($request->hasFile('pdf')) {
             $pdf = $request->file('pdf');
             $pdfName = $userId . '-' . time() . '_' . uniqid() . '.pdf'; // Assuming PDF extension
-
+            $pdfPath = app()->basePath('public/uploads/technical_desicion') . '/' . $pdfName;
             // Move the uploaded PDF to the specified path
             $pdf->move(app()->basePath('public/uploads/technical_desicion'), $pdfName);
 
@@ -2060,9 +2117,7 @@ class EmergencyTroubleReportsCOntroller extends BaseController
                     ->join('trx_user_sites as usersite', 'users.id', '=', 'usersite.user_id')
                     ->get();   
                 
-                $url = env('api1') . '/system-monitoring/add-mail-queue';
-
-                $resulusinya = $requestData['resolution'];
+                $url = env('API1') . '/system-monitoring/add-mail-queue';
 
                 $bodyMail = "
                     <div style='margin: 20px; font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #ddd; border-radius: 8px; background-color: #fff;'>
@@ -2129,9 +2184,11 @@ class EmergencyTroubleReportsCOntroller extends BaseController
                 // send mail
                 $data = [
                     'email_target' => $mailList,
-                    'subject' => 'RESPONSE FOR Trouble ID: ' . $ETRData->etr_no,
+                    'subject' => 'TRIATRA Decision for Trouble ID: ' . $ETRData->etr_no,
                     'email_body' => $bodyMail,
                     'source' => 'Customer Portal MSN',
+                    // 'file_name' => 'Periodical Check '.$deliveryGoods->serial_numbers.'.pdf',
+                    // 'file' => new \CURLFile($pdfPath), // Provide the full path to the file
                 ];
             
                 $options = [
@@ -2195,7 +2252,6 @@ class EmergencyTroubleReportsCOntroller extends BaseController
             $existingData->due_date = $requestData['due'];
             $existingData->updated_by = $userId;
             $existingData->updated_at = $currentDateTime;
-
             $existingData->save();
 
             DB::commit();
@@ -2211,9 +2267,7 @@ class EmergencyTroubleReportsCOntroller extends BaseController
                 ->join('trx_user_sites as usersite', 'users.id', '=', 'usersite.user_id')
                 ->get();   
             
-            $url = env('api1') . '/system-monitoring/add-mail-queue';
-
-            $resulusinya = $requestData['resolution'];
+            $url = env('API1') . '/system-monitoring/add-mail-queue';
 
             $bodyMail = "
                 <div style='margin: 20px; font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #ddd; border-radius: 8px; background-color: #fff;'>
@@ -2280,7 +2334,7 @@ class EmergencyTroubleReportsCOntroller extends BaseController
             // send mail
             $data = [
                 'email_target' => $mailList,
-                'subject' => 'RESPONSE FOR Trouble ID: ' . $ETRData->etr_no,
+                'subject' => 'TRIATRA Final Decision for Trouble ID: ' . $ETRData->etr_no,
                 'email_body' => $bodyMail,
                 'source' => 'Customer Portal MSN',
             ];
@@ -2348,6 +2402,7 @@ class EmergencyTroubleReportsCOntroller extends BaseController
             DB::commit();
 
             $ETRData = ETR::where('id', $requestData['id'])->first();
+            $installationData = Installation::where('id', $ETRData->installation_id)->first();
             $deliveryGoods = DeliveryGood::where('id', $installationData->delivered_good_id)->first();
             $POCust = Carbon::createFromFormat('Y-m-d', $deliveryGoods->po_customer_date);
             $POCustDate = $POCust->format('j F Y');
@@ -2356,9 +2411,7 @@ class EmergencyTroubleReportsCOntroller extends BaseController
                 ->join('trx_user_sites as usersite', 'users.id', '=', 'usersite.user_id')
                 ->get();   
             
-            $url = env('api1') . '/system-monitoring/add-mail-queue';
-
-            $resulusinya = $requestData['resolution'];
+            $url = env('API1') . '/system-monitoring/add-mail-queue';
 
             $bodyMail = "
                 <div style='margin: 20px; font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #ddd; border-radius: 8px; background-color: #fff;'>
@@ -2412,7 +2465,7 @@ class EmergencyTroubleReportsCOntroller extends BaseController
             // send mail
             $data = [
                 'email_target' => $mailList,
-                'subject' => 'RESPONSE FOR Trouble ID: ' . $ETRData->etr_no,
+                'subject' => 'Close for Trouble ID: ' . $ETRData->etr_no,
                 'email_body' => $bodyMail,
                 'source' => 'Customer Portal MSN',
             ];

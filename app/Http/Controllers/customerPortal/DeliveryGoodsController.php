@@ -1316,7 +1316,7 @@ class DeliveryGoodsController extends BaseController
                     ->join('trx_user_sites as usersite', 'users.id', '=', 'usersite.user_id')
                     ->get();           
                 
-                $url = env('api1') . '/system-monitoring/add-mail-queue';
+                $url = env('API1') . '/system-monitoring/add-mail-queue';
 
                 $bodyMail = "
                     <div style='margin: 20px; font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #ddd; border-radius: 8px; background-color: #fff;'>
@@ -1442,6 +1442,7 @@ class DeliveryGoodsController extends BaseController
         if ($request->hasFile('image')) {
             $image = $request->file('image');
             $imageName = $userId . '-' . time() . '_' . uniqid() . '.' . $image->getClientOriginalExtension();
+            $imageNameToSend = $userId . '-' . time() . '_' . uniqid();
 
             // Compress and resize the image    
             $compressedImage = Image::make($image)
@@ -1484,8 +1485,8 @@ class DeliveryGoodsController extends BaseController
                     ->join('trx_user_sites as usersite', 'users.id', '=', 'usersite.user_id')
                     ->get();   
                 
-                $url = env('api1') . '/system-monitoring/add-mail-queue';
-                $imagePath = "";
+                $url = env('API1') . '/system-monitoring/add-mail-queue';
+                $imagePath = app()->basePath('public/uploads/hm') . '/' . $imageNameToSend;
 
                 $bodyMail = "
                     <div style='margin: 20px; font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #ddd; border-radius: 8px; background-color: #fff;'>
@@ -1525,12 +1526,6 @@ class DeliveryGoodsController extends BaseController
                                 <td style='padding: 10px; text-align: left;'>$newData->hm_recorded</td>
                             </tr>
                             <tr>
-                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left; width: 150px;'>Photo</th>
-                                <td style='padding: 10px; text-align: left;'>
-                                    <img src=$imagePath alt='Description of the image'>
-                                </td>
-                            </tr>
-                            <tr>
                                 <th style='background-color: #f2f2f2; padding: 10px; text-align: left; width: 150px;'>Remark</th>
                                 <td style='padding: 10px; text-align: left;'>$newData->remark</td>
                             </tr>
@@ -1558,6 +1553,8 @@ class DeliveryGoodsController extends BaseController
                     'subject' => 'Record HM for Serial Number: ' . $deliveryGoods->serial_numbers,
                     'email_body' => $bodyMail,
                     'source' => 'Customer Portal MSN',
+                    'file_name' => 'HM Record '.$deliveryGoods->serial_numbers, 
+                    'file' => new \CURLFile($imagePath), // Provide the full path to the file
                 ];
             
                 $options = [
