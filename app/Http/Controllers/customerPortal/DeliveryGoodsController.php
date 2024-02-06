@@ -1485,7 +1485,7 @@ class DeliveryGoodsController extends BaseController
                     ->get();   
                 
                 $url = env('api1') . '/system-monitoring/add-mail-queue';
-                $imagePath = ""
+                $imagePath = "";
 
                 $bodyMail = "
                     <div style='margin: 20px; font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #ddd; border-radius: 8px; background-color: #fff;'>
