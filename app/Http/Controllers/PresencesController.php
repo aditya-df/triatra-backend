@@ -20,6 +20,7 @@ use App\Http\Models\Worktime;
 use App\Http\Models\WorktimeDetail;
 use App\Http\Models\EmployeeWorktime;
 use App\Http\Models\Holiday;
+use App\Http\Models\CheckInOut;
 use App\Http\Controllers\TransactionApprovalTrait;
 use Dompdf\Dompdf;
 
@@ -387,7 +388,7 @@ class PresencesController extends BaseController
             try {
                 $newETC->save();
                 DB::commit();
-
+                $this->save_to_webster($findNrp->username, $request->input('check_time'));
                 return response()->json(['status' => 200, 'values' => 'Success record check-log!', 'distance' => $jarak, 'time_now' => $currentDateTime]);
             } catch (\Exception $e) {
                 DB::rollback();
@@ -453,6 +454,8 @@ class PresencesController extends BaseController
                     $existingData->status = 'pending 1 ' . $san['approverPosition'];
     
                     $existingData->save();
+                } else {
+                    $this->save_to_webster($findNrp->username, $request->input('check_time'));
                 }
 
                 return response()->json(['status' => 200, 'values' => 'Success record check-log!', 'time_now' => $currentDateTime]);
@@ -586,6 +589,7 @@ class PresencesController extends BaseController
         try {
             $newETC->save();
             DB::commit();
+            $this->save_to_webster($findNrp->username, $requestData['check_time']);
             return response()->json(['status' => 200, 'values' => 'Success record check-log!']);
         } catch (\Exception $e) {
             DB::rollback();
@@ -1508,5 +1512,28 @@ class PresencesController extends BaseController
         // Mengirim file PDF sebagai respons
         return $dompdf->stream('generated-pdf.pdf');
         
+    }
+
+    function save_to_webster($userId, $checkTime) {
+        if (strpos($userId, 'PWST') !== false) {
+            $replace_emp = str_replace('PWST', '8000', $userId);
+        } else {
+            if (strpos($userId, 'P') !== false) {
+                $replace_emp = str_replace('P', '6', $userId);
+            } else {
+                $replace_emp = $userId;
+            }
+        }
+
+        $new_webster = new CheckInOut;
+        $new_webster->userid = $replace_emp;
+        $new_webster->checktime = $checkTime;
+        $new_webster->checktype = '0';
+        $new_webster->verifycode = 1;
+        $new_webster->serialno = '8888888_dikantor';
+        $new_webster->save();
+
+        return true;
+
     }
 }
