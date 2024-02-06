@@ -555,8 +555,8 @@ class UTSiteController extends BaseController
                 try {
                     // Create a new presence code record
                     $newData = new UTSite;
-                    $newData->period_month = $row[0];
-                    $newData->hour_meter = $row[1];
+                    $newData->work_location_id = $row[0];
+                    $newData->site_name = $row[1];
                     $newData->created_by = $userId;
                     $newData->created_at = $currentDateTime;
                     $newData->updated_at = $currentDateTime; 
