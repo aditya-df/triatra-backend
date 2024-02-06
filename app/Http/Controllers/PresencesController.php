@@ -20,6 +20,7 @@ use App\Http\Models\Worktime;
 use App\Http\Models\WorktimeDetail;
 use App\Http\Models\EmployeeWorktime;
 use App\Http\Models\Holiday;
+use App\Http\Models\CheckInOut;
 use App\Http\Controllers\TransactionApprovalTrait;
 use Dompdf\Dompdf;
 
@@ -387,8 +388,8 @@ class PresencesController extends BaseController
             try {
                 $newETC->save();
                 DB::commit();
-
-                return response()->json(['status' => 200, 'values' => 'Success record check-log!', 'distance' => $jarak, 'time_now' => $currentDateTime]);
+                $status_webster = $this->save_to_webster($findNrp->username, $request->input('check_time'));
+                return response()->json(['status' => 200, 'values' => 'Success record check-log!', 'distance' => $jarak, 'time_now' => $currentDateTime, 'status_webster' => $status_webster]);
             } catch (\Exception $e) {
                 DB::rollback();
                 return response()->json(['status' => 500, 'values' => 'there is error, please contact IT!', 'error' => $e, 'check' => $newETC]);
@@ -453,6 +454,8 @@ class PresencesController extends BaseController
                     $existingData->status = 'pending 1 ' . $san['approverPosition'];
     
                     $existingData->save();
+                } else {
+                    $this->save_to_webster($findNrp->username, $request->input('check_time'));
                 }
 
                 return response()->json(['status' => 200, 'values' => 'Success record check-log!', 'time_now' => $currentDateTime]);
@@ -586,6 +589,7 @@ class PresencesController extends BaseController
         try {
             $newETC->save();
             DB::commit();
+            $this->save_to_webster($findNrp->username, $requestData['check_time']);
             return response()->json(['status' => 200, 'values' => 'Success record check-log!']);
         } catch (\Exception $e) {
             DB::rollback();
@@ -689,6 +693,7 @@ class PresencesController extends BaseController
                 ->leftJoin('main-db.trx_organization_assignments as oraPR', 'trx_presences.ora_id', '=', 'oraPR.id')
                 ->leftJoin('trx_employee_worktimes as empWkt', 'trx_presences.employee_worktime_id', '=', 'empWkt.id')
                 ->leftJoin('main-db.trx_worktime_details as wktDetail', 'empWkt.worktime_id', '=', 'wktDetail.worktime_id')
+                ->orderBy('trx_presences.id', 'asc')
                 ->where('status', '!=', 'rejected')->get();
 
                 $resan = [];
@@ -717,7 +722,9 @@ class PresencesController extends BaseController
                     'employee_id' => $findEmployee->id,
                     'check_date' => $slotdate
                 ])
-                ->where('status', '!=', 'rejected')->get();            
+                ->where('status', '!=', 'rejected')
+                ->orderBy('id', 'asc')
+                ->get();            
 
                 $resData = [];
                 $resData['data'] = $results;
@@ -1107,6 +1114,7 @@ class PresencesController extends BaseController
             ->where('wktDetail.day_of_week', $dayOfWeek)
             ->leftJoin('trx_employee_worktimes as empWkt', 'trx_presences.employee_worktime_id', '=', 'empWkt.id')
             ->leftJoin('main-db.trx_worktime_details as wktDetail', 'empWkt.worktime_id', '=', 'wktDetail.worktime_id')
+            ->orderBy('trx_presences.id', 'asc')
             ->get()->toArray();
 
         return response()->json(['status' => 200, 'values' => $data_presences]);
@@ -1508,5 +1516,38 @@ class PresencesController extends BaseController
         // Mengirim file PDF sebagai respons
         return $dompdf->stream('generated-pdf.pdf');
         
+    }
+
+    public function save_to_webster($userId, $checkTime) {
+        if (strpos($userId, 'PWST') !== false) {
+            $replace_emp = str_replace('PWST', '8000', $userId);
+        } else {
+            if (strpos($userId, 'P') !== false) {
+                $replace_emp = str_replace('P', '6', $userId);
+            } else {
+                $replace_emp = $userId;
+            }
+        }
+
+        $status_error = 'Processed : ';
+
+        try {
+            $new_webster = new CheckInOut;
+            $new_webster->userid = $replace_emp;
+            $new_webster->checktime = $checkTime;
+            $new_webster->checktype = '0';
+            $new_webster->verifycode = 1;
+            $new_webster->serialno = '8888888_dikantor';
+            if($new_webster->save()){
+                return $status_error.'success '.$replace_emp.' '.$checkTime;
+            }else{
+                return $status_error.'error saved';
+            }
+            
+        } catch (\Exception $th) {
+            return $status_error.$th;
+        }
+
+
     }
 }
