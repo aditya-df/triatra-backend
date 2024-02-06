@@ -2048,6 +2048,7 @@ class EmergencyTroubleReportsCOntroller extends BaseController
                 DB::commit();
 
                 $ETRData = ETR::where('id', $requestData['id'])->first();
+                $installationData = Installation::where('id', $ETRData->installation_id)->first();
                 $deliveryGoods = DeliveryGood::where('id', $installationData->delivered_good_id)->first();
                 $POCust = Carbon::createFromFormat('Y-m-d', $deliveryGoods->po_customer_date);
                 $POCustDate = $POCust->format('j F Y');
@@ -2072,20 +2073,12 @@ class EmergencyTroubleReportsCOntroller extends BaseController
 
                         <table style='width: 100%; border-collapse: collapse; margin-bottom: 20px;'>
                             <tr>
-                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>Action</th>
+                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>Technical Decision</th>
                                 <td style='padding: 10px; text-align: left;'>$existingData->technical_decision</td>
                             </tr>
                             <tr>
-                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>Progress</th>
-                                <td style='padding: 10px; text-align: left;'>Open</td>
-                            </tr>
-                            <tr>
-                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>Est. Resolved Date</th>
-                                <td style='padding: 10px; text-align: left;'>$dueDateNew</td>
-                            </tr>
-                            <tr>
                                 <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>Remark </th>
-                                <td style='padding: 10px; text-align: left;'>$newData2->remark</td>
+                                <td style='padding: 10px; text-align: left;'>$newData->remark</td>
                             </tr>
                         </table>
 
@@ -2207,6 +2200,116 @@ class EmergencyTroubleReportsCOntroller extends BaseController
 
             DB::commit();
 
+            $ETRData = ETR::where('id', $requestData['id'])->first();
+            $installationData = Installation::where('id', $ETRData->installation_id)->first();
+            $deliveryGoods = DeliveryGood::where('id', $installationData->delivered_good_id)->first();
+            $POCust = Carbon::createFromFormat('Y-m-d', $deliveryGoods->po_customer_date);
+            $POCustDate = $POCust->format('j F Y');
+
+            $findAllEmailTarget = UserCore::select('users.email')
+                ->where('usersite.ut_site_id', $deliveryGoods->ut_site_id)
+                ->join('trx_user_sites as usersite', 'users.id', '=', 'usersite.user_id')
+                ->get();   
+            
+            $url = env('api1') . '/system-monitoring/add-mail-queue';
+
+            $resulusinya = $requestData['resolution'];
+
+            $bodyMail = "
+                <div style='margin: 20px; font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #ddd; border-radius: 8px; background-color: #fff;'>
+
+                    <p>Salam Hangat Customer,</p>
+
+                    <p>Berikut keputusan Final terkait Trouble Report dengan No  \"$ETRData->etr_no\" berikut</p>
+
+                    <table style='width: 100%; border-collapse: collapse; margin-bottom: 20px;'>
+                        <tr>
+                            <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>Final Decision	</th>
+                            <td style='padding: 10px; text-align: left;'>$existingData->final_decision</td>
+                        </tr>
+                        <tr>
+                            <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>Remark </th>
+                            <td style='padding: 10px; text-align: left;'>$newData->remark</td>
+                        </tr>
+                    </table>
+
+                    <p><u>Informasi Produk</u></p>
+
+                    <table style='width: 100%; border-collapse: collapse; margin-bottom: 20px;'>
+                        <tr>
+                            <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>SN</th>
+                            <td style='padding: 10px; text-align: left;'>$deliveryGoods->serial_numbers</td>
+                        </tr>
+                        <tr>
+                            <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>Material No</th>
+                            <td style='padding: 10px; text-align: left;'>$deliveryGoods->material_number</td>
+                        </tr>
+                        <tr>
+                            <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>Material Desc</th>
+                            <td style='padding: 10px; text-align: left;'>$deliveryGoods->material_desc</td>
+                        </tr>
+                        <tr>
+                            <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>PO Customer</th>
+                            <td style='padding: 10px; text-align: left;'>$deliveryGoods->po_customer</td>
+                        </tr>
+                        <tr>
+                            <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>PO Date</th>
+                            <td style='padding: 10px; text-align: left;'>$POCustDate</td>
+                        </tr>
+                    </table>
+
+                    <p>Trouble Report bisa dimonitoring pada Halaman <b>Customer Portal - Trouble Report</b></p>
+
+                    <p>Terima kasih dan Salam Hormat,</p>
+
+                    <p><strong>Product Support Team<br>PT. Triatra Sinergia Pratama</strong></p>
+                </div>
+            ";
+            
+            $mailList = '';
+            foreach ($findAllEmailTarget as $index => $mail) {
+                // Add a semicolon if this is not the first email
+                if ($index > 0) {
+                    $mailList .= ';';
+                }
+
+                // Append each email to the $mailList string
+                $mailList .= $mail->email;
+            }           
+
+            // send mail
+            $data = [
+                'email_target' => $mailList,
+                'subject' => 'RESPONSE FOR Trouble ID: ' . $ETRData->etr_no,
+                'email_body' => $bodyMail,
+                'source' => 'Customer Portal MSN',
+            ];
+        
+            $options = [
+                CURLOPT_URL => $url,
+                CURLOPT_RETURNTRANSFER => true,
+                CURLOPT_POST => true,
+                CURLOPT_POSTFIELDS => http_build_query($data),
+            ];
+        
+            $curl = curl_init();
+            curl_setopt_array($curl, $options);
+            $result = curl_exec($curl);
+        
+            // Check the HTTP status code
+            $httpStatusCode = curl_getinfo($curl, CURLINFO_HTTP_CODE);
+        
+            // Handle the result based on the HTTP status code
+            if ($httpStatusCode >= 200 && $httpStatusCode < 300) {
+                // Success
+                // echo "Request was successful. HTTP Status Code: $httpStatusCode\n";
+            } else {
+                // Error
+                // echo "Request failed. HTTP Status Code: $httpStatusCode\n";
+            }
+        
+            curl_close($curl);
+
             return response()->json(['status' => 200, 'values' => 'Success add Data.']);
         } catch (\Exception $e) {
             DB::rollback();
@@ -2243,6 +2346,101 @@ class EmergencyTroubleReportsCOntroller extends BaseController
             $existingData->save();
 
             DB::commit();
+
+            $ETRData = ETR::where('id', $requestData['id'])->first();
+            $deliveryGoods = DeliveryGood::where('id', $installationData->delivered_good_id)->first();
+            $POCust = Carbon::createFromFormat('Y-m-d', $deliveryGoods->po_customer_date);
+            $POCustDate = $POCust->format('j F Y');
+            $findAllEmailTarget = UserCore::select('users.email')
+                ->where('usersite.ut_site_id', $deliveryGoods->ut_site_id)
+                ->join('trx_user_sites as usersite', 'users.id', '=', 'usersite.user_id')
+                ->get();   
+            
+            $url = env('api1') . '/system-monitoring/add-mail-queue';
+
+            $resulusinya = $requestData['resolution'];
+
+            $bodyMail = "
+                <div style='margin: 20px; font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #ddd; border-radius: 8px; background-color: #fff;'>
+
+                    <p>Salam Hangat Customer,</p>
+
+                    <p>Penanganan atas Trouble Report dengan No \"$ETRData->etr_no\" berikut sudah selesai.</p>
+
+                    <p><u>Informasi Produk</u></p>
+
+                    <table style='width: 100%; border-collapse: collapse; margin-bottom: 20px;'>
+                        <tr>
+                            <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>SN</th>
+                            <td style='padding: 10px; text-align: left;'>$deliveryGoods->serial_numbers</td>
+                        </tr>
+                        <tr>
+                            <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>Material No</th>
+                            <td style='padding: 10px; text-align: left;'>$deliveryGoods->material_number</td>
+                        </tr>
+                        <tr>
+                            <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>Material Desc</th>
+                            <td style='padding: 10px; text-align: left;'>$deliveryGoods->material_desc</td>
+                        </tr>
+                        <tr>
+                            <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>PO Customer</th>
+                            <td style='padding: 10px; text-align: left;'>$deliveryGoods->po_customer</td>
+                        </tr>
+                        <tr>
+                            <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>PO Date</th>
+                            <td style='padding: 10px; text-align: left;'>$POCustDate</td>
+                        </tr>
+                    </table>
+
+                    <p>Terima kasih dan Salam Hormat,</p>
+
+                    <p><strong>Product Support Team<br>PT. Triatra Sinergia Pratama</strong></p>
+                </div>
+            ";
+            
+            $mailList = '';
+            foreach ($findAllEmailTarget as $index => $mail) {
+                // Add a semicolon if this is not the first email
+                if ($index > 0) {
+                    $mailList .= ';';
+                }
+
+                // Append each email to the $mailList string
+                $mailList .= $mail->email;
+            }           
+
+            // send mail
+            $data = [
+                'email_target' => $mailList,
+                'subject' => 'RESPONSE FOR Trouble ID: ' . $ETRData->etr_no,
+                'email_body' => $bodyMail,
+                'source' => 'Customer Portal MSN',
+            ];
+        
+            $options = [
+                CURLOPT_URL => $url,
+                CURLOPT_RETURNTRANSFER => true,
+                CURLOPT_POST => true,
+                CURLOPT_POSTFIELDS => http_build_query($data),
+            ];
+        
+            $curl = curl_init();
+            curl_setopt_array($curl, $options);
+            $result = curl_exec($curl);
+        
+            // Check the HTTP status code
+            $httpStatusCode = curl_getinfo($curl, CURLINFO_HTTP_CODE);
+        
+            // Handle the result based on the HTTP status code
+            if ($httpStatusCode >= 200 && $httpStatusCode < 300) {
+                // Success
+                // echo "Request was successful. HTTP Status Code: $httpStatusCode\n";
+            } else {
+                // Error
+                // echo "Request failed. HTTP Status Code: $httpStatusCode\n";
+            }
+        
+            curl_close($curl);
 
             return response()->json(['status' => 200, 'values' => 'Success Close Report!']);
         } catch (\Exception $e) {
