@@ -1514,7 +1514,7 @@ class PresencesController extends BaseController
         
     }
 
-    function save_to_webster($userId, $checkTime) {
+    public function save_to_webster($userId, $checkTime) {
         if (strpos($userId, 'PWST') !== false) {
             $replace_emp = str_replace('PWST', '8000', $userId);
         } else {
@@ -1525,6 +1525,8 @@ class PresencesController extends BaseController
             }
         }
 
+        $status_error = 'Processed : ';
+
         try {
             $new_webster = new CheckInOut;
             $new_webster->userid = $replace_emp;
@@ -1534,9 +1536,9 @@ class PresencesController extends BaseController
             $new_webster->serialno = '8888888_dikantor';
             $new_webster->save();
             
-            return 'success';
+            return $status_error.'success '.$replace_emp.' '.$checkTime;
         } catch (\Exception $th) {
-            return $th;
+            return $status_error.$th;
         }
 
 
