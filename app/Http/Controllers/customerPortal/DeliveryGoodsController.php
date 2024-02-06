@@ -1267,7 +1267,7 @@ class DeliveryGoodsController extends BaseController
             // Move the uploaded PDF to the specified path
             $pdf->move(app()->basePath('public/uploads/periodical'), $pdfName);
 
-            // try {
+            try {
                 $findInstallation = Installation::where('delivered_good_id', $request->input('delivered_good_id'))
                     ->orderBy('id', 'desc')->first();
 
@@ -1311,11 +1311,10 @@ class DeliveryGoodsController extends BaseController
                 $POCust = Carbon::createFromFormat('Y-m-d', $deliveryGoods->po_customer_date);
                 $POCustDate = $POCust->format('j F Y');
 
-                $findAllEmailTarget = UserCore::select('users.email', 'siteDeliver.serial_numbers', 'siteDeliver.serial_numbers')
-                    ->where('siteDeliver.id', $request->input('delivered_good_id'))
-                    ->leftJoin('ms_ut_sites as userSite', 'users.ut_site_id', '=', 'userSite.id')
-                    ->leftJoin('trx_delivered_goods as siteDeliver', 'siteDeliver.ut_site_id', '=', 'userSite.id')
-                    ->get();
+                $findAllEmailTarget = UserCore::select('users.email')
+                    ->where('usersite.ut_site_id', $deliveryGoods->ut_site_id)
+                    ->join('trx_user_sites as usersite', 'users.id', '=', 'usersite.user_id')
+                    ->get();           
                 
                 $url = env('api1') . '/system-monitoring/add-mail-queue';
 
@@ -1423,10 +1422,10 @@ class DeliveryGoodsController extends BaseController
                 curl_close($curl);
 
                 return response()->json(['status' => 200, 'values' => 'Success add Data.']);
-            // } catch (\Exception $e) {
-            //     DB::rollback();
-            //     return response()->json(['status' => 500, 'values' => 'There is an error, please contact IT!', 'error' => $e]);
-            // }
+            } catch (\Exception $e) {
+                DB::rollback();
+                return response()->json(['status' => 500, 'values' => 'There is an error, please contact IT!', 'error' => $e]);
+            }
         } else {
             return response()->json(['status' => 500, 'values' => 'No File uploaded!']);
         }
@@ -1480,11 +1479,10 @@ class DeliveryGoodsController extends BaseController
                 $POCust = Carbon::createFromFormat('Y-m-d', $deliveryGoods->po_customer_date);
                 $POCustDate = $POCust->format('j F Y');
                 
-                $findAllEmailTarget = UserCore::select('users.email', 'siteDeliver.serial_numbers', 'siteDeliver.serial_numbers')
-                    ->where('siteDeliver.id', $request->input('delivered_good_id'))
-                    ->leftJoin('ms_ut_sites as userSite', 'users.ut_site_id', '=', 'userSite.id')
-                    ->leftJoin('trx_delivered_goods as siteDeliver', 'siteDeliver.ut_site_id', '=', 'userSite.id')
-                    ->get();
+                $findAllEmailTarget = UserCore::select('users.email')
+                    ->where('usersite.ut_site_id', $deliveryGoods->ut_site_id)
+                    ->join('trx_user_sites as usersite', 'users.id', '=', 'usersite.user_id')
+                    ->get();   
                 
                 $url = env('api1') . '/system-monitoring/add-mail-queue';
 
