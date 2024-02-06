@@ -1938,6 +1938,8 @@ class EmergencyTroubleReportsCOntroller extends BaseController
             $deliveryGoods = DeliveryGood::where('id', $installationData->delivered_good_id)->first();
             $POCust = Carbon::createFromFormat('Y-m-d', $deliveryGoods->po_customer_date);
             $POCustDate = $POCust->format('j F Y');
+            $now = Carbon::createFromFormat('Y-m-d H:i:s', $existingData->due_date);
+            $dueDateNew = $now->format('j F Y H:i');
 
             $findAllEmailTarget = UserCore::select('users.email')
                 ->where('usersite.ut_site_id', $deliveryGoods->ut_site_id)
@@ -1953,7 +1955,26 @@ class EmergencyTroubleReportsCOntroller extends BaseController
 
                     <p>Salam Hangat Customer,</p>
 
-                    <p>Kami Sampaikan bahwa Trouble ID: <b>$ETRData->etr_no</b> anda telah pada proses <b>$resulusinya</b></p>
+                    <p>Kami Sampaikan bahwa Trouble ID: <b>$ETRData->etr_no</b> dengan detail seperti berikut</p>
+
+                    <table style='width: 100%; border-collapse: collapse; margin-bottom: 20px;'>
+                        <tr>
+                            <th style='background-color: #f2f2f2; padding: 10px; text-align: left; width: 150px;'>Action</th>
+                            <td style='padding: 10px; text-align: left;'>$existingData->resolution</td>
+                        </tr>
+                        <tr>
+                            <th style='background-color: #f2f2f2; padding: 10px; text-align: left; width: 150px;'>Progress</th>
+                            <td style='padding: 10px; text-align: left;'>$resulusinya</td>
+                        </tr>
+                        <tr>
+                            <th style='background-color: #f2f2f2; padding: 10px; text-align: left; width: 150px;'>Est. Resolved Date</th>
+                            <td style='padding: 10px; text-align: left;'>$dueDateNew</td>
+                        </tr>
+                        <tr>
+                            <th style='background-color: #f2f2f2; padding: 10px; text-align: left; width: 150px;'>Remark </th>
+                            <td style='padding: 10px; text-align: left;'>$newData->remark</td>
+                        </tr>
+                    </table>
 
                     <p><u>Informasi Produk</u></p>
 
@@ -2050,11 +2071,11 @@ class EmergencyTroubleReportsCOntroller extends BaseController
         if ($request->hasFile('pdf')) {
             $pdf = $request->file('pdf');
             $pdfName = $userId . '-' . time() . '_' . uniqid() . '.pdf'; // Assuming PDF extension
-
+            $pdfPath = app()->basePath('public/uploads/technical_desicion') . '/' . $pdfName;
             // Move the uploaded PDF to the specified path
             $pdf->move(app()->basePath('public/uploads/technical_desicion'), $pdfName);
 
-            try {
+            // try {
                 DB::beginTransaction();
 
                 $newData = new EtrLog;
@@ -2092,8 +2113,6 @@ class EmergencyTroubleReportsCOntroller extends BaseController
                     ->get();   
                 
                 $url = env('API1') . '/system-monitoring/add-mail-queue';
-
-                $resulusinya = $requestData['resolution'];
 
                 $bodyMail = "
                     <div style='margin: 20px; font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #ddd; border-radius: 8px; background-color: #fff;'>
@@ -2160,9 +2179,11 @@ class EmergencyTroubleReportsCOntroller extends BaseController
                 // send mail
                 $data = [
                     'email_target' => $mailList,
-                    'subject' => 'RESPONSE FOR Trouble ID: ' . $ETRData->etr_no,
+                    'subject' => 'TRIATRA Decision FOR Trouble ID: ' . $ETRData->etr_no,
                     'email_body' => $bodyMail,
                     'source' => 'Customer Portal MSN',
+                    // 'file_name' => 'Periodical Check '.$deliveryGoods->serial_numbers.'.pdf',
+                    // 'file' => new \CURLFile($pdfPath), // Provide the full path to the file
                 ];
             
                 $options = [
@@ -2190,10 +2211,10 @@ class EmergencyTroubleReportsCOntroller extends BaseController
             
                 curl_close($curl);
                 return response()->json(['status' => 200, 'values' => 'Success add Data.']);
-            } catch (\Exception $e) {
-                DB::rollback();
-                return response()->json(['status' => 500, 'values' => 'There is an error, please contact IT!', 'error' => $e]);
-            }
+            // } catch (\Exception $e) {
+            //     DB::rollback();
+            //     return response()->json(['status' => 500, 'values' => 'There is an error, please contact IT!', 'error' => $e]);
+            // }
         } else {
             return response()->json(['status' => 500, 'values' => 'No File uploaded!']);
         }
