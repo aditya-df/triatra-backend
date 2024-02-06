@@ -721,7 +721,9 @@ class PresencesController extends BaseController
                     'employee_id' => $findEmployee->id,
                     'check_date' => $slotdate
                 ])
-                ->where('status', '!=', 'rejected')->get();            
+                ->where('status', '!=', 'rejected')
+                ->orderBy('id', 'asc')
+                ->get();            
 
                 $resData = [];
                 $resData['data'] = $results;
@@ -1111,6 +1113,7 @@ class PresencesController extends BaseController
             ->where('wktDetail.day_of_week', $dayOfWeek)
             ->leftJoin('trx_employee_worktimes as empWkt', 'trx_presences.employee_worktime_id', '=', 'empWkt.id')
             ->leftJoin('main-db.trx_worktime_details as wktDetail', 'empWkt.worktime_id', '=', 'wktDetail.worktime_id')
+            ->orderBy('trx_presences.id', 'asc')
             ->get()->toArray();
 
         return response()->json(['status' => 200, 'values' => $data_presences]);
