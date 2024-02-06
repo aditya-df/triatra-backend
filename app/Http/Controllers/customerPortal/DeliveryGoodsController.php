@@ -1327,23 +1327,23 @@ class DeliveryGoodsController extends BaseController
 
                         <table style='width: 100%; border-collapse: collapse; margin-bottom: 20px;'>
                             <tr>
-                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>SN</th>
+                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left; width: 150px;'>SN</th>
                                 <td style='padding: 10px; text-align: left;'>$deliveryGoods->serial_numbers</td>
                             </tr>
                             <tr>
-                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>Material No</th>
+                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left; width: 150px;'>Material No</th>
                                 <td style='padding: 10px; text-align: left;'>$deliveryGoods->material_number</td>
                             </tr>
                             <tr>
-                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>Material Desc</th>
+                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left; width: 150px;'>Material Desc</th>
                                 <td style='padding: 10px; text-align: left;'>$deliveryGoods->material_desc</td>
                             </tr>
                             <tr>
-                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>PO Customer</th>
+                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left; width: 150px;'>PO Customer</th>
                                 <td style='padding: 10px; text-align: left;'>$deliveryGoods->po_customer</td>
                             </tr>
                             <tr>
-                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>PO Date</th>
+                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left; width: 150px;'>PO Date</th>
                                 <td style='padding: 10px; text-align: left;'>$POCustDate</td>
                             </tr>
                         </table>
@@ -1352,19 +1352,19 @@ class DeliveryGoodsController extends BaseController
 
                         <table style='width: 100%; border-collapse: collapse; margin-bottom: 20px;'>
                             <tr>
-                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>HM Checked</th>
+                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left; width: 150px;'>HM Checked</th>
                                 <td style='padding: 10px; text-align: left;'>$newData->hm_checked</td>
                             </tr>
                             <tr>
-                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>Count Checked</th>
+                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left; width: 150px;'>Count Checked</th>
                                 <td style='padding: 10px; text-align: left;'>$newData->count_checked</td>
                             </tr>
                             <tr>
-                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>Remark</th>
+                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left; width: 150px;'>Remark</th>
                                 <td style='padding: 10px; text-align: left;'>$newData->remark</td>
                             </tr>
                             <tr>
-                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>Periodical Check Doc</th>
+                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left; width: 150px;'>Periodical Check Doc</th>
                                 <td style='padding: 10px; text-align: left;'>Terlampir di attachment Email</td>
                             </tr>
                         </table>
@@ -1443,7 +1443,7 @@ class DeliveryGoodsController extends BaseController
             $image = $request->file('image');
             $imageName = $userId . '-' . time() . '_' . uniqid() . '.' . $image->getClientOriginalExtension();
 
-            // Compress and resize the image
+            // Compress and resize the image    
             $compressedImage = Image::make($image)
             ->resize(800, null, function ($constraint) {
                 $constraint->aspectRatio();
@@ -1485,6 +1485,7 @@ class DeliveryGoodsController extends BaseController
                     ->get();   
                 
                 $url = env('api1') . '/system-monitoring/add-mail-queue';
+                $imagePath = ""
 
                 $bodyMail = "
                     <div style='margin: 20px; font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #ddd; border-radius: 8px; background-color: #fff;'>
@@ -1495,36 +1496,42 @@ class DeliveryGoodsController extends BaseController
 
                         <table style='width: 100%; border-collapse: collapse; margin-bottom: 20px;'>
                             <tr>
-                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>SN</th>
+                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left; width: 150px;'>SN</th>
                                 <td style='padding: 10px; text-align: left;'>$deliveryGoods->serial_numbers</td>
                             </tr>
                             <tr>
-                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>Material No</th>
+                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left; width: 150px;'>Material No</th>
                                 <td style='padding: 10px; text-align: left;'>$deliveryGoods->material_number</td>
                             </tr>
                             <tr>
-                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>Material Desc</th>
+                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left; width: 150px;'>Material Desc</th>
                                 <td style='padding: 10px; text-align: left;'>$deliveryGoods->material_desc</td>
                             </tr>
                             <tr>
-                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>PO Customer</th>
+                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left; width: 150px;'>PO Customer</th>
                                 <td style='padding: 10px; text-align: left;'>$deliveryGoods->po_customer</td>
                             </tr>
                             <tr>
-                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>PO Date</th>
+                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left; width: 150px;'>PO Date</th>
                                 <td style='padding: 10px; text-align: left;'>$POCustDate</td>
                             </tr>
                         </table>
 
                         <p>Sudah kami lakukan \"Record HM\" pada tanggal $formattedDate dengan detail informasi seperti berikut:</p>
 
-                        <table style='width: 100%; border-collapse: collapse; margin-bottom: 20px;'>
+                        <table style='width: 100%; border-collapse: collapse; margin-bottom: 20px; width: 150px;'>
                             <tr>
-                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>HM Record</th>
+                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left; width: 150px;'>HM Record</th>
                                 <td style='padding: 10px; text-align: left;'>$newData->hm_recorded</td>
                             </tr>
                             <tr>
-                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>Remark</th>
+                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left; width: 150px;'>Photo</th>
+                                <td style='padding: 10px; text-align: left;'>
+                                    <img src=$imagePath alt='Description of the image'>
+                                </td>
+                            </tr>
+                            <tr>
+                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left; width: 150px;'>Remark</th>
                                 <td style='padding: 10px; text-align: left;'>$newData->remark</td>
                             </tr>
                         </table>
