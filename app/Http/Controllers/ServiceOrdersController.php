@@ -182,7 +182,7 @@
                         if(strpos($message, "saved with number") !== false){
                             // echo "Found!";
                             $explode = explode(' ', $message);
-                            $service_orders = $explode[5];
+                            $service_orders = $explode[6];
                             
                             $f_commit = $c->getFunction("BAPI_TRANSACTION_COMMIT");
                             $f_commit->invoke();
