@@ -1541,7 +1541,7 @@ class EmergencyTroubleReportsCOntroller extends BaseController
             if ($requestData['valid']) {
                 $newData->status = 'validated';
             } else {
-                $newData->status = 'Not Valid';
+                $newData->status = 'not_valid';
             }
             $newData->remark = $requestData['remark'];
             $newData->due_date = $now;
@@ -1559,7 +1559,7 @@ class EmergencyTroubleReportsCOntroller extends BaseController
                 $partOfBodyMail = 'telah <b>disetujui</b>';
                 // return response()->json(['status' => 500, 'values' => 'there is error, please contact IT!']);
             } else {
-                $existingData->latest_status = 'Not Valid';
+                $existingData->latest_status = 'not_valid';
                 $partOfBodyMail = 'telah <b>tidak disetujui</b>';
             }
             $existingData->sla_warranty_id = $sla->id;
@@ -1600,23 +1600,23 @@ class EmergencyTroubleReportsCOntroller extends BaseController
 
                         <table style='width: 100%; border-collapse: collapse; margin-bottom: 20px;'>
                             <tr>
-                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>SN</th>
+                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left; width: 150px;'>SN</th>
                                 <td style='padding: 10px; text-align: left;'>$deliveryGoods->serial_numbers</td>
                             </tr>
                             <tr>
-                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>Material No</th>
+                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left; width: 150px;'>Material No</th>
                                 <td style='padding: 10px; text-align: left;'>$deliveryGoods->material_number</td>
                             </tr>
                             <tr>
-                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>Material Desc</th>
+                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left; width: 150px;'>Material Desc</th>
                                 <td style='padding: 10px; text-align: left;'>$deliveryGoods->material_desc</td>
                             </tr>
                             <tr>
-                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>PO Customer</th>
+                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left; width: 150px;'>PO Customer</th>
                                 <td style='padding: 10px; text-align: left;'>$deliveryGoods->po_customer</td>
                             </tr>
                             <tr>
-                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>PO Date</th>
+                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left; width: 150px;'>PO Date</th>
                                 <td style='padding: 10px; text-align: left;'>$POCustDate</td>
                             </tr>
                         </table>
@@ -1640,23 +1640,23 @@ class EmergencyTroubleReportsCOntroller extends BaseController
 
                         <table style='width: 100%; border-collapse: collapse; margin-bottom: 20px;'>
                             <tr>
-                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>SN</th>
+                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left; width: 150px;'>SN</th>
                                 <td style='padding: 10px; text-align: left;'>$deliveryGoods->serial_numbers</td>
                             </tr>
                             <tr>
-                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>Material No</th>
+                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left; width: 150px;'>Material No</th>
                                 <td style='padding: 10px; text-align: left;'>$deliveryGoods->material_number</td>
                             </tr>
                             <tr>
-                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>Material Desc</th>
+                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left; width: 150px;'>Material Desc</th>
                                 <td style='padding: 10px; text-align: left;'>$deliveryGoods->material_desc</td>
                             </tr>
                             <tr>
-                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>PO Customer</th>
+                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left; width: 150px;'>PO Customer</th>
                                 <td style='padding: 10px; text-align: left;'>$deliveryGoods->po_customer</td>
                             </tr>
                             <tr>
-                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>PO Date</th>
+                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left; width: 150px;'>PO Date</th>
                                 <td style='padding: 10px; text-align: left;'>$POCustDate</td>
                             </tr>
                         </table>
@@ -1799,19 +1799,19 @@ class EmergencyTroubleReportsCOntroller extends BaseController
 
                     <table style='width: 100%; border-collapse: collapse; margin-bottom: 20px;'>
                         <tr>
-                            <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>Action</th>
+                            <th style='background-color: #f2f2f2; padding: 10px; text-align: left; width: 150px;'>Action</th>
                             <td style='padding: 10px; text-align: left;'>$existingData->resolution</td>
                         </tr>
                         <tr>
-                            <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>Progress</th>
+                            <th style='background-color: #f2f2f2; padding: 10px; text-align: left; width: 150px;'>Progress</th>
                             <td style='padding: 10px; text-align: left;'>Open</td>
                         </tr>
                         <tr>
-                            <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>Est. Resolved Date</th>
+                            <th style='background-color: #f2f2f2; padding: 10px; text-align: left; width: 150px;'>Est. Resolved Date</th>
                             <td style='padding: 10px; text-align: left;'>$dueDateNew</td>
                         </tr>
                         <tr>
-                            <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>Remark </th>
+                            <th style='background-color: #f2f2f2; padding: 10px; text-align: left; width: 150px;'>Remark </th>
                             <td style='padding: 10px; text-align: left;'>$newData2->remark</td>
                         </tr>
                     </table>
@@ -1820,23 +1820,23 @@ class EmergencyTroubleReportsCOntroller extends BaseController
 
                     <table style='width: 100%; border-collapse: collapse; margin-bottom: 20px;'>
                         <tr>
-                            <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>SN</th>
+                            <th style='background-color: #f2f2f2; padding: 10px; text-align: left; width: 150px;'>SN</th>
                             <td style='padding: 10px; text-align: left;'>$deliveryGoods->serial_numbers</td>
                         </tr>
                         <tr>
-                            <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>Material No</th>
+                            <th style='background-color: #f2f2f2; padding: 10px; text-align: left; width: 150px;'>Material No</th>
                             <td style='padding: 10px; text-align: left;'>$deliveryGoods->material_number</td>
                         </tr>
                         <tr>
-                            <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>Material Desc</th>
+                            <th style='background-color: #f2f2f2; padding: 10px; text-align: left; width: 150px;'>Material Desc</th>
                             <td style='padding: 10px; text-align: left;'>$deliveryGoods->material_desc</td>
                         </tr>
                         <tr>
-                            <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>PO Customer</th>
+                            <th style='background-color: #f2f2f2; padding: 10px; text-align: left; width: 150px;'>PO Customer</th>
                             <td style='padding: 10px; text-align: left;'>$deliveryGoods->po_customer</td>
                         </tr>
                         <tr>
-                            <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>PO Date</th>
+                            <th style='background-color: #f2f2f2; padding: 10px; text-align: left; width: 150px;'>PO Date</th>
                             <td style='padding: 10px; text-align: left;'>$POCustDate</td>
                         </tr>
                     </table>
@@ -2073,11 +2073,11 @@ class EmergencyTroubleReportsCOntroller extends BaseController
 
                         <table style='width: 100%; border-collapse: collapse; margin-bottom: 20px;'>
                             <tr>
-                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>Technical Decision</th>
+                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left; width: 150px;'>Technical Decision</th>
                                 <td style='padding: 10px; text-align: left;'>$existingData->technical_decision</td>
                             </tr>
                             <tr>
-                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>Remark </th>
+                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left; width: 150px;'>Remark </th>
                                 <td style='padding: 10px; text-align: left;'>$newData->remark</td>
                             </tr>
                         </table>
@@ -2086,23 +2086,23 @@ class EmergencyTroubleReportsCOntroller extends BaseController
 
                         <table style='width: 100%; border-collapse: collapse; margin-bottom: 20px;'>
                             <tr>
-                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>SN</th>
+                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left; width: 150px;'>SN</th>
                                 <td style='padding: 10px; text-align: left;'>$deliveryGoods->serial_numbers</td>
                             </tr>
                             <tr>
-                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>Material No</th>
+                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left; width: 150px;'>Material No</th>
                                 <td style='padding: 10px; text-align: left;'>$deliveryGoods->material_number</td>
                             </tr>
                             <tr>
-                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>Material Desc</th>
+                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left; width: 150px;'>Material Desc</th>
                                 <td style='padding: 10px; text-align: left;'>$deliveryGoods->material_desc</td>
                             </tr>
                             <tr>
-                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>PO Customer</th>
+                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left; width: 150px;'>PO Customer</th>
                                 <td style='padding: 10px; text-align: left;'>$deliveryGoods->po_customer</td>
                             </tr>
                             <tr>
-                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>PO Date</th>
+                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left; width: 150px;'>PO Date</th>
                                 <td style='padding: 10px; text-align: left;'>$POCustDate</td>
                             </tr>
                         </table>
@@ -2224,11 +2224,11 @@ class EmergencyTroubleReportsCOntroller extends BaseController
 
                     <table style='width: 100%; border-collapse: collapse; margin-bottom: 20px;'>
                         <tr>
-                            <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>Final Decision	</th>
+                            <th style='background-color: #f2f2f2; padding: 10px; text-align: left; width: 150px;'>Final Decision	</th>
                             <td style='padding: 10px; text-align: left;'>$existingData->final_decision</td>
                         </tr>
                         <tr>
-                            <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>Remark </th>
+                            <th style='background-color: #f2f2f2; padding: 10px; text-align: left; width: 150px;'>Remark </th>
                             <td style='padding: 10px; text-align: left;'>$newData->remark</td>
                         </tr>
                     </table>
@@ -2237,23 +2237,23 @@ class EmergencyTroubleReportsCOntroller extends BaseController
 
                     <table style='width: 100%; border-collapse: collapse; margin-bottom: 20px;'>
                         <tr>
-                            <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>SN</th>
+                            <th style='background-color: #f2f2f2; padding: 10px; text-align: left; width: 150px;'>SN</th>
                             <td style='padding: 10px; text-align: left;'>$deliveryGoods->serial_numbers</td>
                         </tr>
                         <tr>
-                            <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>Material No</th>
+                            <th style='background-color: #f2f2f2; padding: 10px; text-align: left; width: 150px;'>Material No</th>
                             <td style='padding: 10px; text-align: left;'>$deliveryGoods->material_number</td>
                         </tr>
                         <tr>
-                            <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>Material Desc</th>
+                            <th style='background-color: #f2f2f2; padding: 10px; text-align: left; width: 150px;'>Material Desc</th>
                             <td style='padding: 10px; text-align: left;'>$deliveryGoods->material_desc</td>
                         </tr>
                         <tr>
-                            <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>PO Customer</th>
+                            <th style='background-color: #f2f2f2; padding: 10px; text-align: left; width: 150px;'>PO Customer</th>
                             <td style='padding: 10px; text-align: left;'>$deliveryGoods->po_customer</td>
                         </tr>
                         <tr>
-                            <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>PO Date</th>
+                            <th style='background-color: #f2f2f2; padding: 10px; text-align: left; width: 150px;'>PO Date</th>
                             <td style='padding: 10px; text-align: left;'>$POCustDate</td>
                         </tr>
                     </table>
@@ -2371,23 +2371,23 @@ class EmergencyTroubleReportsCOntroller extends BaseController
 
                     <table style='width: 100%; border-collapse: collapse; margin-bottom: 20px;'>
                         <tr>
-                            <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>SN</th>
+                            <th style='background-color: #f2f2f2; padding: 10px; text-align: left; width: 150px;'>SN</th>
                             <td style='padding: 10px; text-align: left;'>$deliveryGoods->serial_numbers</td>
                         </tr>
                         <tr>
-                            <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>Material No</th>
+                            <th style='background-color: #f2f2f2; padding: 10px; text-align: left; width: 150px;'>Material No</th>
                             <td style='padding: 10px; text-align: left;'>$deliveryGoods->material_number</td>
                         </tr>
                         <tr>
-                            <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>Material Desc</th>
+                            <th style='background-color: #f2f2f2; padding: 10px; text-align: left; width: 150px;'>Material Desc</th>
                             <td style='padding: 10px; text-align: left;'>$deliveryGoods->material_desc</td>
                         </tr>
                         <tr>
-                            <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>PO Customer</th>
+                            <th style='background-color: #f2f2f2; padding: 10px; text-align: left; width: 150px;'>PO Customer</th>
                             <td style='padding: 10px; text-align: left;'>$deliveryGoods->po_customer</td>
                         </tr>
                         <tr>
-                            <th style='background-color: #f2f2f2; padding: 10px; text-align: left;'>PO Date</th>
+                            <th style='background-color: #f2f2f2; padding: 10px; text-align: left; width: 150px;'>PO Date</th>
                             <td style='padding: 10px; text-align: left;'>$POCustDate</td>
                         </tr>
                     </table>
