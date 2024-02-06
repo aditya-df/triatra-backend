@@ -1924,6 +1924,7 @@ class EmergencyTroubleReportsCOntroller extends BaseController
             $existingData->resolution_progress = $requestData['status'];
             $existingData->updated_by = $userId;
             $existingData->updated_at = $currentDateTime;
+            $existingData->save();
             
             DB::commit();
 
@@ -1935,71 +1936,102 @@ class EmergencyTroubleReportsCOntroller extends BaseController
             $installationData = Installation::where('id', $ETRData->installation_id)->first();
 
             $deliveryGoods = DeliveryGood::where('id', $installationData->delivered_good_id)->first();
+            $POCust = Carbon::createFromFormat('Y-m-d', $deliveryGoods->po_customer_date);
+            $POCustDate = $POCust->format('j F Y');
+            $now = Carbon::createFromFormat('Y-m-d H:i', $requestData['due']);
+            $dueDateNew = $now->format('j F Y H:i');
 
-            // $findAllEmailTarget = UserCore::select('users.email')
-            //     ->where('id', $ETRData->created_by)
-            //     ->get();
+            $findAllEmailTarget = UserCore::select('users.email')
+                ->where('id', $ETRData->created_by)
+                ->get();
             
-            // $url = env('API1') . '/system-monitoring/add-mail-queue';
+            $url = env('API1') . '/system-monitoring/add-mail-queue';
 
-            // $resulusinya = $requestData['status'];
+            $resulusinya = $requestData['status'];
 
-            // $bodyMail = "
-            //     <div style='margin: 20px;'>
-            //         Dengan hormat PIC ETR,
-            //         <br>
-            //         <br>
-            //         Kami Sampaikan bahwa Trouble ID: <b>$ETRData->etr_no</b> anda telah pada proses <b>$resulusinya</b>
-            //         <br>
-            //         Terima kasih dan Salam Hormat,
-            //         <br>
-            //         <b>Dikantor</b>
-            //     </div>
-            // ";
+            $bodyMail = "
+                <div style='margin: 20px; font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #ddd; border-radius: 8px; background-color: #fff;'>
+
+                    <p>Salam Hangat Customer,</p>
+
+                    <p>Kami Sampaikan bahwa Trouble ID: <b>$ETRData->etr_no</b> anda telah pada proses <b>$resulusinya</b></p>
+
+                    <p><u>Informasi Produk</u></p>
+
+                    <table style='width: 100%; border-collapse: collapse; margin-bottom: 20px;'>
+                        <tr>
+                            <th style='background-color: #f2f2f2; padding: 10px; text-align: left; width: 150px;'>SN</th>
+                            <td style='padding: 10px; text-align: left;'>$deliveryGoods->serial_numbers</td>
+                        </tr>
+                        <tr>
+                            <th style='background-color: #f2f2f2; padding: 10px; text-align: left; width: 150px;'>Material No</th>
+                            <td style='padding: 10px; text-align: left;'>$deliveryGoods->material_number</td>
+                        </tr>
+                        <tr>
+                            <th style='background-color: #f2f2f2; padding: 10px; text-align: left; width: 150px;'>Material Desc</th>
+                            <td style='padding: 10px; text-align: left;'>$deliveryGoods->material_desc</td>
+                        </tr>
+                        <tr>
+                            <th style='background-color: #f2f2f2; padding: 10px; text-align: left; width: 150px;'>PO Customer</th>
+                            <td style='padding: 10px; text-align: left;'>$deliveryGoods->po_customer</td>
+                        </tr>
+                        <tr>
+                            <th style='background-color: #f2f2f2; padding: 10px; text-align: left; width: 150px;'>PO Date</th>
+                            <td style='padding: 10px; text-align: left;'>$POCustDate</td>
+                        </tr>
+                    </table>
+
+                    <p>Trouble Report bisa dimonitoring pada Halaman <b>Customer Portal - Trouble Report</b></p>
+
+                    <p>Terima kasih dan Salam Hormat,</p>
+
+                    <p><strong>Product Support Team<br>PT. Triatra Sinergia Pratama</strong></p>
+                </div>
+            ";
             
-            // $mailList = '';
-            // foreach ($findAllEmailTarget as $index => $mail) {
-            //     // Add a semicolon if this is not the first email
-            //     if ($index > 0) {
-            //         $mailList .= ';';
-            //     }
+            $mailList = '';
+            foreach ($findAllEmailTarget as $index => $mail) {
+                // Add a semicolon if this is not the first email
+                if ($index > 0) {
+                    $mailList .= ';';
+                }
 
-            //     // Append each email to the $mailList string
-            //     $mailList .= $mail->email;
-            // }           
+                // Append each email to the $mailList string
+                $mailList .= $mail->email;
+            }           
 
-            // // send mail
-            // $data = [
-            //     'email_target' => $mailList,
-            //     'subject' => 'PROGRESS FOR Trouble ID: ' . $ETRData->etr_no,
-            //     'email_body' => $bodyMail,
-            //     'source' => 'Customer Portal MSN',
-            // ];
+            // send mail
+            $data = [
+                'email_target' => $mailList,
+                'subject' => $resulusinya . ' FOR Trouble ID: ' . $ETRData->etr_no,
+                'email_body' => $bodyMail,
+                'source' => 'Customer Portal MSN',
+            ];
         
-            // $options = [
-            //     CURLOPT_URL => $url,
-            //     CURLOPT_RETURNTRANSFER => true,
-            //     CURLOPT_POST => true,
-            //     CURLOPT_POSTFIELDS => http_build_query($data),
-            // ];
+            $options = [
+                CURLOPT_URL => $url,
+                CURLOPT_RETURNTRANSFER => true,
+                CURLOPT_POST => true,
+                CURLOPT_POSTFIELDS => http_build_query($data),
+            ];
         
-            // $curl = curl_init();
-            // curl_setopt_array($curl, $options);
-            // $result = curl_exec($curl);
+            $curl = curl_init();
+            curl_setopt_array($curl, $options);
+            $result = curl_exec($curl);
         
-            // // Check the HTTP status code
-            // $httpStatusCode = curl_getinfo($curl, CURLINFO_HTTP_CODE);
+            // Check the HTTP status code
+            $httpStatusCode = curl_getinfo($curl, CURLINFO_HTTP_CODE);
         
-            // // Handle the result based on the HTTP status code
-            // if ($httpStatusCode >= 200 && $httpStatusCode < 300) {
-            //     // Success
-            //     // echo "Request was successful. HTTP Status Code: $httpStatusCode\n";
-            // } else {
-            //     // Error
-            //     // echo "Request failed. HTTP Status Code: $httpStatusCode\n";
-            // }
+            // Handle the result based on the HTTP status code
+            if ($httpStatusCode >= 200 && $httpStatusCode < 300) {
+                // Success
+                // echo "Request was successful. HTTP Status Code: $httpStatusCode\n";
+            } else {
+                // Error
+                // echo "Request failed. HTTP Status Code: $httpStatusCode\n";
+            }
         
-            // curl_close($curl);
+            curl_close($curl);
 
             return response()->json(['status' => 200, 'values' => 'Success add Data.']);
         } catch (\Exception $e) {
