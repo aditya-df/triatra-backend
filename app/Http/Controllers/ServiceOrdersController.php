@@ -271,7 +271,7 @@
                 $error_log = "error:processing results";
                 if(count($result_query['RETURN']) > 0){
                     $message = trim($result_query['RETURN'][0]['MESSAGE']);
-                    $search_message = substr_count($message,"Order saved with number");
+                    $search_message = substr_count($message,"saved with");
                     $error_log = "error:function run with error";
                     if($search_message != 0){
                         $f_commit = $c->getFunction("BAPI_TRANSACTION_COMMIT");
