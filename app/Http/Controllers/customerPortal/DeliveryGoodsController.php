@@ -1442,7 +1442,7 @@ class DeliveryGoodsController extends BaseController
         if ($request->hasFile('image')) {
             $image = $request->file('image');
             $imageName = $userId . '-' . time() . '_' . uniqid() . '.' . $image->getClientOriginalExtension();
-            $imageNameToSend = $userId . '-' . time() . '_' . uniqid();
+            $imagePath = app()->basePath('public/uploads/hm/') . $imageName;
 
             // Compress and resize the image    
             $compressedImage = Image::make($image)
@@ -1486,7 +1486,8 @@ class DeliveryGoodsController extends BaseController
                     ->get();   
                 
                 $url = env('API1') . '/system-monitoring/add-mail-queue';
-                $imagePath = app()->basePath('public/uploads/hm') . '/' . $imageNameToSend;
+
+                $photoData = env('API2') . '/image-hm/'. $imageName;
 
                 $bodyMail = "
                     <div style='margin: 20px; font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #ddd; border-radius: 8px; background-color: #fff;'>
@@ -1520,7 +1521,7 @@ class DeliveryGoodsController extends BaseController
 
                         <p>Sudah kami lakukan \"Record HM\" pada tanggal $formattedDate dengan detail informasi seperti berikut:</p>
 
-                        <table style='width: 100%; border-collapse: collapse; margin-bottom: 20px; width: 150px;'>
+                        <table style='width: 100%; border-collapse: collapse; margin-bottom: 20px;'>
                             <tr>
                                 <th style='background-color: #f2f2f2; padding: 10px; text-align: left; width: 150px;'>HM Record</th>
                                 <td style='padding: 10px; text-align: left;'>$newData->hm_recorded</td>
@@ -1530,6 +1531,9 @@ class DeliveryGoodsController extends BaseController
                                 <td style='padding: 10px; text-align: left;'>$newData->remark</td>
                             </tr>
                         </table>
+
+                        <p>Record HM Photo</p>
+                        <img src='$photoData' alt='Description of the image' style='max-width: 100%; height: auto; object-fit: cover;'>
 
                         <p>Terima kasih dan Salam Hormat,</p>
 
@@ -1552,9 +1556,7 @@ class DeliveryGoodsController extends BaseController
                     'email_target' => $mailList,
                     'subject' => 'Record HM for Serial Number: ' . $deliveryGoods->serial_numbers,
                     'email_body' => $bodyMail,
-                    'source' => 'Customer Portal MSN',
-                    'file_name' => 'HM Record '.$deliveryGoods->serial_numbers, 
-                    'file' => new \CURLFile($imagePath), // Provide the full path to the file
+                    'source' => 'Customer Portal MSN'
                 ];
             
                 $options = [
@@ -1575,9 +1577,11 @@ class DeliveryGoodsController extends BaseController
                 if ($httpStatusCode >= 200 && $httpStatusCode < 300) {
                     // Success
                     // echo "Request was successful. HTTP Status Code: $httpStatusCode\n";
+                    return response()->json(['status' => 200, 'values' => 'Success add Data.']);
                 } else {
                     // Error
                     // echo "Request failed. HTTP Status Code: $httpStatusCode\n";
+                    return response()->json(['status' => 500, 'values' => $httpStatusCode]);
                 }
             
                 curl_close($curl);
