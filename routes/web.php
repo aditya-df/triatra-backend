@@ -362,6 +362,10 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
         'middleware' => 'access:TROUBLE REPORT - UPDATE', 
         'uses' => 'customerPortal\EmergencyTroubleReportsCOntroller@closeETR',
     ]);
+    $router->post('/etr/generate-new-sn', [
+        'middleware' => 'access:TROUBLE REPORT - UPDATE', 
+        'uses' => 'customerPortal\EmergencyTroubleReportsCOntroller@genrateNewSN',
+    ]);
     // end ETR
 
     // start UT site
