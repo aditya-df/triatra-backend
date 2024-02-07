@@ -9,6 +9,7 @@ use Illuminate\Http\Request;
 use App\Http\Middleware\VerifyTokenMiddleware;
 use App\Http\Models\DeliveryGood;
 use App\Http\Models\GoodReceipt;
+use App\Http\Models\SnLifeCycle;
 use App\Http\Models\Installation;
 use App\Http\Models\InstallationPhoto;
 use App\Http\Models\DcReturn;
@@ -1568,6 +1569,7 @@ class EmergencyTroubleReportsCOntroller extends BaseController
                 $partOfBodyMail = 'telah <b>tidak disetujui</b>';
             }
             $existingData->sla_warranty_id = $sla->id;
+            $existingData->sro_warranty = $requestData['sro'];
             $existingData->due_date = $now;  
             $existingData->updated_by = $userId;
             $existingData->updated_at = $currentDateTime;
@@ -2496,6 +2498,61 @@ class EmergencyTroubleReportsCOntroller extends BaseController
             curl_close($curl);
 
             return response()->json(['status' => 200, 'values' => 'Success Close Report!']);
+        } catch (\Exception $e) {
+            DB::rollback();
+            return response()->json(['status' => 500, 'values' => 'There is an error, please contact IT!', 'error' => $e]);
+        }
+    }
+
+    public function genrateNewSN(Request $request)
+    {
+        $userId = $request->attributes->get('userAuth');
+        $requestData = $request->all();
+
+        $currentDateTime = date('Y-m-d H:i:s');
+        $currentDate = date('Y-m-d');
+
+        try{
+            DB::beginTransaction();
+            
+            $ETRData = ETR::where('id', $requestData['id'])->first();
+            $installationData = Installation::where('id', $ETRData->installation_id)->first();
+            $deliveryGoods = DeliveryGood::where('id', $installationData->delivered_good_id)->first();
+
+            $newDelivery = new DeliveryGood;
+            $newDelivery->serial_numbers = $deliveryGoods->serial_numbers;
+            $newDelivery->unit_model = $deliveryGoods->unit_model;
+            $newDelivery->material_number = $deliveryGoods->material_number;
+            $newDelivery->batch = $ETRData->sro_warranty;
+            $newDelivery->work_location_id = $deliveryGoods->work_location_id;
+            $newDelivery->business_type = $deliveryGoods->business_type;
+            $newDelivery->transaction_type = $deliveryGoods->transaction_type;
+            $newDelivery->rfu_date = $deliveryGoods->rfu_date;
+            $newDelivery->po_customer = $deliveryGoods->po_customer;
+            $newDelivery->po_customer_date = $deliveryGoods->po_customer_date;
+            $newDelivery->sales_order = $deliveryGoods->sales_order;
+            $newDelivery->delivery_order = $deliveryGoods->delivery_order;
+            $newDelivery->gi_date = $deliveryGoods->gi_date;
+            $newDelivery->shipment_no = $deliveryGoods->shipment_no;
+            $newDelivery->sold_to_party = $deliveryGoods->sold_to_party;
+            $newDelivery->end_customer = $deliveryGoods->end_customer;
+            $newDelivery->latest_stage = 'delivered';
+            $newDelivery->ut_site_id = $deliveryGoods->ut_site_id;
+            $newDelivery->lifetime = $deliveryGoods->lifetime;
+            $newDelivery->created_at = $currentDateTime;
+            $newDelivery->created_by = $userId;
+            $newDelivery->updated_at = $currentDateTime;
+            $newDelivery->save();
+
+            $countSN = DeliveryGood::where('serial_numbers', $deliveryGoods->serial_numbers)->count();
+            $newData = new SnLifeCycle;
+            $newData->comp_sn = $deliveryGoods->serial_numbers;
+            $newData->cycle_time = $countSN - 1;
+            $newData->save();
+
+            DB::commit();
+
+            return response()->json(['status' => 200, 'values' => 'Success Generate Delivery Baru! ']);
         } catch (\Exception $e) {
             DB::rollback();
             return response()->json(['status' => 500, 'values' => 'There is an error, please contact IT!', 'error' => $e]);

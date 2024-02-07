@@ -208,6 +208,95 @@
                 'data'    => $data
             ], 200);
         }
+
+        public function teco (Request $request){
+            $parameter = $request->all();
+
+            $sro_warranty = $parameter['sro_warranty'];
+            $object_key = str_pad($sro_warranty,12,"0",STR_PAD_LEFT);
+            $ref_number = 0;
+            $ref_number = $ref_number + 1;
+            $ref_number_format = substr('00000'.$ref_number,-5,5);
+
+            $error_log = "error:configuration SAP";
+            date_default_timezone_set('Asia/Jakarta');
+            $data = array();
+
+            $error_log = "error:import resource SAP config";
+            $config = [
+                'ashost' => env('SAP_AHOST'),
+                'sysnr'  => env('SAP_SYSNR'),
+                'client' => env('SAP_CLIENT'),
+                'user'   => env('SAP_USER'),
+                'passwd' => env('SAP_PASSWORD'),
+                'trace'  => SapConnection::TRACE_LEVEL_OFF,
+            ];
+            
+            $error_log = "error:create connection SAP";
+            try {
+                $options = [
+                    'use_function_desc_cache' => false,
+                ];
+                $c = new SapConnection($config, $options);
+
+                $error_log = "error:access function SAP";
+                $f = $c->getFunction('BAPI_ALM_ORDER_MAINTAIN');
+                $result_query = $f->invoke([
+                    'IT_METHODS' => [
+                                        [
+                                            "REFNUMBER" => $ref_number_format,
+                                            "OBJECTTYPE" => "HEADER",
+                                            "METHOD" => "TECHNICALCOMPLETE",
+                                            "OBJECTKEY" => $object_key,
+                                        ],
+                                        [
+                                            "REFNUMBER" => $ref_number_format,
+                                            "OBJECTTYPE" => "",
+                                            "METHOD" => "SAVE",
+                                            "OBJECTKEY" => $object_key,
+                                        ]
+                                    ],
+                    'IT_HEADER' => [
+                                            [
+                                                "ORDERID" => $sro_warranty,
+                                            ]
+                                        ],
+                    'IT_HEADER_UP' =>   [
+                                        [ 
+                                                "ORDERID" => "X",
+                                            ]
+                                        ]
+                ]);
+                
+                $error_log = "error:processing results";
+                if(count($result_query['RETURN']) > 0){
+                    $message = trim($result_query['RETURN'][0]['MESSAGE']);
+                    $search_message = substr_count($message,"saved with");
+                    $error_log = "error:function run with error";
+                    if($search_message != 0){
+                        $f_commit = $c->getFunction("BAPI_TRANSACTION_COMMIT");
+                        $f_commit->invoke();
+
+                        $data['result'] = $sro_warranty.' teco successfully';
+                        $data['message'] = 'Successfully processed!';
+                    }else{
+                        $data['result'] = $message;
+                        $data['message'] = $error_log;
+                    }
+                }else{
+                    $data['result'] = 'Function Cannot be Invoked (data not completed/wrong)';
+                    $data['message'] = $error_log;
+                }
+
+            } catch(SapException $ex) {
+                $data['result'] = $error_log;
+                $data['message'] = $ex->getMessage();
+            }
+
+            return response()->json([
+                'data'    => $data
+            ], 200);
+        }
     }
     
 ?>
