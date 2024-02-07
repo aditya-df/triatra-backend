@@ -582,15 +582,13 @@ class ApprovalsController extends BaseController
 
         $workflowHead = Workflow::where(['flow_id' => $flow->id, 'work_location_id' => $findOra->work_location_id])
             ->where('valid_from', '<=', $today)
-            ->where('valid_to', '>=', $today)
+            ->whereNull('valid_to')
             ->first();
 
         if (!$workflowHead) {
             $workflowHead = Workflow::where(['flow_id' => $flow->id, 'work_location_id' => $findOra->work_location_id])
-                ->where('valid_from', '<=', $today)
-                ->whereNull('valid_to')
+                ->where('valid_to', '>=', $today)
                 ->first();
-
             if ($workflowHead === null) {
                 return ['status' => 500, 'values' => 'Your location is not yet maintained for workflow!'];
             }
