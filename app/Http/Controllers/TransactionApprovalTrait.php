@@ -32,14 +32,13 @@ trait TransactionApprovalTrait
         }
 
         $workflowHead = Workflow::where(['flow_id' => $flow->id, 'work_location_id' => $locationId])
-            ->where('valid_from', '>=', $dateProcess)
-            ->where('valid_to', '<=', $dateProcess)
+            ->where('valid_from', '<=', $dateProcess)
+            ->whereNull('valid_to')
             ->first();
 
         if (!$workflowHead) {
             $workflowHead = Workflow::where(['flow_id' => $flow->id, 'work_location_id' => $locationId])
-                ->where('valid_from', '>=', $dateProcess)
-                ->whereNull('valid_to')
+                ->where('valid_to', '>=', $dateProcess)
                 ->first();
             if (!$workflowHead) {
                 return ['status' => false, 'values' => 'Your location is not yet maintained for workflow!', 'cek' => $type];
