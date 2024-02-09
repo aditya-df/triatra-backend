@@ -2544,6 +2544,7 @@ class EmergencyTroubleReportsCOntroller extends BaseController
             $newDelivery->gi_date = $deliveryGoods->gi_date;
             $newDelivery->shipment_no = $deliveryGoods->shipment_no;
             $newDelivery->sold_to_party = $deliveryGoods->sold_to_party;
+            $newDelivery->ship_to_party = $deliveryGoods->ship_to_party;
             $newDelivery->end_customer = $deliveryGoods->end_customer;
             $newDelivery->latest_stage = 'delivered';
             $newDelivery->ut_site_id = $deliveryGoods->ut_site_id;
