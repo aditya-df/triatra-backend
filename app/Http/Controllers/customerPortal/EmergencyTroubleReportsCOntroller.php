@@ -1870,7 +1870,7 @@ class EmergencyTroubleReportsCOntroller extends BaseController
             // send mail
             $data = [
                 'email_target' => $mailList,
-                'subject' => 'RESPONSE for Trouble ID: ' . $ETRData->etr_no,
+                'subject' => 'RESOLUTION for Trouble ID: ' . $ETRData->etr_no,
                 'email_body' => $bodyMail,
                 'source' => 'Customer Portal MSN',
             ];
@@ -2134,6 +2134,10 @@ class EmergencyTroubleReportsCOntroller extends BaseController
                                 <td style='padding: 10px; text-align: left;'>$existingData->technical_decision</td>
                             </tr>
                             <tr>
+                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left; width: 150px;'>Due Date for Next Process </th>
+                                <td style='padding: 10px; text-align: left;'>'".date('d M Y H:i', strtotime($existingData->due_date))."'</td>
+                            </tr>
+                            <tr>
                                 <th style='background-color: #f2f2f2; padding: 10px; text-align: left; width: 150px;'>Remark </th>
                                 <td style='padding: 10px; text-align: left;'>$newData->remark</td>
                             </tr>
@@ -2283,6 +2287,10 @@ class EmergencyTroubleReportsCOntroller extends BaseController
                             <th style='background-color: #f2f2f2; padding: 10px; text-align: left; width: 150px;'>Final Decision	</th>
                             <td style='padding: 10px; text-align: left;'>$existingData->final_decision</td>
                         </tr>
+                        <tr>
+                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left; width: 150px;'>Due Date for Next Process </th>
+                                <td style='padding: 10px; text-align: left;'>'".date('d M Y H:i', strtotime($existingData->due_date))."'</td>
+                            </tr>
                         <tr>
                             <th style='background-color: #f2f2f2; padding: 10px; text-align: left; width: 150px;'>Remark </th>
                             <td style='padding: 10px; text-align: left;'>$newData->remark</td>
