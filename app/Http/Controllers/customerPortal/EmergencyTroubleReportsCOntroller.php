@@ -2550,7 +2550,7 @@ class EmergencyTroubleReportsCOntroller extends BaseController
             $newDelivery->ut_site_id = $deliveryGoods->ut_site_id;
             $newDelivery->lifetime = $deliveryGoods->lifetime;
             $newDelivery->created_at = $currentDateTime;
-            $newDelivery->created_by = $userId;
+            $newDelivery->created_by = 1;
             $newDelivery->updated_at = $currentDateTime;
             $newDelivery->save();
 
