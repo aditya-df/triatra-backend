@@ -1870,7 +1870,7 @@ class EmergencyTroubleReportsCOntroller extends BaseController
             // send mail
             $data = [
                 'email_target' => $mailList,
-                'subject' => 'RESPONSE for Trouble ID: ' . $ETRData->etr_no,
+                'subject' => 'RESOLUTION for Trouble ID: ' . $ETRData->etr_no,
                 'email_body' => $bodyMail,
                 'source' => 'Customer Portal MSN',
             ];
@@ -2134,6 +2134,10 @@ class EmergencyTroubleReportsCOntroller extends BaseController
                                 <td style='padding: 10px; text-align: left;'>$existingData->technical_decision</td>
                             </tr>
                             <tr>
+                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left; width: 150px;'>Due Date for Next Process </th>
+                                <td style='padding: 10px; text-align: left;'>'".date('d M Y H:i', strtotime($existingData->due_date))."'</td>
+                            </tr>
+                            <tr>
                                 <th style='background-color: #f2f2f2; padding: 10px; text-align: left; width: 150px;'>Remark </th>
                                 <td style='padding: 10px; text-align: left;'>$newData->remark</td>
                             </tr>
@@ -2186,18 +2190,18 @@ class EmergencyTroubleReportsCOntroller extends BaseController
                 // send mail
                 $data = [
                     'email_target' => $mailList,
-                    'subject' => 'TRIATRA Decision for Trouble ID: ' . $ETRData->etr_no,
+                    'subject' => 'TRIATRA Technical Decision for Trouble ID: ' . $ETRData->etr_no,
                     'email_body' => $bodyMail,
                     'source' => 'Customer Portal MSN',
-                    // 'file_name' => 'Periodical Check '.$deliveryGoods->serial_numbers.'.pdf',
-                    // 'file' => new \CURLFile($pdfPath), // Provide the full path to the file
+                    'file_name' => 'TRIATRA Technical Desicion '.$ETRData->etr_no.'.pdf',
+                    'file' => new \CURLFile($pdfPath), // Provide the full path to the file
                 ];
             
                 $options = [
                     CURLOPT_URL => $url,
                     CURLOPT_RETURNTRANSFER => true,
                     CURLOPT_POST => true,
-                    CURLOPT_POSTFIELDS => http_build_query($data),
+                    CURLOPT_POSTFIELDS => $data,
                 ];
             
                 $curl = curl_init();
@@ -2283,6 +2287,10 @@ class EmergencyTroubleReportsCOntroller extends BaseController
                             <th style='background-color: #f2f2f2; padding: 10px; text-align: left; width: 150px;'>Final Decision	</th>
                             <td style='padding: 10px; text-align: left;'>$existingData->final_decision</td>
                         </tr>
+                        <tr>
+                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left; width: 150px;'>Due Date for Next Process </th>
+                                <td style='padding: 10px; text-align: left;'>'".date('d M Y H:i', strtotime($existingData->due_date))."'</td>
+                            </tr>
                         <tr>
                             <th style='background-color: #f2f2f2; padding: 10px; text-align: left; width: 150px;'>Remark </th>
                             <td style='padding: 10px; text-align: left;'>$newData->remark</td>
@@ -2512,7 +2520,7 @@ class EmergencyTroubleReportsCOntroller extends BaseController
         $currentDateTime = date('Y-m-d H:i:s');
         $currentDate = date('Y-m-d');
 
-        try{
+        // try{
             DB::beginTransaction();
             
             $ETRData = ETR::where('id', $requestData['id'])->first();
@@ -2523,6 +2531,7 @@ class EmergencyTroubleReportsCOntroller extends BaseController
             $newDelivery->serial_numbers = $deliveryGoods->serial_numbers;
             $newDelivery->unit_model = $deliveryGoods->unit_model;
             $newDelivery->material_number = $deliveryGoods->material_number;
+            $newDelivery->material_desc = $deliveryGoods->material_desc ? $deliveryGoods->material_desc : 'not found';
             $newDelivery->batch = $ETRData->sro_warranty;
             $newDelivery->work_location_id = $deliveryGoods->work_location_id;
             $newDelivery->business_type = $deliveryGoods->business_type;
@@ -2535,6 +2544,7 @@ class EmergencyTroubleReportsCOntroller extends BaseController
             $newDelivery->gi_date = $deliveryGoods->gi_date;
             $newDelivery->shipment_no = $deliveryGoods->shipment_no;
             $newDelivery->sold_to_party = $deliveryGoods->sold_to_party;
+            $newDelivery->ship_to_party = $deliveryGoods->ship_to_party;
             $newDelivery->end_customer = $deliveryGoods->end_customer;
             $newDelivery->latest_stage = 'delivered';
             $newDelivery->ut_site_id = $deliveryGoods->ut_site_id;
@@ -2548,15 +2558,18 @@ class EmergencyTroubleReportsCOntroller extends BaseController
             $newData = new SnLifeCycle;
             $newData->comp_sn = $deliveryGoods->serial_numbers;
             $newData->cycle_time = $countSN - 1;
+            $newData->created_at = $currentDateTime;
+            $newData->created_by = $userId;
+            $newData->updated_at = $currentDateTime;
             $newData->save();
 
             DB::commit();
 
             return response()->json(['status' => 200, 'values' => 'Success Generate Delivery Baru! ']);
-        } catch (\Exception $e) {
-            DB::rollback();
-            return response()->json(['status' => 500, 'values' => 'There is an error, please contact IT!', 'error' => $e]);
-        }
+        // } catch (\Exception $e) {
+        //     DB::rollback();
+        //     return response()->json(['status' => 500, 'values' => 'There is an error, please contact IT!', 'error' => $e]);
+        // }
     }
 
 }
