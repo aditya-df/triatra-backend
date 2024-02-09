@@ -1348,7 +1348,7 @@ class DeliveryGoodsController extends BaseController
                             </tr>
                         </table>
 
-                        <p>Sudah kami lakukan \"Periodical Check\" ke-1 pada tanggal $formattedDate dengan detail informasi seperti berikut:</p>
+                        <p>Sudah kami lakukan <b>\"Periodical Check\" ke-$newData->count_checked</b> pada tanggal $formattedDate dengan detail informasi seperti berikut:</p>
 
                         <table style='width: 100%; border-collapse: collapse; margin-bottom: 20px;'>
                             <tr>
@@ -1489,6 +1489,8 @@ class DeliveryGoodsController extends BaseController
 
                 $photoData = env('API2') . '/image-hm/'. $imageName;
 
+                $count_hm = HmRecord::where('installation_id', $findInstallation->id)->count();
+
                 $bodyMail = "
                     <div style='margin: 20px; font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #ddd; border-radius: 8px; background-color: #fff;'>
 
@@ -1519,12 +1521,16 @@ class DeliveryGoodsController extends BaseController
                             </tr>
                         </table>
 
-                        <p>Sudah kami lakukan \"Record HM\" pada tanggal $formattedDate dengan detail informasi seperti berikut:</p>
+                        <p>Sudah kami lakukan <b>\"Record HM\" ke-$count_hm</b> pada tanggal $formattedDate dengan detail informasi seperti berikut:</p>
 
                         <table style='width: 100%; border-collapse: collapse; margin-bottom: 20px;'>
                             <tr>
                                 <th style='background-color: #f2f2f2; padding: 10px; text-align: left; width: 150px;'>HM Record</th>
                                 <td style='padding: 10px; text-align: left;'>$newData->hm_recorded</td>
+                            </tr>
+                            <tr>
+                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left; width: 150px;'>HM Record</th>
+                                <td style='padding: 10px; text-align: left;'><img scr='".app()->basePath('public/uploads/hm') . '/' . $imageName."' width='100' height='100'> </img></td>
                             </tr>
                             <tr>
                                 <th style='background-color: #f2f2f2; padding: 10px; text-align: left; width: 150px;'>Remark</th>
