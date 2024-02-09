@@ -2550,7 +2550,7 @@ class EmergencyTroubleReportsCOntroller extends BaseController
             $newDelivery->ut_site_id = $deliveryGoods->ut_site_id;
             $newDelivery->lifetime = $deliveryGoods->lifetime;
             $newDelivery->created_at = $currentDateTime;
-            $newDelivery->created_by = 1;
+            $newDelivery->created_by = $userId;
             $newDelivery->updated_at = $currentDateTime;
             $newDelivery->save();
 
@@ -2558,6 +2558,9 @@ class EmergencyTroubleReportsCOntroller extends BaseController
             $newData = new SnLifeCycle;
             $newData->comp_sn = $deliveryGoods->serial_numbers;
             $newData->cycle_time = $countSN - 1;
+            $newData->created_at = $currentDateTime;
+            $newData->created_by = $userId;
+            $newDelivery->updated_at = $currentDateTime;
             $newData->save();
 
             DB::commit();
