@@ -15,6 +15,7 @@ use App\Models\SystemConfig;
 use App\Http\Models\DeliveryGood;
 use App\Http\Models\WorkLocation;
 use App\Http\Models\UTSite;
+use App\Http\Models\SnLifeCycle;
 use App\Http\Controllers\GlobalController;
  
 class GetDataDelivery extends Command
@@ -65,8 +66,10 @@ class GetDataDelivery extends Command
             $f = $c->getFunction('ZTSPFM_SD002');
             
             $query = $f->invoke([
-                'FI_FROMDATE' => date('Ymd', strtotime('-1 day')),
-                'FI_TODATE' => date('Ymd', strtotime('-1 day'))
+                'FI_FROMDATE' => '20240208',
+                'FI_TODATE' => '20240208'
+                // 'FI_FROMDATE' => date('Ymd', strtotime('-1 day')),
+                // 'FI_TODATE' => date('Ymd', strtotime('-1 day'))
             ]);
 
             $c->close();
@@ -76,6 +79,7 @@ class GetDataDelivery extends Command
             $updated_data = 0;
             $created_data = 0;
             $skipted_data = 0;
+            $status_life_cycle = '';
             for ($i=0; $i < count($query['FT_DELCOMP']); $i++) { 
                 $value = $query['FT_DELCOMP'][$i];
 
@@ -342,6 +346,33 @@ class GetDataDelivery extends Command
                     $new_data->save();
                     
                     $created_data++;
+                    $status_life_cycle = 'toBeCheck';
+                }
+                
+                if($serial_numbers != '-' && $status_life_cycle == 'toBeCheck'){
+                    $cek_data_sn = DeliveryGood::select('id','po_customer', 'serial_numbers')
+                                                ->where('serial_numbers', '=', $serial_numbers)
+                                                ->where('po_customer', '<>', trim($value['PO_CUSTOMER']))
+                                                ->first();
+                    if ($cek_data_sn) {
+                        $cek_life_cycle = SnLifeCycle::select('id', 'cycle_time')
+                                                     ->where('comp_sn', '=', $serial_numbers)
+                                                     ->first();
+                        if ($cek_life_cycle) {
+                            $update_life_cycle = SnLifeCycle::find($cek_life_cycle->id);
+                            $update_life_cycle->cycle_time = intval($cek_life_cycle->cycle_time) + 1;
+                            $update_life_cycle->updated_by = 1;
+                            $update_life_cycle->save();
+                        } else {
+                            $new_life_cycle = new SnLifeCycle;
+                            $new_life_cycle->comp_sn = $serial_numbers;
+                            $new_life_cycle->cycle_time = 1;
+                            $new_life_cycle->created_by = 1;
+                            $new_life_cycle->save();
+                        }
+                        
+                    }
+                    
                 }
                 
             }
