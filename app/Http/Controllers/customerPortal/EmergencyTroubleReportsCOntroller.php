@@ -2520,7 +2520,7 @@ class EmergencyTroubleReportsCOntroller extends BaseController
         $currentDateTime = date('Y-m-d H:i:s');
         $currentDate = date('Y-m-d');
 
-        try{
+        // try{
             DB::beginTransaction();
             
             $ETRData = ETR::where('id', $requestData['id'])->first();
@@ -2531,6 +2531,7 @@ class EmergencyTroubleReportsCOntroller extends BaseController
             $newDelivery->serial_numbers = $deliveryGoods->serial_numbers;
             $newDelivery->unit_model = $deliveryGoods->unit_model;
             $newDelivery->material_number = $deliveryGoods->material_number;
+            $newDelivery->material_desc = $deliveryGoods->material_desc ? $deliveryGoods->material_desc : 'not found';
             $newDelivery->batch = $ETRData->sro_warranty;
             $newDelivery->work_location_id = $deliveryGoods->work_location_id;
             $newDelivery->business_type = $deliveryGoods->business_type;
@@ -2561,10 +2562,10 @@ class EmergencyTroubleReportsCOntroller extends BaseController
             DB::commit();
 
             return response()->json(['status' => 200, 'values' => 'Success Generate Delivery Baru! ']);
-        } catch (\Exception $e) {
-            DB::rollback();
-            return response()->json(['status' => 500, 'values' => 'There is an error, please contact IT!', 'error' => $e]);
-        }
+        // } catch (\Exception $e) {
+        //     DB::rollback();
+        //     return response()->json(['status' => 500, 'values' => 'There is an error, please contact IT!', 'error' => $e]);
+        // }
     }
 
 }
