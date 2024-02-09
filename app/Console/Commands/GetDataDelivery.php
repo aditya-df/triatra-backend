@@ -66,10 +66,8 @@ class GetDataDelivery extends Command
             $f = $c->getFunction('ZTSPFM_SD002');
             
             $query = $f->invoke([
-                'FI_FROMDATE' => '20240208',
-                'FI_TODATE' => '20240208'
-                // 'FI_FROMDATE' => date('Ymd', strtotime('-1 day')),
-                // 'FI_TODATE' => date('Ymd', strtotime('-1 day'))
+                'FI_FROMDATE' => date('Ymd', strtotime('-1 day')),
+                'FI_TODATE' => date('Ymd', strtotime('-1 day'))
             ]);
 
             $c->close();
