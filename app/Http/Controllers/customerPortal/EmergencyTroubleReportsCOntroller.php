@@ -2190,18 +2190,18 @@ class EmergencyTroubleReportsCOntroller extends BaseController
                 // send mail
                 $data = [
                     'email_target' => $mailList,
-                    'subject' => 'TRIATRA Decision for Trouble ID: ' . $ETRData->etr_no,
+                    'subject' => 'TRIATRA Technical Decision for Trouble ID: ' . $ETRData->etr_no,
                     'email_body' => $bodyMail,
                     'source' => 'Customer Portal MSN',
-                    // 'file_name' => 'Periodical Check '.$deliveryGoods->serial_numbers.'.pdf',
-                    // 'file' => new \CURLFile($pdfPath), // Provide the full path to the file
+                    'file_name' => 'TRIATRA Technical Desicion '.$ETRData->etr_no.'.pdf',
+                    'file' => new \CURLFile($pdfPath), // Provide the full path to the file
                 ];
             
                 $options = [
                     CURLOPT_URL => $url,
                     CURLOPT_RETURNTRANSFER => true,
                     CURLOPT_POST => true,
-                    CURLOPT_POSTFIELDS => http_build_query($data),
+                    CURLOPT_POSTFIELDS => $data,
                 ];
             
                 $curl = curl_init();
