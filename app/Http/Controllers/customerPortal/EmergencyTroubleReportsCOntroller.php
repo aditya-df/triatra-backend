@@ -2560,7 +2560,7 @@ class EmergencyTroubleReportsCOntroller extends BaseController
             $newData->cycle_time = $countSN - 1;
             $newData->created_at = $currentDateTime;
             $newData->created_by = $userId;
-            $newDelivery->updated_at = $currentDateTime;
+            $newData->updated_at = $currentDateTime;
             $newData->save();
 
             DB::commit();
