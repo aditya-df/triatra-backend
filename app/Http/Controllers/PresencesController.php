@@ -664,35 +664,21 @@ class PresencesController extends BaseController
                 $yesterday = $date->format('Y-m-d');
         
                 $cekYesterday = Presence::select(
-                    'trx_presences.*',
-                    'oraPR.timezone',
-                    'wktDetail.time_in',
-                    'wktDetail.time_out'
+                    'trx_presences.*'
                 )
                 ->where([
                     'trx_presences.ora_id' => $findOra->id,
                     'check_date' => $yesterday 
                 ])
-                ->where('wktDetail.day_of_week', $dayOfWeek)
-                ->leftJoin('main-db.trx_organization_assignments as oraPR', 'trx_presences.ora_id', '=', 'oraPR.id')
-                ->leftJoin('trx_employee_worktimes as empWkt', 'trx_presences.employee_worktime_id', '=', 'empWkt.id')
-                ->leftJoin('main-db.trx_worktime_details as wktDetail', 'empWkt.worktime_id', '=', 'wktDetail.worktime_id')
                 ->where('status', '!=', 'rejected')->get();    
                 
                 $results = Presence::select(
                     'trx_presences.*',
-                    'oraPR.timezone',
-                    'wktDetail.time_in',
-                    'wktDetail.time_out'
                 )
                 ->where([
                     'trx_presences.ora_id' => $findOra->id,
                     'check_date' => $slotdate
                 ])
-                ->where('wktDetail.day_of_week', $dayOfWeek)
-                ->leftJoin('main-db.trx_organization_assignments as oraPR', 'trx_presences.ora_id', '=', 'oraPR.id')
-                ->leftJoin('trx_employee_worktimes as empWkt', 'trx_presences.employee_worktime_id', '=', 'empWkt.id')
-                ->leftJoin('main-db.trx_worktime_details as wktDetail', 'empWkt.worktime_id', '=', 'wktDetail.worktime_id')
                 ->orderBy('trx_presences.id', 'asc')
                 ->where('status', '!=', 'rejected')->get();
 
