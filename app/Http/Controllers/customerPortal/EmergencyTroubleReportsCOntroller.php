@@ -826,7 +826,7 @@ class EmergencyTroubleReportsCOntroller extends BaseController
 
         $firstWhere = '';
         if ($configAllowSeeAll->value != $findOra->work_location_id) {
-            $firstWhere = " AND trx_delivered_goods.work_location_id = " . $findOra->work_location_id;
+            $firstWhere = " AND etrDelivery.work_location_id = " . $findOra->work_location_id;
         }
            
 
@@ -1041,7 +1041,7 @@ class EmergencyTroubleReportsCOntroller extends BaseController
 
         $firstWhere = '';
         if ($configAllowSeeAll->value != $findOra->work_location_id) {
-            $firstWhere = " AND trx_delivered_goods.work_location_id = " . $findOra->work_location_id;
+            $firstWhere = " AND etrDelivery.work_location_id = " . $findOra->work_location_id;
         }
            
 
