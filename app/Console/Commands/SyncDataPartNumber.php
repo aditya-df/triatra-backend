@@ -50,7 +50,7 @@ class SyncDataPartNumber extends Command
                     'user'   => env('SAP_USER'),
                     'passwd' => env('SAP_PASSWORD'),
                     'trace'  => SapConnection::TRACE_LEVEL_OFF,
-                    'saprouter' => env('SAP_SAPROUTER'),
+                    // 'saprouter' => env('SAP_SAPROUTER'),
                 ];
         $options = [
                         'use_function_desc_cache' => false,
