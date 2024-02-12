@@ -1462,14 +1462,20 @@ class PresencesController extends BaseController
             
             if ($rtn_worktime <= 0) {
                 $rtn_worktime = '';
+            } else {
+                $rtn_worktime = round($rtn_worktime,2);
             }
             
             if ($rtn_overtime <= 0) {
                 $rtn_overtime = '';
+            } else {
+                $rtn_overtime = round($rtn_overtime,2);
             }
             
             if ($rtn_short <= 0) {
                 $rtn_short = '';
+            } else {
+                $rtn_short = round($rtn_short,2);
             }
 
             if ($time_in != '') {
