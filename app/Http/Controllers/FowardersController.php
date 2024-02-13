@@ -312,7 +312,7 @@ class FowardersController extends BaseController
 
         DB::beginTransaction();
 
-        try {
+        // try {
             $existingData = Fowarder::findOrFail($requestData['id']);
             $existingData->forwarder_name = $requestData['forwarder_name'];
             $existingData->address = $requestData['address'];
@@ -324,8 +324,8 @@ class FowardersController extends BaseController
             $existingData->save();
 
             foreach ($requestData['detail'] as $each) {
-                if ($each['id']) {
-                    if ($each['delete']) {
+                if (isset($each['id'])) {
+                    if (isset($each['delete']) && $each['delete']) {
                         $deleteData = FowarderSerivice::where('id', $each['id'])->delete();
                     } else {
                         $existingService = FowarderSerivice::findOrFail($each['id']);
@@ -344,7 +344,7 @@ class FowardersController extends BaseController
                     }
                 } else {
                     $newDetail = new FowarderSerivice;
-                    $newDetail->forwarder_id = $newData->id;
+                    $newDetail->forwarder_id = $requestData['id'];
                     $newDetail->service_name = $each['service_name'];
                     $newDetail->from_city = $each['from_city'];
                     $newDetail->to_city = $each['to_city'];
@@ -363,10 +363,10 @@ class FowardersController extends BaseController
 
             DB::commit();
             return response()->json(['status' => 200, 'values' => 'Success update data!']);
-        } catch (\Exception $e) {
-            DB::rollback();
-            return response()->json(['status' => 500, 'values' => 'there is error, please contact IT!', 'error' => $e]);
-        }
+        // } catch (\Exception $e) {
+        //     DB::rollback();
+        //     return response()->json(['status' => 500, 'values' => 'there is error, please contact IT!', 'error' => $e]);
+        // }
     }
 
     public function deleteData(Request $request, $id)
@@ -376,11 +376,10 @@ class FowardersController extends BaseController
             DB::beginTransaction();
 
             try {
-                $deleteBackdateRecord = Fowarder::where('id', $id)->delete();
-                $deleteBackdateRecord = FowarderSerivice::where('forwarder_id', $id)->delete();
+                $deleteRecord = Fowarder::where('id', $id)->delete();
                 DB::commit();
 
-                if ($deleteBackdateRecord > 0) {
+                if ($deleteRecord > 0) {
                     return response()->json(['status' => 200, 'values' => 'Data successfully Delete!']);
                 } else {
                     return response()->json(['status' => 200, 'values' => 'Data not found']);
