@@ -12,7 +12,7 @@
     use Illuminate\Http\Request;
     use Illuminate\Support\Facades\Validator;
 
-    class DeliveryGoodsController extends Controller
+    class PoGrHistorisController extends Controller
     {
         protected $globalController;
 

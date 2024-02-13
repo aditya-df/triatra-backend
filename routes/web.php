@@ -47,7 +47,7 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
 
     $router->get('/etr-technical/{filename}', 'LandingsController@getPdfTechnicalDesicion');
 
-    $router->post('/deliverygoods/search_po', 'DeliveryGoodsController@search_po');
+    $router->post('/pogrhistories/search_po', 'PoGrHistorisController@search_po');
 
     // Start presence code api
     $router->post('/presence-code/tableAll', [
