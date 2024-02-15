@@ -173,17 +173,17 @@
                     $result['message'] = 'Exception 2';
                 }
                 
-                // print_r($result); exit();
-                // $error_log = "error:processing results";
+                
+                print_r($result); exit();
                 
             } catch(SapException $ex) {
                 // $result = 'Exception: ' . $ex->getMessage() . PHP_EOL;
-                $data['result'] = $error_log;
-                $data['message'] = $ex->getMessage();
+                $result['result'] = $error_log;
+                $result['message'] = $ex->getMessage();
             }
 
             return response()->json([
-                'data'    => $data
+                'data'    => $result
             ], 200);
         }
     }
