@@ -49,6 +49,8 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
 
     $router->post('/pogrhistories/search_po', 'PoGrHistorisController@search_po');
 
+    $router->post('/pogrhistories/gr_po', 'PoGrHistorisController@gr_po');
+
     // Start presence code api
     $router->post('/presence-code/tableAll', [
         'middleware' => 'access:PRESENCE CODES - INDEX', 
