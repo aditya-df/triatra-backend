@@ -1435,6 +1435,8 @@ class EmergencyTroubleReportsCOntroller extends BaseController
                     trx_etr_forms.*, 
                     etrInstallation.installation_date,
                     etrDelivery.serial_numbers,
+                    etrDelivery.po_customer,
+                    etrDelivery.po_customer_date,
                     deliveryLocation.sname as location_name,
                     deliverySite.site_name, 
                     resolutionLogs.resolution_status
