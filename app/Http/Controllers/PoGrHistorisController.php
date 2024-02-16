@@ -192,7 +192,7 @@
                 $matDocYear = $result_query['MATDOCUMENTYEAR'];
                 
                 
-                if ($materialDoc != '' || $matDocYear != '0') {
+                if ($materialDoc != '' || $matDocYear != '0000') {
                     $f_commit = $c->getFunction('BAPI_TRANSACTION_COMMIT');
                     $f_commit->invoke();
 
