@@ -47,7 +47,11 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
 
     $router->get('/etr-technical/{filename}', 'LandingsController@getPdfTechnicalDesicion');
 
-    // start presence code api
+    $router->post('/pogrhistories/search_po', 'PoGrHistorisController@search_po');
+
+    $router->post('/pogrhistories/gr_po', 'PoGrHistorisController@gr_po');
+
+    // Start presence code api
     $router->post('/presence-code/tableAll', [
         'middleware' => 'access:PRESENCE CODES - INDEX', 
         'uses' => 'PresenceCodesController@showAllTable',
@@ -59,9 +63,9 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     $router->get('/presence-code/detail/{id}', 'PresenceCodesController@findOne');
     $router->delete('/presence-code/delete/{id}', 'PresenceCodesController@deleteCode');
 
-    // end presence code api
+    // End presence code api
 
-    // start empolyee time card api
+    // Start empolyee time card api
     $router->post('/time-cards/tableAll', 'PresencesController@showAllTable');
     $router->post('/time-cards/show', [
         'middleware' => 'access:EMPLOYEE TIME CARDS - INDEX', 
@@ -94,9 +98,9 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     $router->post('/time-cards/data-presences', 'PresencesController@dataPresences');
     $router->post('/time-cards/data-detail-presences', 'PresencesController@dataDetailPresences');
     $router->post('/time-cards/export-data-presences', 'PresencesController@exportDataPresences');
-    // end empolyee time card api
+    // End empolyee time card api
 
-    // end presence backdate permit
+    // Start presence backdate permit
     $router->post('/presence-backdate-permit/table-all', [
         'middleware' => 'access:PRESENCE BACKDATE PERMIT - INDEX', 
         'uses' => 'BackdatesController@showAllTable',
@@ -126,9 +130,9 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
         'middleware' => 'access:PRESENCE BACKDATE PERMIT - UPLOAD', 
         'uses' => 'BackdatesController@uploadFile',
     ]);
-    // start presence backdate permit
+    // End presence backdate permit
 
-    // start employee worktime
+    // Start employee worktime
     $router->post('/employee-worktime/table-all', [
         'middleware' => 'access:EMPLOYEE WORK TIME - INDEX', 
         'uses' => 'EmployeeWorktimesController@showAllTable',
@@ -158,9 +162,9 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
         'middleware' => 'access:EMPLOYEE WORK TIME - UPLOAD', 
         'uses' => 'EmployeeWorktimesController@uploadFile',
     ]);
-    // end employee worktime
+    // End employee worktime
 
-    // start approval
+    // Start approval
     $router->get('/approval/outstanding', [
         'middleware' => 'access:APPROVAL MONITORING - INDEX', 
         'uses' => 'ApprovalsController@countTotalAllApproval',
@@ -185,9 +189,9 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
         'middleware' => 'access:APPROVAL MONITORING - INDEX', 
         'uses' => 'ApprovalsController@RejectApproval',
     ]);
-    // end approval
+    // End approval
 
-    // start warranty
+    // Start warranty
     $router->post('/warranty/table-all', [
         'middleware' => 'access:WARRANTY - INDEX', 
         'uses' => 'customerPortal\WarrantiesController@showAllTable',
@@ -217,9 +221,9 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
         'middleware' => 'access:WARRANTY - UPLOAD', 
         'uses' => 'customerPortal\WarrantiesController@uploadFile',
     ]);
-    // end warranty
+    // End warranty
 
-    // start UT site
+    // Start UT site
     $router->post('/ut-site/table-all', [
         'middleware' => 'access:UT SITES - INDEX', 
         'uses' => 'customerPortal\UTSiteController@showAllTable',
@@ -249,9 +253,9 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
         'middleware' => 'access:UT SITES - UPLOAD', 
         'uses' => 'customerPortal\UTSiteController@uploadFile',
     ]);
-    // end UT site
+    // End UT site
 
-    // start MONITORING SERIAL NUMBER
+    // Start MONITORING SERIAL NUMBER
     // $router->post('/delivery-goods/show-unit', 'customerPortal\DeliveryGoodsController@showUnit');
     $router->post('/delivery-goods/table-all', [
         'middleware' => 'access:MONITORING SERIAL NUMBER - INDEX', 
@@ -302,9 +306,9 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
         'middleware' => 'access:MONITORING SERIAL NUMBER - UPLOAD', 
         'uses' => 'customerPortal\DeliveryGoodsController@uploadFile',
     ]);
-    // end UT site
+    // End UT site
 
-    // start ETR
+    // STart ETR
     // $router->post('/etr/show-units', 'customerPortal\EmergencyTroubleReportsCOntroller@showUnits');
     $router->post('/etr/table-all', [
         'middleware' => 'access:TROUBLE REPORT - INDEX', 
@@ -366,9 +370,9 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
         'middleware' => 'access:TROUBLE REPORT - UPDATE', 
         'uses' => 'customerPortal\EmergencyTroubleReportsCOntroller@genrateNewSN',
     ]);
-    // end ETR
+    // End ETR
 
-    // start UT site
+    // Start UT site
     $router->post('/sla-warranty/table-all', [
         'middleware' => 'access:SERVICE LEVEL AGREEMENT - INDEX', 
         'uses' => 'customerPortal\SLAWarrantiesController@showAllTable',
@@ -398,5 +402,69 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
         'middleware' => 'access:SERVICE LEVEL AGREEMENT - UPLOAD', 
         'uses' => 'customerPortal\SLAWarrantiesController@uploadFile',
     ]);
-    // end UT site
+    // End UT site
+
+    // Start Delivery Stage 
+    $router->post('/delivery-stage/table-all', [
+        'middleware' => 'access:DELIVERY STAGES - INDEX', 
+        'uses' => 'DeliveryStagesController@showAllTable',
+    ]);
+    $router->post('/delivery-stage/create', [
+        'middleware' => 'access:DELIVERY STAGES - CREATE', 
+        'uses' => 'DeliveryStagesController@createNew',
+    ]);
+    $router->get('/delivery-stage/detail/{id}', [
+        'middleware' => 'access:TROUBLE REPORT - INDEX', 
+        'uses' => 'DeliveryStagesController@findOne',
+    ]);
+    $router->post('/delivery-stage/update', [
+        'middleware' => 'access:DELIVERY STAGES - UPDATE', 
+        'uses' => 'DeliveryStagesController@updateBackdate',
+    ]);
+    $router->delete('/delivery-stage/delete/{id}', [
+        'middleware' => 'access:DELIVERY STAGES - DELETE', 
+        'uses' => 'DeliveryStagesController@deleteBackdate',
+    ]);
+    $router->post('/delivery-stage/export-data', [
+        'middleware' => 'access:DELIVERY STAGES - INDEX', 
+        'uses' => 'DeliveryStagesController@exportData',
+    ]);
+    $router->get('/delivery-stage/download-template', 'DeliveryStagesController@downloadTemplate');
+    $router->post('/delivery-goods/import-data', [
+        'middleware' => 'access:DELIVERY STAGES - UPLOAD', 
+        'uses' => 'DeliveryStagesController@uploadFile',
+    ]);
+    // End Delivery Stage 
+
+    // Start Fowarder
+    $router->post('/forwarders/table-all', [
+        'middleware' => 'access:FORWARDERS - INDEX', 
+        'uses' => 'FowardersController@showAllTable',
+    ]);
+    $router->post('/forwarders/create', [
+        'middleware' => 'access:FORWARDERS - CREATE', 
+        'uses' => 'FowardersController@createNew',
+    ]);
+    $router->get('/forwarders/detail/{id}', [
+        'middleware' => 'access:FORWARDERS - INDEX', 
+        'uses' => 'FowardersController@findOne',
+    ]);
+    $router->post('/forwarders/update', [
+        'middleware' => 'access:FORWARDERS - UPDATE', 
+        'uses' => 'FowardersController@updateData',
+    ]);
+    $router->delete('/forwarders/delete/{id}', [
+        'middleware' => 'access:FORWARDERS - DELETE', 
+        'uses' => 'FowardersController@deleteData',
+    ]);
+    $router->post('/forwarders/export-data', [
+        'middleware' => 'access:FORWARDERS - INDEX', 
+        'uses' => 'FowardersController@exportData',
+    ]);
+    // $router->get('/forwarders/download-template', 'DeliveryStagesController@downloadTemplate');
+    // $router->post('/delivery-goods/import-data', [
+    //     'middleware' => 'access:DELIVERY STAGES - UPLOAD', 
+    //     'uses' => 'DeliveryStagesController@uploadFile',
+    // ]);
+    // End Fowarder
 });

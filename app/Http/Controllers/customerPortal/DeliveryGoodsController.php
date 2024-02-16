@@ -1616,19 +1616,33 @@ class DeliveryGoodsController extends BaseController
             $whereCondition = '';
             if ($filters) {
                 $filterObj = json_decode($filters, true);
-                $whereCondition = buildCustomWhereClause($filterObj);
+                $whereCondition = $this->buildCustomWhereClause($filterObj);
             }
 
             // Construct your query
             $dataQuery = "
                 SELECT
-                    trx_delivered_goods.*, deliveryLocation.sname as location_name, deliverySite.site_name
+                    trx_delivered_goods.*, deliveryLocation.sname as location_name, deliverySite.site_name, 
+
+                    deliveryGr.received_date, deliveryGr.doc_gr_no, deliveryGr.condition, deliveryGr.for_stock, deliveryGr.estimate_install_date, deliveryGr.remark, deliveryGr.estimate_delivery_date, 
+
+                    install.installation_date, install.unit_sn, install.unit_code, install.hm_installed, install.km_installed, install.unit_condition, warrant.period_month as warranty_peiod_month, warrant.hour_meter as warranty_hour_meter, install.remark as installation_remark, 
+
+                    dc.sent_at, dc.dcr_sn, dc.lifetime_comp, dc.historical_data, dc.remark as dc_return_remark
                 FROM
                     trx_delivered_goods
                 LEFT JOIN
                     `main-db`.ms_work_locations AS deliveryLocation ON trx_delivered_goods.work_location_id = deliveryLocation.id
                 LEFT JOIN
                     `core-db`.ms_ut_sites AS deliverySite ON trx_delivered_goods.ut_site_id = deliverySite.id
+                LEFT JOIN
+                    `core-db`.trx_goods_receipts AS deliveryGr ON trx_delivered_goods.id = deliveryGr.delivered_good_id
+                LEFT JOIN
+                    `core-db`.trx_installations AS install ON trx_delivered_goods.id = install.delivered_good_id
+                LEFT JOIN
+                    `core-db`.ms_std_warranties AS warrant ON install.std_warranty_id = warrant.id
+                LEFT JOIN
+                    `core-db`.trx_dc_returns AS dc ON trx_delivered_goods.id = dc.delivered_good_id
                 WHERE
                     business_type = '" . $type . "' ". ($whereCondition ? ' AND (' . $whereCondition .')' : '') . "
                 ORDER BY
@@ -1660,14 +1674,32 @@ class DeliveryGoodsController extends BaseController
             // Add data rows
             $dataRow = $headerRow + 1;
             foreach ($trxData as $rowData) {
-                $columnIndex = 1;
-                foreach ($rowData as $value) {
-                    $sheet->setCellValueByColumnAndRow($columnIndex, $dataRow, $value);
+                $columnIndex = 1; // Reset column index for each row
+                foreach ($rowData as $columnName => $value) {
+                    $cell = $sheet->getCellByColumnAndRow($columnIndex, $dataRow);
+
+                    // Check if column name is one of the columns that should have date format
+                    // if (in_array($columnName, ['po_customer_date', 'gi_date', 'received_date', 'installation_date', 'sent_at'])) {
+                    //     $rawDate = Carbon::createFromFormat('Y-m-d', $value);
+                    //     $formattedDate = $rawDate->format('j F Y');
+                    //     $cell->setValue($formattedDate);
+                    // } else 
+                    if($columnName == 'for_stock') {
+                        if($value == 1) {
+                            $forStock = 'Yes';
+                        } else {
+                            $forStock = 'No';
+                        }
+                        $cell->setValue($forStock);
+                    } else {
+                        // Set normal value for other columns
+                        $cell->setValue($value);
+                    }
+
                     $columnIndex++;
                 }
                 $dataRow++;
             }
-
             // Generate the Excel file buffer
             ob_start(); // Start output buffering
             $writer = IOFactory::createWriter($spreadsheet, 'Xlsx');
