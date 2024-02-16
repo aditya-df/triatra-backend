@@ -408,6 +408,7 @@
                             } else {
                                 $return = $result_query['RETURN'];
                                 $result_test = '';
+                                //untuk dapetin list error message
                                 for ($i=0; $i < count($return) ; $i++) { 
                                     if($return[$i]['TYPE'] == 'E'){
                                         $result_test .= $return[$i]['MESSAGE'].'-';
