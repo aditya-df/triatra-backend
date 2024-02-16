@@ -1,0 +1,240 @@
+<?php
+
+    namespace App\Http\Controllers;
+
+    set_time_limit(0);
+    ini_set('memory_limit', '2G');
+    use SAPNWRFC\Connection as SapConnection;
+    use SAPNWRFC\Exception as SapException;
+    use App\Http\Controllers\GlobalController;
+
+    use App\Http\Models\PoGrHistory;
+    use App\Http\Models\WorkLocation;
+    use Illuminate\Http\Request;
+    use Illuminate\Support\Facades\Validator;
+
+    class PoGrHistorisController extends Controller
+    {
+        protected $globalController;
+
+        public function __construct(GlobalController $globalController)
+        {
+            $this->globalController = $globalController;
+        }
+        
+        public function search_po(Request $request)
+        {
+            $error_log = "error:configuration SAP";
+            $result = array();
+
+            // echo $_POST['no_po']; exit();
+            
+            $error_log = "error:import resource SAP config";
+            $config = [
+                'ashost' => env('SAP_AHOST'),
+                'sysnr'  => env('SAP_SYSNR'),
+                'client' => env('SAP_CLIENT'),
+                'user'   => env('SAP_USER'),
+                'passwd' => env('SAP_PASSWORD'),
+                'trace'  => SapConnection::TRACE_LEVEL_OFF,
+            ];
+
+            $error_log = "error:create connection SAP";
+            try {
+                $options = [
+                    'use_function_desc_cache' => false,
+                ];
+                $c = new SapConnection($config, $options);
+                $f = $c->getFunction('BAPI_PO_GETITEMS');
+                
+                $result_query = $f->invoke([
+                                    'PURCHASEORDER' => $_POST['no_po']
+                                ]);
+                
+                // print_r($result_query['PO_ITEMS']); exit();
+                $error_log = "error:processing results";
+                if (count($result_query['PO_ITEMS']) > 0) {
+                    $datas = $result_query['PO_ITEMS'];
+                    for ($i=0; $i < count($datas); $i++) { 
+                        $check_data = PoGrHistory::where('po_no', '=', $datas[$i]['PO_NUMBER'])
+                                                 ->where('po_item', '=', intval($datas[$i]['PO_ITEM']))
+                                                //  ->where('movement_type', '=', '107')
+                                                 ->orderBy('id', 'desc')
+                                                 ->limit(1)
+                                                 ->get();
+
+                        // print_r($check_data); exit();
+                        if (count($check_data) == 0) {
+                            $result[] = ([
+                                'po_number' => $datas[$i]['PO_NUMBER'],
+                                'po_item' => intval($datas[$i]['PO_ITEM']),
+                                'material' => trim($datas[$i]['MATERIAL']),
+                                'short_text' => trim($datas[$i]['SHORT_TEXT']),
+                                'plant' => $datas[$i]['PLANT'],
+                                'unit' => $datas[$i]['UNIT'],
+                                'disp_quan' => intval($datas[$i]['DISP_QUAN']),
+                                'qty_gr' => intval($datas[$i]['DISP_QUAN']),
+                                'move_type' => '107',
+                                'qty_on_hand' => '0',
+                                'queue' => '0',
+                            ]);
+                        } else {
+                            foreach ($check_data as $value) {
+                                $get_work_location = WorkLocation::select('sname')->where('id', '=', $value->work_location_id)->first();
+
+                                $result[] = ([
+                                    'po_number' => $value->po_no,
+                                    'po_item' => $value->po_item,
+                                    'material' => $value->material_no,
+                                    'short_text' => $value->material_desc,
+                                    'plant' => substr($get_work_location->sname, 0, 4),
+                                    'unit' => $value->uom,
+                                    'disp_quan' => $value->qty_po,
+                                    'qty_gr' => intval($value->qty_po)-intval($value->qty_on_hand),
+                                    'move_type' => '107',
+                                    'qty_on_hand' => $value->qty_on_hand,
+                                    'queue' => $value->queue,
+                                ]);
+                            }
+                        }
+                    }
+                    $data['result'] = $result;
+                    $data['message'] = 'Successfully processed!';
+                } else {
+                    $data['result'] = 'PO invalid!';
+                    $data['message'] = $error_log;
+                }
+                
+            } catch(SapException $ex) {
+                // $result = 'Exception: ' . $ex->getMessage() . PHP_EOL;
+                $data['result'] = $error_log;
+                $data['message'] = $ex->getMessage();
+            }
+
+            return response()->json([
+                'data'    => $data
+            ], 200);
+        }
+
+        public function gr_po(Request $request) {
+            $error_log = "error:configuration SAP";
+            $data = $request->all();
+            $userId = $request->attributes->get('userAuth');
+
+            // echo $data['items'][0]['uom']; exit();
+            // echo $data['no_po']; exit();
+            
+            $error_log = "error:import resource SAP config";
+            $config = [
+                'ashost' => env('SAP_AHOST'),
+                'sysnr'  => env('SAP_SYSNR'),
+                'client' => env('SAP_CLIENT'),
+                'user'   => env('SAP_USER'),
+                'passwd' => env('SAP_PASSWORD'),
+                'trace'  => SapConnection::TRACE_LEVEL_OFF,
+            ];
+
+            $error_log = "error:create connection SAP";
+            try {
+                $options = [
+                    'use_function_desc_cache' => false,
+                ];
+                $c = new SapConnection($config, $options);
+                $f = $c->getFunction('BAPI_GOODSMVT_CREATE');
+
+                $good_header = array();
+                $good_code = array();
+                $good_item = array();
+    
+                
+    
+                for ($i=0; $i < count($data['items']); $i++) { 
+                    if ($data['items'][$i]['uom'] == "PC") {
+                        $uom_send = "ST";
+                    } else {
+                        $uom_send = $data['items'][$i]['uom'];
+                    }
+                    $good_item[] = array(
+                        "PLANT" => $data['items'][$i]['plant'],
+                        "MOVE_TYPE" => $data['items'][$i]['move_type'],
+                        "PO_NUMBER" => $data['items'][$i]['no_po'],
+                        "PO_ITEM" => $data['items'][$i]['po_item'],
+                        "ENTRY_QNT" => $data['items'][$i]['qty_gr'],
+                        "ENTRY_UOM" => $uom_send,
+                        "MVT_IND" => "B"
+                    );
+                }
+
+                $date = date("Ymd");
+                $no_po = $data['no_po'];
+
+
+                
+                $result_query = $f->invoke([
+                                'GOODSMVT_HEADER' => ["PSTNG_DATE" => $date,
+                                                        "DOC_DATE" => $date,
+                                                        "REF_DOC_NO" => $no_po,
+                                                        "HEADER_TXT" => $no_po
+                                                    ],
+
+                                'GOODSMVT_CODE' => ["GM_CODE" => "01"],
+                                'GOODSMVT_ITEM' => $good_item
+                            ]);
+
+                $materialDoc = $result_query['MATERIALDOCUMENT'];
+                $matDocYear = $result_query['MATDOCUMENTYEAR'];
+                
+                
+                if ($materialDoc != '' || $matDocYear != '0') {
+                    $f_commit = $c->getFunction('BAPI_TRANSACTION_COMMIT');
+                    $f_commit->invoke();
+
+                    for ($i=0; $i < count($data['items']); $i++) { 
+                        
+                        $new_gr_history = new PoGrHistory;
+                        $new_gr_history->po_no = $data['items'][$i]['no_po'];
+                        
+                        $get_work_location = WorkLocation::select('id')->where('sname', 'LIKE', trim($data['items'][$i]['plant']).'%')->first();
+                        $new_gr_history->work_location_id = $get_work_location->id;
+                        
+                        $new_gr_history->po_item = $data['items'][$i]['po_item'];
+                        $new_gr_history->material_no = $data['items'][$i]['material_no'];
+                        $new_gr_history->material_desc = $data['items'][$i]['material_desc'];
+                        $new_gr_history->qty_po = $data['items'][$i]['qty_po'];
+                        $new_gr_history->qty_gr = $data['items'][$i]['qty_gr'];
+                        $new_gr_history->qty_on_hand = intval($data['items'][$i]['qty_on_hand']) + intval($data['items'][$i]['qty_gr']);
+                        $new_gr_history->uom = $data['items'][$i]['uom'];
+                        $new_gr_history->material_doc_no = $materialDoc;
+                        $new_gr_history->material_doc_year = $matDocYear;
+                        $new_gr_history->movement_type = $data['items'][$i]['move_type'];
+                        $new_gr_history->queue = intval($data['items'][$i]['queue'])+1;
+                        $new_gr_history->created_by = 1;
+                        // $new_gr_history->created_by = $userId;
+                        $new_gr_history->save();
+
+                    
+                    }
+    
+                    $result['data'] = $materialDoc.'|'.$matDocYear;
+                    $result['message'] = 'Successfully Processed';
+                }else{
+                    print_r($result_query['RETURN']);exit();
+                    $result['message'] = 'Exception 2';
+                }
+                
+                
+                print_r($result); exit();
+                
+            } catch(SapException $ex) {
+                // $result = 'Exception: ' . $ex->getMessage() . PHP_EOL;
+                $result['result'] = $error_log;
+                $result['message'] = $ex->getMessage();
+            }
+
+            return response()->json([
+                'data'    => $result
+            ], 200);
+        }
+    }
+    
+?>
