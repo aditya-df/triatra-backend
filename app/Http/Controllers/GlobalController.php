@@ -29,6 +29,9 @@ class GlobalController extends BaseController
                         case 'PAC':
                             $new_value = "PAK";
                             break;
+                        case 'ST':
+                            $new_value = "PC";
+                            break;
                         default:
                             $new_value = $value_array;
                             break;

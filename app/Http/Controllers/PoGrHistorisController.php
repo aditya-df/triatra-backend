@@ -65,13 +65,20 @@
 
                         // print_r($check_data); exit();
                         if (count($check_data) == 0) {
+                            $conv_data = array
+                                (
+                                    'uom' => trim($datas[$i]['UNIT'])
+                                );
+                                
+                            $conv_result = $this->globalController->conversion($conv_data);
+                                
                             $result[] = ([
                                 'po_number' => $datas[$i]['PO_NUMBER'],
                                 'po_item' => intval($datas[$i]['PO_ITEM']),
                                 'material' => trim($datas[$i]['MATERIAL']),
                                 'short_text' => trim($datas[$i]['SHORT_TEXT']),
                                 'plant' => $datas[$i]['PLANT'],
-                                'unit' => $datas[$i]['UNIT'],
+                                'unit' => $conv_result['uom'],
                                 'disp_quan' => intval($datas[$i]['DISP_QUAN']),
                                 'qty_gr' => intval($datas[$i]['DISP_QUAN']),
                                 'move_type' => '107',
