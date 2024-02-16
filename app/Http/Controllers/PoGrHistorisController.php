@@ -9,6 +9,7 @@
     use App\Http\Controllers\GlobalController;
 
     use App\Http\Models\PoGrHistory;
+    use App\Http\Models\WorkLocation;
     use Illuminate\Http\Request;
     use Illuminate\Support\Facades\Validator;
 
@@ -55,25 +56,46 @@
                 if (count($result_query['PO_ITEMS']) > 0) {
                     $datas = $result_query['PO_ITEMS'];
                     for ($i=0; $i < count($datas); $i++) { 
-                        $check_data = PoGrHistory::select('qty_gr')
-                                                 ->where('po_no', '=', $datas[$i]['PO_NUMBER'])
+                        $check_data = PoGrHistory::where('po_no', '=', $datas[$i]['PO_NUMBER'])
                                                  ->where('po_item', '=', intval($datas[$i]['PO_ITEM']))
                                                 //  ->where('movement_type', '=', '107')
+                                                 ->orderBy('id', 'desc')
+                                                 ->limit(1)
                                                  ->get();
+
+                        // print_r($check_data); exit();
                         if (count($check_data) == 0) {
                             $result[] = ([
                                 'po_number' => $datas[$i]['PO_NUMBER'],
                                 'po_item' => intval($datas[$i]['PO_ITEM']),
                                 'material' => trim($datas[$i]['MATERIAL']),
-                                'short_text' => $datas[$i]['SHORT_TEXT'],
+                                'short_text' => trim($datas[$i]['SHORT_TEXT']),
                                 'plant' => $datas[$i]['PLANT'],
-                                'net_price' => $datas[$i]['NET_PRICE'],
                                 'unit' => $datas[$i]['UNIT'],
                                 'disp_quan' => intval($datas[$i]['DISP_QUAN']),
-                                'store_loc' => $datas[$i]['STORE_LOC'],
                                 'qty_gr' => intval($datas[$i]['DISP_QUAN']),
-                                'type_movement' => 'new'
+                                'move_type' => '107',
+                                'qty_on_hand' => '0',
+                                'queue' => '0',
                             ]);
+                        } else {
+                            foreach ($check_data as $value) {
+                                $get_work_location = WorkLocation::select('sname')->where('id', '=', $value->work_location_id)->first();
+
+                                $result[] = ([
+                                    'po_number' => $value->po_no,
+                                    'po_item' => $value->po_item,
+                                    'material' => $value->material_no,
+                                    'short_text' => $value->material_desc,
+                                    'plant' => substr($get_work_location->sname, 0, 4),
+                                    'unit' => $value->uom,
+                                    'disp_quan' => $value->qty_po,
+                                    'qty_gr' => intval($value->qty_po)-intval($value->qty_on_hand),
+                                    'move_type' => '107',
+                                    'qty_on_hand' => $value->qty_on_hand,
+                                    'queue' => $value->queue,
+                                ]);
+                            }
                         }
                     }
                     $data['result'] = $result;
@@ -97,6 +119,7 @@
         public function gr_po(Request $request) {
             $error_log = "error:configuration SAP";
             $data = $request->all();
+            $userId = $request->attributes->get('userAuth');
 
             // echo $data['items'][0]['uom']; exit();
             // echo $data['no_po']; exit();
@@ -165,6 +188,32 @@
                 if ($materialDoc != '' || $matDocYear != '0') {
                     $f_commit = $c->getFunction('BAPI_TRANSACTION_COMMIT');
                     $f_commit->invoke();
+
+                    for ($i=0; $i < count($data['items']); $i++) { 
+                        
+                        $new_gr_history = new PoGrHistory;
+                        $new_gr_history->po_no = $data['items'][$i]['no_po'];
+                        
+                        $get_work_location = WorkLocation::select('id')->where('sname', 'LIKE', trim($data['items'][$i]['plant']).'%')->first();
+                        $new_gr_history->work_location_id = $get_work_location->id;
+                        
+                        $new_gr_history->po_item = $data['items'][$i]['po_item'];
+                        $new_gr_history->material_no = $data['items'][$i]['material_no'];
+                        $new_gr_history->material_desc = $data['items'][$i]['material_desc'];
+                        $new_gr_history->qty_po = $data['items'][$i]['qty_po'];
+                        $new_gr_history->qty_gr = $data['items'][$i]['qty_gr'];
+                        $new_gr_history->qty_on_hand = intval($data['items'][$i]['qty_on_hand']) + intval($data['items'][$i]['qty_gr']);
+                        $new_gr_history->uom = $data['items'][$i]['uom'];
+                        $new_gr_history->material_doc_no = $materialDoc;
+                        $new_gr_history->material_doc_year = $matDocYear;
+                        $new_gr_history->movement_type = $data['items'][$i]['move_type'];
+                        $new_gr_history->queue = intval($data['items'][$i]['queue'])+1;
+                        $new_gr_history->created_by = 1;
+                        // $new_gr_history->created_by = $userId;
+                        $new_gr_history->save();
+
+                    
+                    }
     
                     $result['data'] = $materialDoc.'|'.$matDocYear;
                     $result['message'] = 'Successfully Processed';
