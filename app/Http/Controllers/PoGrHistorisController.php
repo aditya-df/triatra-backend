@@ -161,15 +161,17 @@
                     } else {
                         $uom_send = $data['items'][$i]['uom'];
                     }
-                    $good_item[] = array(
-                        "PLANT" => $data['items'][$i]['plant'],
-                        "MOVE_TYPE" => $data['items'][$i]['move_type'],
-                        "PO_NUMBER" => $data['items'][$i]['no_po'],
-                        "PO_ITEM" => $data['items'][$i]['po_item'],
-                        "ENTRY_QNT" => $data['items'][$i]['qty_gr'],
-                        "ENTRY_UOM" => $uom_send,
-                        "MVT_IND" => "B"
-                    );
+                    if ($data['items'][$i]['qty_gr'] > 0 ) {
+                        $good_item[] = array(
+                            "PLANT" => $data['items'][$i]['plant'],
+                            "MOVE_TYPE" => $data['items'][$i]['move_type'],
+                            "PO_NUMBER" => $data['items'][$i]['no_po'],
+                            "PO_ITEM" => $data['items'][$i]['po_item'],
+                            "ENTRY_QNT" => $data['items'][$i]['qty_gr'],
+                            "ENTRY_UOM" => $uom_send,
+                            "MVT_IND" => "B"
+                        );
+                    }
                 }
 
                 $date = date("Ymd");
