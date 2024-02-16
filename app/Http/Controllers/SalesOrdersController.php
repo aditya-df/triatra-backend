@@ -406,7 +406,14 @@
                                 $data['result'] = $result_query['SALESDOCUMENT'];
                                 $data['message'] = 'Successfully processed!';
                             } else {
-                                $data['result'] = 'Function Cannot be Invoked (data not completed/wrong)';
+                                $return = $result_query['RETURN'];
+                                $result_test = '';
+                                for ($i=0; $i < count($return) ; $i++) { 
+                                    if($return[$i]['TYPE'] == 'E'){
+                                        $result_test .= $return[$i]['MESSAGE'].'-';
+                                    }   
+                                }
+                                $data['result'] = $result_test;
                                 $data['message'] = $error_log;
                             }
                         
