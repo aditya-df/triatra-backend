@@ -47,12 +47,6 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
 
     $router->get('/etr-technical/{filename}', 'LandingsController@getPdfTechnicalDesicion');
 
-    $router->post('/pogrhistories/search_po', 'PoGrHistorisController@search_po');
-
-    $router->post('/pogrhistories/gr_po', 'PoGrHistorisController@gr_po');
-
-    $router->post('/pogrhistories/gr_detail', 'PoGrHistorisController@get_detail_po');
-
     // Start presence code api
     $router->post('/presence-code/tableAll', [
         'middleware' => 'access:PRESENCE CODES - INDEX', 
@@ -469,4 +463,20 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     //     'uses' => 'DeliveryStagesController@uploadFile',
     // ]);
     // End Fowarder
+
+    // Start PO GR History
+    
+    $router->post('/pogrhistories/search_po', [
+        'middleware' => 'access:PURCHASE ORDER RECEIPT - INDEX', 
+        'uses' => 'PoGrHistorisController@search_po',
+    ]);
+
+    $router->post('/pogrhistories/gr_po', [
+        'middleware' => 'access:PURCHASE ORDER RECEIPT - CREATE', 
+        'uses' => 'PoGrHistorisController@gr_po',
+    ]);
+
+    $router->post('/pogrhistories/gr_detail', 'PoGrHistorisController@get_detail_po');
+    
+    // End PO GR History
 });
