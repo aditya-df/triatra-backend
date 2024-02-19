@@ -183,9 +183,9 @@
                             // echo "Found!";
                             $explode = explode(' ', $message);
                             if(count($explode) == 6){
-                                $service_orders = $explode[6];
-                            }else{
                                 $service_orders = $explode[5];
+                            }else{
+                                $service_orders = $explode[6];
                             }
                             
                             $f_commit = $c->getFunction("BAPI_TRANSACTION_COMMIT");
