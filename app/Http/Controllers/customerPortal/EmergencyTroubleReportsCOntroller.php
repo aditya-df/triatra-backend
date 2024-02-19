@@ -1433,13 +1433,26 @@ class EmergencyTroubleReportsCOntroller extends BaseController
             $dataQuery = "
                 SELECT
                     trx_etr_forms.*, 
-                    etrInstallation.installation_date,
                     etrDelivery.serial_numbers,
                     etrDelivery.po_customer,
                     etrDelivery.po_customer_date,
+                    etrDelivery.gi_date,
+                    etrDelivery.material_number,
+                    etrDelivery.material_desc,
+                    etrDelivery.business_type,
+                    etrDelivery.transaction_type,
+                    etrDelivery.ship_to_party,
+                    etrDelivery.end_customer,
                     deliveryLocation.sname as location_name,
                     deliverySite.site_name, 
-                    resolutionLogs.resolution_status
+                    resolutionLogs.resolution_status,
+                    etrInstallation.installation_date,
+                    etrInstallation.unit_sn,
+                    etrInstallation.unit_code,
+                    etrInstallation.hm_installed,
+                    etrInstallation.km_installed,
+                    etrInstallation.unit_condition,
+                    etrInstallation.ir_doc,
                 FROM
                     trx_etr_forms
                 LEFT JOIN
