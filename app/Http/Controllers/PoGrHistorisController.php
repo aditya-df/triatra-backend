@@ -10,6 +10,7 @@
 
     use App\Http\Models\PoGrHistory;
     use App\Http\Models\WorkLocation;
+    use App\Http\Models\User;
     use Illuminate\Http\Request;
     use Illuminate\Support\Facades\Validator;
 
@@ -65,13 +66,20 @@
 
                         // print_r($check_data); exit();
                         if (count($check_data) == 0) {
+                            $conv_data = array
+                                (
+                                    'uom' => trim($datas[$i]['UNIT'])
+                                );
+                                
+                            $conv_result = $this->globalController->conversion($conv_data);
+                                
                             $result[] = ([
                                 'po_number' => $datas[$i]['PO_NUMBER'],
                                 'po_item' => intval($datas[$i]['PO_ITEM']),
                                 'material' => trim($datas[$i]['MATERIAL']),
                                 'short_text' => trim($datas[$i]['SHORT_TEXT']),
                                 'plant' => $datas[$i]['PLANT'],
-                                'unit' => $datas[$i]['UNIT'],
+                                'unit' => $conv_result['uom'],
                                 'disp_quan' => intval($datas[$i]['DISP_QUAN']),
                                 'qty_gr' => intval($datas[$i]['DISP_QUAN']),
                                 'move_type' => '107',
@@ -154,15 +162,17 @@
                     } else {
                         $uom_send = $data['items'][$i]['uom'];
                     }
-                    $good_item[] = array(
-                        "PLANT" => $data['items'][$i]['plant'],
-                        "MOVE_TYPE" => $data['items'][$i]['move_type'],
-                        "PO_NUMBER" => $data['items'][$i]['no_po'],
-                        "PO_ITEM" => $data['items'][$i]['po_item'],
-                        "ENTRY_QNT" => $data['items'][$i]['qty_gr'],
-                        "ENTRY_UOM" => $uom_send,
-                        "MVT_IND" => "B"
-                    );
+                    if ($data['items'][$i]['qty_gr'] > 0 ) {
+                        $good_item[] = array(
+                            "PLANT" => $data['items'][$i]['plant'],
+                            "MOVE_TYPE" => $data['items'][$i]['move_type'],
+                            "PO_NUMBER" => $data['items'][$i]['no_po'],
+                            "PO_ITEM" => $data['items'][$i]['po_item'],
+                            "ENTRY_QNT" => $data['items'][$i]['qty_gr'],
+                            "ENTRY_UOM" => $uom_send,
+                            "MVT_IND" => "B"
+                        );
+                    }
                 }
 
                 $date = date("Ymd");
@@ -185,7 +195,7 @@
                 $matDocYear = $result_query['MATDOCUMENTYEAR'];
                 
                 
-                if ($materialDoc != '' || $matDocYear != '0') {
+                if ($materialDoc != '' || $matDocYear != '0000') {
                     $f_commit = $c->getFunction('BAPI_TRANSACTION_COMMIT');
                     $f_commit->invoke();
 
@@ -208,8 +218,8 @@
                         $new_gr_history->material_doc_year = $matDocYear;
                         $new_gr_history->movement_type = $data['items'][$i]['move_type'];
                         $new_gr_history->queue = intval($data['items'][$i]['queue'])+1;
-                        $new_gr_history->created_by = 1;
-                        // $new_gr_history->created_by = $userId;
+                        // $new_gr_history->created_by = 1;
+                        $new_gr_history->created_by = $userId;
                         $new_gr_history->save();
 
                     
@@ -234,6 +244,65 @@
             return response()->json([
                 'data'    => $result
             ], 200);
+        }
+
+        public function get_detail_po() {
+            $get_details = PoGrHistory::where('po_no', '=', $_POST['no_po'])
+                                      ->where('po_item', '=', $_POST['po_item'])
+                                      ->orderBy('id', 'Asc')
+                                      ->get();
+
+            $result = array();
+            $detail_gr = array();
+
+            foreach ($get_details as $detail) {
+                $po_no  = $detail->po_no ;
+                $po_item = $detail->po_item;
+                $material_no = $detail->material_no;
+                $material_desc = $detail->material_desc;
+                $work_location_id = $detail->work_location_id;
+                $qty_po = $detail->qty_po;
+                $qty_on_hand = $detail->qty_on_hand;
+                $uom = $detail->uom;
+
+                $get_submitter = User::find($detail->created_by);
+
+
+                $detail_gr[] = ([
+                    'material_doc_no' => $detail->material_doc_no,
+                    'material_doc_year' => $detail->material_doc_year,
+                    'movement_type' => $detail->movement_type,
+                    'qty_gr' => $detail->qty_gr,
+                    'created_at' => date("d F Y", strtotime($detail->created_at)),
+                    'created_by' => $get_submitter->username.' - '.$get_submitter->sname
+                ]);
+            }
+
+            
+            
+            if (count($detail_gr) > 0) {
+                $get_work_location = WorkLocation::select('sname')->where('id', '=', $work_location_id)->first();
+                $result = ([
+                    'po_no' => $po_no,
+                    'po_item' => $po_item,
+                    'material_no' => $material_no,
+                    'material_desc' => $material_desc,
+                    'work_location_id' => $get_work_location->sname,
+                    'qty_po' => $qty_po,
+                    'qty_on_hand' => $qty_on_hand,
+                    'uom' => $uom,
+                    'detail_gr' => $detail_gr
+                ]);
+
+                $data['result'] = $result;
+                $data['message'] = 'Successfully processed!';
+            } else {
+                $data['result'] = $result;
+                $data['message'] = 'Detail not found';
+            }
+
+            return $data;
+
         }
     }
     
