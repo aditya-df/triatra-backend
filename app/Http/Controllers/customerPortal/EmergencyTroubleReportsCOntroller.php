@@ -1452,7 +1452,7 @@ class EmergencyTroubleReportsCOntroller extends BaseController
                     etrInstallation.hm_installed,
                     etrInstallation.km_installed,
                     etrInstallation.unit_condition,
-                    etrInstallation.ir_doc,
+                    etrInstallation.ir_doc
                 FROM
                     trx_etr_forms
                 LEFT JOIN
