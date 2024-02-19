@@ -10,6 +10,7 @@
 
     use App\Http\Models\PoGrHistory;
     use App\Http\Models\WorkLocation;
+    use App\Http\Models\User;
     use Illuminate\Http\Request;
     use Illuminate\Support\Facades\Validator;
 
@@ -217,8 +218,8 @@
                         $new_gr_history->material_doc_year = $matDocYear;
                         $new_gr_history->movement_type = $data['items'][$i]['move_type'];
                         $new_gr_history->queue = intval($data['items'][$i]['queue'])+1;
-                        $new_gr_history->created_by = 1;
-                        // $new_gr_history->created_by = $userId;
+                        // $new_gr_history->created_by = 1;
+                        $new_gr_history->created_by = $userId;
                         $new_gr_history->save();
 
                     
@@ -243,6 +244,65 @@
             return response()->json([
                 'data'    => $result
             ], 200);
+        }
+
+        public function get_detail_po() {
+            $get_details = PoGrHistory::where('po_no', '=', $_POST['no_po'])
+                                      ->where('po_item', '=', $_POST['po_item'])
+                                      ->orderBy('id', 'Asc')
+                                      ->get();
+
+            $result = array();
+            $detail_gr = array();
+
+            foreach ($get_details as $detail) {
+                $po_no  = $detail->po_no ;
+                $po_item = $detail->po_item;
+                $material_no = $detail->material_no;
+                $material_desc = $detail->material_desc;
+                $work_location_id = $detail->work_location_id;
+                $qty_po = $detail->qty_po;
+                $qty_on_hand = $detail->qty_on_hand;
+                $uom = $detail->uom;
+
+                $get_submitter = User::find($detail->created_by);
+
+
+                $detail_gr[] = ([
+                    'material_doc_no' => $detail->material_doc_no,
+                    'material_doc_year' => $detail->material_doc_year,
+                    'movement_type' => $detail->movement_type,
+                    'qty_gr' => $detail->qty_gr,
+                    'created_at' => date("d F Y", strtotime($detail->created_at)),
+                    'created_by' => $get_submitter->username.' - '.$get_submitter->sname
+                ]);
+            }
+
+            
+            
+            if (count($detail_gr) > 0) {
+                $get_work_location = WorkLocation::select('sname')->where('id', '=', $work_location_id)->first();
+                $result = ([
+                    'po_no' => $po_no,
+                    'po_item' => $po_item,
+                    'material_no' => $material_no,
+                    'material_desc' => $material_desc,
+                    'work_location_id' => $get_work_location->sname,
+                    'qty_po' => $qty_po,
+                    'qty_on_hand' => $qty_on_hand,
+                    'uom' => $uom,
+                    'detail_gr' => $detail_gr
+                ]);
+
+                $data['result'] = $result;
+                $data['message'] = 'Successfully processed!';
+            } else {
+                $data['result'] = $result;
+                $data['message'] = 'Detail not found';
+            }
+
+            return $data;
+
         }
     }
     
