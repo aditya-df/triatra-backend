@@ -35,7 +35,7 @@ use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Style\Fill;
 
-class EmergencyTroubleReportsCOntroller extends BaseController
+class EmergencyTroubleReportsController extends BaseController
 {
     public function index(){    
         return "Welcome to API 2 Delivery Goods TRIATRA by SandiSinbi";
