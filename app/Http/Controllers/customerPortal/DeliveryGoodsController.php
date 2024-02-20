@@ -78,7 +78,7 @@ class DeliveryGoodsController extends BaseController
                         // } else if ($field == 'user_update') {
                         //     $condition = "deliveryUpdate.sname LIKE '%$value%'";
                         // } else 
-                        if ($field == 'lcoation_name') {
+                        if ($field == 'location_name') {
                             $condition = "deliveryLocation.sname LIKE '%$value%'";
                         } else if ($field == 'site_name') {
                             $condition = "deliverySite.site_name LIKE '%$value%'";
@@ -91,7 +91,7 @@ class DeliveryGoodsController extends BaseController
                         // } else if ($field == 'user_update') {
                         //     $condition = "deliveryUpdate.sname ILIKE '$value%'";
                         // } else 
-                        if ($field == 'lcoation_name') {
+                        if ($field == 'location_name') {
                             $condition = "deliveryLocation.sname ILIKE '$value%'";
                         } else if ($field == 'site_name') {
                             $condition = "deliverySite.site_name ILIKE '$value%'";
@@ -104,7 +104,7 @@ class DeliveryGoodsController extends BaseController
                         // } else if ($field == 'user_update') {
                         //     $condition = "deliveryUpdate.sname ILIKE '%$value'";
                         // } else 
-                        if ($field == 'lcoation_name') {
+                        if ($field == 'location_name') {
                             $condition = "deliveryLocation.sname ILIKE '%$value'";
                         } else if ($field == 'site_name') {
                             $condition = "deliverySite.site_name ILIKE '%$value'";
@@ -117,7 +117,7 @@ class DeliveryGoodsController extends BaseController
                         // } else if ($field == 'user_update') {
                         //     $condition = "deliveryUpdate.sname IS NULL";
                         // } else 
-                        if ($field == 'lcoation_name') {
+                        if ($field == 'location_name') {
                             $condition = "deliveryLocation.sname IS NULL";
                         } else if ($field == 'site_name') {
                             $condition = "deliverySite.site_name IS NULL";
@@ -130,7 +130,7 @@ class DeliveryGoodsController extends BaseController
                         // } else if ($field == 'user_update') {
                         //     $condition = "deliveryUpdate.sname IS NOT NULL";
                         // } else 
-                        if ($field == 'lcoation_name') {
+                        if ($field == 'location_name') {
                             $condition = "deliveryLocation.sname IS NOT NULL";
                         } else if ($field == 'site_name') {
                             $condition = "deliverySite.site_name IS NOT NULL";
@@ -147,7 +147,7 @@ class DeliveryGoodsController extends BaseController
                     // } else if ($field == 'user_update') {
                     //     return "deliveryUpdate.sname $operatorValue '$value'";
                     // } else 
-                    if ($field == 'lcoation_name') {
+                    if ($field == 'location_name') {
                         return "deliveryLocation.sname $operatorValue '$value'";
                     } else if ($field == 'site_name') {
                         return "deliverySite.site_name $operatorValue '$value'";
