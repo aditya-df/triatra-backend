@@ -818,15 +818,28 @@ class EmergencyTroubleReportsController extends BaseController
             $whereCondition = $this->buildCustomWhereClause($filterObj);
         }
 
-        // Find config ato see all data
-        $configAllowSeeAll = SystemConfig::where('id', 26)->first();
-        if (!$configAllowSeeAll) {
-            return response()->json(['status' => 500, 'values' => 'Config allow location is missing. Please contact IT!']);
+        $firstWhere = '';
+        
+        // Find config if special user
+        $configSpecialUser = SystemConfig::where('id', 32)->first();
+        if (!$configSpecialUser) {
+            return response()->json(['status' => 500, 'values' => 'Config (Person allow to see all transaction data (TBR)) is missing. Please contact IT!']);
         }
 
-        $firstWhere = '';
-        if ($configAllowSeeAll->value != $findOra->work_location_id) {
-            $firstWhere = " AND etrDelivery.work_location_id = " . $findOra->work_location_id;
+        $specialUserArray = explode(',', $configSpecialUser->value);
+        // Check if $empId exists in the array
+        if (in_array($findEmployee->id, $specialUserArray)) {
+            // do nothing
+        } else {
+            // Find config to see all data
+            $configAllowSeeAll = SystemConfig::where('id', 26)->first();
+            if (!$configAllowSeeAll) {
+                return response()->json(['status' => 500, 'values' => 'Config allow location is missing. Please contact IT!']);
+            }
+
+            if ($configAllowSeeAll->value != $findOra->work_location_id) {
+                $firstWhere = " AND etrDelivery.work_location_id = " . $findOra->work_location_id;
+            }
         }
            
 
