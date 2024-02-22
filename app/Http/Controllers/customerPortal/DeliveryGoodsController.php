@@ -1487,11 +1487,11 @@ class DeliveryGoodsController extends BaseController
                 DB::commit();
 
                 $today = Carbon::createFromFormat('Y-m-d', $request->input('record_date'));
-                $formattedDate = $today->format('j F Y');
+                $formattedDate = $today->format('j M Y');
 
                 $deliveryGoods = DeliveryGood::where('id', $request->input('delivered_good_id'))->first();
                 $POCust = Carbon::createFromFormat('Y-m-d', $deliveryGoods->po_customer_date);
-                $POCustDate = $POCust->format('j F Y');
+                $POCustDate = $POCust->format('j M Y');
                 
                 $findAllEmailTarget = UserCore::select('users.email')
                     ->where('usersite.ut_site_id', $deliveryGoods->ut_site_id)

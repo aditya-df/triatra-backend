@@ -477,6 +477,10 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     ]);
 
     $router->post('/pogrhistories/gr_detail', 'PoGrHistorisController@get_detail_po');
-    
+
+    $router->post('/pogrhistories/get_po_to_spb', 'PoGrHistorisController@get_po_to_spb');
+
+    $router->post('/pogrhistories/save_spb', 'PoGrHistorisController@save_spb');
+
     // End PO GR History
 });
