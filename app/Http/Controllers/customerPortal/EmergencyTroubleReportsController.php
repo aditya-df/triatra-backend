@@ -1446,6 +1446,7 @@ class EmergencyTroubleReportsController extends BaseController
             $dataQuery = "
                 SELECT
                     trx_etr_forms.*, 
+                    etrLog.created_at as validated_at,
                     etrDelivery.serial_numbers,
                     etrDelivery.po_customer,
                     etrDelivery.po_customer_date,
@@ -1494,6 +1495,18 @@ class EmergencyTroubleReportsController extends BaseController
                     FROM
                         trx_resolution_logs
                 ) AS resolutionLogs ON maxResolution.max_resolution_id = resolutionLogs.max_resolution_id
+                LEFT JOIN (
+                    SELECT
+                        id AS max_resolution_id,
+                        etr_form_id,
+                        created_at 
+                    FROM
+                        trx_etr_logs
+                    WHERE 
+                        status = 'validated'
+                    ORDER BY
+                        id DESC
+                ) AS etrLog ON trx_etr_forms.id = etrLog.etr_form_id
                 WHERE
                     business_type = '" . $type . "' ". ($whereCondition ? ' AND (' . $whereCondition .')' : '') . "
                 ORDER BY
