@@ -1503,7 +1503,7 @@ class EmergencyTroubleReportsController extends BaseController
                         `created_at` AS validated_at
                     FROM
                         trx_resolution_logs
-                    where `status` = `validated`
+                    where status = 'validated'
                 ) AS resolutionLogsValidated ON trx_etr_forms.id = resolutionLogsValidated.etr_form_id
                 WHERE
                     business_type = '" . $type . "' ". ($whereCondition ? ' AND (' . $whereCondition .')' : '') . "
