@@ -1458,8 +1458,6 @@ class EmergencyTroubleReportsController extends BaseController
                     etrDelivery.end_customer,
                     deliveryLocation.sname as location_name,
                     deliverySite.site_name, 
-                    etrDelivery.resolution,
-                    resolutionLogsValidated.validated_at,
                     resolutionLogs.resolution_status,
                     etrInstallation.installation_date,
                     etrInstallation.unit_sn,
@@ -1496,15 +1494,6 @@ class EmergencyTroubleReportsController extends BaseController
                     FROM
                         trx_resolution_logs
                 ) AS resolutionLogs ON maxResolution.max_resolution_id = resolutionLogs.max_resolution_id
-                LEFT JOIN (
-                    SELECT
-                        MAX(id) AS max_resolution_id,
-                        etr_form_id,
-                        `created_at` AS validated_at
-                    FROM
-                        trx_resolution_logs
-                    where status = 'validated'
-                ) AS resolutionLogsValidated ON trx_etr_forms.id = resolutionLogsValidated.etr_form_id
                 WHERE
                     business_type = '" . $type . "' ". ($whereCondition ? ' AND (' . $whereCondition .')' : '') . "
                 ORDER BY
