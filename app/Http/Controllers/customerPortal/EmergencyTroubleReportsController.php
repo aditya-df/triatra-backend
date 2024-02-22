@@ -1504,7 +1504,7 @@ class EmergencyTroubleReportsController extends BaseController
                     FROM
                         trx_resolution_logs
                     where `status` = 'validated'
-                ) AS resolutionLogsValidated ON maxResolution.max_resolution_id = resolutionLogs.max_resolution_id
+                ) AS resolutionLogsValidated ON maxResolution.max_resolution_id = resolutionLogsValidated.max_resolution_id
                 WHERE
                     business_type = '" . $type . "' ". ($whereCondition ? ' AND (' . $whereCondition .')' : '') . "
                 ORDER BY
