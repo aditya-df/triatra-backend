@@ -277,6 +277,61 @@ class PresencesController extends BaseController
         return response()->json(['status' => 200, 'values' =>$data]);
     }    
 
+    public function checkLocationPresence(Request $request)
+    {
+        $userId = $request->attributes->get('userAuth');
+        $requestData = $request->all();
+        $currentDateTime = date('Y-m-d H:i:s');
+
+        // find nrp
+        $findNrp = User::where('id', $userId)->first();
+
+        if (!$findNrp) {
+            return response()->json(['status' => 500, 'values' => 'No User found!']);
+        }
+
+        // Find the employee by NRP
+        $findEmployee = Employee::where('nrp', $findNrp->username)->first();
+
+        if (!$findEmployee) {
+            return response()->json(['status' => 500, 'values' => 'No employee found!']);
+        }
+
+        // Check organization assignments
+        $findOra = OrganizationAssignment::where([
+            'employee_id' => $findEmployee->id,
+            'default_ora' => true
+        ])->first();
+
+        if (!$findOra) {
+            return response()->json(['status' => 500, 'values' => 'No assignment found!']);
+        }
+
+        $outsideArea = true;
+
+        $jarak = 0;
+        $radiant = 0;
+        if ($findOra->work_area_id) {
+            $area = WorkArea::find($findOra->work_area_id);
+            $distance = $this->calculateDistance($request->input('latitude'), $request->input('longitude'), $area->latitude, $area->longitude);
+            $radius = $area->radius;
+        
+            $jarak = $distance;
+            $radiant = $radius;
+            if ($distance <= $radius) {
+                $outsideArea = false;
+            }
+        } else {
+            $outsideArea = false;
+        }
+
+        if ($outsideArea) {
+            return response()->json(['status' => 500, 'values' => 'You are outside working area!']);
+        }
+
+        return response()->json(['status' => 200, 'values' => 'You are inside working area!']);
+    }
+
     public function checkLog(Request $request)
     {
         $userId = $request->attributes->get('userAuth');
@@ -386,10 +441,10 @@ class PresencesController extends BaseController
             DB::beginTransaction();
 
             try {
-                $newETC->save();
+                // $newETC->save();
                 DB::commit();
-                $status_webster = $this->save_to_webster($findNrp->username, $request->input('check_time'));
-                return response()->json(['status' => 200, 'values' => 'Success record check-log!', 'distance' => $jarak, 'time_now' => $currentDateTime, 'status_webster' => $status_webster]);
+                // $status_webster = $this->save_to_webster($findNrp->username, $request->input('check_time'));
+                return response()->json(['status' => 200, 'values' => 'Success record check-log!', 'distance' => $jarak, 'time_now' => $currentDateTime]);
             } catch (\Exception $e) {
                 DB::rollback();
                 return response()->json(['status' => 500, 'values' => 'there is error, please contact IT!', 'error' => $e, 'check' => $newETC]);
@@ -421,7 +476,7 @@ class PresencesController extends BaseController
             DB::beginTransaction();
 
             try {
-                $newETC->save();
+                // $newETC->save();
                 DB::commit();
 
                 if ($request->input('presence_type') == 'Backdate') {
@@ -441,7 +496,7 @@ class PresencesController extends BaseController
                         <br>
                         </div>
                     ";
-                    $san = $this->addnewApproval('Presences', $userId, $findOra->id,  $findEmployee->id, $findOra->work_location_id, $request->input('check_date'), $newETC->id, 1, $bodyMail);
+                    // $san = $this->addnewApproval('Presences', $userId, $findOra->id,  $findEmployee->id, $findOra->work_location_id, $request->input('check_date'), $newETC->id, 1, $bodyMail);
                 
                     if (!$san['status']) {
                         DB::rollback();
@@ -453,9 +508,9 @@ class PresencesController extends BaseController
                     $existingData->approval_id = $san['values']->id;
                     $existingData->status = 'pending 1 ' . $san['approverPosition'];
     
-                    $existingData->save();
+                    // $existingData->save();
                 } else {
-                    $this->save_to_webster($findNrp->username, $request->input('check_time'));
+                    // $this->save_to_webster($findNrp->username, $request->input('check_time'));
                 }
 
                 return response()->json(['status' => 200, 'values' => 'Success record check-log!', 'time_now' => $currentDateTime]);

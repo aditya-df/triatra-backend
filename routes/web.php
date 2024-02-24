@@ -91,6 +91,10 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
         'middleware' => 'access:EMPLOYEE TIME CARDS - VALIDATE', 
         'uses' => 'PresencesController@getSubOrdinate',
     ]);
+    $router->post('/time-cards/check-location-presence', [
+        'middleware' => 'access:EMPLOYEE TIME CARDS - INDEX', 
+        'uses' => 'PresencesController@checkLocationPresence',
+    ]);
     $router->post('/time-cards/data-presences', 'PresencesController@dataPresences');
     $router->post('/time-cards/data-detail-presences', 'PresencesController@dataDetailPresences');
     $router->post('/time-cards/export-data-presences', 'PresencesController@exportDataPresences');
