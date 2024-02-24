@@ -441,10 +441,10 @@ class PresencesController extends BaseController
             DB::beginTransaction();
 
             try {
-                // $newETC->save();
+                $newETC->save();
                 DB::commit();
-                // $status_webster = $this->save_to_webster($findNrp->username, $request->input('check_time'));
-                return response()->json(['status' => 200, 'values' => 'Success record check-log!', 'distance' => $jarak, 'time_now' => $currentDateTime]);
+                $status_webster = $this->save_to_webster($findNrp->username, $request->input('check_time'));
+                return response()->json(['status' => 200, 'values' => 'Success record check-log!', 'distance' => $jarak, 'time_now' => $currentDateTime, 'status_webster' => $status_webster]);
             } catch (\Exception $e) {
                 DB::rollback();
                 return response()->json(['status' => 500, 'values' => 'there is error, please contact IT!', 'error' => $e, 'check' => $newETC]);
@@ -476,7 +476,7 @@ class PresencesController extends BaseController
             DB::beginTransaction();
 
             try {
-                // $newETC->save();
+                $newETC->save();
                 DB::commit();
 
                 if ($request->input('presence_type') == 'Backdate') {
@@ -496,7 +496,7 @@ class PresencesController extends BaseController
                         <br>
                         </div>
                     ";
-                    // $san = $this->addnewApproval('Presences', $userId, $findOra->id,  $findEmployee->id, $findOra->work_location_id, $request->input('check_date'), $newETC->id, 1, $bodyMail);
+                    $san = $this->addnewApproval('Presences', $userId, $findOra->id,  $findEmployee->id, $findOra->work_location_id, $request->input('check_date'), $newETC->id, 1, $bodyMail);
                 
                     if (!$san['status']) {
                         DB::rollback();
@@ -508,9 +508,9 @@ class PresencesController extends BaseController
                     $existingData->approval_id = $san['values']->id;
                     $existingData->status = 'pending 1 ' . $san['approverPosition'];
     
-                    // $existingData->save();
+                    $existingData->save();
                 } else {
-                    // $this->save_to_webster($findNrp->username, $request->input('check_time'));
+                    $this->save_to_webster($findNrp->username, $request->input('check_time'));
                 }
 
                 return response()->json(['status' => 200, 'values' => 'Success record check-log!', 'time_now' => $currentDateTime]);
