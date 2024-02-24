@@ -21,6 +21,8 @@ class PoGrHistory extends Model
         'material_desc',
         'qty_po',
         'qty_gr',
+        'qty_on_hand',
+        'qty_delivery',
         'uom',
         'material_doc_no',
         'material_doc_year',

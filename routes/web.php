@@ -461,6 +461,10 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
         'middleware' => 'access:FORWARDERS - INDEX', 
         'uses' => 'FowardersController@exportData',
     ]);
+
+    $router->get('/forwarders/get-fowarder-spb', 'FowardersController@get_fowarder_spb');
+    $router->get('/forwarders/get-fowarder-service-spb', 'FowardersController@get_fowarder_service_spb');
+
     // $router->get('/forwarders/download-template', 'DeliveryStagesController@downloadTemplate');
     // $router->post('/delivery-goods/import-data', [
     //     'middleware' => 'access:DELIVERY STAGES - UPLOAD', 
@@ -481,6 +485,10 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     ]);
 
     $router->post('/pogrhistories/gr_detail', 'PoGrHistorisController@get_detail_po');
-    
+
+    $router->post('/pogrhistories/get_po_to_spb', 'PoGrHistorisController@get_po_to_spb');
+
+    $router->post('/pogrhistories/save_spb', 'PoGrHistorisController@save_spb');
+
     // End PO GR History
 });
