@@ -91,6 +91,10 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
         'middleware' => 'access:EMPLOYEE TIME CARDS - VALIDATE', 
         'uses' => 'PresencesController@getSubOrdinate',
     ]);
+    $router->post('/time-cards/check-location-presence', [
+        'middleware' => 'access:EMPLOYEE TIME CARDS - INDEX', 
+        'uses' => 'PresencesController@checkLocationPresence',
+    ]);
     $router->post('/time-cards/data-presences', 'PresencesController@dataPresences');
     $router->post('/time-cards/data-detail-presences', 'PresencesController@dataDetailPresences');
     $router->post('/time-cards/export-data-presences', 'PresencesController@exportDataPresences');
@@ -457,6 +461,10 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
         'middleware' => 'access:FORWARDERS - INDEX', 
         'uses' => 'FowardersController@exportData',
     ]);
+
+    $router->get('/forwarders/get-fowarder-spb', 'FowardersController@get_fowarder_spb');
+    $router->get('/forwarders/get-fowarder-service-spb', 'FowardersController@get_fowarder_service_spb');
+
     // $router->get('/forwarders/download-template', 'DeliveryStagesController@downloadTemplate');
     // $router->post('/delivery-goods/import-data', [
     //     'middleware' => 'access:DELIVERY STAGES - UPLOAD', 

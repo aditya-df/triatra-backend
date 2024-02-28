@@ -606,5 +606,52 @@ class FowardersController extends BaseController
     //         return response()->json(['status' => 500, 'values' => 'Failed to process Excel file']);
     //     }
     // }
+    
+    public function get_fowarder_spb(Request $request) {
+        $get_lists = Fowarder::get();
+        
+        $result = array();
 
+        foreach ($get_lists as $list) {
+            $result[] = ([
+                'id' => $list->id,
+                'forwarder_name' => $list->forwarder_name
+            ]);
+        }
+
+        if(count($result) > 0){
+            $data['result'] = $result;
+            $data['message'] = 'Successfully processed!';
+        } else {
+            $data['result'] = $result;
+            $data['message'] = 'Data not found';
+        }
+
+        return $data;
+    }
+
+    public function get_fowarder_service_spb(Request $request) {
+        $get_lists = FowarderSerivice::get();
+        
+        $result = array();
+
+        foreach ($get_lists as $list) {
+            $result[] = ([
+                'id' => $list->id,
+                'forwarder_id' => $list->forwarder_id,
+                'service_name' => $list->service_name
+            ]);
+        }
+
+        if(count($result) > 0){
+            $data['result'] = $result;
+            $data['message'] = 'Successfully processed!';
+        } else {
+            $data['result'] = $result;
+            $data['message'] = 'Data not found';
+        }
+
+        return $data;
+    }
+    
 }
