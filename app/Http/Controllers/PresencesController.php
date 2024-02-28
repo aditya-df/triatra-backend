@@ -277,6 +277,61 @@ class PresencesController extends BaseController
         return response()->json(['status' => 200, 'values' =>$data]);
     }    
 
+    public function checkLocationPresence(Request $request)
+    {
+        $userId = $request->attributes->get('userAuth');
+        $requestData = $request->all();
+        $currentDateTime = date('Y-m-d H:i:s');
+
+        // find nrp
+        $findNrp = User::where('id', $userId)->first();
+
+        if (!$findNrp) {
+            return response()->json(['status' => 500, 'values' => 'No User found!']);
+        }
+
+        // Find the employee by NRP
+        $findEmployee = Employee::where('nrp', $findNrp->username)->first();
+
+        if (!$findEmployee) {
+            return response()->json(['status' => 500, 'values' => 'No employee found!']);
+        }
+
+        // Check organization assignments
+        $findOra = OrganizationAssignment::where([
+            'employee_id' => $findEmployee->id,
+            'default_ora' => true
+        ])->first();
+
+        if (!$findOra) {
+            return response()->json(['status' => 500, 'values' => 'No assignment found!']);
+        }
+
+        $outsideArea = true;
+
+        $jarak = 0;
+        $radiant = 0;
+        if ($findOra->work_area_id) {
+            $area = WorkArea::find($findOra->work_area_id);
+            $distance = $this->calculateDistance($request->input('latitude'), $request->input('longitude'), $area->latitude, $area->longitude);
+            $radius = $area->radius;
+        
+            $jarak = $distance;
+            $radiant = $radius;
+            if ($distance <= $radius) {
+                $outsideArea = false;
+            }
+        } else {
+            $outsideArea = false;
+        }
+
+        if ($outsideArea) {
+            return response()->json(['status' => 500, 'values' => 'You are outside working area!']);
+        }
+
+        return response()->json(['status' => 200, 'values' => 'You are inside working area!']);
+    }
+
     public function checkLog(Request $request)
     {
         $userId = $request->attributes->get('userAuth');
