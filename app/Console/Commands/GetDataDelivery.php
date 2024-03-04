@@ -81,8 +81,8 @@ class GetDataDelivery extends Command
             $skipted_data = 0;
             $status_life_cycle = '';
             for ($i=0; $i < count($query['FT_DELCOMP']); $i++) {
+                $value = $query['FT_DELCOMP'][$i];
                 // if(trim($value['SERIAL_NUMBERS']) == 'N205678'){ #untuk case ambil data2 lama dari tanggal dan sn tertenut     
-                    $value = $query['FT_DELCOMP'][$i];
 
                     if (trim($value['SERIAL_NUMBERS']) != null && trim($value['SERIAL_NUMBERS'] != '')) {
                         $serial_numbers = trim($value['SERIAL_NUMBERS']);
