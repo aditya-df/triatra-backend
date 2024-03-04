@@ -13,6 +13,7 @@
     use App\Http\Models\User;
     use App\Http\Models\SpbHeader;
     use App\Http\Models\SpbDetail;
+    use App\Http\Controllers\TransactionApprovalTrait;
     use Illuminate\Http\Request;
     use Illuminate\Support\Facades\Validator;
 
@@ -273,7 +274,7 @@
                     'material_doc_year' => $detail->material_doc_year,
                     'movement_type' => $detail->movement_type,
                     'qty_gr' => $detail->qty_gr,
-                    'created_at' => date("d F Y", strtotime($detail->created_at)),
+                    'created_at' => date("d F Y H:i:s", strtotime($detail->created_at)),
                     'created_by' => $get_submitter->username.' - '.$get_submitter->sname
                 ]);
             }
@@ -345,7 +346,34 @@
             ], 200);
         }
 
-        function save_spb(Request $request) {
+        public function save_spb(Request $request) {
+            $userId = $request->attributes->get('userAuth');
+            $currentDateTime = date('Y-m-d H:i:s');
+            $today = $requestData['check_date'];
+
+            // find nrp
+            $findNrp = User::where('id', $userId)->first();
+
+            if (!$findNrp) {
+                return response()->json(['status' => 500, 'values' => 'No User found!']);
+            }
+
+            // Find the employee by NRP
+            $findEmployee = Employee::where('nrp', $findNrp->username)->first();
+
+            if (!$findEmployee) {
+                return response()->json(['status' => 500, 'values' => 'No employee found!']);
+            }
+
+            // Check organization assignments
+            $findOra = OrganizationAssignment::where([
+                'employee_id' => $findEmployee->id,
+                'default_ora' => true
+            ])->first();
+
+            if (!$findOra) {
+                return response()->json(['status' => 500, 'values' => 'No assignment found!']);
+            }
             $data = $request->all();
             $userId = $request->attributes->get('userAuth');
 
@@ -390,8 +418,28 @@
                         $update_gr_history->qty_delivery = intval($update_gr_history->qty_delivery) + intval($new_detail_spb->qty_delivery);
                         $update_gr_history->updated_by = 1;
                         $update_gr_history->save();
+
+
                     }
                 }
+
+                $bodyMail = "
+                            <div " . 'style="margin: 20px"' . ">
+                            Dengan hormat,
+                            <br>
+                            <br>
+                            <b>  -  </b> telah mengajukan permintaan persetujuan E-SPB dengan nomor $new_spb->spb_no,
+                            Mohon segera melakukan proses pengecekkan.
+                            <br>
+                            <br> 
+                            Terima kasih dan Salam Hormat,
+                            <br>
+                            </div>
+                        ";
+
+                // $san = $this->addnewApproval('E-SPB', $userId, $findOra->id,  $findEmployee->id, $findOra->work_location_id, date('Y-m-d'), $new_spb->id, 1, $bodyMail);
+                // $san = $this->addnewApproval('E-SPB', $userId, $findOra->id,  $findEmployee->id, $findOra->work_location_id, date('Y-m-d'), $new_spb->id, 1, $bodyMail);
+                        
             }
 
             echo "success";
