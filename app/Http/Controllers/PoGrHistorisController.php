@@ -349,7 +349,7 @@
         public function save_spb(Request $request) {
             $userId = $request->attributes->get('userAuth');
             $currentDateTime = date('Y-m-d H:i:s');
-            $today = $requestData['check_date'];
+            // $today = $requestData['check_date'];
 
             // find nrp
             $findNrp = User::where('id', $userId)->first();
@@ -423,19 +423,19 @@
                     }
                 }
 
-                $bodyMail = "
-                            <div " . 'style="margin: 20px"' . ">
-                            Dengan hormat,
-                            <br>
-                            <br>
-                            <b>  -  </b> telah mengajukan permintaan persetujuan E-SPB dengan nomor $new_spb->spb_no,
-                            Mohon segera melakukan proses pengecekkan.
-                            <br>
-                            <br> 
-                            Terima kasih dan Salam Hormat,
-                            <br>
-                            </div>
-                        ";
+                // $bodyMail = "
+                //             <div " . 'style="margin: 20px"' . ">
+                //             Dengan hormat,
+                //             <br>
+                //             <br>
+                //             <b>  -  </b> telah mengajukan permintaan persetujuan E-SPB dengan nomor $new_spb->spb_no,
+                //             Mohon segera melakukan proses pengecekkan.
+                //             <br>
+                //             <br> 
+                //             Terima kasih dan Salam Hormat,
+                //             <br>
+                //             </div>
+                //         ";
 
                 // $san = $this->addnewApproval('E-SPB', $userId, $findOra->id,  $findEmployee->id, $findOra->work_location_id, date('Y-m-d'), $new_spb->id, 1, $bodyMail);
                 // $san = $this->addnewApproval('E-SPB', $userId, $findOra->id,  $findEmployee->id, $findOra->work_location_id, date('Y-m-d'), $new_spb->id, 1, $bodyMail);
