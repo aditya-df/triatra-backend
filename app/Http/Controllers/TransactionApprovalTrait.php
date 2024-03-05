@@ -22,8 +22,7 @@ use App\Http\Models\EmailQueue;
 
 trait TransactionApprovalTrait
 {
-    public function addnewApproval($type, $userId, $oraId, $employeeId, $locationId, $dateProcess, $trxId, $levelProcess, $bodyMail)
-    {
+    public function addnewApproval($type, $userId, $oraId, $employeeId, $locationId, $dateProcess, $trxId, $levelProcess, $bodyMail) {
         // Find approval hierarchy
         $flow = Flow::where('flow_name', $type)->first();
 
@@ -63,6 +62,7 @@ trait TransactionApprovalTrait
         $approverData = null;
         $approverPosition = null;
         $workflowData = null;
+        $notes = '';
 
         while ($levelProcess <= $maxLevel) {
             $workflow = WorkflowDetail::select(
@@ -79,7 +79,7 @@ trait TransactionApprovalTrait
                 ->first();
 
             if (!$workflow) {
-                return ['status' => true, 'finish' => true, 'values' => 'Done approve', 'cek' => $type];
+                return ['status' => true, 'finish' => true, 'values' => 'Done approve', 'cek' => $type, 'notes' => 'at select workflow'];
             } else {
                 $approverList = explode(',', $workflow->position_id_included);
                 $FirstApprover = explode('-', $approverList[0]);
@@ -113,6 +113,7 @@ trait TransactionApprovalTrait
                     
                     if (!$findSuperior) {
                         $levelProcess++; // Move to the next level
+                        $notes = 'tidak ada superior';
                         continue; // Continue to the next iteration of the loop
                     }
                     
@@ -121,15 +122,25 @@ trait TransactionApprovalTrait
                     break; // Break the loop if an approver is found for the current level         
                 } else {
                     // Handle non-superior approvers
-                    $approver = OrganizationAssignment::select('empSpr.id as approver_employee_id', 'empSpr.office_email', 'empSpr.user_id', 'trx_organization_assignments.id as approver_ora_id', 'positionOra.sname as position_name')
-                        ->where('position_id', $approverList[0])
-                        ->where('work_location_id', $locationId)
-                        ->leftJoin('ms_employees as empSpr', 'trx_organization_assignments.employee_id', '=', 'empSpr.id')
-                        ->leftJoin('ms_positions as positionOra', 'trx_organization_assignments.position_id', '=', 'positionOra.id')
-                        ->first();
+                    if ($type == "E-SPB") {
+                        $approver = OrganizationAssignment::select('empSpr.id as approver_employee_id', 'empSpr.office_email', 'empSpr.user_id', 'trx_organization_assignments.id as approver_ora_id', 'positionOra.sname as position_name')
+                            ->where('position_id', $approverList[0])
+                            ->leftJoin('ms_employees as empSpr', 'trx_organization_assignments.employee_id', '=', 'empSpr.id')
+                            ->leftJoin('ms_positions as positionOra', 'trx_organization_assignments.position_id', '=', 'positionOra.id')
+                            ->first();
+                    } else {
+                        $approver = OrganizationAssignment::select('empSpr.id as approver_employee_id', 'empSpr.office_email', 'empSpr.user_id', 'trx_organization_assignments.id as approver_ora_id', 'positionOra.sname as position_name')
+                            ->where('position_id', $approverList[0])
+                            ->where('work_location_id', $locationId)
+                            ->leftJoin('ms_employees as empSpr', 'trx_organization_assignments.employee_id', '=', 'empSpr.id')
+                            ->leftJoin('ms_positions as positionOra', 'trx_organization_assignments.position_id', '=', 'positionOra.id')
+                            ->first();
+                    }
+                    
 
                     if (!$approver) {
                         $levelProcess++; // Move to the next level
+                        $notes = $approverList[0].' - '.$locationId;
                         continue; // Continue to the next iteration of the loop
                     }
 
@@ -139,6 +150,7 @@ trait TransactionApprovalTrait
 
                 if (!$approverData) {
                     $levelProcess++; // Move to the next level
+                    $notes = 'tidak ada approver data';
                     continue; // Continue to the next iteration of the loop
                 }
                 break; // Break the loop if an approver is found for the current level
@@ -146,7 +158,7 @@ trait TransactionApprovalTrait
         }
 
         if ($levelProcess > $maxLevel) {
-            return ['status' => true, 'finish' => true, 'values' => 'Done approve', 'cek' => $type];
+            return ['status' => true, 'finish' => true, 'values' => 'Done approve', 'cek' => $type, 'notes' => 'at '.$notes];
         }
 
         $currentDateTime = date('Y-m-d H:i:s');
