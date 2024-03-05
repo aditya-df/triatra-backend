@@ -14,12 +14,16 @@
     use App\Http\Models\SpbHeader;
     use App\Http\Models\SpbDetail;
     use App\Http\Controllers\TransactionApprovalTrait;
+    use App\Http\Models\Employee;
+    use App\Http\Models\OrganizationAssignment;
     use Illuminate\Http\Request;
     use Illuminate\Support\Facades\Validator;
+    use Illuminate\Support\Facades\DB;
 
     class PoGrHistorisController extends Controller
     {
         protected $globalController;
+        use TransactionApprovalTrait;
 
         public function __construct(GlobalController $globalController){
             $this->globalController = $globalController;
@@ -348,6 +352,7 @@
 
         public function save_spb(Request $request) {
             $userId = $request->attributes->get('userAuth');
+            // $userId = 60;
             $currentDateTime = date('Y-m-d H:i:s');
             // $today = $requestData['check_date'];
 
@@ -375,12 +380,11 @@
                 return response()->json(['status' => 500, 'values' => 'No assignment found!']);
             }
             $data = $request->all();
-            $userId = $request->attributes->get('userAuth');
 
             // print_r($data); exit();
 
             $new_spb = new SpbHeader;
-            $new_spb->created_by = $data['created_by'];
+            $new_spb->created_by = $userId;
             $new_spb->spb_type = $data['spb_type'];
             $new_spb->spb_no = $data['spb_no'];
             $new_spb->spb_date = date('Ymd');
@@ -401,12 +405,13 @@
             $new_spb->qr_code_tracking = $data['qr_code_tracking'];
             $new_spb->qr_code_gr = $data['qr_code_gr'];
             $new_spb->latest_status = 'created';
+            $new_spb->approval_id = 0;
             if($new_spb->save()){
                 for ($i=0; $i < count($data['items']); $i++) { 
                     $data_detail = $data['items'];
 
                     $new_detail_spb = new SpbDetail;
-                    $new_detail_spb->created_by = 1;
+                    $new_detail_spb->created_by = $userId;
                     $new_detail_spb->spb_header_id = $new_spb->id;
                     $new_detail_spb->ref_gr_id = $data_detail[$i]['ref_gr_id'];
                     $new_detail_spb->material_no = $data_detail[$i]['material_no'];
@@ -423,23 +428,28 @@
                     }
                 }
 
-                // $bodyMail = "
-                //             <div " . 'style="margin: 20px"' . ">
-                //             Dengan hormat,
-                //             <br>
-                //             <br>
-                //             <b>  -  </b> telah mengajukan permintaan persetujuan E-SPB dengan nomor $new_spb->spb_no,
-                //             Mohon segera melakukan proses pengecekkan.
-                //             <br>
-                //             <br> 
-                //             Terima kasih dan Salam Hormat,
-                //             <br>
-                //             </div>
-                //         ";
+                $bodyMail = "
+                            <div " . 'style="margin: 20px"' . ">
+                            Dengan hormat Trial System,
+                            <br>
+                            <br>
+                            <b>  -  </b> telah mengajukan permintaan persetujuan E-SPB dengan nomor $new_spb->spb_no,
+                            Mohon segera melakukan proses pengecekkan.
+                            <br>
+                            <br> 
+                            Terima kasih dan Salam Hormat,
+                            <br>
+                            </div>
+                        ";
 
+                $san = $this->addnewApproval('E-SPB', $userId, $findOra->id,  $findEmployee->id, $findOra->work_location_id, date('Y-m-d'), $new_spb->id, 1, $bodyMail);
                 // $san = $this->addnewApproval('E-SPB', $userId, $findOra->id,  $findEmployee->id, $findOra->work_location_id, date('Y-m-d'), $new_spb->id, 1, $bodyMail);
-                // $san = $this->addnewApproval('E-SPB', $userId, $findOra->id,  $findEmployee->id, $findOra->work_location_id, date('Y-m-d'), $new_spb->id, 1, $bodyMail);
-                        
+                
+                $existingData = SpbHeader::findOrFail($new_spb->id);
+                $existingData->approval_id = $san['values']->id;
+                $existingData->latest_status = 'Created';
+
+                $existingData->save();
             }
 
             echo "success";

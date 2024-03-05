@@ -173,6 +173,7 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
         'middleware' => 'access:APPROVAL MONITORING - INDEX', 
         'uses' => 'ApprovalsController@showAllTablePresence',
     ]);
+
     $router->get('/approval/detail-presence-approval/{id}', [
         'middleware' => 'access:APPROVAL MONITORING - INDEX', 
         'uses' => 'ApprovalsController@detailApprovalPresence',
@@ -189,6 +190,9 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
         'middleware' => 'access:APPROVAL MONITORING - INDEX', 
         'uses' => 'ApprovalsController@RejectApproval',
     ]);
+    
+
+    $router->post('/approval/espb-approval', 'ApprovalsController@showAllTableESpb');
     // End approval
 
     // Start warranty
