@@ -190,9 +190,12 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
         'middleware' => 'access:APPROVAL MONITORING - INDEX', 
         'uses' => 'ApprovalsController@RejectApproval',
     ]);
-    
 
-    $router->post('/approval/espb-approval', 'ApprovalsController@showAllTableESpb');
+    $router->post('/approval/espb-approval', [
+        'middleware' => 'access:APPROVAL MONITORING - INDEX', 
+        'uses' => 'ApprovalsController@showAllTableESpb',
+    ]);
+    // $router->post('/approval/espb-approval', 'ApprovalsController@showAllTableESpb');
     // End approval
 
     // Start warranty
