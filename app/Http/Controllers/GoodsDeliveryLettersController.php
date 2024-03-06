@@ -85,7 +85,17 @@
                 'latest_status' => null,
             ];
     
-            $related = [];
+            $related = [
+                [
+                    'model' => 'forwarder',
+                    'fields' => ['forwarder_name', 'contact_person_name'],
+                ],
+                [
+                    'model' => 'forwarderService',
+                    'fields' => ['service_name'],
+                ],
+                // Add more related models and fields as needed
+            ];
     
             $whereCondition = '';
             if ($filters) {
