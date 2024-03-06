@@ -211,13 +211,14 @@
             // Build the custom SQL query for count
             $countQuery = "
                 SELECT
-                    COUNT(trx_spb_headers.*) AS total
+                    COUNT(*) AS total
                 FROM
                     trx_spb_headers
                 LEFT JOIN
                     ms_forwarders AS forwarder ON trx_spb_headers.forwarder_id = forwarder.id
                 LEFT JOIN
                     ms_forwarder_services AS forwarderServices ON trx_spb_headers.forwarder_service_id = forwarderServices.id
+                    " . ($whereCondition ? 'WHERE ' . $whereCondition : '') . ";
             ";
     
             // Get the total count of records that match the filter criteria
@@ -235,6 +236,7 @@
                     ms_forwarders AS forwarder ON trx_spb_headers.forwarder_id = forwarder.id
                 LEFT JOIN
                     ms_forwarder_services AS forwarderServices ON trx_spb_headers.forwarder_service_id = forwarderServices.id
+                    " . ($whereCondition ? 'WHERE ' . $whereCondition : '') . "
                 ORDER BY
                     $sortCol $sortVal
                 LIMIT
