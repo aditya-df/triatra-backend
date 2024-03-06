@@ -13,12 +13,17 @@
     use App\Http\Models\User;
     use App\Http\Models\SpbHeader;
     use App\Http\Models\SpbDetail;
+    use App\Http\Controllers\TransactionApprovalTrait;
+    use App\Http\Models\Employee;
+    use App\Http\Models\OrganizationAssignment;
     use Illuminate\Http\Request;
     use Illuminate\Support\Facades\Validator;
+    use Illuminate\Support\Facades\DB;
 
     class PoGrHistorisController extends Controller
     {
         protected $globalController;
+        use TransactionApprovalTrait;
 
         public function __construct(GlobalController $globalController){
             $this->globalController = $globalController;
@@ -273,7 +278,7 @@
                     'material_doc_year' => $detail->material_doc_year,
                     'movement_type' => $detail->movement_type,
                     'qty_gr' => $detail->qty_gr,
-                    'created_at' => date("d F Y", strtotime($detail->created_at)),
+                    'created_at' => date("d F Y H:i:s", strtotime($detail->created_at)),
                     'created_by' => $get_submitter->username.' - '.$get_submitter->sname
                 ]);
             }
@@ -343,58 +348,6 @@
             return response()->json([
                 'data'    => $data
             ], 200);
-        }
-
-        function save_spb(Request $request) {
-            $data = $request->all();
-            $userId = $request->attributes->get('userAuth');
-
-            // print_r($data); exit();
-
-            $new_spb = new SpbHeader;
-            $new_spb->created_by = $data['created_by'];
-            $new_spb->spb_type = $data['spb_type'];
-            $new_spb->spb_no = $data['spb_no'];
-            $new_spb->spb_date = date('Ymd');
-            $new_spb->ordered_by = $data['ordered_by'];
-            $new_spb->delivery_from = $data['delivery_from'];
-            $new_spb->destination = $data['destination'];
-            $new_spb->sender_name = $data['sender_name'];
-            $new_spb->sender_phone_number = $data['sender_phone_number'];
-            $new_spb->recipient_name = $data['recipient_name'];
-            $new_spb->recipient_phone_number = $data['recipient_phone_number'];
-            $new_spb->total_bale = $data['total_bale'];
-            $new_spb->total_weight = $data['total_weight'];
-            $new_spb->uom_weight = $data['uom_weight'];
-            $new_spb->total_volume = $data['total_volume'];
-            $new_spb->uom_volume = $data['uom_volume'];
-            $new_spb->forwarder_id = $data['forwarder_id'];
-            $new_spb->forwarder_service_id = $data['forwarder_service_id'];
-            $new_spb->qr_code_tracking = $data['qr_code_tracking'];
-            $new_spb->qr_code_gr = $data['qr_code_gr'];
-            $new_spb->latest_status = 'created';
-            if($new_spb->save()){
-                for ($i=0; $i < count($data['items']); $i++) { 
-                    $data_detail = $data['items'];
-
-                    $new_detail_spb = new SpbDetail;
-                    $new_detail_spb->created_by = 1;
-                    $new_detail_spb->spb_header_id = $new_spb->id;
-                    $new_detail_spb->ref_gr_id = $data_detail[$i]['ref_gr_id'];
-                    $new_detail_spb->material_no = $data_detail[$i]['material_no'];
-                    $new_detail_spb->material_desc = $data_detail[$i]['material_desc'];
-                    $new_detail_spb->qty_delivery = $data_detail[$i]['qty_delivery'];
-                    $new_detail_spb->customer_material_no = $data_detail[$i]['customer_material_no'];
-                    if($new_detail_spb->save()){
-                        $update_gr_history = PoGrHistory::find($new_detail_spb->ref_gr_id);
-                        $update_gr_history->qty_delivery = intval($update_gr_history->qty_delivery) + intval($new_detail_spb->qty_delivery);
-                        $update_gr_history->updated_by = 1;
-                        $update_gr_history->save();
-                    }
-                }
-            }
-
-            echo "success";
         }
     }
     
