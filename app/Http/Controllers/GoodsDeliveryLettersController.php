@@ -30,6 +30,111 @@
             $this->globalController = $globalController;
         }
 
+        private function buildCustomWhereClause($filterObj)
+        {
+            $rules = $filterObj['rules'];
+            $combinator = $filterObj['combinator'];
+
+            $conditions = collect($rules)->map(function ($rule) {
+                if (isset($rule['rules'])) {
+                    // Handle nested rules
+                    $nestedConditions = $this->buildCustomWhereClause($rule);
+                    return "($nestedConditions)";
+                } else {
+                    $field = $rule['field'];
+                    $value = $rule['value'];
+                    $operator = $rule['operator'];
+                    $condition = '';
+
+                    switch ($operator) {
+                        case '=':
+                            $operatorValue = '=';
+                            break;
+                        case '!=':
+                            $operatorValue = '!=';
+                            break;
+                        case '>':
+                            $operatorValue = '>';
+                            break;
+                        case '<':
+                            $operatorValue = '<';
+                            break;
+                        case '>=':
+                            $operatorValue = '>=';
+                            break;
+                        case '<=':
+                            $operatorValue = '<=';
+                            break;
+                        case 'contains':
+                            $operatorValue = 'LIKE';
+                            if ($field == 'forwarder_name') {
+                                $condition = "forwarder.forwarder_name LIKE '%$value%'";
+                            } elseif ($field == 'service_name') {
+                                $condition = "forwarderService.service_name LIKE '%$value%'";
+                            } else { 
+                                $condition = "trx_spb_headers.$field LIKE '%$value%'";
+                            }
+                            break;
+                        case 'beginsWith':
+                            $operatorValue = 'ILIKE';
+                            if ($field == 'forwarder_name') {
+                                $condition = "forwarder.forwarder_name ILIKE '$value%'";
+                            } elseif ($field == 'service_name') {
+                                $condition = "forwarderService.service_name ILIKE '$value%'";
+                            } else {
+                                $condition = "trx_spb_headers.$field ILIKE '$value%'";
+                            }
+                            break;
+                        case 'endsWith':
+                            $operatorValue = 'ILIKE';
+                            if ($field == 'forwarder_name') {
+                                $condition = "forwarder.forwarder_name ILIKE '%$value'";
+                            } elseif ($field == 'service_name') {
+                                $condition = "forwarderService.service_name ILIKE '%$value'";
+                            } else {
+                                $condition = "trx_spb_headers.$field ILIKE '%$value'";
+                            }
+                            break;
+                        case 'null':
+                            $operatorValue = 'IS';
+                            if ($field == 'forwarder_name') {
+                                $condition = "forwarder.forwarder_name IS NULL";
+                            } elseif ($field == 'service_name') {
+                                $condition = "forwarderService.service_name IS NULL";
+                            } else {
+                                $condition = "trx_spb_headers.$field IS NULL";
+                            }
+                            break;
+                        case 'notNull':
+                            $operatorValue = 'IS NOT';
+                            if ($field == 'forwarder_name') {
+                                $condition = "forwarder.forwarder_name IS NOT NULL";
+                            } elseif ($field == 'service_name') {
+                                $condition = "forwarderService.service_name IS NOT NULL";
+                            } else {
+                                $condition = "trx_spb_headers.$field IS NOT NULL";
+                            }
+                            break;
+                        // Add more cases for other operators as needed
+                    }
+
+                    if ($condition) {
+                        return $condition;
+                    } else {
+                        if ($field == 'forwarder_name') {
+                            return "forwarder.forwarder_name $operatorValue '$value'";
+                        } elseif ($field == 'service_name') {
+                            return "forwarderService.service_name $operatorValue '$value'";
+                        } else {
+                            return "trx_spb_headers.$field $operatorValue '$value'";
+                        }
+                    }
+                }
+            });
+
+            return $conditions->implode(" $combinator ");
+        }
+
         public function showAllTableESpb(Request $request) {
             // $userId = $request->attributes->get('userAuth');
             $userId = 2965;
@@ -88,7 +193,7 @@
             $related = [
                 [
                     'model' => 'forwarder',
-                    'fields' => ['forwarder_name', 'contact_person_name'],
+                    'fields' => ['forwarder_name'],
                 ],
                 [
                     'model' => 'forwarderService',
@@ -109,6 +214,10 @@
                     COUNT(*) AS total
                 FROM
                     trx_spb_headers
+                LEFT JOIN
+                    ms_forwarders AS forwarder ON trx_spb_headers.forwarder_id = forwarder.id
+                LEFT JOIN
+                    ms_forwarder_services AS forwarderServices ON trx_spb_headers.forwarder_service_id = forwarderServices.id
             ";
     
             // Get the total count of records that match the filter criteria
@@ -122,6 +231,10 @@
                     *
                 FROM
                     trx_spb_headers
+                LEFT JOIN
+                    ms_forwarders AS forwarder ON trx_spb_headers.forwarder_id = forwarder.id
+                LEFT JOIN
+                    ms_forwarder_services AS forwarderServices ON trx_spb_headers.forwarder_service_id = forwarderServices.id
                 ORDER BY
                     $sortCol $sortVal
                 LIMIT
