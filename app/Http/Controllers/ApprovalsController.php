@@ -251,20 +251,44 @@ class ApprovalsController extends BaseController
 
         // query total data of each flow
         foreach ($flowDatas as $flow) {
-            $countQuery = "
-                SELECT
-                    COUNT(*) AS total
-                FROM
-                    trx_approvals
-                LEFT JOIN
-                    trx_organization_assignments AS oraApproval ON trx_approvals.ora_id = oraApproval.id
-                LEFT JOIN
-                    ms_workflow_details AS statusApproval ON trx_approvals.workflow_detail_id = statusApproval.id
-                WHERE trx_approvals.ora_id = " . $findOra->id . " AND trx_approvals.processed = 'waiting' AND trx_approvals.flow_name = '" . $flow->flow_name . "';
-            ";
-
-            // Get the total count of records that match the filter criteria
-            $totalCount = DB::connection('main')->select($countQuery)[0]->total;
+            switch ($flow->flow_name) {
+                case 'Presences':
+                    $countQuery = "
+                        SELECT
+                            COUNT(*) AS total
+                        FROM
+                            trx_approvals
+                        LEFT JOIN
+                            trx_organization_assignments AS oraApproval ON trx_approvals.ora_id = oraApproval.id
+                        LEFT JOIN
+                            ms_workflow_details AS statusApproval ON trx_approvals.workflow_detail_id = statusApproval.id
+                        WHERE trx_approvals.ora_id = " . $findOra->id . " AND trx_approvals.processed = 'waiting' AND trx_approvals.flow_name = '" . $flow->flow_name . "';
+                    ";
+                    break;
+                case 'E-SPB':
+                    $countQuery = "
+                        SELECT
+                            COUNT(*) AS total
+                        FROM
+                            trx_approvals
+                        LEFT JOIN
+                            trx_organization_assignments AS oraApproval ON trx_approvals.ora_id = oraApproval.id
+                        LEFT JOIN
+                            ms_workflow_details AS statusApproval ON trx_approvals.workflow_detail_id = statusApproval.id
+                        WHERE trx_approvals.processed = 'waiting' AND trx_approvals.flow_name = '" . $flow->flow_name . "';
+                    ";
+                    break;
+                default:
+                    $countQuery = 'not processed';
+                    break;
+            }
+            
+            if ($countQuery == 'not processed') {
+                $totalCount = 0;
+            } else {
+                // Get the total count of records that match the filter criteria
+                $totalCount = DB::connection('main')->select($countQuery)[0]->total;
+            }
             
             // place result at array
             $dataResult[] = ['flow' => $flow->flow_name, 'total' => $totalCount];
@@ -820,10 +844,6 @@ class ApprovalsController extends BaseController
             FROM
                 trx_approvals
             LEFT JOIN
-                ms_employees AS employeeApproval ON trx_approvals.employee_id = employeeApproval.id
-            LEFT JOIN
-                trx_organization_assignments AS oraApproval ON trx_approvals.ora_id = oraApproval.id
-            LEFT JOIN
                 ms_workflow_details AS statusApproval ON trx_approvals.workflow_detail_id = statusApproval.id
             LEFT JOIN
                 `vip-db`.trx_spb_headers AS eSpbApproval ON trx_approvals.trx_id = eSpbApproval.id
@@ -842,8 +862,6 @@ class ApprovalsController extends BaseController
                 trx_approvals.id, trx_approvals.flow_name, trx_approvals.created_at, eSpbApproval.latest_status
             FROM
                 trx_approvals
-            LEFT JOIN
-                trx_organization_assignments AS oraApproval ON trx_approvals.ora_id = oraApproval.id
             LEFT JOIN
                 ms_workflow_details AS statusApproval ON trx_approvals.workflow_detail_id = statusApproval.id
             LEFT JOIN
