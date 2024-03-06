@@ -22,6 +22,8 @@ use App\Http\Models\Approval;
 use App\Http\Models\Flow;
 use App\Http\Models\Workflow;
 use App\Http\Models\WorkflowDetail;
+use App\Http\Models\SpbHeader;
+use App\Http\Models\SpbDetail;
 use App\Http\Controllers\TransactionApprovalTrait;
 use App\Http\Models\EmailQueue;
 
@@ -432,47 +434,61 @@ class ApprovalsController extends BaseController
             if (!$approvalData) {
                 return response()->json(['status' => 500, 'values' => 'no approval data found!']);
             }
-
+            
             $levelProcess = $approvalData->level + 1;
+            /////////////////
+                
+            switch ($approvalData->flow_name) {
+                case 'Presences':
+                    $trxData = Presence::where('id', $approvalData->trx_id)->first();
+        
+                    if (!$trxData) {
+                        return response()->json(['status' => 500, 'values' => 'No transaction found!']);
+                    }
+                    
+                    $oraData = OrganizationAssignment::where('id', $trxData->ora_id)->first();
+        
+                    if (!$oraData) {
+                        return response()->json(['status' => 500, 'values' => 'No ORA data found!']);
+                    }
+        
+                    $findEmployee = Employee::where('id', $trxData->employee_id)->first();
+                    if (!$findEmployee) {
+                        return response()->json(['status' => 500, 'values' => 'No employee found!']);
+                    }
+        
+                    $formattedDate = Carbon::parse($trxData->check_date)->isoFormat('D MMMM YYYY');
+                    $bodyMail = "
+                        <div " . 'style="margin: 20px"' . ">
+                        Dengan hormat,
+                        <br>
+                        <br>
+                        <b> $findEmployee->nrp - $findEmployee->full_name </b> telah mengajukan permintaan persetujuan presensi backdate
+                        untuk tanggal $formattedDate pada jenjang ke $levelProcess,
+                        Mohon segera melakukan proses pengecekkan.
+                        <br>
+                        <br> 
+                        Terima kasih dan Salam Hormat,
+                        <br>
+                        </div>
+                    ";
 
-            $trxData = Presence::where('id', $approvalData->trx_id)->first();
-
-            if (!$trxData) {
-                return response()->json(['status' => 500, 'values' => 'No transaction found!']);
+                    $san = $this->addnewApproval($approvalData->flow_name, $userId, $oraData->id,  $oraData->employee_id, $oraData->work_location_id, $trxData->check_date, $trxData->id, $levelProcess, $bodyMail);        
+                    
+                    if (!$san['status']) {
+                        DB::rollback();
+                        return response()->json(['status' => 500, 'values' => $san]);
+                    }
+                    break;
+                case 'E-SPB':
+                    $trxData = SpbHeader::where('id', $approvalData->trx_id)->first();
+        
+                    if (!$trxData) {
+                        return response()->json(['status' => 500, 'values' => 'No transaction found!']);
+                    }
+                    break;
             }
             
-            $oraData = OrganizationAssignment::where('id', $trxData->ora_id)->first();
-
-            if (!$oraData) {
-                return response()->json(['status' => 500, 'values' => 'No ORA data found!']);
-            }
-
-            $findEmployee = Employee::where('id', $trxData->employee_id)->first();
-            if (!$findEmployee) {
-                return response()->json(['status' => 500, 'values' => 'No employee found!']);
-            }
-
-            $formattedDate = Carbon::parse($trxData->check_date)->isoFormat('D MMMM YYYY');
-            $bodyMail = "
-                <div " . 'style="margin: 20px"' . ">
-                Dengan hormat,
-                <br>
-                <br>
-                <b> $findEmployee->nrp - $findEmployee->full_name </b> telah mengajukan permintaan persetujuan presensi backdate
-                untuk tanggal $formattedDate pada jenjang ke $levelProcess,
-                Mohon segera melakukan proses pengecekkan.
-                <br>
-                <br> 
-                Terima kasih dan Salam Hormat,
-                <br>
-                </div>
-            ";
-            $san = $this->addnewApproval($approvalData->flow_name, $userId, $oraData->id,  $oraData->employee_id, $oraData->work_location_id, $trxData->check_date, $trxData->id, $levelProcess, $bodyMail);        
-                    
-            if (!$san['status']) {
-                DB::rollback();
-                return response()->json(['status' => 500, 'values' => $san]);
-            }
 
             // update aproval_id
             $existingData = Approval::findOrFail($approvalId);
@@ -481,42 +497,42 @@ class ApprovalsController extends BaseController
             $existingData->save();
             DB::commit();
 
-            if ($san['finish'] == true) {
-                // update status at trx
-                $statusNew = 'approved';
-                $formattedDate = Carbon::parse($trxData->check_date)->isoFormat('D MMMM YYYY');
-                $bodyMail = "
-                    <div " . 'style="margin: 20px"' . ">
-                    Dengan hormat,
-                    <br>
-                    <br>
-                    Pengajuan presnsi backdate tipe $trxData->check_type anda pada tanggal $formattedDate telah di setujui 
-                    <br>
-                    <br> 
-                    Terima kasih dan Salam Hormat,
-                    <br>
-                    </div>
-                ";
-                
-                $currentDateTime = date('Y-m-d H:i:s');
-                $newMail = new EmailQueue;
-                $newMail->recipient_email = $findEmployee->office_email;
-                $newMail->subject = 'Approval Presence Backdate';
-                $newMail->user_id_target = $findEmployee->user_id;
-                $newMail->email_body_custom = $bodyMail;
-                $newMail->action_from = 'approval';
-                $newMail->status_send = false;
-                $newMail->created_by = $userId;
-                $newMail->created_at = $currentDateTime;
-                $newMail->updated_at = $currentDateTime;
-                
-                $newMail->save();
-            } else {
-                $statusNew = 'pending ' . $levelProcess . ' ' . $san['approverPosition'];
-            }
-
             switch ($approvalData->flow_name) {
                 case 'Presences':
+                    if ($san['finish'] == true) {
+                        // update status at trx
+                        $statusNew = 'approved';
+                        $formattedDate = Carbon::parse($trxData->check_date)->isoFormat('D MMMM YYYY');
+                        $bodyMail = "
+                            <div " . 'style="margin: 20px"' . ">
+                            Dengan hormat,
+                            <br>
+                            <br>
+                            Pengajuan presnsi backdate tipe $trxData->check_type anda pada tanggal $formattedDate telah di setujui 
+                            <br>
+                            <br> 
+                            Terima kasih dan Salam Hormat,
+                            <br>
+                            </div>
+                        ";
+                        
+                        $currentDateTime = date('Y-m-d H:i:s');
+                        $newMail = new EmailQueue;
+                        $newMail->recipient_email = $findEmployee->office_email;
+                        $newMail->subject = 'Approval Presence Backdate';
+                        $newMail->user_id_target = $findEmployee->user_id;
+                        $newMail->email_body_custom = $bodyMail;
+                        $newMail->action_from = 'approval';
+                        $newMail->status_send = false;
+                        $newMail->created_by = $userId;
+                        $newMail->created_at = $currentDateTime;
+                        $newMail->updated_at = $currentDateTime;
+                        
+                        $newMail->save();
+                    } else {
+                        $statusNew = 'pending ' . $levelProcess . ' ' . $san['approverPosition'];
+                    }
+
                     // update aproval_id
                     $existingDataPresence = Presence::findOrFail($approvalData->trx_id);
                     if ($san['values'] != 'Done approve') {
@@ -528,7 +544,12 @@ class ApprovalsController extends BaseController
                     DB::commit();
                     
                     break;
-    
+                case 'E-SPB':
+                    $existingDataSpb = SpbHeader::findOrFail($approvalData->trx_id);
+                    $existingDataSpb->latest_status = "Released";
+                    $existingDataSpb->save();
+                    DB::commit();
+                    break;
                 case 'Overtimes':
                     // Code for type B
                     return response()->json(['status' => 500, 'values' => 'Not maintain yet!']);

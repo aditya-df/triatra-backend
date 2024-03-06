@@ -16,6 +16,7 @@
     use App\Http\Controllers\TransactionApprovalTrait;
     use App\Http\Models\Employee;
     use App\Http\Models\OrganizationAssignment;
+    use App\Http\Models\SystemConfig;
     use Illuminate\Http\Request;
     use Illuminate\Support\Facades\Validator;
     use Illuminate\Support\Facades\DB;
@@ -168,12 +169,22 @@
             }
             $data = $request->all();
 
+            $getlastspb = SpbHeader::orderBy('id', 'desc')->first();
             // print_r($data); exit();
+            
+            $lastRecord = intval(substr($getlastspb->spb_no, 0, 4));
+            if (!$lastRecord) {
+                $sequence = 1;
+            } else {
+                $sequence = $lastRecord + 1;
+            }
+            
+            $spb_no = $this->generateSpbNo($sequence);
 
             $new_spb = new SpbHeader;
             $new_spb->created_by = $userId;
             $new_spb->spb_type = $data['spb_type'];
-            $new_spb->spb_no = $data['spb_no'];
+            $new_spb->spb_no = $spb_no;
             $new_spb->spb_date = date('Ymd');
             $new_spb->ordered_by = $data['ordered_by'];
             $new_spb->delivery_from = $data['delivery_from'];
@@ -240,6 +251,47 @@
             }
 
             echo "success";
+        }
+
+        function generateSpbNo($queue) {
+            $getFormat = SystemConfig::where('id', '=', 33)->first();
+            $format = explode('/', $getFormat->value);
+            $temp = array();
+            for ($i=0; $i < count($format); $i++) { 
+                $getValue = SystemConfig::where('id', '=', $format[$i])->first();
+                switch ($getValue->name_space) {
+                    case 'SPB No Format Count':
+                        $temp[] = sprintf("%0".strlen($getValue->value)."d", $queue);
+                        break;
+                    case 'SPB No Format Desc':
+                        $temp[] = $getValue->value;
+                        break;
+                    case 'SPB No Format Month':
+                        $monthNumber = date('n');
+                        $romanMonths = explode(', ',$getValue->value);
+                        $temp[] = $romanMonths[$monthNumber];
+                        break;
+                    case 'SPB No Format Year':
+                        $temp[] = date($getValue->value);
+                        break;
+                    default:
+                        # code...
+                        break;
+                }
+            }
+
+            $result = '';
+
+            for ($j=0; $j < count($temp); $j++) { 
+                if ($j == 0) {
+                    $result .= $temp[$j];
+                } else {
+                    $result .= '/'.$temp[$j];
+                }
+                
+            }
+
+            return $result;
         }
     }
     
