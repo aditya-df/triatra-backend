@@ -211,7 +211,7 @@
             // Build the custom SQL query for count
             $countQuery = "
                 SELECT
-                    COUNT(*) AS total
+                    COUNT(trx_spb_headers.*) AS total
                 FROM
                     trx_spb_headers
                 LEFT JOIN
@@ -228,7 +228,7 @@
             // Build the custom SQL query for data retrieval
             $dataQuery = "
                 SELECT
-                    *
+                    trx_spb_headers.*, forwarder.forwarder_name, forwarderServices.service_name
                 FROM
                     trx_spb_headers
                 LEFT JOIN
