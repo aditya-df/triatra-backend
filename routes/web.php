@@ -492,10 +492,23 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     ]);
 
     $router->post('/pogrhistories/gr_detail', 'PoGrHistorisController@get_detail_po');
-
     $router->post('/pogrhistories/get_po_to_spb', 'PoGrHistorisController@get_po_to_spb');
 
-    $router->post('/pogrhistories/save_spb', 'PoGrHistorisController@save_spb');
+    
 
+    // End PO GR History
+
+    // Start PO GR History
+    // $router->post('/goodsdeliveryletters/table-all', [
+    //     'middleware' => 'access:GOODS DELIVERY LETTER - INDEX', 
+    //     'uses' => 'GoodsDeliveryLettersController@showAllTableESpb',
+    // ]);
+
+    $router->post('/goodsdeliveryletters/table-all', 'GoodsDeliveryLettersController@showAllTableESpb');
+
+    $router->post('/goodsdeliveryletters/save_spb', [
+        'middleware' => 'access:GOODS DELIVERY LETTER - CREATE', 
+        'uses' => 'GoodsDeliveryLettersController@save_spb',
+    ]);
     // End PO GR History
 });

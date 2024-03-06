@@ -807,7 +807,7 @@ class ApprovalsController extends BaseController
             LEFT JOIN
                 `vip-db`.trx_spb_headers AS eSpbApproval ON trx_approvals.trx_id = eSpbApproval.id
             WHERE 
-                trx_approvals.flow_name = 'E-SPB' AND trx_approvals.processed = 'waiting' AND trx_approvals.ora_id = " . $findOra->id . " " . ($whereCondition ? 'AND ' . $whereCondition : '') .";
+                trx_approvals.flow_name = 'E-SPB' AND trx_approvals.processed = 'waiting' AND statusApproval.position_id_included = " . $findOra->position_id . " " . ($whereCondition ? 'AND ' . $whereCondition : '') .";
         ";
 
         // Get the total count of records that match the filter criteria
@@ -828,7 +828,7 @@ class ApprovalsController extends BaseController
             LEFT JOIN
                 `vip-db`.trx_spb_headers AS eSpbApproval ON trx_approvals.trx_id = eSpbApproval.id
             WHERE 
-                trx_approvals.flow_name = 'E-SPB' AND trx_approvals.processed = 'waiting' AND trx_approvals.ora_id = " . $findOra->id . " " . ($whereCondition ? 'AND ' . $whereCondition : '') ."
+                trx_approvals.flow_name = 'E-SPB' AND trx_approvals.processed = 'waiting' AND statusApproval.position_id_included = " . $findOra->position_id . " " . ($whereCondition ? 'AND ' . $whereCondition : '') ."
             ORDER BY
                 $sortCol $sortVal
             LIMIT
