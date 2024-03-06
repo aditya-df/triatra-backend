@@ -38,7 +38,8 @@ class SpbHeader extends Model
         'recipient_phone_number',
         'latest_status',
         'qr_code_tracking',
-        'qr_code_g'
+        'qr_code_g',
+        'approval_id'
     ];
 
     protected $connection = 'vip';

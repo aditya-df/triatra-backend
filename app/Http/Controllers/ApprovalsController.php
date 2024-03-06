@@ -732,5 +732,127 @@ class ApprovalsController extends BaseController
 
         return response()->json(['status' => 200, 'values' => 'Rejected Successfully!']);
     }
+
+    public function showAllTableESpb(Request $request) {
+        $userId = $request->attributes->get('userAuth');
+        // $userId = 2965;
+        
+        // find nrp
+        $findNrp = User::where('id', $userId)->first();
+        if (!$findNrp) {
+            return response()->json(['status' => 500, 'values' => 'No User found!']);
+        }
+
+        // Find the employee by NRP
+        $findEmployee = Employee::where('nrp', $findNrp->username)->first();
+        if (!$findEmployee) {
+            return response()->json(['status' => 500, 'values' => 'No employee found!']);
+        }
+
+        // Check organization assignments
+        $findOra = OrganizationAssignment::where([
+            'employee_id' => $findEmployee->id,
+            'default_ora' => true
+        ])->first();
+        if (!$findOra) {
+            return response()->json(['status' => 500, 'values' => 'No assignment found!']);
+        }
+
+        // Extract request data
+        $requestData = $request->all();
+        $page = $requestData['page'] ? $requestData['page'] : 1;
+        $pageSize = $requestData['pageSize'] ??  10;
+        $sortCol = $requestData['sortCol'] ?? 'id';
+        $sortVal = $requestData['sortVal'] ?? 'asc';
+        $filters = $requestData['filters'] ?? null;
+
+        $offset = ($page - 1) * $pageSize;
+
+        $paginationEmpty = [
+            'currentPage' => (int)$page,
+            'pageSize' => (int)$pageSize,
+            'totalPages' => 1,
+            'totalRecord' => 0,
+        ];
+
+        $dataNull = [
+            'id' => null,
+            'flow_name' => null,
+            'created_at' => null,
+            'requester_name' => null,
+            'nrp' => null,
+            'status' => null,
+        ];
+
+        $related = [];
+
+        $whereCondition = '';
+        if ($filters) {
+            $filterObj = json_decode($filters, true);
+            $whereCondition = $this->buildCustomWhereClause($filterObj);
+        }
+
+        // Build the custom SQL query for count
+        $countQuery = "
+            SELECT
+                COUNT(*) AS total
+            FROM
+                trx_approvals
+            LEFT JOIN
+                ms_employees AS employeeApproval ON trx_approvals.employee_id = employeeApproval.id
+            LEFT JOIN
+                trx_organization_assignments AS oraApproval ON trx_approvals.ora_id = oraApproval.id
+            LEFT JOIN
+                ms_workflow_details AS statusApproval ON trx_approvals.workflow_detail_id = statusApproval.id
+            LEFT JOIN
+                `vip-db`.trx_spb_headers AS eSpbApproval ON trx_approvals.trx_id = eSpbApproval.id
+            WHERE 
+                trx_approvals.flow_name = 'E-SPB' AND trx_approvals.processed = 'waiting' AND statusApproval.position_id_included = " . $findOra->position_id . " " . ($whereCondition ? 'AND ' . $whereCondition : '') .";
+        ";
+
+        // Get the total count of records that match the filter criteria
+        $totalCount = DB::connection('main')->select($countQuery)[0]->total;
+
+        // echo $findOra->id; exit();
+
+        // Build the custom SQL query for data retrieval
+        $dataQuery = "
+            SELECT
+                trx_approvals.id, trx_approvals.flow_name, trx_approvals.created_at, eSpbApproval.latest_status
+            FROM
+                trx_approvals
+            LEFT JOIN
+                trx_organization_assignments AS oraApproval ON trx_approvals.ora_id = oraApproval.id
+            LEFT JOIN
+                ms_workflow_details AS statusApproval ON trx_approvals.workflow_detail_id = statusApproval.id
+            LEFT JOIN
+                `vip-db`.trx_spb_headers AS eSpbApproval ON trx_approvals.trx_id = eSpbApproval.id
+            WHERE 
+                trx_approvals.flow_name = 'E-SPB' AND trx_approvals.processed = 'waiting' AND statusApproval.position_id_included = " . $findOra->position_id . " " . ($whereCondition ? 'AND ' . $whereCondition : '') ."
+            ORDER BY
+                $sortCol $sortVal
+            LIMIT
+                $pageSize
+            OFFSET
+                $offset;
+        ";
+
+        $data = DB::connection('main')->select($dataQuery);
+
+        $pagination = [
+            'currentPage' => $page,
+            'pageSize' => $pageSize,
+            'totalPages' => ceil(($totalCount ? $totalCount : 1) / $pageSize),
+            'totalRecord' => $totalCount,
+        ];
+
+        if (count($data) > 0) {
+            $connectionRespond = ['data' => $data, 'pagination' => $pagination, 'related' => $related];
+            return response()->json(['status' => 200, 'values' => $connectionRespond]);
+        } else {
+            $connectionRespond = ['data' => [$dataNull], 'pagination' => $paginationEmpty, 'related' => $related];
+            return response()->json(['status' => 200, 'values' => $connectionRespond]);
+        }
+    }
     
 }
