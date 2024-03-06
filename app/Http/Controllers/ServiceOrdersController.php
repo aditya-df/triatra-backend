@@ -102,6 +102,12 @@
 
                     $error_log = "error:access function SAP";
                     $f = $c->getFunction('BAPI_ALM_ORDER_MAINTAIN');
+                    if (preg_match('/[a-zA-Z]/', $equipment)) {
+                        // ketika terdapat karakter huruf SN tidak perlu di convert menjadi int untuk menghilangkan 0 didepan
+                    } else {
+                        $equipment = str_pad($equipment,18,"0",STR_PAD_LEFT);
+                        $serial_no = str_pad($serial_no,18,"0",STR_PAD_LEFT);
+                    }
                     $result_query = $f->invoke([
                         'IT_METHODS' => [
                                             [
