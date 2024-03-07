@@ -26,12 +26,11 @@
         protected $globalController;
         use TransactionApprovalTrait;
 
-        public function __construct(GlobalController $globalController){
+        public function __construct(GlobalController $globalController) {
             $this->globalController = $globalController;
         }
 
-        private function buildCustomWhereClause($filterObj)
-        {
+        private function buildCustomWhereClause($filterObj) {
             $rules = $filterObj['rules'];
             $combinator = $filterObj['combinator'];
 
@@ -417,6 +416,38 @@
             }
 
             return $result;
+        }
+
+        public function deleteSpb(Request $request) {
+            $userId = $request->attributes->get('userAuth');
+            // $userId = 60;
+            $currentDateTime = date('Y-m-d H:i:s');
+            // $today = $requestData['check_date'];
+
+            // find nrp
+            $findNrp = User::where('id', $userId)->first();
+
+            if (!$findNrp) {
+                return response()->json(['status' => 500, 'values' => 'No User found!']);
+            }
+
+            // Find the employee by NRP
+            $findEmployee = Employee::where('nrp', $findNrp->username)->first();
+
+            if (!$findEmployee) {
+                return response()->json(['status' => 500, 'values' => 'No employee found!']);
+            }
+
+            // Check organization assignments
+            $findOra = OrganizationAssignment::where([
+                'employee_id' => $findEmployee->id,
+                'default_ora' => true
+            ])->first();
+
+            if (!$findOra) {
+                return response()->json(['status' => 500, 'values' => 'No assignment found!']);
+            }
+            $data = $request->all();
         }
     }
     
