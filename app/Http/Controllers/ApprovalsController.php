@@ -22,6 +22,7 @@ use App\Http\Models\Approval;
 use App\Http\Models\Flow;
 use App\Http\Models\Workflow;
 use App\Http\Models\WorkflowDetail;
+use App\Http\Models\PoGrHistory;
 use App\Http\Models\SpbHeader;
 use App\Http\Models\SpbDetail;
 use App\Http\Controllers\TransactionApprovalTrait;
@@ -787,7 +788,7 @@ class ApprovalsController extends BaseController
                     $getSpbDetail = SpbDetail::select('ref_gr_id', 'qty_delivery')
                                              ->where('spb_header_id', '=', $existingDataSpb->id)
                                              ->get();
-                                             
+
                     foreach ($getSpbDetail as $dataSpbDetail) {
                         $updatePoHistory = PoGrHistory::find($dataSpbDetail->ref_gr_id);
                         $updatePoHistory->qty_on_hand = intval($updatePoHistory->qty_on_hand) + intval($dataSpbDetail->qty_delivery);
