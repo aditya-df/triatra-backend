@@ -387,9 +387,21 @@
             $detailTimeline = array();
 
             try {
-                $detailItem = SpbDetail::where('spb_header_id', '=', $id)->get()->toArray();
+                $detailItem = SpbDetail::select(
+                                                'trx_spb_details.*',
+                                                'trx_po_gr_histories.material_doc_no',
+                                                'trx_po_gr_histories.po_no',
+                                                'trx_po_gr_histories.po_item',
+                                                'trx_po_gr_histories.uom'
+                                                )
+                                       ->join('trx_po_gr_histories', 'trx_spb_details.ref_gr_id', '=', 'trx_po_gr_histories.id')
+                                       ->where('spb_header_id', '=', $id)
+                                       ->get()->toArray();
     
-                $result = SpbHeader::where('id', '=', $id)->get()->toArray();
+                $result = SpbHeader::select('trx_spb_headers.*', 'ms_forwarders.forwarder_name')
+                                    ->join('ms_forwarders', 'forwarder_id', '=', 'ms_forwarders.id')
+                                    ->where('trx_spb_headers.id', '=', $id)
+                                    ->get()->toArray();
     
                 $result[] = $detailItem;
                 $result[] = $detailTimeline;
@@ -488,24 +500,23 @@
             $url2 = 'url2';
             $qrCode1 = $this->generateQRCode($url1);
             $qr_code_2 = $this->generateQRCode($url2);
-            $spb_no = '';
-            $spb_date = '';
-            $inv_no = '';
-            $inv_date = '';
-            $order_by = '';
-            $delivery_to = '';
-            $so_no = '';
-            $cust_po = '';
-            $forwarding = '';
-            $cust_order_date = '';
-            $date_generated = '';
 
-            $no = '';
-            $qty = '';
-            $part_number = '';
-            $desc = '';
-            $cust_part_no = '';
-            $remark = '';
+            $getData = SpbHeader::select('trx_spb_headers.*', 'ms_forwarders.forwarder_name')
+                                ->join('ms_forwarders', 'forwarder_id', '=', 'ms_forwarders.id')
+                                ->where('trx_spb_headers.id', '=', $id)
+                                ->first();
+
+            $spb_no = $getData->spb_no;
+            $spb_date = $getData->spb_date;
+            $inv_no = $getData->invoice_no;
+            $inv_date = $getData->invoice_date;
+            $order_by = $getData->ordered_by;
+            $delivery_to = $getData->destination;
+            $so_no = $getData->sales_order_no;
+            $cust_po = $getData->po_customer_no;
+            $forwarding = $getData->forwarder_name;
+            $cust_order_date = $getData->po_customer_date;
+            $date_generated = date('d F Y');
 
             $html = '<table border="0" cellpadding="1" cellspacing="0" style="font-family:Arial">
                         <tbody>
@@ -556,16 +567,18 @@
                                 (CUST PART NUMBER)</td>
                                 <td>CATATAN LAIN-LAIN<br />
                                 (REMARKS)</td>
-                            </tr>
-                            <tr>
-                                <td>'.$no.'</td>
-                                <td>'.$qty.'</td>
-                                <td>'.$part_number.'</td>
-                                <td>'.$desc.'</td>
-                                <td>'.$cust_part_no.'</td>
-                                <td>'.$remark.'</td>
-                            </tr>
-                        </tbody>
+                            </tr>';
+
+
+                $html .= '<tr>
+                        <td>'.$no.'</td>
+                        <td>'.$qty.'</td>
+                        <td>'.$part_number.'</td>
+                        <td>'.$desc.'</td>
+                        <td>'.$cust_part_no.'</td>
+                        <td>'.$remark.'</td>
+                    </tr>';
+                $html .= '</tbody>
                     </table>
                     
                     <p>&nbsp;</p>
