@@ -510,6 +510,7 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
         'middleware' => 'access:GOODS DELIVERY LETTER - DELETE', 
         'uses' => 'GoodsDeliveryLettersController@deleteData',
     ]);
+    $router->get('/goodsdeliveryletters/get-detail/{id}', 'GoodsDeliveryLettersController@getDetail');
     $router->get('/goodsdeliveryletters/print-spb/{id}', 'GoodsDeliveryLettersController@printSpb');
     // End PO GR History
 

@@ -381,6 +381,26 @@
             echo "success";
         }
 
+        function getDetail(Request $request, $id) {
+            $result = array();
+            $detailItem = array();
+            $detailTimeline = array();
+
+            try {
+                $detailItem = SpbDetail::where('spb_header_id', '=', $id)->get()->toArray();
+    
+                $result = SpbHeader::where('id', '=', $id)->get()->toArray();
+    
+                $result[] = $detailItem;
+                $result[] = $detailTimeline;
+    
+                return response()->json(['status' => 200, 'values' => $result]);
+            } catch(SapException $ex) {
+                // $result = 'Exception: ' . $ex->getMessage() . PHP_EOL;
+                return response()->json(['status' => 200, 'values' => 'Somethings error '.$ex]);
+            }
+        }
+
         function generateSpbNo($queue) {
             $getFormat = SystemConfig::where('id', '=', 33)->first();
             $format = explode('/', $getFormat->value);
