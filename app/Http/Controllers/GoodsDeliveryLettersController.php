@@ -328,11 +328,16 @@
             $new_spb->uom_volume = $data['uom_volume'];
             $new_spb->forwarder_id = $data['forwarder_id'];
             $new_spb->forwarder_service_id = $data['forwarder_service_id'];
-            $new_spb->qr_code_tracking = $data['qr_code_tracking'];
-            $new_spb->qr_code_gr = $data['qr_code_gr'];
+            $new_spb->qr_code_tracking = 'spb_dikantor/tracking/';
+            $new_spb->qr_code_gr = 'spb_dikantor/gr109/';
             $new_spb->latest_status = 'created';
             $new_spb->approval_id = 0;
             if($new_spb->save()){
+                $update_spb = SpbHeader::find($new_spb->id);
+                $update_spb->qr_code_tracking = 'spb_dikantor/tracking/'.$new_spb->id;
+                $update_spb->qr_code_gr = 'spb_dikantor/gr109/'.$new_spb->id;
+                $update_spb->save();
+    
                 for ($i=0; $i < count($data['items']); $i++) { 
                     $data_detail = $data['items'];
 
@@ -398,7 +403,7 @@
                                        ->where('spb_header_id', '=', $id)
                                        ->get()->toArray();
     
-                $result = SpbHeader::select('trx_spb_headers.*', 'ms_forwarders.forwarder_name')
+                $result = SpbHeader::select('trx_spb_headers.*', 'ms_forwarders.forwarder_name', 'contact_person_noms_forwarders.')
                                     ->join('ms_forwarders', 'forwarder_id', '=', 'ms_forwarders.id')
                                     ->where('trx_spb_headers.id', '=', $id)
                                     ->get()->toArray();
@@ -496,15 +501,15 @@
         }
 
         function printSpb(Request $request, $id) {
-            $url1 = 'url1';
-            $url2 = 'url2';
-            $qrCode1 = $this->generateQRCode($url1);
-            $qr_code_2 = $this->generateQRCode($url2);
-
             $getData = SpbHeader::select('trx_spb_headers.*', 'ms_forwarders.forwarder_name')
                                 ->join('ms_forwarders', 'forwarder_id', '=', 'ms_forwarders.id')
                                 ->where('trx_spb_headers.id', '=', $id)
                                 ->first();
+
+            $url1 = $getData->qr_code_tracking;
+            $url2 = $getData->qr_code_gr;
+            $qrCode1 = $this->generateQRCode($url1);
+            $qr_code_2 = $this->generateQRCode($url2);
 
             $spb_no = $getData->spb_no;
             $spb_date = $getData->spb_date;
@@ -569,16 +574,22 @@
                                 (REMARKS)</td>
                             </tr>';
 
-
+            $getDetail = SpbDetail::where('spb_header_id', '=', $id)->get();
+            $no = 1;
+            foreach ($getDetail as $detail) {
                 $html .= '<tr>
-                        <td>'.$no.'</td>
-                        <td>'.$qty.'</td>
-                        <td>'.$part_number.'</td>
-                        <td>'.$desc.'</td>
-                        <td>'.$cust_part_no.'</td>
-                        <td>'.$remark.'</td>
+                        <td>'.$no++.'</td>
+                        <td>'.$detail->qty_delivery.'</td>
+                        <td>'.$detail->material_no.'</td>
+                        <td>'.$detail->material_desc.'</td>
+                        <td>'.$detail->customer_material_no.'</td>
+                        <td>'.$detail->remark.'</td>
                     </tr>';
-                $html .= '</tbody>
+                
+            }
+
+
+            $html .= '</tbody>
                     </table>
                     
                     <p>&nbsp;</p>
@@ -629,15 +640,15 @@
                         </tbody>
                     </table>';
 
-            return $html;
+            // return $html;
             // Memuat HTML ke Dompdf
-            // $dompdf->loadHtml($html);
+            $dompdf->loadHtml($html);
         
-            // // Render PDF
-            // $dompdf->render();
+            // Render PDF
+            $dompdf->render();
         
-            // // Mengirim file PDF sebagai respons
-            // return $dompdf->stream('generated-pdf.pdf');
+            // Mengirim file PDF sebagai respons
+            return $dompdf->stream('generated-pdf.pdf');
         }
     }
     
