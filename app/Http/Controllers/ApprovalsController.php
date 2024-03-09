@@ -791,7 +791,6 @@ class ApprovalsController extends BaseController
 
                     foreach ($getSpbDetail as $dataSpbDetail) {
                         $updatePoHistory = PoGrHistory::find($dataSpbDetail->ref_gr_id);
-                        $updatePoHistory->qty_on_hand = intval($updatePoHistory->qty_on_hand) + intval($dataSpbDetail->qty_delivery);
                         $updatePoHistory->qty_delivery = intval($updatePoHistory->qty_delivery) - intval($dataSpbDetail->qty_delivery);
                         $updatePoHistory->save();
                     }

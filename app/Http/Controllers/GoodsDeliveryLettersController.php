@@ -20,10 +20,14 @@
     use Illuminate\Http\Request;
     use Illuminate\Support\Facades\Validator;
     use Illuminate\Support\Facades\DB;
+    use Laravel\Lumen\Routing\Controller;
+    use SimpleSoftwareIO\QrCode\Facades\QrCode;
+    use Illuminate\Http\Response;
+    use Dompdf\Dompdf;
 
     class GoodsDeliveryLettersController extends Controller
     {
-        protected $globalController;
+        public $globalController;
         use TransactionApprovalTrait;
 
         public function __construct(GlobalController $globalController) {
@@ -296,10 +300,10 @@
             $getlastspb = SpbHeader::orderBy('id', 'desc')->first();
             // print_r($data); exit();
             
-            $lastRecord = intval(substr($getlastspb->spb_no, 0, 4));
-            if (!$lastRecord) {
+            if (!$getlastspb) {
                 $sequence = 1;
             } else {
+                $lastRecord = intval(substr($getlastspb->spb_no, 0, 4));
                 $sequence = $lastRecord + 1;
             }
             
@@ -418,36 +422,189 @@
             return $result;
         }
 
-        public function deleteSpb(Request $request) {
-            $userId = $request->attributes->get('userAuth');
-            // $userId = 60;
-            $currentDateTime = date('Y-m-d H:i:s');
-            // $today = $requestData['check_date'];
-
-            // find nrp
-            $findNrp = User::where('id', $userId)->first();
-
-            if (!$findNrp) {
-                return response()->json(['status' => 500, 'values' => 'No User found!']);
+        public function deleteData(Request $request, $id) {
+            try {
+                // If the code is not in use, proceed with deletion
+                DB::beginTransaction();
+                try {
+                    $getSpbDetail = SpbDetail::select('ref_gr_id', 'qty_delivery')
+                                             ->where('spb_header_id', '=', $id)
+                                             ->get();
+                    
+                    foreach ($getSpbDetail as $dataSpbDetail) {
+                        $updatePoHistory = PoGrHistory::find($dataSpbDetail->ref_gr_id);
+                        $updatePoHistory->qty_delivery = intval($updatePoHistory->qty_delivery) - intval($dataSpbDetail->qty_delivery);
+                        $updatePoHistory->save();
+                    }
+                    
+                    $deleteRecord = SpbHeader::where('id', $id)->delete();
+                    DB::commit();
+    
+                    if ($deleteRecord > 0) {
+                        return response()->json(['status' => 200, 'values' => 'Data successfully Delete!']);
+                    } else {
+                        return response()->json(['status' => 200, 'values' => 'Data not found']);
+                    }
+                } catch (\Exception $e) {
+                    DB::rollback();
+                    return response()->json(['message' => 'Failed to delete code: ' . $e->getMessage()], 500);
+                }
+            } catch (\Exception $e) {
+                return response()->json(['status' => 500, 'values' => 'there is error, please contact IT!', 'error' => $e]);
             }
+        }
 
-            // Find the employee by NRP
-            $findEmployee = Employee::where('nrp', $findNrp->username)->first();
+        public function generateQRCode($data) {
+            // Data yang ingin Anda sisipkan ke dalam QR code
+            // $data = "Contoh data QR Code";
 
-            if (!$findEmployee) {
-                return response()->json(['status' => 500, 'values' => 'No employee found!']);
-            }
+            $qrcode = QrCode::size(150)->generate($data);
+            // return view('qrcode',compact('qrcode'));
+            return $qrcode;
+        }
 
-            // Check organization assignments
-            $findOra = OrganizationAssignment::where([
-                'employee_id' => $findEmployee->id,
-                'default_ora' => true
-            ])->first();
+        function printSpb(Request $request, $id) {
+            $url1 = 'url1';
+            $url2 = 'url2';
+            $qrCode1 = $this->generateQRCode($url1);
+            $qr_code_2 = $this->generateQRCode($url2);
+            $spb_no = '';
+            $spb_date = '';
+            $inv_no = '';
+            $inv_date = '';
+            $order_by = '';
+            $delivery_to = '';
+            $so_no = '';
+            $cust_po = '';
+            $forwarding = '';
+            $cust_order_date = '';
+            $date_generated = '';
 
-            if (!$findOra) {
-                return response()->json(['status' => 500, 'values' => 'No assignment found!']);
-            }
-            $data = $request->all();
+            $no = '';
+            $qty = '';
+            $part_number = '';
+            $desc = '';
+            $cust_part_no = '';
+            $remark = '';
+
+            $html = '<table border="0" cellpadding="1" cellspacing="0" style="font-family:Arial">
+                        <tbody>
+                            <tr>
+                                <td><img src="../resources/img_spb/logo.png"><br />
+                                <br />
+                                PT. TRIATRA SINERGIA PRATAMA<br />
+                                Jl. Raya Bekasi Km.22, Cakung Barat, Cakung, Kota Adm. Jakarta Timur - Indonesia<br />
+                                <br />
+                                Ph. 021-24576818 Fax. 021-4622748</td>
+                                <td style="text-align:center"><strong><span style="font-size:18px">SURAT PENGIRIMAN BARANG<br />
+                                (TRANSIT/MANUAL) </span></strong></td>
+                                <td>S.P.B/D.O/P.O.NO :&nbsp; '.$spb_no.'<br />
+                                TANGGAL (DATE) :&nbsp; '.$spb_date.'<br />
+                                NO.INVOICE (INVOICE NO.) : '.$inv_no.'<br />
+                                TANGGAL INV. (INV. DATE) : '.$inv_date.'</td>
+                                <td colspan="3" rowspan="1">'.$qrCode1.'</td>
+                            </tr>
+                            <tr>
+                                <td colspan="2" rowspan="2">DIPESAN OLEH (ORDERED BY)&nbsp; '.$order_by.'<br />
+                                DIKIRIM KE (SHIP TO)&nbsp; '.$delivery_to.'</td>
+                                <td colspan="2" rowspan="1" style="text-align:center">NO. PESANAN (SALES ORDER)<br />
+                                '.$so_no.'</td>
+                                <td colspan="2" rowspan="1" style="text-align:center">NO. PO PELANGGAN (CUSTOMER PO NUMBER)<br />
+                                '.$cust_po.'</td>
+                            </tr>
+                            <tr>
+                                <td colspan="2" rowspan="1" style="text-align:center">PENGANGKUT (FORWARDING AGENT)<br />
+                                '.$forwarding.'</td>
+                                <td colspan="2" rowspan="1" style="text-align:center">TGL. ORDER CUST (CUST ORDER DATE)<br />
+                                '.$cust_order_date.'</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                    
+                    <p>&nbsp;</p>
+                    
+                    <table border="1" cellpadding="1" cellspacing="0" style="font-family:Arial; height:64px; width:1230px">
+                        <tbody>
+                            <tr>
+                                <td>NO</td>
+                                <td>QTY</td>
+                                <td>NOMOR SUKU CADANG<br />
+                                (PART NUMBER)</td>
+                                <td>PENJELASAN<br />
+                                (DESCRIPTION)</td>
+                                <td>NOMOR SERI CUST<br />
+                                (CUST PART NUMBER)</td>
+                                <td>CATATAN LAIN-LAIN<br />
+                                (REMARKS)</td>
+                            </tr>
+                            <tr>
+                                <td>'.$no.'</td>
+                                <td>'.$qty.'</td>
+                                <td>'.$part_number.'</td>
+                                <td>'.$desc.'</td>
+                                <td>'.$cust_part_no.'</td>
+                                <td>'.$remark.'</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                    
+                    <p>&nbsp;</p>
+                    
+                    <table border="0" cellpadding="1" cellspacing="0" style="font-family:Arial; height:86px; width:1231px">
+                        <tbody>
+                            <tr>
+                                <td style="text-align:center">Pengangkut:</td>
+                                <td style="text-align:center">Diterima oleh:</td>
+                                <td style="text-align:center">Jakarta, '.$date_generated.'<br />
+                                WAREHOUSE TSP JKT</td>
+                            </tr>
+                            <tr>
+                                <td>&nbsp;</td>
+                                <td>&nbsp;</td>
+                                <td>&nbsp;</td>
+                            </tr>
+                            <tr>
+                                <td>&nbsp;</td>
+                                <td>&nbsp;</td>
+                                <td>&nbsp;</td>
+                            </tr>
+                            <tr>
+                                <td>&nbsp;</td>
+                                <td>&nbsp;</td>
+                                <td>&nbsp;</td>
+                            </tr>
+                            <tr>
+                                <td style="text-align:center">(&hellip;......................)</td>
+                                <td style="text-align:center">(&hellip;......................)</td>
+                                <td style="text-align:center">(&hellip;......................)</td>
+                            </tr>
+                            <tr>
+                                <td style="text-align:center">&nbsp;</td>
+                                <td style="text-align:center">&nbsp;</td>
+                                <td style="text-align:center">&nbsp;</td>
+                            </tr>
+                            <tr>
+                                <td style="text-align:center">&nbsp;</td>
+                                <td style="text-align:center">&nbsp;</td>
+                                <td style="text-align:center">&nbsp;</td>
+                            </tr>
+                            <tr>
+                                <td><span style="color:#c0392b">1. Kembali ke Triatra setelah tanda tangan Penerima</span></td>
+                                <td style="text-align:center">&nbsp;</td>
+                                <td style="text-align:right">'.$qr_code_2.'</td>
+                            </tr>
+                        </tbody>
+                    </table>';
+
+            return $html;
+            // Memuat HTML ke Dompdf
+            // $dompdf->loadHtml($html);
+        
+            // // Render PDF
+            // $dompdf->render();
+        
+            // // Mengirim file PDF sebagai respons
+            // return $dompdf->stream('generated-pdf.pdf');
         }
     }
     
