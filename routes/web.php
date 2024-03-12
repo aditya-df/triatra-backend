@@ -467,6 +467,7 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
 
     $router->get('/forwarders/get-fowarder-spb', 'FowardersController@get_fowarder_spb');
     $router->get('/forwarders/get-fowarder-service-spb', 'FowardersController@get_fowarder_service_spb');
+    $router->get('/forwarders/get-uom-service-spb/{id}', 'FowardersController@get_uom_service_spb');
 
     // $router->get('/forwarders/download-template', 'DeliveryStagesController@downloadTemplate');
     // $router->post('/delivery-goods/import-data', [
