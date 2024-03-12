@@ -25,6 +25,7 @@ use App\Http\Models\WorkflowDetail;
 use App\Http\Models\PoGrHistory;
 use App\Http\Models\SpbHeader;
 use App\Http\Models\SpbDetail;
+use App\Http\Models\SpbLog;
 use App\Http\Controllers\TransactionApprovalTrait;
 use App\Http\Models\EmailQueue;
 
@@ -573,6 +574,12 @@ class ApprovalsController extends BaseController
                     $existingDataSpb->latest_status = "Released";
                     $existingDataSpb->save();
                     DB::commit();
+
+                    $addSpbLog = new SpbLog;
+                    $addSpbLog->created_by = $existingDataSpb->created_by;
+                    $addSpbLog->spb_header_id = $existingDataSpb->id;
+                    $addSpbLog->status = $existingDataSpb->latest_status;
+                    $addSpbLog->save();
                     break;
                 case 'Overtimes':
                     // Code for type B
@@ -798,6 +805,12 @@ class ApprovalsController extends BaseController
                     $existingDataSpb->latest_status = "Rejected";
                     $existingDataSpb->save();
                     DB::commit();
+
+                    $addSpbLog = new SpbLog;
+                    $addSpbLog->created_by = $existingDataSpb->created_by;
+                    $addSpbLog->spb_header_id = $existingDataSpb->id;
+                    $addSpbLog->status = $existingDataSpb->latest_status;
+                    $addSpbLog->save();
                     break;
                 case 'Overtimes':
                     // Code for type B
