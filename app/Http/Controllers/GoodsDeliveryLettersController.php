@@ -13,6 +13,7 @@
     use App\Http\Models\User;
     use App\Http\Models\SpbHeader;
     use App\Http\Models\SpbDetail;
+    use App\Http\Models\SpbLog;
     use App\Http\Controllers\TransactionApprovalTrait;
     use App\Http\Models\Employee;
     use App\Http\Models\OrganizationAssignment;
@@ -379,8 +380,13 @@
                 $existingData = SpbHeader::findOrFail($new_spb->id);
                 $existingData->approval_id = $san['values']->id;
                 $existingData->latest_status = 'Created';
-
                 $existingData->save();
+
+                $addSpbLog = new SpbLog;
+                $addSpbLog->created_by = $new_spb->created_by;
+                $addSpbLog->spb_header_id = $new_spb->id;
+                $addSpbLog->status = $existingData->latest_status;
+                $addSpbLog->save();
             }
 
             echo "success";
@@ -403,11 +409,27 @@
                                        ->where('spb_header_id', '=', $id)
                                        ->get()->toArray();
     
-                $result = SpbHeader::select('trx_spb_headers.*', 'ms_forwarders.forwarder_name', 'contact_person_noms_forwarders.')
-                                    ->join('ms_forwarders', 'forwarder_id', '=', 'ms_forwarders.id')
+                $result = SpbHeader::select(
+                                            'trx_spb_headers.*',
+                                            'ms_forwarders.forwarder_name',
+                                            'ms_forwarders.contact_person_no',
+                                            'ms_forwarder_services.service_name'
+                                            )
+                                    ->leftJoin('ms_forwarders', 'forwarder_id', '=', 'ms_forwarders.id')
+                                    ->leftJoin('ms_forwarder_services', 'forwarder_service_id', '=', 'ms_forwarder_services.id')
                                     ->where('trx_spb_headers.id', '=', $id)
                                     ->get()->toArray();
-    
+
+                $getLog = SpbLog::select('updated_at as release_date')->where('spb_header_id', '=', $id)->where('status', '=', 'Released')->get()->toArray();
+                
+                if (count($getLog) > 0) {
+                    $result = array_merge($result, $getLog);
+                } else {
+                    // $resultbaru = array_splice($result, 1, 0, array('release_date' => '-'));
+                    $result['release_date'] = '-';
+                }
+                
+
                 $result[] = $detailItem;
                 $result[] = $detailTimeline;
     

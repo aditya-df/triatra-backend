@@ -111,22 +111,25 @@
                             }
                         }
                     }
-                    $data['result'] = $result;
-                    $data['message'] = 'Successfully processed!';
+                    // $data['result'] = $result;
+                    // $data['message'] = 'Successfully processed!';
+                    return response()->json(['status' => 200, 'values' => $result, 'message' => 'Successfully processed!']);
                 } else {
-                    $data['result'] = 'PO invalid!';
-                    $data['message'] = $error_log;
+                    // $data['result'] = 'PO invalid!';
+                    // $data['message'] = $error_log;
+                    return response()->json(['status' => 200, 'values' => 'PO invalid!', 'message' => $error_log]);
                 }
                 
             } catch(SapException $ex) {
                 // $result = 'Exception: ' . $ex->getMessage() . PHP_EOL;
-                $data['result'] = $error_log;
-                $data['message'] = $ex->getMessage();
+                // $data['result'] = $error_log;
+                // $data['message'] = $ex->getMessage();
+                return response()->json(['status' => 500, 'values' => $error_log, 'message' => $ex->getMessage()]);
             }
 
-            return response()->json([
-                'data'    => $data
-            ], 200);
+            // return response()->json([
+            //     'data'    => $data
+            // ], 200);
         }
 
         public function gr_po(Request $request) {
