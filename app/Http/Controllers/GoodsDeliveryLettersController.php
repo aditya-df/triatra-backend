@@ -527,6 +527,7 @@
                                 ->join('ms_forwarders', 'forwarder_id', '=', 'ms_forwarders.id')
                                 ->where('trx_spb_headers.id', '=', $id)
                                 ->first();
+            $dompdf = new Dompdf();
 
             $url1 = $getData->qr_code_tracking;
             $url2 = $getData->qr_code_gr;
