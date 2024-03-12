@@ -620,14 +620,10 @@ class FowardersController extends BaseController
         }
 
         if(count($result) > 0){
-            $data['result'] = $result;
-            $data['message'] = 'Successfully processed!';
+            return response()->json(['status' => 200, 'values' => $result, 'message' => 'Successfully processed!']);
         } else {
-            $data['result'] = $result;
-            $data['message'] = 'Data not found';
+            return response()->json(['status' => 200, 'values' => $result, 'message' => 'Data not found']);
         }
-
-        return $data;
     }
 
     public function get_fowarder_service_spb(Request $request) {
@@ -639,19 +635,37 @@ class FowardersController extends BaseController
             $result[] = ([
                 'id' => $list->id,
                 'forwarder_id' => $list->forwarder_id,
-                'service_name' => $list->service_name
+                'service_name' => $list->service_name,
+                'uom_weight' => $list->uom_weight,
+                'uom_volume' => $list->uom_volume
             ]);
         }
 
         if(count($result) > 0){
-            $data['result'] = $result;
-            $data['message'] = 'Successfully processed!';
+            return response()->json(['status' => 200, 'values' => $result, 'message' => 'Successfully processed!']);
         } else {
-            $data['result'] = $result;
-            $data['message'] = 'Data not found';
+            return response()->json(['status' => 200, 'values' => $result, 'message' => 'Data not found']);
         }
+    }
 
-        return $data;
+    public function get_uom_service_spb(Request $request, $id) {
+        $list = FowarderSerivice::find($id);
+        
+        $result = array();
+
+            $result[] = ([
+                'id' => $list->id,
+                'forwarder_id' => $list->forwarder_id,
+                'service_name' => $list->service_name,
+                'uom_weight' => $list->uom_weight,
+                'uom_volume' => $list->uom_volume
+            ]);
+
+        if(count($result) > 0){
+            return response()->json(['status' => 200, 'values' => $result, 'message' => 'Successfully processed!']);
+        } else {
+            return response()->json(['status' => 200, 'values' => $result, 'message' => 'Data not found']);
+        }
     }
     
 }
