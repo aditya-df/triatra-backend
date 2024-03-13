@@ -560,39 +560,51 @@
             $cust_order_date = $getData->po_customer_date;
             $date_generated = date('d F Y');
 
-            $html = '<table border="0" cellpadding="1" cellspacing="0" style="font-family:Trebuchet MS,Helvetica,sans-serif; font-size:10px; width:988px">
-                        <tbody>
-                            <tr>
-                                <td>'.$path.'<br />
-                                <br />
-                                PT. TRIATRA SINERGIA PRATAMA<br />
-                                Jl. Raya Bekasi Km.22, Cakung Barat, Cakung, Kota Adm. Jakarta Timur - Indonesia<br />
-                                <br />
-                                Ph. 021-24576818 Fax. 021-4622748</td>
-                                <td style="text-align:center"><strong><span style="font-size:18px">SURAT PENGIRIMAN BARANG<br />
-                                (TRANSIT/MANUAL) </span></strong></td>
-                                <td>S.P.B/D.O/P.O.NO :&nbsp; '.$spb_no.'<br />
-                                TANGGAL (DATE) :&nbsp; '.$spb_date.'<br />
-                                NO.INVOICE (INVOICE NO.) : '.$inv_no.'<br />
-                                TANGGAL INV. (INV. DATE) : '.$inv_date.'</td>
-                                <td colspan="3" rowspan="1" style="text-align:right">'.$qr_code_1.'</td>
-                            </tr>
-                            <tr>
-                                <td colspan="2" rowspan="2">DIPESAN OLEH (ORDERED BY)&nbsp; '.$order_by.'<br />
-                                DIKIRIM KE (SHIP TO)&nbsp; '.$delivery_to.'</td>
-                                <td colspan="2" rowspan="1" style="text-align:center">NO. PESANAN (SALES ORDER)<br />
-                                '.$so_no.'</td>
-                                <td colspan="2" rowspan="1" style="text-align:center">NO. PO PELANGGAN (CUSTOMER PO NUMBER)<br />
-                                '.$cust_po.'</td>
-                            </tr>
-                            <tr>
-                                <td colspan="2" rowspan="1" style="text-align:center">PENGANGKUT (FORWARDING AGENT)<br />
-                                '.$forwarding.'</td>
-                                <td colspan="2" rowspan="1" style="text-align:center">TGL. ORDER CUST (CUST ORDER DATE)<br />
-                                '.$cust_order_date.'</td>
-                            </tr>
-                        </tbody>
-                    </table>
+            $html = '<head>
+                <meta charset="UTF-8">
+                <meta name="viewport" content="width=device-width, initial-scale=1.0">
+                <title></title>
+                <style>
+                    html {
+                        margin:40px 50px;
+                    }
+                </style>
+            </head>
+
+            <table border="0" cellpadding="1" cellspacing="0" style="font-family:Trebuchet MS,Helvetica,sans-serif; font-size:10px; width:988px">
+            <tbody>
+                <tr>
+                    <td>'.$path.'<br />
+                    <br />
+                    PT. TRIATRA SINERGIA PRATAMA<br />
+                    Jl. Raya Bekasi Km.22, Cakung Barat, Cakung, Kota Adm. Jakarta Timur - Indonesia<br />
+                    <br />
+                    Ph. 021-24576818 Fax. 021-4622748</td>
+                    <td style="text-align:center"><strong><span style="font-size:18px">SURAT PENGIRIMAN BARANG<br />
+                    (TRANSIT/MANUAL) </span></strong></td>
+                    <td colspan="4" rowspan="1">S.P.B/D.O/P.O.NO :&nbsp; '.$spb_no.'<br />
+                    TANGGAL (DATE) :&nbsp; '.$spb_date.'<br />
+                    NO.INVOICE (INVOICE NO.) : '.$inv_no.'<br />
+                    TANGGAL INV. (INV. DATE) : '.$inv_date.'</td>
+                    <td rowspan="1" style="text-align:right; width:75px">Tracking<br />'.$qr_code_1.'</td>
+                </tr>
+                <tr>
+                    <td colspan="2" rowspan="2">DIPESAN OLEH (ORDERED BY)&nbsp; '.$order_by.'<br />
+                    DIKIRIM KE (SHIP TO)&nbsp; '.$delivery_to.'</td>
+                    <td colspan="2" rowspan="1" style="text-align:center">NO. PESANAN (SALES ORDER)<br />
+                    '.$so_no.'</td>
+                    <td colspan="3" rowspan="1" style="text-align:center">NO. PO PELANGGAN (CUSTOMER PO NUMBER)<br />
+                    '.$cust_po.'</td>
+                </tr>
+                <tr>
+                    <td colspan="2" rowspan="1" style="text-align:center">PENGANGKUT (FORWARDING AGENT)<br />
+                    '.$forwarding.'</td>
+                    <td colspan="3" rowspan="1" style="text-align:center">TGL. ORDER CUST (CUST ORDER DATE)<br />
+                    '.$cust_order_date.'</td>
+                </tr>
+            </tbody>
+        </table>
+        
                     
                     <p>&nbsp;</p>
                     
@@ -605,13 +617,18 @@
                                 (PART NUMBER)</td>
                                 <td>PENJELASAN<br />
                                 (DESCRIPTION)</td>
+                                <td>NOMOR PEMESANAN<br />
+                                (PURCHASE ORDER NUMBER)</td>
                                 <td>NOMOR SERI CUST<br />
                                 (CUST PART NUMBER)</td>
                                 <td>CATATAN LAIN-LAIN<br />
                                 (REMARKS)</td>
                             </tr>';
 
-            $getDetail = SpbDetail::where('spb_header_id', '=', $id)->get();
+            $getDetail = SpbDetail::select('trx_spb_details.*', 'trx_po_gr_histories.po_no')
+                                  ->join('trx_po_gr_histories', 'ref_gr_id', '=', 'trx_po_gr_histories.id')
+                                  ->where('spb_header_id', '=', $id)
+                                  ->get();
             $no = 1;
             foreach ($getDetail as $detail) {
                 $html .= '<tr>
@@ -619,6 +636,7 @@
                         <td>'.$detail->qty_delivery.'</td>
                         <td>'.$detail->material_no.'</td>
                         <td>'.$detail->material_desc.'</td>
+                        <td>'.$detail->po_no.'</td>
                         <td>'.$detail->customer_material_no.'</td>
                         <td>'.$detail->remark.'</td>
                     </tr>';
@@ -672,7 +690,7 @@
                             <tr>
                                 <td><span style="color:#c0392b">1. Kembali ke Triatra setelah tanda tangan Penerima</span></td>
                                 <td style="text-align:center">&nbsp;</td>
-                                <td style="text-align:right">'.$qr_code_2.'</td>
+                                <td style="text-align:right">GR 109<br />'.$qr_code_2.'</td>
                             </tr>
                         </tbody>
                     </table>';
