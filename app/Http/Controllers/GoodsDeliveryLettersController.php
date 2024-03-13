@@ -683,27 +683,28 @@
 
             // Mendefinisikan opsi
             $options = $dompdf->getOptions();
-            $options->set('isPhpEnabled', true); // Mengaktifkan PHP
-            $options->set('defaultFont', 'Verdana'); // Mengatur font default (opsional)
+            // $options->set('isPhpEnabled', true); // Mengaktifkan PHP
+            // $options->set('defaultFont', 'Verdana'); // Mengatur font default (opsional)
 
-            // Mengatur ukuran kertas dan orientasi
-            $options->set('paperSize', 'letter'); // Ukuran kertas
-            $options->set('paperOrientation', 'landscape'); // Orientasi kertas
+            // // Mengatur ukuran kertas dan orientasi
+            // $options->set('paperSize', 'letter'); // Ukuran kertas
+            // $options->set('paperOrientation', 'landscape'); // Orientasi kertas
 
-            // Mengatur ukuran kertas kustom (9.5x11 inch)
-            $options->set('paperWidth', '9.5in');
-            $options->set('paperHeight', '11in');
+            // // Mengatur ukuran kertas kustom (9.5x11 inch)
+            // $options->set('paperWidth', '9.5in');
+            // $options->set('paperHeight', '11in');
 
-            $dompdf->setOptions($options);
+            // $dompdf->setOptions($options);
 
             // Memuat HTML ke Dompdf
             $dompdf->loadHtml($html);
+            $dompdf->setPaper(array(0,0,912,1056), 'landscape');
         
             // Render PDF
             $dompdf->render();
         
             // Mengirim file PDF sebagai respons
-            return $dompdf->stream('generated-pdf.pdf', ['Attachment' => false]);
+            return $dompdf->stream('generated-pdf.pdf');
         }
     }
     
