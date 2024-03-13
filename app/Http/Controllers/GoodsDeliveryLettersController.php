@@ -678,7 +678,7 @@
                         </tbody>
                     </table>';
 
-            return $html;
+            // return $html;
             // Memuat HTML ke Dompdf
             $dompdf->loadHtml($html);
         
