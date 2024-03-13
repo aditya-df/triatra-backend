@@ -560,7 +560,7 @@
             $cust_order_date = $getData->po_customer_date;
             $date_generated = date('d F Y');
 
-            $html = '<table border="0" cellpadding="1" cellspacing="0" style="font-family:Trebuchet MS,Helvetica,sans-serif; font-size:10px; width:700px">
+            $html = '<table border="0" cellpadding="1" cellspacing="0" style="font-family:Trebuchet MS,Helvetica,sans-serif; font-size:10px; width:988px">
                         <tbody>
                             <tr>
                                 <td>'.$path.'<br />
@@ -596,7 +596,7 @@
                     
                     <p>&nbsp;</p>
                     
-                    <table border="1" cellpadding="1" cellspacing="0" style="font-family:Trebuchet MS,Helvetica,sans-serif; font-size:10px; width:700px">
+                    <table border="1" cellpadding="1" cellspacing="0" style="font-family:Trebuchet MS,Helvetica,sans-serif; font-size:10px; width:988px">
                         <tbody>
                             <tr>
                                 <td>NO</td>
@@ -631,7 +631,7 @@
                     
                     <p>&nbsp;</p>
                     
-                    <table border="0" cellpadding="1" cellspacing="0" style="font-family:Trebuchet MS,Helvetica,sans-serif; font-size:10px; width:700px">
+                    <table border="0" cellpadding="1" cellspacing="0" style="font-family:Trebuchet MS,Helvetica,sans-serif; font-size:10px; width:988px">
                         <tbody>
                             <tr>
                                 <td style="text-align:center">Pengangkut:</td>
@@ -698,7 +698,7 @@
 
             // Memuat HTML ke Dompdf
             $dompdf->loadHtml($html);
-            $dompdf->setPaper(array(0,0,912,1056), 'landscape');
+            $dompdf->setPaper(array(0,0,816,1056), 'landscape');
         
             // Render PDF
             $dompdf->render();
