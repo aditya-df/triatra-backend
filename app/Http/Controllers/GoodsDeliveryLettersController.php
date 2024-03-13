@@ -541,22 +541,6 @@
                                 ->where('trx_spb_headers.id', '=', $id)
                                 ->first();
 
-            $dompdf = new Dompdf();
-
-            // Mendefinisikan opsi
-            $options = $dompdf->getOptions();
-            $options->set('isPhpEnabled', true); // Mengaktifkan PHP
-
-            // Mengatur ukuran kertas dan orientasi
-            $options->set('paperSize', 'letter'); // Ukuran kertas
-            $options->set('paperOrientation', 'landscape'); // Orientasi kertas
-
-            // Mengatur ukuran kertas kustom (9.5x11 inch)
-            $options->set('paperWidth', '9.5in');
-            $options->set('paperHeight', '11in');
-
-            $dompdf->setOptions($options);
-
             $url1 = $getData->qr_code_tracking;
             $url2 = $getData->qr_code_gr;
             $qrCode1 = $this->generateQRCode($url1);
@@ -694,6 +678,24 @@
                     </table>';
 
             // return $html;
+
+            $dompdf = new Dompdf();
+
+            // Mendefinisikan opsi
+            $options = $dompdf->getOptions();
+            $options->set('isPhpEnabled', true); // Mengaktifkan PHP
+            $options->set('defaultFont', 'Verdana'); // Mengatur font default (opsional)
+
+            // Mengatur ukuran kertas dan orientasi
+            $options->set('paperSize', 'letter'); // Ukuran kertas
+            $options->set('paperOrientation', 'landscape'); // Orientasi kertas
+
+            // Mengatur ukuran kertas kustom (9.5x11 inch)
+            $options->set('paperWidth', '9.5in');
+            $options->set('paperHeight', '11in');
+
+            $dompdf->setOptions($options);
+
             // Memuat HTML ke Dompdf
             $dompdf->loadHtml($html);
         
@@ -701,7 +703,7 @@
             $dompdf->render();
         
             // Mengirim file PDF sebagai respons
-            return $dompdf->stream('generated-pdf.pdf');
+            return $dompdf->stream('generated-pdf.pdf', ['Attachment' => false]);
         }
     }
     
