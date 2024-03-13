@@ -540,7 +540,17 @@
                                 ->join('ms_forwarders', 'forwarder_id', '=', 'ms_forwarders.id')
                                 ->where('trx_spb_headers.id', '=', $id)
                                 ->first();
+
             $dompdf = new Dompdf();
+
+            $options = $dompdf->getOptions();
+            $options->set('paperOrientation', 'landscape'); // Orientasi kertas
+
+            // Mengatur ukuran kertas kustom (9.5x11 inch)
+            $options->set('paperWidth', '9.5in');
+            $options->set('paperHeight', '11in');
+
+            $dompdf->setOptions($options);
 
             $url1 = $getData->qr_code_tracking;
             $url2 = $getData->qr_code_gr;
