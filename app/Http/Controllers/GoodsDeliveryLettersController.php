@@ -543,7 +543,12 @@
 
             $dompdf = new Dompdf();
 
+            // Mendefinisikan opsi
             $options = $dompdf->getOptions();
+            $options->set('isPhpEnabled', true); // Mengaktifkan PHP
+
+            // Mengatur ukuran kertas dan orientasi
+            $options->set('paperSize', 'letter'); // Ukuran kertas
             $options->set('paperOrientation', 'landscape'); // Orientasi kertas
 
             // Mengatur ukuran kertas kustom (9.5x11 inch)
@@ -586,7 +591,7 @@
                                 TANGGAL (DATE) :&nbsp; '.$spb_date.'<br />
                                 NO.INVOICE (INVOICE NO.) : '.$inv_no.'<br />
                                 TANGGAL INV. (INV. DATE) : '.$inv_date.'</td>
-                                <td colspan="3" rowspan="1">'.$qr_code_1.'</td>
+                                <td colspan="3" rowspan="1" style="text-align:right">'.$qr_code_1.'</td>
                             </tr>
                             <tr>
                                 <td colspan="2" rowspan="2">DIPESAN OLEH (ORDERED BY)&nbsp; '.$order_by.'<br />
