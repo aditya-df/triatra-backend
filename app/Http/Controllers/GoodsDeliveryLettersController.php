@@ -560,7 +560,18 @@
             $cust_order_date = $getData->po_customer_date;
             $date_generated = date('d F Y');
 
-            $html = '<table border="0" cellpadding="1" cellspacing="0" style="font-family:Trebuchet MS,Helvetica,sans-serif; font-size:10px; width:988px">
+            $html = '<head>
+                <meta charset="UTF-8">
+                <meta name="viewport" content="width=device-width, initial-scale=1.0">
+                <title></title>
+                <style>
+                    html {
+                        margin:40px 50px;
+                    }
+                </style>
+            </head>
+
+            <table border="0" cellpadding="1" cellspacing="0" style="font-family:Trebuchet MS,Helvetica,sans-serif; font-size:10px; width:988px">
             <tbody>
                 <tr>
                     <td>'.$path.'<br />
