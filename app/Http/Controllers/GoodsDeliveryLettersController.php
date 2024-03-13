@@ -525,7 +525,7 @@
             // $data = "Contoh data QR Code";
 
             // Generate QR Code SVG
-            $qrcode = QrCode::size(150)->generate($data);
+            $qrcode = QrCode::size(50)->generate($data);
 
             // Encode QR Code sebagai base64
             $base64 = base64_encode($qrcode);
@@ -561,7 +561,7 @@
             $cust_order_date = $getData->po_customer_date;
             $date_generated = date('d F Y');
 
-            $html = '<table border="0" cellpadding="1" cellspacing="0" style="font-family:Trebuchet MS,Helvetica,sans-serif; font-size:10px">
+            $html = '<table border="0" cellpadding="1" cellspacing="0" style="font-family:Trebuchet MS,Helvetica,sans-serif; font-size:10px; width:790px">
                         <tbody>
                             <tr>
                                 <td>'.$path.'<br />
@@ -597,7 +597,7 @@
                     
                     <p>&nbsp;</p>
                     
-                    <table border="1" cellpadding="1" cellspacing="0" style="font-family:Trebuchet MS,Helvetica,sans-serif; font-size:10px">
+                    <table border="1" cellpadding="1" cellspacing="0" style="font-family:Trebuchet MS,Helvetica,sans-serif; font-size:10px; width:790px">
                         <tbody>
                             <tr>
                                 <td>NO</td>
@@ -632,7 +632,7 @@
                     
                     <p>&nbsp;</p>
                     
-                    <table border="0" cellpadding="1" cellspacing="0" style="font-family:Trebuchet MS,Helvetica,sans-serif; font-size:10px">
+                    <table border="0" cellpadding="1" cellspacing="0" style="font-family:Trebuchet MS,Helvetica,sans-serif; font-size:10px; width:790px">
                         <tbody>
                             <tr>
                                 <td style="text-align:center">Pengangkut:</td>
