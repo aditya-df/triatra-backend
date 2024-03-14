@@ -350,6 +350,7 @@
                     $new_detail_spb->material_desc = $data_detail[$i]['material_desc'];
                     $new_detail_spb->qty_delivery = $data_detail[$i]['qty_delivery'];
                     $new_detail_spb->customer_material_no = $data_detail[$i]['customer_material_no'];
+                    $new_detail_spb->remark = $data['remark'];
                     if($new_detail_spb->save()){
                         $update_gr_history = PoGrHistory::find($new_detail_spb->ref_gr_id);
                         $update_gr_history->qty_delivery = intval($update_gr_history->qty_delivery) + intval($new_detail_spb->qty_delivery);
@@ -571,7 +572,7 @@
                 </style>
             </head>
 
-            <table border="0" cellpadding="1" cellspacing="0" style="font-family:Trebuchet MS,Helvetica,sans-serif; font-size:10px; width:988px">
+            <table border="0" cellpadding="1" cellspacing="0" style="font-family:Trebuchet MS,Helvetica,sans-serif; font-size:10px; width:975px">
             <tbody>
                 <tr>
                     <td>'.$path.'<br />
@@ -608,7 +609,7 @@
                     
                     <p>&nbsp;</p>
                     
-                    <table border="1" cellpadding="1" cellspacing="0" style="font-family:Trebuchet MS,Helvetica,sans-serif; font-size:10px; width:988px">
+                    <table border="1" cellpadding="1" cellspacing="0" style="font-family:Trebuchet MS,Helvetica,sans-serif; font-size:10px; width:975px">
                         <tbody>
                             <tr>
                                 <td>NO</td>
@@ -649,7 +650,7 @@
                     
                     <p>&nbsp;</p>
                     
-                    <table border="0" cellpadding="1" cellspacing="0" style="font-family:Trebuchet MS,Helvetica,sans-serif; font-size:10px; width:988px">
+                    <table border="0" cellpadding="1" cellspacing="0" style="font-family:Trebuchet MS,Helvetica,sans-serif; font-size:10px; width:975px">
                         <tbody>
                             <tr>
                                 <td style="text-align:center">Pengangkut:</td>
