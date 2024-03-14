@@ -580,6 +580,39 @@ class ApprovalsController extends BaseController
                     $addSpbLog->spb_header_id = $existingDataSpb->id;
                     $addSpbLog->status = $existingDataSpb->latest_status;
                     $addSpbLog->save();
+
+                    $findEmployee = Employee::where('user_id', $existingDataSpb->created_by)->first();
+                    if (!$findEmployee) {
+                        return response()->json(['status' => 500, 'values' => 'No employee found!']);
+                    }
+                    
+
+                    $bodyMail = "
+                        <div " . 'style="margin: 20px"' . ">
+                        Dengan hormat,
+                        <br>
+                        <br>
+                        Pengajuan Form SPB dengan nomor $existingDataSpb->spb_no telah di setujui 
+                        <br>
+                        <br> 
+                        Terima kasih dan Salam Hormat,
+                        <br>
+                        </div>
+                    ";
+                    
+                    $currentDateTime = date('Y-m-d H:i:s');
+                    $newMail = new EmailQueue;
+                    $newMail->recipient_email = $findEmployee->office_email;
+                    $newMail->subject = 'Approval Form SPB';
+                    $newMail->user_id_target = $findEmployee->user_id;
+                    $newMail->email_body_custom = $bodyMail;
+                    $newMail->action_from = 'approval';
+                    $newMail->status_send = false;
+                    $newMail->created_by = $userId;
+                    $newMail->created_at = $currentDateTime;
+                    $newMail->updated_at = $currentDateTime;
+                    
+                    $newMail->save();
                     break;
                 case 'Overtimes':
                     // Code for type B
@@ -811,6 +844,39 @@ class ApprovalsController extends BaseController
                     $addSpbLog->spb_header_id = $existingDataSpb->id;
                     $addSpbLog->status = $existingDataSpb->latest_status;
                     $addSpbLog->save();
+
+                    $findEmployee = Employee::where('user_id', $existingDataSpb->created_by)->first();
+                    if (!$findEmployee) {
+                        return response()->json(['status' => 500, 'values' => 'No employee found!']);
+                    }
+                    
+                    $bodyMail = "
+                        <div " . 'style="margin: 20px"' . ">
+                        Dengan hormat,
+                        <br>
+                        <br>
+                        Pengajuan Form SPB dengan nomor $existingDataSpb->spb_no telah di tolak 
+                        <br>
+                        <br> 
+                        Terima kasih dan Salam Hormat,
+                        <br>
+                        </div>
+                    ";
+                    
+                    $currentDateTime = date('Y-m-d H:i:s');
+                    $newMail = new EmailQueue;
+                    $newMail->recipient_email = $findEmployee->office_email;
+                    $newMail->subject = 'Approval Form SPB';
+                    $newMail->user_id_target = $findEmployee->user_id;
+                    $newMail->email_body_custom = $bodyMail;
+                    $newMail->action_from = 'approval';
+                    $newMail->status_send = false;
+                    $newMail->created_by = $userId;
+                    $newMail->created_at = $currentDateTime;
+                    $newMail->updated_at = $currentDateTime;
+                    
+                    $newMail->save();
+
                     break;
                 case 'Overtimes':
                     // Code for type B
