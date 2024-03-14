@@ -566,7 +566,7 @@
                 <title></title>
                 <style>
                     html {
-                        margin:40px 50px;
+                        margin:40px 100px;
                     }
                 </style>
             </head>
@@ -695,7 +695,7 @@
                         </tbody>
                     </table>';
 
-            // return $html;
+            return $html;
 
             $dompdf = new Dompdf();
 
