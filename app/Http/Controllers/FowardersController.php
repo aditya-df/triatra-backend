@@ -608,17 +608,8 @@ class FowardersController extends BaseController
     // }
     
     public function get_fowarder_spb(Request $request) {
-        $get_lists = Fowarder::get();
+        $result = Fowarder::get()->toArray();
         
-        $result = array();
-
-        foreach ($get_lists as $list) {
-            $result[] = ([
-                'id' => $list->id,
-                'forwarder_name' => $list->forwarder_name
-            ]);
-        }
-
         if(count($result) > 0){
             return response()->json(['status' => 200, 'values' => $result, 'message' => 'Successfully processed!']);
         } else {
