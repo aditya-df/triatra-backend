@@ -17,7 +17,7 @@ class DeliveryStage extends Model
         'stage_name',
     ];
 
-    protected $connection = 'vip';
+    protected $connection = 'vicon';
 
     // // assosiation
     // public function user()
