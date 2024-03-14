@@ -695,7 +695,7 @@
                         </tbody>
                     </table>';
 
-            return $html;
+            // return $html;
 
             $dompdf = new Dompdf();
 
