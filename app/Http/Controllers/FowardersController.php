@@ -190,7 +190,7 @@ class FowardersController extends BaseController
         
         $countQuery .= ";";    
         // Get the total count of records that match the filter criteria
-        $totalCount = DB::connection('vip')->select($countQuery)[0]->total;
+        $totalCount = DB::connection('vicon')->select($countQuery)[0]->total;
 
         // Build the custom SQL query for data retrieval
         $dataQuery = "
@@ -219,7 +219,7 @@ class FowardersController extends BaseController
         
         $dataQuery .= " ORDER BY $sortCol $sortVal LIMIT $pageSize OFFSET $offset;";    
 
-        $data = DB::connection('vip')->select($dataQuery);
+        $data = DB::connection('vicon')->select($dataQuery);
 
         $pagination = [
             'currentPage' => $page,
@@ -242,7 +242,7 @@ class FowardersController extends BaseController
         $userId = $request->attributes->get('userAuth');
         $requestData = $request->all();
 
-        $mainConnection = DB::connection('vip');
+        $mainConnection = DB::connection('vicon');
         $currentDateTime = date('Y-m-d H:i:s');
         $currentDate = date('Y-m-d');
 
@@ -307,7 +307,7 @@ class FowardersController extends BaseController
         $userId = $request->attributes->get('userAuth');
         $requestData = $request->all();
 
-        $mainConnection = DB::connection('vip');
+        $mainConnection = DB::connection('vicon');
         $currentDateTime = date('Y-m-d H:i:s');
 
         DB::beginTransaction();
@@ -492,7 +492,7 @@ class FowardersController extends BaseController
             ";
 
             // Execute your query
-            $BackdatesData = DB::connection('vip')->select($dataQuery);
+            $BackdatesData = DB::connection('vicon')->select($dataQuery);
 
             // Create a new Excel workbook and worksheet
             $workbook = new Spreadsheet();
@@ -570,7 +570,7 @@ class FowardersController extends BaseController
     //         $errorCount = 0;
     //         $errMsg = '';
 
-    //         $mainConnection = DB::connection('vip');
+    //         $mainConnection = DB::connection('vicon');
     //         $currentDateTime = date('Y-m-d H:i:s');
     //         $currentDate = date('Y-m-d');
 

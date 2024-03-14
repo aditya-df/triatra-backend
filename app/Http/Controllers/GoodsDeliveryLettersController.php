@@ -226,7 +226,7 @@
             ";
     
             // Get the total count of records that match the filter criteria
-            $totalCount = DB::connection('vip')->select($countQuery)[0]->total;
+            $totalCount = DB::connection('vicon')->select($countQuery)[0]->total;
     
             // echo $findOra->id; exit();
     
@@ -249,7 +249,7 @@
                     $offset;
             ";
     
-            $data = DB::connection('vip')->select($dataQuery);
+            $data = DB::connection('vicon')->select($dataQuery);
     
             $pagination = [
                 'currentPage' => $page,
