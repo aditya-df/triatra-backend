@@ -572,7 +572,7 @@
                 </style>
             </head>
 
-            <table border="0" cellpadding="1" cellspacing="0" style="font-family:Trebuchet MS,Helvetica,sans-serif; font-size:10px; width:988px">
+            <table border="0" cellpadding="1" cellspacing="0" style="font-family:Trebuchet MS,Helvetica,sans-serif; font-size:10px; width:975px">
             <tbody>
                 <tr>
                     <td>'.$path.'<br />
@@ -609,7 +609,7 @@
                     
                     <p>&nbsp;</p>
                     
-                    <table border="1" cellpadding="1" cellspacing="0" style="font-family:Trebuchet MS,Helvetica,sans-serif; font-size:10px; width:988px">
+                    <table border="1" cellpadding="1" cellspacing="0" style="font-family:Trebuchet MS,Helvetica,sans-serif; font-size:10px; width:975px">
                         <tbody>
                             <tr>
                                 <td>NO</td>
@@ -650,7 +650,7 @@
                     
                     <p>&nbsp;</p>
                     
-                    <table border="0" cellpadding="1" cellspacing="0" style="font-family:Trebuchet MS,Helvetica,sans-serif; font-size:10px; width:988px">
+                    <table border="0" cellpadding="1" cellspacing="0" style="font-family:Trebuchet MS,Helvetica,sans-serif; font-size:10px; width:975px">
                         <tbody>
                             <tr>
                                 <td style="text-align:center">Pengangkut:</td>
