@@ -566,7 +566,7 @@
                 <title></title>
                 <style>
                     html {
-                        margin:40px 100px;
+                        margin:40px 80px;
                     }
                 </style>
             </head>
