@@ -431,7 +431,7 @@
                     $result['release_date'] = $getLog->updated_at;
                 } else {
                     // $resultbaru = array_splice($result, 1, 0, array('release_date' => '-'));
-                    $result['release_date'] = '-';
+                    $result['release_date'] = null;
                 }
                 
 
