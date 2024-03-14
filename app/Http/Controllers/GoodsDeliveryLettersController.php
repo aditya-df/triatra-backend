@@ -427,7 +427,7 @@
                                 ->orderBy('id', 'desc')
                                 ->first();
                 
-                if (count($getLog) > 0) {
+                if ($getLog) {
                     $result['release_date'] = $getLog->updated_at;
                 } else {
                     // $resultbaru = array_splice($result, 1, 0, array('release_date' => '-'));
