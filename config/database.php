@@ -132,9 +132,9 @@ return [
             'engine' => null,
         ],
 
-        'vip' => [
+        'vicon' => [
             'driver' => 'mysql',
-            'database' => env('DB_DATABASE_VIP'),
+            'database' => env('DB_DATABASE_VICON'),
             'host' => env('DB_HOST'),
             'port' => env('DB_PORT', '3306'),
             'username' => env('DB_USERNAME'),

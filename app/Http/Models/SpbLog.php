@@ -19,7 +19,7 @@ class SpbLog extends Model
         'status'
     ];
 
-    protected $connection = 'vip';
+    protected $connection = 'vicon';
 
     // // assosiation
     // public function user()
