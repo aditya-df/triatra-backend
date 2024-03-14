@@ -178,12 +178,24 @@ trait TransactionApprovalTrait
 
         try {
             $newApproval->save();
+
+            switch ($type) {
+                case 'Presences':
+                    $subject = 'Approval Presence Backdate';
+                    break;
+                case 'E-SPB':
+                    $subject = 'Approval Form SPB';
+                    break;
+                default:
+                    $subject = '';
+                    break;
+            }
             DB::commit();
 
             // send mail
             $newMail = new EmailQueue;
             $newMail->recipient_email = $approverData->office_email;
-            $newMail->subject = 'Approval Presence Backdate';
+            $newMail->subject = $subject;
             $newMail->user_id_target = $approverData->user_id;
             $newMail->email_body_custom = $bodyMail;
             $newMail->action_from = 'approval';
