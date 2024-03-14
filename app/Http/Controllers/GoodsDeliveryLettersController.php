@@ -421,10 +421,14 @@
                                     ->where('trx_spb_headers.id', '=', $id)
                                     ->get()->toArray();
 
-                $getLog = SpbLog::select('updated_at as release_date')->where('spb_header_id', '=', $id)->where('status', '=', 'Released')->get()->toArray();
+                $getLog = SpbLog::select('updated_at')
+                                ->where('spb_header_id', '=', $id)
+                                ->where('status', '=', 'Released')
+                                ->orderBy('id', 'desc')
+                                ->first();
                 
                 if (count($getLog) > 0) {
-                    $result = array_merge($result, $getLog);
+                    $result['release_date'] = $getLog->updated_at;
                 } else {
                     // $resultbaru = array_splice($result, 1, 0, array('release_date' => '-'));
                     $result['release_date'] = '-';
