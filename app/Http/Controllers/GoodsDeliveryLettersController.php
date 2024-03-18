@@ -140,8 +140,8 @@
         }
 
         public function showAllTableESpb(Request $request) {
-            // $userId = $request->attributes->get('userAuth');
-            $userId = 2965;
+            $userId = $request->attributes->get('userAuth');
+            // $userId = 2965;
             
             // find nrp
             $findNrp = User::where('id', $userId)->first();
@@ -758,6 +758,114 @@
                 return response()->json(['status' => 200, 'values' => $result]);
             } catch (\Throwable $th) {
                 //throw $th;
+            }
+        }
+
+        public function exportData(Request $request){
+            try {
+                $userId = $request->attributes->get('userAuth');
+                $pagination = $request->input('pagination');
+                $columns = $pagination['columns'];
+                $sortCol = $pagination['sortCol'] ?? 'id';
+                $sortVal = $pagination['sortVal'] ??'asc';
+                $filters = $pagination['filters'] ?? null;
+        
+                $specialWhere = null;
+
+                // Build your where condition based on filters
+                $whereCondition = '';
+                if ($filters) {
+                    $filterObj = json_decode($filters, true);
+                    $whereCondition = buildCustomWhereClause($filterObj);
+                }
+
+                // Build your select statement dynamically based on fieldValues
+                $fieldValues = array_column($columns, 'field');
+                // print_r($fieldValues);
+                // return response()->json(['status' => 200, 'values' => $fieldValues]);
+                $select = '';
+                foreach ($fieldValues as $key => $fieldValue) {
+                    if ($fieldValue === 'forwarder_name') {
+                        $select .= 'forwarder.forwarder_name as forwarder_name';
+                    } else if ($fieldValue === 'service_name') {
+                        $select .= 'forwarderServices.service_name as service_name';
+                    } else {
+                        $select .= 'trx_spb_headers.' . $fieldValue;
+                    }
+
+                    if ($key < count($fieldValues) - 1) {
+                        $select .= ', '; // Add comma unless it's the last element
+                    }
+                }
+
+                // Construct your query
+                $dataQuery = "
+                    SELECT
+                        $select
+                    FROM
+                        trx_spb_headers
+                    LEFT JOIN
+                        ms_forwarders AS forwarder ON trx_spb_headers.forwarder_id = forwarder.id
+                    LEFT JOIN
+                        ms_forwarder_services AS forwarderServices ON trx_spb_headers.forwarder_service_id = forwarderServices.id
+                        " . ($whereCondition ? 'WHERE ' . $whereCondition . " AND " . ($specialWhere ? $specialWhere : '') : ($specialWhere ?  'WHERE ' . $specialWhere : '')) . "
+                    ORDER BY
+                        $sortCol $sortVal
+                ";
+
+                // Execute your query
+                $BackdatesData = DB::connection('vicon')->select($dataQuery);
+
+                // Create a new Excel workbook and worksheet
+                $workbook = new Spreadsheet();
+                $worksheet = $workbook->getActiveSheet();
+
+                // Set headers and populate the Excel file with data similar to your logic
+                $headerRow = []; // Array to hold headers
+
+                foreach ($fieldValues as $column) {
+                    $headerRow[] = $column; // Assuming 'label' represents column headers
+                }
+
+                $dataRows = [];
+                $dataRows[] = $headerRow;
+                // Add data rows to the worksheet
+                foreach ($BackdatesData as $data) {
+                    $rowData = []; // Array to hold row data
+                    foreach ($fieldValues as $column) {
+                        $rowData[] = $data->{$column}; // Assuming 'field' represents column data
+                    }
+                    $dataRows[] = $rowData;
+                }
+
+                $worksheet->fromArray($dataRows);
+
+                // Apply styles to the first row (header row)
+                $headerStyle = [
+                    'font' => ['bold' => true],
+                    'fill' => [
+                        'fillType' => 'solid',
+                        'startColor' => ['argb' => '87CEEB'], // Sky background color
+                    ],
+                ];
+                $worksheet->getStyle('A1:' . $worksheet->getHighestColumn() . '1')->applyFromArray($headerStyle);
+
+                // Generate the Excel file buffer
+                ob_start(); // Start output buffering
+                $writer = IOFactory::createWriter($workbook, 'Xlsx');
+                $writer->save('php://output');
+                $excelData = ob_get_clean(); // Get the buffered output and clean the buffer
+
+                // Set the response headers for file download
+                header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+                header('Content-Disposition: attachment; filename=Delivery Stages Data.xlsx');
+                header('Cache-Control: max-age=0');
+
+                // Send the Excel file buffer in the response
+                return response($excelData);
+            } catch (\Exception $error) {
+                // Handle any errors that might occur during export
+                return response()->json(['status' => 500, 'error' => 'Failed to generate Excel file']);
             }
         }
     }
