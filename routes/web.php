@@ -487,6 +487,8 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
         'middleware' => 'access:PURCHASE ORDER RECEIPT - CREATE', 
         'uses' => 'PoGrHistorisController@gr_po',
     ]);
+    
+    // $router->post('/pogrhistories/gr_po', 'PoGrHistorisController@gr_po');
 
     $router->post('/pogrhistories/gr_detail', 'PoGrHistorisController@get_detail_po');
     $router->post('/pogrhistories/get_po_to_spb', 'PoGrHistorisController@get_po_to_spb');
@@ -513,6 +515,8 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     ]);
     $router->get('/goodsdeliveryletters/get-detail/{id}', 'GoodsDeliveryLettersController@getDetail');
     $router->get('/goodsdeliveryletters/print-spb/{id}', 'GoodsDeliveryLettersController@printSpb');
+    $router->post('/goodsdeliveryletters/search-no-spb', 'GoodsDeliveryLettersController@searchNoSpb');
+    $router->get('/goodsdeliveryletters/get-list-data-spb/{id}', 'GoodsDeliveryLettersController@getListDataSpb');
     // End PO GR History
 
     // Start Work Location

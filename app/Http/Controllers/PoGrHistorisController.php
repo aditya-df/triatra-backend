@@ -136,6 +136,7 @@
             $error_log = "error:configuration SAP";
             $data = $request->all();
             $userId = $request->attributes->get('userAuth');
+            // $userId = 1;
 
             // echo $data['items'][0]['uom']; exit();
             // echo $data['no_po']; exit();
@@ -203,32 +204,34 @@
                 $matDocYear = $result_query['MATDOCUMENTYEAR'];
                 
                 
-                if ($materialDoc != '' || $matDocYear != '0000') {
+                if ($materialDoc != '' && $matDocYear != '0000') {
                     $f_commit = $c->getFunction('BAPI_TRANSACTION_COMMIT');
                     $f_commit->invoke();
 
                     for ($i=0; $i < count($data['items']); $i++) { 
-                        
-                        $new_gr_history = new PoGrHistory;
-                        $new_gr_history->po_no = $data['items'][$i]['no_po'];
-                        
-                        $get_work_location = WorkLocation::select('id')->where('sname', 'LIKE', trim($data['items'][$i]['plant']).'%')->first();
-                        $new_gr_history->work_location_id = $get_work_location->id;
-                        
-                        $new_gr_history->po_item = $data['items'][$i]['po_item'];
-                        $new_gr_history->material_no = $data['items'][$i]['material_no'];
-                        $new_gr_history->material_desc = $data['items'][$i]['material_desc'];
-                        $new_gr_history->qty_po = $data['items'][$i]['qty_po'];
-                        $new_gr_history->qty_gr = $data['items'][$i]['qty_gr'];
-                        $new_gr_history->qty_on_hand = intval($data['items'][$i]['qty_on_hand']) + intval($data['items'][$i]['qty_gr']);
-                        $new_gr_history->uom = $data['items'][$i]['uom'];
-                        $new_gr_history->material_doc_no = $materialDoc;
-                        $new_gr_history->material_doc_year = $matDocYear;
-                        $new_gr_history->movement_type = $data['items'][$i]['move_type'];
-                        $new_gr_history->queue = intval($data['items'][$i]['queue'])+1;
-                        // $new_gr_history->created_by = 1;
-                        $new_gr_history->created_by = $userId;
-                        $new_gr_history->save();
+                        if ($data['items'][$i]['move_type'] == '107') {
+                            $new_gr_history = new PoGrHistory;
+                            $new_gr_history->po_no = $data['items'][$i]['no_po'];
+                            
+                            $get_work_location = WorkLocation::select('id')->where('sname', 'LIKE', trim($data['items'][$i]['plant']).'%')->first();
+                            $new_gr_history->work_location_id = $get_work_location->id;
+                            
+                            $new_gr_history->po_item = $data['items'][$i]['po_item'];
+                            $new_gr_history->material_no = $data['items'][$i]['material_no'];
+                            $new_gr_history->material_desc = $data['items'][$i]['material_desc'];
+                            $new_gr_history->qty_po = $data['items'][$i]['qty_po'];
+                            $new_gr_history->qty_gr = $data['items'][$i]['qty_gr'];
+                            $new_gr_history->qty_on_hand = intval($data['items'][$i]['qty_on_hand']) + intval($data['items'][$i]['qty_gr']);
+                            $new_gr_history->uom = $data['items'][$i]['uom'];
+                            $new_gr_history->material_doc_no = $materialDoc;
+                            $new_gr_history->material_doc_year = $matDocYear;
+                            $new_gr_history->movement_type = $data['items'][$i]['move_type'];
+                            $new_gr_history->queue = intval($data['items'][$i]['queue'])+1;
+                            $new_gr_history->created_by = $userId;
+                            $new_gr_history->save();
+                        } else {
+                            
+                        }
 
                     
                     }
