@@ -603,7 +603,7 @@ class ApprovalsController extends BaseController
                     $currentDateTime = date('Y-m-d H:i:s');
                     $newMail = new EmailQueue;
                     $newMail->recipient_email = $findEmployee->office_email;
-                    $newMail->subject = 'Approval Form SPB';
+                    $newMail->subject = 'Form E-SPB (Approved)';
                     $newMail->user_id_target = $findEmployee->user_id;
                     $newMail->email_body_custom = $bodyMail;
                     $newMail->action_from = 'approval';
@@ -866,7 +866,7 @@ class ApprovalsController extends BaseController
                     $currentDateTime = date('Y-m-d H:i:s');
                     $newMail = new EmailQueue;
                     $newMail->recipient_email = $findEmployee->office_email;
-                    $newMail->subject = 'Approval Form SPB';
+                    $newMail->subject = 'Form E-SPB (Rejected)';
                     $newMail->user_id_target = $findEmployee->user_id;
                     $newMail->email_body_custom = $bodyMail;
                     $newMail->action_from = 'approval';
