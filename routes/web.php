@@ -517,6 +517,8 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     $router->get('/goodsdeliveryletters/print-spb/{id}', 'GoodsDeliveryLettersController@printSpb');
     $router->post('/goodsdeliveryletters/search-no-spb', 'GoodsDeliveryLettersController@searchNoSpb');
     $router->get('/goodsdeliveryletters/get-list-data-spb/{id}', 'GoodsDeliveryLettersController@getListDataSpb');
+    $router->post('/goodsdeliveryletters/export-data', 'GoodsDeliveryLettersController@exportData');
+
     // End PO GR History
 
     // Start Work Location
