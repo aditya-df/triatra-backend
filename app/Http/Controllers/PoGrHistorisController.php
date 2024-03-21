@@ -344,7 +344,7 @@
                                     ]
                                 ]
                             ]);
-                // print_r($result_ekbe['DATA']);exit();
+                print_r($result_ekbe['DATA']);exit();
                 $data = array();
 
                 for ($i=0; $i < count($result_ekbe['DATA']); $i++) { 
