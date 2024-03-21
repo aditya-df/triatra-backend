@@ -510,7 +510,7 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
         'uses' => 'GoodsDeliveryLettersController@showAllTableESpb',
     ]);
 
-    $router->post('/goodsdeliveryletters/table-all', 'GoodsDeliveryLettersController@showAllTableESpb');
+    // $router->post('/goodsdeliveryletters/table-all', 'GoodsDeliveryLettersController@showAllTableESpb');
 
     $router->post('/goodsdeliveryletters/save_spb', [
         'middleware' => 'access:GOODS DELIVERY LETTER - CREATE', 
