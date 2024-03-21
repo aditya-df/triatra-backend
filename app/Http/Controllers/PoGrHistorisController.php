@@ -211,13 +211,13 @@
                     $f_commit->invoke();
 
                     $data_ekbe = $this->getDataEkbe($no_po, $materialDoc);
-                    return $data_ekbe;
+                    // return $data_ekbe;
                     try {
                         for ($i=0; $i < count($data['items']); $i++) { 
                             if ($data['items'][$i]['move_type'] == '107') {
                                 
                                 $po_item = $data['items'][$i]['po_item'];
-                                return $data_ekbe[$po_item]['batch'];
+                                // return $data_ekbe[$po_item]['batch'];
 
                                 $new_gr_history = new PoGrHistory;
                                 $new_gr_history->po_no = $data['items'][$i]['no_po'];
@@ -300,9 +300,6 @@
                                 'DELIMITER' => '|',
                                 'OPTIONS' => [
                                     [
-                                        "TEXT" => "EBELN = '$no_po' AND"
-                                    ],
-                                    [
                                         "TEXT" => "BELNR = '$gr_no'"
                                     ]
                                 ],
@@ -344,7 +341,7 @@
                                     ]
                                 ]
                             ]);
-                print_r($result_ekbe['DATA']);exit();
+                // print_r($result_ekbe['DATA']);exit();
                 $data = array();
 
                 for ($i=0; $i < count($result_ekbe['DATA']); $i++) { 
