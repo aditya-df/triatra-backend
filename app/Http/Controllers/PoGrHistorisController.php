@@ -211,7 +211,7 @@
                     $f_commit->invoke();
 
                     $data_ekbe = $this->getDataEkbe($no_po, $materialDoc);
-                    // return $data_ekbe;
+                    return $data_ekbe;
                     try {
                         for ($i=0; $i < count($data['items']); $i++) { 
                             if ($data['items'][$i]['move_type'] == '107') {
