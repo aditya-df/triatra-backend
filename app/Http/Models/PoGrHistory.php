@@ -30,7 +30,7 @@ class PoGrHistory extends Model
         'queue'
     ];
 
-    protected $connection = 'vip';
+    protected $connection = 'vicon';
 
     // // assosiation
     // public function user()

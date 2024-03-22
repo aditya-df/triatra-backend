@@ -20,7 +20,7 @@ class Fowarder extends Model
         'contact_person_no',
     ];
 
-    protected $connection = 'vip';
+    protected $connection = 'vicon';
 
     // // assosiation
     // public function user()
