@@ -190,7 +190,7 @@ class FowardersController extends BaseController
         
         $countQuery .= ";";    
         // Get the total count of records that match the filter criteria
-        $totalCount = DB::connection('vip')->select($countQuery)[0]->total;
+        $totalCount = DB::connection('vicon')->select($countQuery)[0]->total;
 
         // Build the custom SQL query for data retrieval
         $dataQuery = "
@@ -219,7 +219,7 @@ class FowardersController extends BaseController
         
         $dataQuery .= " ORDER BY $sortCol $sortVal LIMIT $pageSize OFFSET $offset;";    
 
-        $data = DB::connection('vip')->select($dataQuery);
+        $data = DB::connection('vicon')->select($dataQuery);
 
         $pagination = [
             'currentPage' => $page,
@@ -242,7 +242,7 @@ class FowardersController extends BaseController
         $userId = $request->attributes->get('userAuth');
         $requestData = $request->all();
 
-        $mainConnection = DB::connection('vip');
+        $mainConnection = DB::connection('vicon');
         $currentDateTime = date('Y-m-d H:i:s');
         $currentDate = date('Y-m-d');
 
@@ -307,7 +307,7 @@ class FowardersController extends BaseController
         $userId = $request->attributes->get('userAuth');
         $requestData = $request->all();
 
-        $mainConnection = DB::connection('vip');
+        $mainConnection = DB::connection('vicon');
         $currentDateTime = date('Y-m-d H:i:s');
 
         DB::beginTransaction();
@@ -492,7 +492,7 @@ class FowardersController extends BaseController
             ";
 
             // Execute your query
-            $BackdatesData = DB::connection('vip')->select($dataQuery);
+            $BackdatesData = DB::connection('vicon')->select($dataQuery);
 
             // Create a new Excel workbook and worksheet
             $workbook = new Spreadsheet();
@@ -570,7 +570,7 @@ class FowardersController extends BaseController
     //         $errorCount = 0;
     //         $errMsg = '';
 
-    //         $mainConnection = DB::connection('vip');
+    //         $mainConnection = DB::connection('vicon');
     //         $currentDateTime = date('Y-m-d H:i:s');
     //         $currentDate = date('Y-m-d');
 
@@ -608,26 +608,13 @@ class FowardersController extends BaseController
     // }
     
     public function get_fowarder_spb(Request $request) {
-        $get_lists = Fowarder::get();
+        $result = Fowarder::get()->toArray();
         
-        $result = array();
-
-        foreach ($get_lists as $list) {
-            $result[] = ([
-                'id' => $list->id,
-                'forwarder_name' => $list->forwarder_name
-            ]);
-        }
-
         if(count($result) > 0){
-            $data['result'] = $result;
-            $data['message'] = 'Successfully processed!';
+            return response()->json(['status' => 200, 'values' => $result, 'message' => 'Successfully processed!']);
         } else {
-            $data['result'] = $result;
-            $data['message'] = 'Data not found';
+            return response()->json(['status' => 200, 'values' => $result, 'message' => 'Data not found']);
         }
-
-        return $data;
     }
 
     public function get_fowarder_service_spb(Request $request) {
@@ -639,19 +626,37 @@ class FowardersController extends BaseController
             $result[] = ([
                 'id' => $list->id,
                 'forwarder_id' => $list->forwarder_id,
-                'service_name' => $list->service_name
+                'service_name' => $list->service_name,
+                'uom_weight' => $list->uom_weight,
+                'uom_volume' => $list->uom_volume
             ]);
         }
 
         if(count($result) > 0){
-            $data['result'] = $result;
-            $data['message'] = 'Successfully processed!';
+            return response()->json(['status' => 200, 'values' => $result, 'message' => 'Successfully processed!']);
         } else {
-            $data['result'] = $result;
-            $data['message'] = 'Data not found';
+            return response()->json(['status' => 200, 'values' => $result, 'message' => 'Data not found']);
         }
+    }
 
-        return $data;
+    public function get_uom_service_spb(Request $request, $id) {
+        $list = FowarderSerivice::find($id);
+        
+        $result = array();
+
+            $result[] = ([
+                'id' => $list->id,
+                'forwarder_id' => $list->forwarder_id,
+                'service_name' => $list->service_name,
+                'uom_weight' => $list->uom_weight,
+                'uom_volume' => $list->uom_volume
+            ]);
+
+        if(count($result) > 0){
+            return response()->json(['status' => 200, 'values' => $result, 'message' => 'Successfully processed!']);
+        } else {
+            return response()->json(['status' => 200, 'values' => $result, 'message' => 'Data not found']);
+        }
     }
     
 }

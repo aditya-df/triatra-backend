@@ -26,7 +26,7 @@ class FowarderSerivice extends Model
         'max_capacity_kg',
     ];
 
-    protected $connection = 'vip';
+    protected $connection = 'vicon';
 
     // // assosiation
     // public function user()
