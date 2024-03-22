@@ -265,6 +265,17 @@
                                 $update_detail->updated_by = $userId;;
                                 $update_detail->save();
 
+                                $check_count_gr = SpbDetail::where('spb_header_id', '=', $update_detail->spb_header_id)
+                                                           ->where('qty_gr_109', '=', null)
+                                                           ->get();
+
+                                if (count($check_count_gr) == 0 ) {
+                                    $update_header = SpbHeader::find($update_detail->spb_header_id);
+                                    $update_header->latest_status = 'Received';
+                                    $update_header->save();
+                                }
+
+
                                 return "Success GR 109";
                             }
 
