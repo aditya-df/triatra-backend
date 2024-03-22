@@ -137,8 +137,8 @@
         public function gr_po(Request $request) {
             $error_log = "error:configuration SAP";
             $data = $request->all();
-            // $userId = $request->attributes->get('userAuth');
-            $userId = 1;
+            $userId = $request->attributes->get('userAuth');
+            // $userId = 1;
 
             // echo $data['items'][0]['uom']; exit();
             // echo $data['no_po']; exit();
@@ -174,15 +174,32 @@
                         $uom_send = $data['items'][$i]['uom'];
                     }
                     if ($data['items'][$i]['qty_gr'] > 0 ) {
-                        $good_item[] = array(
-                            "PLANT" => $data['items'][$i]['plant'],
-                            "MOVE_TYPE" => $data['items'][$i]['move_type'],
-                            "PO_NUMBER" => $data['items'][$i]['no_po'],
-                            "PO_ITEM" => $data['items'][$i]['po_item'],
-                            "ENTRY_QNT" => $data['items'][$i]['qty_gr'],
-                            "ENTRY_UOM" => $uom_send,
-                            "MVT_IND" => "B"
-                        );
+                        if ($data['items'][$i]['move_type'] == '107') {
+                            $good_item[] = array(
+                                "PLANT" => $data['items'][$i]['plant'],
+                                "MOVE_TYPE" => $data['items'][$i]['move_type'],
+                                "PO_NUMBER" => $data['items'][$i]['no_po'],
+                                "PO_ITEM" => $data['items'][$i]['po_item'],
+                                "ENTRY_QNT" => $data['items'][$i]['qty_gr'],
+                                "ENTRY_UOM" => $uom_send,
+                                "MVT_IND" => "B"
+                            );
+                        } else {
+                            $good_item[] = array(
+                                "PLANT" => $data['items'][$i]['plant'],
+                                "MOVE_TYPE" => $data['items'][$i]['move_type'],
+                                "PO_NUMBER" => $data['items'][$i]['no_po'],
+                                "PO_ITEM" => $data['items'][$i]['po_item'],
+                                "ENTRY_QNT" => $data['items'][$i]['qty_delivery'],
+                                "ENTRY_UOM" => $uom_send,
+                                "MVT_IND" => "B",
+                                "REF_DOC_YR" => $data['items'][$i]['material_doc_year'],
+                                "REF_DOC" => $data['items'][$i]['material_doc_no'],
+                                "REF_DOC_IT" => $data['items'][$i]['material_doc_item'],
+                                "STGE_LOC" => $data['items'][$i]['storage_location'],
+                                "BATCH" => $data['items'][$i]['batch']
+                            );
+                        }
                     }
                 }
 
@@ -242,7 +259,7 @@
                                 $new_gr_history->created_by = $userId;
                                 $new_gr_history->save();
                             } else {
-                                
+                                return "Success GR 109";
                             }
 
                         

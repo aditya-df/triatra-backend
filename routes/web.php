@@ -485,12 +485,12 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
 
     // $router->post('/pogrhistories/search_po', 'PoGrHistorisController@search_po');
     
-    // $router->post('/pogrhistories/gr_po', [
-    //     'middleware' => 'access:PURCHASE ORDER RECEIPT - CREATE', 
-    //     'uses' => 'PoGrHistorisController@gr_po',
-    // ]);
+    $router->post('/pogrhistories/gr_po', [
+        'middleware' => 'access:PURCHASE ORDER RECEIPT - CREATE', 
+        'uses' => 'PoGrHistorisController@gr_po',
+    ]);
     
-    $router->post('/pogrhistories/gr_po', 'PoGrHistorisController@gr_po');
+    // $router->post('/pogrhistories/gr_po', 'PoGrHistorisController@gr_po');
 
     $router->post('/pogrhistories/gr_detail', 'PoGrHistorisController@get_detail_po');
     $router->post('/pogrhistories/get_po_to_spb', 'PoGrHistorisController@get_po_to_spb');
