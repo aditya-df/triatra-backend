@@ -329,14 +329,14 @@
             $new_spb->uom_volume = $data['uom_volume'];
             $new_spb->forwarder_id = $data['forwarder_id'];
             $new_spb->forwarder_service_id = $data['forwarder_service_id'];
-            $new_spb->qr_code_tracking = 'spb_dikantor/tracking/';
-            $new_spb->qr_code_gr = 'spb_dikantor/gr109/';
+            $new_spb->qr_code_tracking = '-';
+            $new_spb->qr_code_gr = '-';
             $new_spb->latest_status = 'created';
             $new_spb->approval_id = 0;
             if($new_spb->save()){
                 $update_spb = SpbHeader::find($new_spb->id);
-                $update_spb->qr_code_tracking = 'https://vicon-dev.triatra.co.id/display_qr_tracking/'.$new_spb->id;
-                $update_spb->qr_code_gr = 'spb_dikantor/gr109/'.$new_spb->id;
+                $update_spb->qr_code_tracking = env('QRCODE_TRACKING_LINK').$new_spb->id;
+                $update_spb->qr_code_gr = env('QRCODE_GR_109_LINK').$new_spb->id;
                 $update_spb->save();
     
                 for ($i=0; $i < count($data['items']); $i++) { 
@@ -747,17 +747,55 @@
                 $getHeader = SpbHeader::where('id', '=', $id)->get()->toArray();
                 $getDetail = SpbDetail::select('trx_spb_details.*',
                                                'trx_po_gr_histories.po_no',
+                                               'trx_po_gr_histories.po_item',
+                                               'trx_po_gr_histories.work_location_id',
+                                               'trx_po_gr_histories.qty_gr',
+                                               'trx_po_gr_histories.qty_delivery',
+                                               'trx_po_gr_histories.uom',
+                                               'trx_po_gr_histories.storage_location',
                                                'trx_po_gr_histories.material_doc_no',
-                                               'trx_po_gr_histories.qty_gr'
+                                               'trx_po_gr_histories.material_doc_item',
+                                               'trx_po_gr_histories.material_doc_year',
+                                               'trx_po_gr_histories.batch',
+
                                             )
                                         ->join('trx_po_gr_histories', 'trx_spb_details.ref_gr_id', '=', 'trx_po_gr_histories.id')
                                         ->where('trx_spb_details.spb_header_id', '=', $id)
-                                        ->get()->toArray();
+                                        ->get();
+
+                $dataDetail = array();
+                if (count($getDetail) == 0) {
+                    $dataDetail = "No Data Found!";
+                } else {
+                    foreach ($getDetail as $detail) {
+                        $get_work_location = WorkLocation::select('sname')->where('id', '=', $detail->work_location_id)->first();
+
+                        $dataDetail[] = ([
+                            'detail_id' => $detail->id,
+                            'qty_delivery' => $detail->qty_delivery,
+                            'po_no' => $detail->po_no,
+                            'move_type' => '109',
+                            'po_item' => $detail->po_item,
+                            'plant' => substr($get_work_location->sname, 0, 4),
+                            'qty_gr' => $detail->qty_gr,
+                            'qty_delivery' => $detail->qty_delivery,
+                            'uom' => $detail->uom,
+                            'storage_location' => $detail->storage_location,
+                            'material_doc_no' => $detail->material_doc_no,
+                            'material_doc_item' => $detail->material_doc_item,
+                            'material_doc_year' => $detail->material_doc_year,
+                            'batch' => $detail->batch
+
+                        ]);
+                    }
+                }
+
+
                 $result = $getHeader;
-                $result['detail_data'] = $getDetail;
+                $result['detail_data'] = $dataDetail;
                 return response()->json(['status' => 200, 'values' => $result]);
             } catch (\Throwable $th) {
-                //throw $th;
+                throw $th;
             }
         }
 

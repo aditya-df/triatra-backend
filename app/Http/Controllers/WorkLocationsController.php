@@ -240,7 +240,7 @@ class WorkLocationsController extends BaseController
 
         try {
             // Create a new presence code record
-            $data = WorkLocation::get()->toArray();
+            $data = WorkLocation::orderBy('sname', 'asc')->get()->toArray();
 
             DB::commit();
             return response()->json(['status' => 200, 'values' =>$data]);
