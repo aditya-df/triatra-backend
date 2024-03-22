@@ -84,6 +84,7 @@
                                 'material' => trim($datas[$i]['MATERIAL']),
                                 'short_text' => trim($datas[$i]['SHORT_TEXT']),
                                 'plant' => $datas[$i]['PLANT'],
+                                'storage_location' => $datas[$i]['STORE_LOC'],
                                 'unit' => $conv_result['uom'],
                                 'disp_quan' => intval($datas[$i]['DISP_QUAN']),
                                 'qty_gr' => intval($datas[$i]['DISP_QUAN']),
@@ -101,6 +102,7 @@
                                     'material' => $value->material_no,
                                     'short_text' => $value->material_desc,
                                     'plant' => substr($get_work_location->sname, 0, 4),
+                                    'storage_location' => $value->storage_location,
                                     'unit' => $value->uom,
                                     'disp_quan' => $value->qty_po,
                                     'qty_gr' => intval($value->qty_po)-intval($value->qty_on_hand),
@@ -111,28 +113,32 @@
                             }
                         }
                     }
-                    $data['result'] = $result;
-                    $data['message'] = 'Successfully processed!';
+                    // $data['result'] = $result;
+                    // $data['message'] = 'Successfully processed!';
+                    return response()->json(['status' => 200, 'values' => $result, 'message' => 'Successfully processed!']);
                 } else {
-                    $data['result'] = 'PO invalid!';
-                    $data['message'] = $error_log;
+                    // $data['result'] = 'PO invalid!';
+                    // $data['message'] = $error_log;
+                    return response()->json(['status' => 200, 'values' => 'PO invalid!', 'message' => $error_log]);
                 }
                 
             } catch(SapException $ex) {
                 // $result = 'Exception: ' . $ex->getMessage() . PHP_EOL;
-                $data['result'] = $error_log;
-                $data['message'] = $ex->getMessage();
+                // $data['result'] = $error_log;
+                // $data['message'] = $ex->getMessage();
+                return response()->json(['status' => 500, 'values' => $error_log, 'message' => $ex->getMessage()]);
             }
 
-            return response()->json([
-                'data'    => $data
-            ], 200);
+            // return response()->json([
+            //     'data'    => $data
+            // ], 200);
         }
 
         public function gr_po(Request $request) {
             $error_log = "error:configuration SAP";
             $data = $request->all();
             $userId = $request->attributes->get('userAuth');
+            // $userId = 1;
 
             // echo $data['items'][0]['uom']; exit();
             // echo $data['no_po']; exit();
@@ -168,15 +174,32 @@
                         $uom_send = $data['items'][$i]['uom'];
                     }
                     if ($data['items'][$i]['qty_gr'] > 0 ) {
-                        $good_item[] = array(
-                            "PLANT" => $data['items'][$i]['plant'],
-                            "MOVE_TYPE" => $data['items'][$i]['move_type'],
-                            "PO_NUMBER" => $data['items'][$i]['no_po'],
-                            "PO_ITEM" => $data['items'][$i]['po_item'],
-                            "ENTRY_QNT" => $data['items'][$i]['qty_gr'],
-                            "ENTRY_UOM" => $uom_send,
-                            "MVT_IND" => "B"
-                        );
+                        if ($data['items'][$i]['move_type'] == '107') {
+                            $good_item[] = array(
+                                "PLANT" => $data['items'][$i]['plant'],
+                                "MOVE_TYPE" => $data['items'][$i]['move_type'],
+                                "PO_NUMBER" => $data['items'][$i]['no_po'],
+                                "PO_ITEM" => $data['items'][$i]['po_item'],
+                                "ENTRY_QNT" => $data['items'][$i]['qty_gr'],
+                                "ENTRY_UOM" => $uom_send,
+                                "MVT_IND" => "B"
+                            );
+                        } else {
+                            $good_item[] = array(
+                                "PLANT" => $data['items'][$i]['plant'],
+                                "MOVE_TYPE" => $data['items'][$i]['move_type'],
+                                "PO_NUMBER" => $data['items'][$i]['no_po'],
+                                "PO_ITEM" => $data['items'][$i]['po_item'],
+                                "ENTRY_QNT" => $data['items'][$i]['qty_delivery'],
+                                "ENTRY_UOM" => $uom_send,
+                                "MVT_IND" => "B",
+                                "REF_DOC_YR" => $data['items'][$i]['material_doc_year'],
+                                "REF_DOC" => $data['items'][$i]['material_doc_no'],
+                                "REF_DOC_IT" => $data['items'][$i]['material_doc_item'],
+                                "STGE_LOC" => $data['items'][$i]['storage_location'],
+                                "BATCH" => $data['items'][$i]['batch']
+                            );
+                        }
                     }
                 }
 
@@ -196,39 +219,61 @@
                                 'GOODSMVT_ITEM' => $good_item
                             ]);
 
-                $materialDoc = $result_query['MATERIALDOCUMENT'];
+                $materialDoc = trim($result_query['MATERIALDOCUMENT']);
                 $matDocYear = $result_query['MATDOCUMENTYEAR'];
                 
                 
-                if ($materialDoc != '' || $matDocYear != '0000') {
+                if ($materialDoc != '' && $matDocYear != '0000') {
                     $f_commit = $c->getFunction('BAPI_TRANSACTION_COMMIT');
                     $f_commit->invoke();
 
-                    for ($i=0; $i < count($data['items']); $i++) { 
-                        
-                        $new_gr_history = new PoGrHistory;
-                        $new_gr_history->po_no = $data['items'][$i]['no_po'];
-                        
-                        $get_work_location = WorkLocation::select('id')->where('sname', 'LIKE', trim($data['items'][$i]['plant']).'%')->first();
-                        $new_gr_history->work_location_id = $get_work_location->id;
-                        
-                        $new_gr_history->po_item = $data['items'][$i]['po_item'];
-                        $new_gr_history->material_no = $data['items'][$i]['material_no'];
-                        $new_gr_history->material_desc = $data['items'][$i]['material_desc'];
-                        $new_gr_history->qty_po = $data['items'][$i]['qty_po'];
-                        $new_gr_history->qty_gr = $data['items'][$i]['qty_gr'];
-                        $new_gr_history->qty_on_hand = intval($data['items'][$i]['qty_on_hand']) + intval($data['items'][$i]['qty_gr']);
-                        $new_gr_history->uom = $data['items'][$i]['uom'];
-                        $new_gr_history->material_doc_no = $materialDoc;
-                        $new_gr_history->material_doc_year = $matDocYear;
-                        $new_gr_history->movement_type = $data['items'][$i]['move_type'];
-                        $new_gr_history->queue = intval($data['items'][$i]['queue'])+1;
-                        // $new_gr_history->created_by = 1;
-                        $new_gr_history->created_by = $userId;
-                        $new_gr_history->save();
+                    $data_ekbe = $this->getDataEkbe($no_po, $materialDoc);
+                    // return $data_ekbe;
+                    try {
+                        for ($i=0; $i < count($data['items']); $i++) { 
+                            if ($data['items'][$i]['move_type'] == '107') {
+                                
+                                $po_item = intval($data['items'][$i]['po_item']);
+                                // return $data_ekbe[$po_item]['batch'];
 
-                    
+                                $new_gr_history = new PoGrHistory;
+                                $new_gr_history->po_no = $data['items'][$i]['no_po'];
+                                
+                                $get_work_location = WorkLocation::select('id')->where('sname', 'LIKE', trim($data['items'][$i]['plant']).'%')->first();
+                                $new_gr_history->work_location_id = $get_work_location->id;
+                                
+                                $new_gr_history->storage_location = $data['items'][$i]['storage_location'];
+                                $new_gr_history->po_item = $po_item;
+                                $new_gr_history->material_no = $data['items'][$i]['material_no'];
+                                $new_gr_history->material_desc = $data['items'][$i]['material_desc'];
+                                $new_gr_history->material_doc_item = $data_ekbe[$po_item]['gr_item'];
+                                $new_gr_history->batch = $data_ekbe[$po_item]['batch'];
+                                $new_gr_history->qty_po = $data['items'][$i]['qty_po'];
+                                $new_gr_history->qty_gr = $data['items'][$i]['qty_gr'];
+                                $new_gr_history->qty_on_hand = intval($data['items'][$i]['qty_on_hand']) + intval($data['items'][$i]['qty_gr']);
+                                $new_gr_history->uom = $data['items'][$i]['uom'];
+                                $new_gr_history->material_doc_no = $materialDoc;
+                                $new_gr_history->material_doc_year = $matDocYear;
+                                $new_gr_history->movement_type = $data['items'][$i]['move_type'];
+                                $new_gr_history->queue = intval($data['items'][$i]['queue'])+1;
+                                $new_gr_history->created_by = $userId;
+                                $new_gr_history->save();
+                            } else {
+                                $update_detail = SpbDetail::find($data['items'][$i]['qty_gr']);
+                                $update_detail->qty_gr_109 = intval($data['items'][$i]['qty_delivery']);
+                                $update_detail->problem_reason = $data['items'][$i]['problem_reason'];
+                                $update_detail->updated_by = $userId;;
+                                $update_detail->save();
+
+                                return "Success GR 109";
+                            }
+
+                        
+                        }
+                    } catch (\Throwable $th) {
+                        return $th;
                     }
+                    
     
                     $result['data'] = $materialDoc.'|'.$matDocYear;
                     $result['message'] = 'Successfully Processed';
@@ -247,8 +292,95 @@
             }
 
             return response()->json([
+                'status' => 200,
                 'data'    => $result
             ], 200);
+        }
+
+        public function getDataEkbe($no_po, $gr_no) {
+            // $no_po = '8120000337';
+            // $gr_no = '5000010255';
+
+            $config = [
+                'ashost' => env('SAP_AHOST'),
+                'sysnr'  => env('SAP_SYSNR'),
+                'client' => env('SAP_CLIENT'),
+                'user'   => env('SAP_USER'),
+                'passwd' => env('SAP_PASSWORD'),
+                'trace'  => SapConnection::TRACE_LEVEL_OFF,
+                // 'saprouter' => env('SAP_SAPROUTER'),
+            ];
+            $options = [
+                        'use_function_desc_cache' => false,
+                       ];
+
+            try {
+                $c = new SapConnection($config, $options);
+                $final_result = array();
+                $f_ekbe = $c->getFunction('RFC_READ_TABLE');
+                $result_ekbe = $f_ekbe->invoke([
+                                'QUERY_TABLE' => 'EKBE',
+                                'DELIMITER' => '|',
+                                'OPTIONS' => [
+                                    [
+                                        "TEXT" => "BELNR = '$gr_no'"
+                                    ]
+                                ],
+                                'FIELDS' => [
+                                    [
+                                        "FIELDNAME" => "EBELP",
+                                        "OFFSET" => "000000",
+                                        "LENGTH" => "000005",
+                                        "TYPE" => "N",
+                                        "FIELDTEXT" => "Item Number of Purchasing Document"
+                                    ],
+                                    [
+                                        "FIELDNAME" => "EBELN",
+                                        "OFFSET" => "000027",
+                                        "LENGTH" => "000010",
+                                        "TYPE" => "C",
+                                        "FIELDTEXT" => "Purchasing Document Number"
+                                    ],
+                                    [
+                                        "FIELDNAME" => "BELNR",
+                                        "OFFSET" => "000016",
+                                        "LENGTH" => "000010",
+                                        "TYPE" => "C",
+                                        "FIELDTEXT" => "Number of Material Document"
+                                    ],
+                                    [
+                                        "FIELDNAME" => "CHARG",
+                                        "OFFSET" => "000005",
+                                        "LENGTH" => "000010",
+                                        "TYPE" => "C",
+                                        "FIELDTEXT" => "Batch Number"
+                                    ],
+                                    [
+                                        "FIELDNAME" => "BUZEI",
+                                        "OFFSET" => "000000",
+                                        "LENGTH" => "000004",
+                                        "TYPE" => "N",
+                                        "FIELDTEXT" => "Item in Material Document"
+                                    ]
+                                ]
+                            ]);
+                // print_r($result_ekbe['DATA']);exit();
+                $data = array();
+
+                for ($i=0; $i < count($result_ekbe['DATA']); $i++) { 
+                    $exp = explode('|', trim($result_ekbe['DATA'][$i]['WA']));
+                    $data[intval($exp[0])] = ([
+                        'no_po' => $exp[1],
+                        'gr_po' => $exp[2],
+                        'batch' => $exp[3],
+                        'gr_item' => intval($exp[4]),
+                    ]);
+                }
+
+                return $data;
+            } catch (\Throwable $th) {
+                return 'error';
+            }
         }
 
         public function get_detail_po(Request $request) {

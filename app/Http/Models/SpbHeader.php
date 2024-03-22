@@ -42,7 +42,7 @@ class SpbHeader extends Model
         'approval_id'
     ];
 
-    protected $connection = 'vip';
+    protected $connection = 'vicon';
 
     // // assosiation
     // public function user()

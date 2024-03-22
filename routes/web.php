@@ -471,6 +471,7 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
 
     $router->get('/forwarders/get-fowarder-spb', 'FowardersController@get_fowarder_spb');
     $router->get('/forwarders/get-fowarder-service-spb', 'FowardersController@get_fowarder_service_spb');
+    $router->get('/forwarders/get-uom-service-spb/{id}', 'FowardersController@get_uom_service_spb');
 
     // $router->get('/forwarders/download-template', 'DeliveryStagesController@downloadTemplate');
     // $router->post('/delivery-goods/import-data', [
@@ -486,29 +487,50 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
         'uses' => 'PoGrHistorisController@search_po',
     ]);
 
+    // $router->post('/pogrhistories/search_po', 'PoGrHistorisController@search_po');
+    
     $router->post('/pogrhistories/gr_po', [
         'middleware' => 'access:PURCHASE ORDER RECEIPT - CREATE', 
         'uses' => 'PoGrHistorisController@gr_po',
     ]);
+    
+    // $router->post('/pogrhistories/gr_po', 'PoGrHistorisController@gr_po');
 
     $router->post('/pogrhistories/gr_detail', 'PoGrHistorisController@get_detail_po');
     $router->post('/pogrhistories/get_po_to_spb', 'PoGrHistorisController@get_po_to_spb');
+    $router->post('/pogrhistories/getDataEkbe', 'PoGrHistorisController@getDataEkbe');
 
     
 
     // End PO GR History
 
     // Start PO GR History
-    // $router->post('/goodsdeliveryletters/table-all', [
-    //     'middleware' => 'access:GOODS DELIVERY LETTER - INDEX', 
-    //     'uses' => 'GoodsDeliveryLettersController@showAllTableESpb',
-    // ]);
+    $router->post('/goodsdeliveryletters/table-all', [
+        'middleware' => 'access:GOODS DELIVERY LETTER - INDEX', 
+        'uses' => 'GoodsDeliveryLettersController@showAllTableESpb',
+    ]);
 
-    $router->post('/goodsdeliveryletters/table-all', 'GoodsDeliveryLettersController@showAllTableESpb');
+    // $router->post('/goodsdeliveryletters/table-all', 'GoodsDeliveryLettersController@showAllTableESpb');
 
     $router->post('/goodsdeliveryletters/save_spb', [
         'middleware' => 'access:GOODS DELIVERY LETTER - CREATE', 
         'uses' => 'GoodsDeliveryLettersController@save_spb',
     ]);
+    $router->delete('/goodsdeliveryletters/delete/{id}', [
+        'middleware' => 'access:GOODS DELIVERY LETTER - DELETE', 
+        'uses' => 'GoodsDeliveryLettersController@deleteData',
+    ]);
+    $router->get('/goodsdeliveryletters/get-detail/{id}', 'GoodsDeliveryLettersController@getDetail');
+    $router->get('/goodsdeliveryletters/print-spb/{id}', 'GoodsDeliveryLettersController@printSpb');
+    $router->post('/goodsdeliveryletters/search-no-spb', 'GoodsDeliveryLettersController@searchNoSpb');
+    $router->get('/goodsdeliveryletters/get-list-data-spb/{id}', 'GoodsDeliveryLettersController@getListDataSpb');
+    $router->post('/goodsdeliveryletters/export-data', 'GoodsDeliveryLettersController@exportData');
+
     // End PO GR History
+
+    // Start Work Location
+    $router->get('/worklocations/get-all', 'WorkLocationsController@getAll');
+    $router->get('/worklocations/get-depo', 'WorkLocationsController@getDepo');
+    
+    // End Work Location
 });

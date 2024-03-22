@@ -22,6 +22,10 @@ use App\Http\Models\Approval;
 use App\Http\Models\Flow;
 use App\Http\Models\Workflow;
 use App\Http\Models\WorkflowDetail;
+use App\Http\Models\PoGrHistory;
+use App\Http\Models\SpbHeader;
+use App\Http\Models\SpbDetail;
+use App\Http\Models\SpbLog;
 use App\Http\Controllers\TransactionApprovalTrait;
 use App\Http\Models\EmailQueue;
 
@@ -249,20 +253,44 @@ class ApprovalsController extends BaseController
 
         // query total data of each flow
         foreach ($flowDatas as $flow) {
-            $countQuery = "
-                SELECT
-                    COUNT(*) AS total
-                FROM
-                    trx_approvals
-                LEFT JOIN
-                    trx_organization_assignments AS oraApproval ON trx_approvals.ora_id = oraApproval.id
-                LEFT JOIN
-                    ms_workflow_details AS statusApproval ON trx_approvals.workflow_detail_id = statusApproval.id
-                WHERE trx_approvals.ora_id = " . $findOra->id . " AND trx_approvals.processed = 'waiting' AND trx_approvals.flow_name = '" . $flow->flow_name . "';
-            ";
-
-            // Get the total count of records that match the filter criteria
-            $totalCount = DB::connection('main')->select($countQuery)[0]->total;
+            switch ($flow->flow_name) {
+                case 'Presences':
+                    $countQuery = "
+                        SELECT
+                            COUNT(*) AS total
+                        FROM
+                            trx_approvals
+                        LEFT JOIN
+                            trx_organization_assignments AS oraApproval ON trx_approvals.ora_id = oraApproval.id
+                        LEFT JOIN
+                            ms_workflow_details AS statusApproval ON trx_approvals.workflow_detail_id = statusApproval.id
+                        WHERE trx_approvals.ora_id = " . $findOra->id . " AND trx_approvals.processed = 'waiting' AND trx_approvals.flow_name = '" . $flow->flow_name . "';
+                    ";
+                    break;
+                case 'E-SPB':
+                    $countQuery = "
+                        SELECT
+                            COUNT(*) AS total
+                        FROM
+                            trx_approvals
+                        LEFT JOIN
+                            trx_organization_assignments AS oraApproval ON trx_approvals.ora_id = oraApproval.id
+                        LEFT JOIN
+                            ms_workflow_details AS statusApproval ON trx_approvals.workflow_detail_id = statusApproval.id
+                        WHERE trx_approvals.processed = 'waiting' AND trx_approvals.flow_name = '" . $flow->flow_name . "';
+                    ";
+                    break;
+                default:
+                    $countQuery = 'not processed';
+                    break;
+            }
+            
+            if ($countQuery == 'not processed') {
+                $totalCount = 0;
+            } else {
+                // Get the total count of records that match the filter criteria
+                $totalCount = DB::connection('main')->select($countQuery)[0]->total;
+            }
             
             // place result at array
             $dataResult[] = ['flow' => $flow->flow_name, 'total' => $totalCount];
@@ -414,8 +442,7 @@ class ApprovalsController extends BaseController
         return response()->json(['status' => 200, 'values' => $data]);
     }
 
-    public function AcceptApproval(Request $request)
-    {
+    public function AcceptApproval(Request $request) {
         $userId = $request->attributes->get('userAuth');
         $requestData = $request->all();
         $approvalIdList = $requestData['id'];
@@ -432,47 +459,61 @@ class ApprovalsController extends BaseController
             if (!$approvalData) {
                 return response()->json(['status' => 500, 'values' => 'no approval data found!']);
             }
-
+            
             $levelProcess = $approvalData->level + 1;
+            /////////////////
+                
+            switch ($approvalData->flow_name) {
+                case 'Presences':
+                    $trxData = Presence::where('id', $approvalData->trx_id)->first();
+        
+                    if (!$trxData) {
+                        return response()->json(['status' => 500, 'values' => 'No transaction found!']);
+                    }
+                    
+                    $oraData = OrganizationAssignment::where('id', $trxData->ora_id)->first();
+        
+                    if (!$oraData) {
+                        return response()->json(['status' => 500, 'values' => 'No ORA data found!']);
+                    }
+        
+                    $findEmployee = Employee::where('id', $trxData->employee_id)->first();
+                    if (!$findEmployee) {
+                        return response()->json(['status' => 500, 'values' => 'No employee found!']);
+                    }
+        
+                    $formattedDate = Carbon::parse($trxData->check_date)->isoFormat('D MMMM YYYY');
+                    $bodyMail = "
+                        <div " . 'style="margin: 20px"' . ">
+                        Dengan hormat,
+                        <br>
+                        <br>
+                        <b> $findEmployee->nrp - $findEmployee->full_name </b> telah mengajukan permintaan persetujuan presensi backdate
+                        untuk tanggal $formattedDate pada jenjang ke $levelProcess,
+                        Mohon segera melakukan proses pengecekkan.
+                        <br>
+                        <br> 
+                        Terima kasih dan Salam Hormat,
+                        <br>
+                        </div>
+                    ";
 
-            $trxData = Presence::where('id', $approvalData->trx_id)->first();
-
-            if (!$trxData) {
-                return response()->json(['status' => 500, 'values' => 'No transaction found!']);
+                    $san = $this->addnewApproval($approvalData->flow_name, $userId, $oraData->id,  $oraData->employee_id, $oraData->work_location_id, $trxData->check_date, $trxData->id, $levelProcess, $bodyMail);        
+                    
+                    if (!$san['status']) {
+                        DB::rollback();
+                        return response()->json(['status' => 500, 'values' => $san]);
+                    }
+                    break;
+                case 'E-SPB':
+                    $trxData = SpbHeader::where('id', $approvalData->trx_id)->first();
+        
+                    if (!$trxData) {
+                        return response()->json(['status' => 500, 'values' => 'No transaction found!']);
+                    }
+                    break;
             }
             
-            $oraData = OrganizationAssignment::where('id', $trxData->ora_id)->first();
-
-            if (!$oraData) {
-                return response()->json(['status' => 500, 'values' => 'No ORA data found!']);
-            }
-
-            $findEmployee = Employee::where('id', $trxData->employee_id)->first();
-            if (!$findEmployee) {
-                return response()->json(['status' => 500, 'values' => 'No employee found!']);
-            }
-
-            $formattedDate = Carbon::parse($trxData->check_date)->isoFormat('D MMMM YYYY');
-            $bodyMail = "
-                <div " . 'style="margin: 20px"' . ">
-                Dengan hormat,
-                <br>
-                <br>
-                <b> $findEmployee->nrp - $findEmployee->full_name </b> telah mengajukan permintaan persetujuan presensi backdate
-                untuk tanggal $formattedDate pada jenjang ke $levelProcess,
-                Mohon segera melakukan proses pengecekkan.
-                <br>
-                <br> 
-                Terima kasih dan Salam Hormat,
-                <br>
-                </div>
-            ";
-            $san = $this->addnewApproval($approvalData->flow_name, $userId, $oraData->id,  $oraData->employee_id, $oraData->work_location_id, $trxData->check_date, $trxData->id, $levelProcess, $bodyMail);        
-                    
-            if (!$san['status']) {
-                DB::rollback();
-                return response()->json(['status' => 500, 'values' => $san]);
-            }
 
             // update aproval_id
             $existingData = Approval::findOrFail($approvalId);
@@ -481,42 +522,42 @@ class ApprovalsController extends BaseController
             $existingData->save();
             DB::commit();
 
-            if ($san['finish'] == true) {
-                // update status at trx
-                $statusNew = 'approved';
-                $formattedDate = Carbon::parse($trxData->check_date)->isoFormat('D MMMM YYYY');
-                $bodyMail = "
-                    <div " . 'style="margin: 20px"' . ">
-                    Dengan hormat,
-                    <br>
-                    <br>
-                    Pengajuan presnsi backdate tipe $trxData->check_type anda pada tanggal $formattedDate telah di setujui 
-                    <br>
-                    <br> 
-                    Terima kasih dan Salam Hormat,
-                    <br>
-                    </div>
-                ";
-                
-                $currentDateTime = date('Y-m-d H:i:s');
-                $newMail = new EmailQueue;
-                $newMail->recipient_email = $findEmployee->office_email;
-                $newMail->subject = 'Approval Presence Backdate';
-                $newMail->user_id_target = $findEmployee->user_id;
-                $newMail->email_body_custom = $bodyMail;
-                $newMail->action_from = 'approval';
-                $newMail->status_send = false;
-                $newMail->created_by = $userId;
-                $newMail->created_at = $currentDateTime;
-                $newMail->updated_at = $currentDateTime;
-                
-                $newMail->save();
-            } else {
-                $statusNew = 'pending ' . $levelProcess . ' ' . $san['approverPosition'];
-            }
-
             switch ($approvalData->flow_name) {
                 case 'Presences':
+                    if ($san['finish'] == true) {
+                        // update status at trx
+                        $statusNew = 'approved';
+                        $formattedDate = Carbon::parse($trxData->check_date)->isoFormat('D MMMM YYYY');
+                        $bodyMail = "
+                            <div " . 'style="margin: 20px"' . ">
+                            Dengan hormat,
+                            <br>
+                            <br>
+                            Pengajuan presnsi backdate tipe $trxData->check_type anda pada tanggal $formattedDate telah di setujui 
+                            <br>
+                            <br> 
+                            Terima kasih dan Salam Hormat,
+                            <br>
+                            </div>
+                        ";
+                        
+                        $currentDateTime = date('Y-m-d H:i:s');
+                        $newMail = new EmailQueue;
+                        $newMail->recipient_email = $findEmployee->office_email;
+                        $newMail->subject = 'Approval Presence Backdate';
+                        $newMail->user_id_target = $findEmployee->user_id;
+                        $newMail->email_body_custom = $bodyMail;
+                        $newMail->action_from = 'approval';
+                        $newMail->status_send = false;
+                        $newMail->created_by = $userId;
+                        $newMail->created_at = $currentDateTime;
+                        $newMail->updated_at = $currentDateTime;
+                        
+                        $newMail->save();
+                    } else {
+                        $statusNew = 'pending ' . $levelProcess . ' ' . $san['approverPosition'];
+                    }
+
                     // update aproval_id
                     $existingDataPresence = Presence::findOrFail($approvalData->trx_id);
                     if ($san['values'] != 'Done approve') {
@@ -528,7 +569,51 @@ class ApprovalsController extends BaseController
                     DB::commit();
                     
                     break;
-    
+                case 'E-SPB':
+                    $existingDataSpb = SpbHeader::findOrFail($approvalData->trx_id);
+                    $existingDataSpb->latest_status = "Released";
+                    $existingDataSpb->save();
+                    DB::commit();
+
+                    $addSpbLog = new SpbLog;
+                    $addSpbLog->created_by = $existingDataSpb->created_by;
+                    $addSpbLog->spb_header_id = $existingDataSpb->id;
+                    $addSpbLog->status = $existingDataSpb->latest_status;
+                    $addSpbLog->save();
+
+                    $findEmployee = Employee::where('user_id', $existingDataSpb->created_by)->first();
+                    if (!$findEmployee) {
+                        return response()->json(['status' => 500, 'values' => 'No employee found!']);
+                    }
+                    
+
+                    $bodyMail = "
+                        <div " . 'style="margin: 20px"' . ">
+                        Dengan hormat,
+                        <br>
+                        <br>
+                        Pengajuan Form SPB dengan nomor $existingDataSpb->spb_no telah di setujui 
+                        <br>
+                        <br> 
+                        Terima kasih dan Salam Hormat,
+                        <br>
+                        </div>
+                    ";
+                    
+                    $currentDateTime = date('Y-m-d H:i:s');
+                    $newMail = new EmailQueue;
+                    $newMail->recipient_email = $findEmployee->office_email;
+                    $newMail->subject = 'Form E-SPB (Approved)';
+                    $newMail->user_id_target = $findEmployee->user_id;
+                    $newMail->email_body_custom = $bodyMail;
+                    $newMail->action_from = 'approval';
+                    $newMail->status_send = false;
+                    $newMail->created_by = $userId;
+                    $newMail->created_at = $currentDateTime;
+                    $newMail->updated_at = $currentDateTime;
+                    
+                    $newMail->save();
+                    break;
                 case 'Overtimes':
                     // Code for type B
                     return response()->json(['status' => 500, 'values' => 'Not maintain yet!']);
@@ -637,8 +722,7 @@ class ApprovalsController extends BaseController
         return response()->json(['status' => 200, 'values' => $flowPrecess]);
     }
 
-    public function RejectApproval(Request $request)
-    {
+    public function RejectApproval(Request $request) {
         $userId = $request->attributes->get('userAuth');
         $requestData = $request->all();
         $approvalIdList = $requestData['id'];
@@ -659,17 +743,33 @@ class ApprovalsController extends BaseController
 
             $levelProcess = $approvalData->level + 1;
 
-            $trxData = Presence::where('id', $approvalData->trx_id)->first();
+            switch ($approvalData->flow_name) {
+                case 'Presences':
+                    # code...
+                    $trxData = Presence::where('id', $approvalData->trx_id)->first();
 
-            if (!$trxData) {
-                return response()->json(['status' => 500, 'values' => 'No transaction found!']);
+                    if (!$trxData) {
+                        return response()->json(['status' => 500, 'values' => 'No transaction found!']);
+                    }
+                    
+                    $oraData = OrganizationAssignment::where('id', $trxData->ora_id)->first();
+
+                    if (!$oraData) {
+                        return response()->json(['status' => 500, 'values' => 'No ORA data found!']);
+                    }
+                    break;
+                case 'E-SPB':
+                    $trxData = SpbHeader::where('id', $approvalData->trx_id)->first();
+
+                    if (!$trxData) {
+                        return response()->json(['status' => 500, 'values' => 'No transaction found!']);
+                    }
+                    break;
+                default:
+                    # code...
+                    break;
             }
             
-            $oraData = OrganizationAssignment::where('id', $trxData->ora_id)->first();
-
-            if (!$oraData) {
-                return response()->json(['status' => 500, 'values' => 'No ORA data found!']);
-            }
 
             // update aproval_id
             $existingData = Approval::findOrFail($approvalId);
@@ -678,42 +778,42 @@ class ApprovalsController extends BaseController
             $existingData->save();
             DB::commit();
 
-            $findEmployee = Employee::where('id', $trxData->employee_id)->first();
-            if (!$findEmployee) {
-                return response()->json(['status' => 500, 'values' => 'No employee found!']);
-            }
-
-            $formattedDate = Carbon::parse($trxData->check_date)->isoFormat('D MMMM YYYY');
-            $bodyMail = "
-                <div " . 'style="margin: 20px"' . ">
-                Dengan hormat,
-                <br>
-                <br>
-                Pengajuan presnsi backdate tipe $trxData->check_type anda pada tanggal $formattedDate telah di tolak, silahkan hubungi pihak terkait. 
-                <br>
-                <br> 
-                Terima kasih dan Salam Hormat,
-                <br>
-                </div>
-            ";
             
-            $currentDateTime = date('Y-m-d H:i:s');
-
-            $newMail = new EmailQueue;
-            $newMail->recipient_email = $findEmployee->office_email;
-            $newMail->subject = 'Rejected Presence Backdate';
-            $newMail->user_id_target = $findEmployee->user_id;
-            $newMail->email_body_custom = $bodyMail;
-            $newMail->action_from = 'approval';
-            $newMail->status_send = false;
-            $newMail->created_by = $userId;
-            $newMail->created_at = $currentDateTime;
-            $newMail->updated_at = $currentDateTime;
-            
-            $newMail->save();
-
             switch ($approvalData->flow_name) {
                 case 'Presences':
+                    $findEmployee = Employee::where('id', $trxData->employee_id)->first();
+                    if (!$findEmployee) {
+                        return response()->json(['status' => 500, 'values' => 'No employee found!']);
+                    }
+        
+                    $formattedDate = Carbon::parse($trxData->check_date)->isoFormat('D MMMM YYYY');
+                    $bodyMail = "
+                        <div " . 'style="margin: 20px"' . ">
+                        Dengan hormat,
+                        <br>
+                        <br>
+                        Pengajuan presnsi backdate tipe $trxData->check_type anda pada tanggal $formattedDate telah di tolak, silahkan hubungi pihak terkait. 
+                        <br>
+                        <br> 
+                        Terima kasih dan Salam Hormat,
+                        <br>
+                        </div>
+                    ";
+                    
+                    $currentDateTime = date('Y-m-d H:i:s');
+        
+                    $newMail = new EmailQueue;
+                    $newMail->recipient_email = $findEmployee->office_email;
+                    $newMail->subject = 'Rejected Presence Backdate';
+                    $newMail->user_id_target = $findEmployee->user_id;
+                    $newMail->email_body_custom = $bodyMail;
+                    $newMail->action_from = 'approval';
+                    $newMail->status_send = false;
+                    $newMail->created_by = $userId;
+                    $newMail->created_at = $currentDateTime;
+                    $newMail->updated_at = $currentDateTime;
+                    
+                    $newMail->save();
                     // update aproval_id
                     $existingDataPresence = Presence::findOrFail($approvalData->trx_id);
                     $existingDataPresence->status = $statusNew;
@@ -722,7 +822,62 @@ class ApprovalsController extends BaseController
                     DB::commit();
                     
                     break;
-    
+                case 'E-SPB':
+                    $existingDataSpb = SpbHeader::findOrFail($approvalData->trx_id);
+
+                    $getSpbDetail = SpbDetail::select('ref_gr_id', 'qty_delivery')
+                                             ->where('spb_header_id', '=', $existingDataSpb->id)
+                                             ->get();
+
+                    foreach ($getSpbDetail as $dataSpbDetail) {
+                        $updatePoHistory = PoGrHistory::find($dataSpbDetail->ref_gr_id);
+                        $updatePoHistory->qty_delivery = intval($updatePoHistory->qty_delivery) - intval($dataSpbDetail->qty_delivery);
+                        $updatePoHistory->save();
+                    }
+
+                    $existingDataSpb->latest_status = "Rejected";
+                    $existingDataSpb->save();
+                    DB::commit();
+
+                    $addSpbLog = new SpbLog;
+                    $addSpbLog->created_by = $existingDataSpb->created_by;
+                    $addSpbLog->spb_header_id = $existingDataSpb->id;
+                    $addSpbLog->status = $existingDataSpb->latest_status;
+                    $addSpbLog->save();
+
+                    $findEmployee = Employee::where('user_id', $existingDataSpb->created_by)->first();
+                    if (!$findEmployee) {
+                        return response()->json(['status' => 500, 'values' => 'No employee found!']);
+                    }
+                    
+                    $bodyMail = "
+                        <div " . 'style="margin: 20px"' . ">
+                        Dengan hormat,
+                        <br>
+                        <br>
+                        Pengajuan Form SPB dengan nomor $existingDataSpb->spb_no telah di tolak 
+                        <br>
+                        <br> 
+                        Terima kasih dan Salam Hormat,
+                        <br>
+                        </div>
+                    ";
+                    
+                    $currentDateTime = date('Y-m-d H:i:s');
+                    $newMail = new EmailQueue;
+                    $newMail->recipient_email = $findEmployee->office_email;
+                    $newMail->subject = 'Form E-SPB (Rejected)';
+                    $newMail->user_id_target = $findEmployee->user_id;
+                    $newMail->email_body_custom = $bodyMail;
+                    $newMail->action_from = 'approval';
+                    $newMail->status_send = false;
+                    $newMail->created_by = $userId;
+                    $newMail->created_at = $currentDateTime;
+                    $newMail->updated_at = $currentDateTime;
+                    
+                    $newMail->save();
+
+                    break;
                 case 'Overtimes':
                     // Code for type B
                     return response()->json(['status' => 500, 'values' => 'Not maintain yet!']);
@@ -799,13 +954,9 @@ class ApprovalsController extends BaseController
             FROM
                 trx_approvals
             LEFT JOIN
-                ms_employees AS employeeApproval ON trx_approvals.employee_id = employeeApproval.id
-            LEFT JOIN
-                trx_organization_assignments AS oraApproval ON trx_approvals.ora_id = oraApproval.id
-            LEFT JOIN
                 ms_workflow_details AS statusApproval ON trx_approvals.workflow_detail_id = statusApproval.id
             LEFT JOIN
-                `vip-db`.trx_spb_headers AS eSpbApproval ON trx_approvals.trx_id = eSpbApproval.id
+                `vicon-db`.trx_spb_headers AS eSpbApproval ON trx_approvals.trx_id = eSpbApproval.id
             WHERE 
                 trx_approvals.flow_name = 'E-SPB' AND trx_approvals.processed = 'waiting' AND statusApproval.position_id_included = " . $findOra->position_id . " " . ($whereCondition ? 'AND ' . $whereCondition : '') .";
         ";
@@ -822,11 +973,9 @@ class ApprovalsController extends BaseController
             FROM
                 trx_approvals
             LEFT JOIN
-                trx_organization_assignments AS oraApproval ON trx_approvals.ora_id = oraApproval.id
-            LEFT JOIN
                 ms_workflow_details AS statusApproval ON trx_approvals.workflow_detail_id = statusApproval.id
             LEFT JOIN
-                `vip-db`.trx_spb_headers AS eSpbApproval ON trx_approvals.trx_id = eSpbApproval.id
+                `vicon-db`.trx_spb_headers AS eSpbApproval ON trx_approvals.trx_id = eSpbApproval.id
             WHERE 
                 trx_approvals.flow_name = 'E-SPB' AND trx_approvals.processed = 'waiting' AND statusApproval.position_id_included = " . $findOra->position_id . " " . ($whereCondition ? 'AND ' . $whereCondition : '') ."
             ORDER BY
