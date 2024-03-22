@@ -259,6 +259,12 @@
                                 $new_gr_history->created_by = $userId;
                                 $new_gr_history->save();
                             } else {
+                                $update_detail = SpbDetail::find($data['items'][$i]['qty_gr']);
+                                $update_detail->qty_gr_109 = intval($data['items'][$i]['qty_delivery']);
+                                $update_detail->problem_reason = $data['items'][$i]['problem_reason'];
+                                $update_detail->updated_by = $userId;;
+                                $update_detail->save();
+
                                 return "Success GR 109";
                             }
 

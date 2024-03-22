@@ -733,8 +733,9 @@
         public function searchNoSpb(Request $request) {
             try{
                 $result = SpbHeader::select('id', 'spb_no')
-                                //    ->where('spb_no', 'like', '%'.$_POST['spb_no'].'%')
+                                   ->where('latest_status', '=', 'Released')
                                    ->get()->toArray();
+
                 return response()->json(['status' => 200, 'values' => $result]);
             } catch(SapException $ex) {
                 // $result = 'Exception: ' . $ex->getMessage() . PHP_EOL;
@@ -761,6 +762,7 @@
                                             )
                                         ->join('trx_po_gr_histories', 'trx_spb_details.ref_gr_id', '=', 'trx_po_gr_histories.id')
                                         ->where('trx_spb_details.spb_header_id', '=', $id)
+                                        ->where('qty_gr_109', '=', null)
                                         ->get();
 
                 $dataDetail = array();
