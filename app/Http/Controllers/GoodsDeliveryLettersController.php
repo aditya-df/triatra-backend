@@ -765,7 +765,6 @@
 
                 $dataDetail = array();
                 if (count($getDetail) == 0) {
-                    $dataDetail = "No Data Found!";
                 } else {
                     foreach ($getDetail as $detail) {
                         $get_work_location = WorkLocation::select('sname')->where('id', '=', $detail->work_location_id)->first();
@@ -776,6 +775,9 @@
                             'po_no' => $detail->po_no,
                             'move_type' => '109',
                             'po_item' => $detail->po_item,
+                            'material_no' => $detail->material_no,
+                            'material_desc' => $detail->material_desc,
+                            'customer_material_no' => $detail->customer_material_no,
                             'plant' => substr($get_work_location->sname, 0, 4),
                             'qty_gr' => $detail->qty_gr,
                             'qty_delivery' => $detail->qty_delivery,
