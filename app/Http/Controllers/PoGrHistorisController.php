@@ -185,7 +185,7 @@
                             );
                         } else {
                             $no_po = $data['items'][$i]['no_po'];
-                            $$materialDoc = $data['items'][$i]['material_doc_no'];
+                            $materialDoc = $data['items'][$i]['material_doc_no'];
                             $po_item = intval($data['items'][$i]['po_item']);
 
                             $data_ekbe = $this->getDataEkbe($no_po, $materialDoc);
