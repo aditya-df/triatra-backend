@@ -258,7 +258,7 @@
                                 $new_gr_history->po_item = $po_item;
                                 $new_gr_history->material_no = $data['items'][$i]['material_no'];
                                 $new_gr_history->material_desc = $data['items'][$i]['material_desc'];
-                                // $new_gr_history->material_doc_item = $data_ekbe[$po_item]['gr_item'];
+                                $new_gr_history->material_doc_item = 0;
                                 // $new_gr_history->batch = $data_ekbe[$po_item]['batch'];
                                 $new_gr_history->qty_po = $data['items'][$i]['qty_po'];
                                 $new_gr_history->qty_gr = $data['items'][$i]['qty_gr'];
