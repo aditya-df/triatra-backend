@@ -164,9 +164,8 @@
                 $good_header = array();
                 $good_code = array();
                 $good_item = array();
-    
-                
-    
+                $list_ekbe = array();
+
                 for ($i=0; $i < count($data['items']); $i++) { 
                     if ($data['items'][$i]['uom'] == "PC") {
                         $uom_send = "ST";
@@ -185,6 +184,21 @@
                                 "MVT_IND" => "B"
                             );
                         } else {
+                            $no_po = $data['items'][$i]['no_po'];
+                            $materialDoc = $data['items'][$i]['material_doc_no'];
+                            $po_item = intval($data['items'][$i]['po_item']);
+
+                            $data_ekbe = $this->getDataEkbe($no_po, $materialDoc);
+
+                            if (count($data_ekbe) == 0 ) {
+                                return "Get Data EKBE is Failed!";
+                            }
+
+                            $list_ekbe[$po_item] = ([
+                                'gr_item' => $data_ekbe[$po_item]['gr_item'],
+                                'batch' => $data_ekbe[$po_item]['batch']
+                            ]);
+
                             $good_item[] = array(
                                 "PLANT" => $data['items'][$i]['plant'],
                                 "MOVE_TYPE" => $data['items'][$i]['move_type'],
@@ -195,9 +209,9 @@
                                 "MVT_IND" => "B",
                                 "REF_DOC_YR" => $data['items'][$i]['material_doc_year'],
                                 "REF_DOC" => $data['items'][$i]['material_doc_no'],
-                                "REF_DOC_IT" => $data['items'][$i]['material_doc_item'],
+                                "REF_DOC_IT" => $data_ekbe[$po_item]['gr_item'],
                                 "STGE_LOC" => $data['items'][$i]['storage_location'],
-                                "BATCH" => $data['items'][$i]['batch']
+                                "BATCH" => $data_ekbe[$po_item]['batch']
                             );
                         }
                     }
@@ -227,8 +241,6 @@
                     $f_commit = $c->getFunction('BAPI_TRANSACTION_COMMIT');
                     $f_commit->invoke();
 
-                    $data_ekbe = $this->getDataEkbe($no_po, $materialDoc);
-                    // return $data_ekbe;
                     try {
                         for ($i=0; $i < count($data['items']); $i++) { 
                             if ($data['items'][$i]['move_type'] == '107') {
@@ -246,8 +258,8 @@
                                 $new_gr_history->po_item = $po_item;
                                 $new_gr_history->material_no = $data['items'][$i]['material_no'];
                                 $new_gr_history->material_desc = $data['items'][$i]['material_desc'];
-                                $new_gr_history->material_doc_item = $data_ekbe[$po_item]['gr_item'];
-                                $new_gr_history->batch = $data_ekbe[$po_item]['batch'];
+                                $new_gr_history->material_doc_item = 0;
+                                // $new_gr_history->batch = $data_ekbe[$po_item]['batch'];
                                 $new_gr_history->qty_po = $data['items'][$i]['qty_po'];
                                 $new_gr_history->qty_gr = $data['items'][$i]['qty_gr'];
                                 $new_gr_history->qty_on_hand = intval($data['items'][$i]['qty_on_hand']) + intval($data['items'][$i]['qty_gr']);
@@ -259,13 +271,32 @@
                                 $new_gr_history->created_by = $userId;
                                 $new_gr_history->save();
                             } else {
-                                $update_detail = SpbDetail::find($data['items'][$i]['qty_gr']);
-                                $update_detail->qty_gr_109 = intval($data['items'][$i]['qty_delivery']);
+                                $po_item = intval($data['items'][$i]['po_item']);
+                                
+                                $update_detail = SpbDetail::find($data['items'][$i]['detail_id']);
+                                $update_detail->qty_gr_109 = $data['items'][$i]['qty_delivery'];
                                 $update_detail->problem_reason = $data['items'][$i]['problem_reason'];
                                 $update_detail->updated_by = $userId;;
                                 $update_detail->save();
 
-                                return "Success GR 109";
+                                $update_gr_history = PoGrHistory::find($update_detail->ref_gr_id);
+                                $update_gr_history->material_doc_item = $list_ekbe[$po_item]['gr_item'];
+                                $update_gr_history->batch = $list_ekbe[$po_item]['batch'];
+                                $update_gr_history->save();
+                                
+                                
+                                $check_count_gr = SpbDetail::where('spb_header_id', '=', $update_detail->spb_header_id)
+                                                           ->where('qty_gr_109', '=', null)
+                                                           ->get();
+
+                                if (count($check_count_gr) == 0 ) {
+                                    $update_header = SpbHeader::find($update_detail->spb_header_id);
+                                    $update_header->latest_status = 'Received';
+                                    $update_header->save();
+                                }
+
+
+                                // echo "Success GR 109";
                             }
 
                         
