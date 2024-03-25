@@ -130,7 +130,8 @@
                                     $data['result'] = intval($pricelist);
                                     $data['message'] = 'Successfully processed!';
                                 } else {
-                                    $data['result'] = 'Price Not Found'.$result_query['RETURN'];
+                                    $return = trim($result_query['RETURN']['MESSAGE']);
+                                    $data['result'] = 'Price Not Found ('.$return.')';;
                                     $data['message'] = $error_log;
                                 }
                                 
