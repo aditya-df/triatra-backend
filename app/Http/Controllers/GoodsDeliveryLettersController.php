@@ -444,7 +444,7 @@
                 return response()->json(['status' => 200, 'values' => 'Somethings error '.$ex]);
             }
         }
-      
+
         function generateSpbNo($queue) {
             $getFormat = SystemConfig::where('id', '=', 33)->first();
             $format = explode('/', $getFormat->value);
