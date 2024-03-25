@@ -135,7 +135,6 @@
                                 }
                                 
                             } catch(SapException $ex) {
-                                // $result = 'Exception: ' . $ex->getMessage() . PHP_EOL;
                                 $data['result'] = $error_log;
                                 $data['message'] = $ex->getMessage();
                             }
