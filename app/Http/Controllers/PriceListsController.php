@@ -130,12 +130,11 @@
                                     $data['result'] = intval($pricelist);
                                     $data['message'] = 'Successfully processed!';
                                 } else {
-                                    $data['result'] = 'Price Not Found';
+                                    $data['result'] = 'Price Not Found'.$result_query['RETURN'];
                                     $data['message'] = $error_log;
                                 }
                                 
                             } catch(SapException $ex) {
-                                // $result = 'Exception: ' . $ex->getMessage() . PHP_EOL;
                                 $data['result'] = $error_log;
                                 $data['message'] = $ex->getMessage();
                             }
