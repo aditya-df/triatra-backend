@@ -276,7 +276,7 @@
                                 }
 
 
-                                return "Success GR 109";
+                                echo "Success GR 109";
                             }
 
                         
