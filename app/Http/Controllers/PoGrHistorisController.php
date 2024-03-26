@@ -172,7 +172,7 @@
                     } else {
                         $uom_send = $data['items'][$i]['uom'];
                     }
-                    if ($data['items'][$i]['qty_gr'] > 0 ) {
+                    if (intval($data['items'][$i]['qty_gr']) > 0 ) {
                         if ($data['items'][$i]['move_type'] == '107') {
                             $good_item[] = array(
                                 "PLANT" => $data['items'][$i]['plant'],
