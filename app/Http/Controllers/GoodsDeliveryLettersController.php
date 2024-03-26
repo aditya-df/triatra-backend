@@ -607,15 +607,15 @@
                     <tr>
                         <td colspan="2" rowspan="2">DIPESAN OLEH (ORDERED BY)&nbsp; '.$order_by.'<br />
                         DIKIRIM KE (SHIP TO)&nbsp; '.$delivery_to.'</td>
-                        <td colspan="2" rowspan="1" style="text-align:center">NO. PESANAN (SALES ORDER)<br />
+                        <td colspan="2" rowspan="1" style="text-align:center">SALES ORDER<br />
                         '.$so_no.'</td>
-                        <td colspan="3" rowspan="1" style="text-align:center">NO. PO PELANGGAN (CUSTOMER PO NUMBER)<br />
+                        <td colspan="3" rowspan="1" style="text-align:center">CUSTOMER PO NUMBER<br />
                         '.$cust_po.'</td>
                     </tr>
                     <tr>
-                        <td colspan="2" rowspan="1" style="text-align:center">PENGANGKUT (FORWARDING AGENT)<br />
+                        <td colspan="2" rowspan="1" style="text-align:center">FORWARDING AGENT<br />
                         '.$forwarding.'</td>
-                        <td colspan="3" rowspan="1" style="text-align:center">TGL. ORDER CUST (CUST ORDER DATE)<br />
+                        <td colspan="3" rowspan="1" style="text-align:center">CUST ORDER DATE<br />
                         '.$cust_order_date.'</td>
                     </tr>
                 </tbody>
@@ -671,7 +671,7 @@
                                 <td style="text-align:center">Pengangkut:</td>
                                 <td style="text-align:center">Diterima oleh:</td>
                                 <td style="text-align:center">Jakarta, '.$date_generated.'<br />
-                                WAREHOUSE TSP JKT</td>
+                                WAREHOUSE TRIATRA</td>
                             </tr>
                             <tr>
                                 <td>&nbsp;</td>
@@ -704,7 +704,7 @@
                                 <td style="text-align:center">&nbsp;</td>
                             </tr>
                             <tr>
-                                <td><span style="font-style:italic">DOKUMEN INI SUDAH DISETUJUI SECARA ELEKTRONIK</span></td>
+                                <td><span style="font-style:italic">DOKUMEN INI SUDAH DISETUJUI SECARA ELEKTRONIK!</span></td>
                                 <td style="text-align:center">&nbsp;</td>
                                 <td style="text-align:right">GR 109<br />'.$qr_code_2.'</td>
                             </tr>
