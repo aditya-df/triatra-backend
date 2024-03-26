@@ -13,6 +13,7 @@
     use App\Http\Models\User;
     use App\Http\Models\SpbHeader;
     use App\Http\Models\SpbDetail;
+    use App\Http\Models\SpbLog;
     use App\Http\Controllers\TransactionApprovalTrait;
     use App\Http\Models\Employee;
     use App\Http\Models\OrganizationAssignment;
