@@ -926,7 +926,13 @@
         {
             $params = $request->all();
             $data = array();
-            $update_spb = SpbHeader::where('id', $params['spb_header_id'])->update(['latest_status' => 'Delivered', 'updated_by' => 1 ]); 
+            if($params['delivery_stage_id'] == 9){
+                $update_spb = SpbHeader::where('id', $params['spb_header_id'])->update(['latest_status' => 'Delivered', 'updated_by' => 1 ]); 
+            }
+
+            if($params['delivery_stage_id'] == 3){
+                $update_spb = SpbHeader::where('id', $params['spb_header_id'])->update(['latest_status' => 'Picked Up', 'updated_by' => 1 ]);
+            }
             if($update_spb){
                 $data['result'] = "true";
                 $data['message'] = 'Successfully processed!';   
