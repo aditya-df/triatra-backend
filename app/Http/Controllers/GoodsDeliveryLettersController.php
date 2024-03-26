@@ -923,8 +923,7 @@
         {
             $params = $request->all();
             $data = array();
-            echo $params['spb_header_id'];exit();
-            $update_spb = SpbHeader::where('spb_header_id', $params['spb_header_id'])->update(['delivery_stage_id' => $params['delivery_stage_id'], 'updated_by' => 1 ]); 
+            $update_spb = SpbHeader::where('id', $params['spb_header_id'])->update(['delivery_stage_id' => $params['delivery_stage_id'], 'updated_by' => 1 ]); 
             if($update_spb){
                 $data['result'] = "true";
                 $data['message'] = 'Successfully processed!';   
