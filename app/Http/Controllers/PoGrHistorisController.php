@@ -280,7 +280,7 @@
                                         if (isset($data['items'][$i]['problem_reason'])) {
                                             $update_detail->problem_reason = $data['items'][$i]['problem_reason'];
                                         }
-                                        $update_detail->updated_by = $userId;;
+                                        $update_detail->updated_by = $userId;
                                         $update_detail->save();
         
                                         $update_gr_history = PoGrHistory::find($update_detail->ref_gr_id);
@@ -296,7 +296,14 @@
                                         if (count($check_count_gr) == 0 ) {
                                             $update_header = SpbHeader::find($update_detail->spb_header_id);
                                             $update_header->latest_status = 'Received';
+                                            $update_header->updated_by = $userId;
                                             $update_header->save();
+
+                                            $addSpbLog = new SpbLog;
+                                            $addSpbLog->created_by = $userId;
+                                            $addSpbLog->spb_header_id = $update_header->id;
+                                            $addSpbLog->status = $update_header->latest_status;
+                                            $addSpbLog->save();
                                         }
         
         
