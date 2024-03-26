@@ -744,7 +744,7 @@
         public function searchNoSpb(Request $request) {
             try{
                 $result = SpbHeader::select('id', 'spb_no')
-                                   ->where('latest_status', '=', 'Released')
+                                   ->where('latest_status', '=', 'Delivered')
                                    ->get()->toArray();
 
                 return response()->json(['status' => 200, 'values' => $result]);
