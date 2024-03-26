@@ -13,11 +13,15 @@
     use App\Http\Models\User;
     use App\Http\Models\SpbHeader;
     use App\Http\Models\SpbDetail;
+    use App\Http\Models\DeliveryProcess;
     use App\Http\Models\SpbLog;
     use App\Http\Controllers\TransactionApprovalTrait;
     use App\Http\Models\Employee;
     use App\Http\Models\OrganizationAssignment;
     use App\Http\Models\SystemConfig;
+    use PhpOffice\PhpSpreadsheet\Spreadsheet;
+    use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
+    use PhpOffice\PhpSpreadsheet\IOFactory;
     use Illuminate\Http\Request;
     use Illuminate\Support\Facades\Validator;
     use Illuminate\Support\Facades\DB;
@@ -406,7 +410,7 @@
                                                 'trx_po_gr_histories.po_item',
                                                 'trx_po_gr_histories.uom'
                                                 )
-                                       ->join('trx_po_gr_histories', 'trx_spb_details.ref_gr_id', '=', 'trx_po_gr_histories.id')
+                                       ->leftJoin('trx_po_gr_histories', 'trx_spb_details.ref_gr_id', '=', 'trx_po_gr_histories.id')
                                        ->where('spb_header_id', '=', $id)
                                        ->get()->toArray();
     
@@ -426,6 +430,10 @@
                                 ->where('status', '=', 'Released')
                                 ->orderBy('id', 'desc')
                                 ->first();
+
+                $detailTimeline = DeliveryProcess::where('spb_header_id', '=', $id)
+                                                 ->orderBy('delivery_stage_id', 'Asc')
+                                                 ->get()->toArray();
                 
                 if ($getLog) {
                     $result['release_date'] = $getLog->updated_at;

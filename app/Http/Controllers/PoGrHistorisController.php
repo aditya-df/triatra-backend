@@ -209,7 +209,7 @@
                                 "MVT_IND" => "B",
                                 "REF_DOC_YR" => $data['items'][$i]['material_doc_year'],
                                 "REF_DOC" => $data['items'][$i]['material_doc_no'],
-                                "REF_DOC_IT" => $data_ekbe[$po_item]['gr_item'],
+                                "REF_DOC_IT" => strval($data_ekbe[$po_item]['gr_item']),
                                 "STGE_LOC" => $data['items'][$i]['storage_location'],
                                 "BATCH" => $data_ekbe[$po_item]['batch']
                             );
@@ -275,7 +275,9 @@
                                 
                                 $update_detail = SpbDetail::find($data['items'][$i]['detail_id']);
                                 $update_detail->qty_gr_109 = $data['items'][$i]['qty_delivery'];
-                                $update_detail->problem_reason = $data['items'][$i]['problem_reason'];
+                                if (isset($data['items'][$i]['problem_reason'])) {
+                                    $update_detail->problem_reason = $data['items'][$i]['problem_reason'];
+                                }
                                 $update_detail->updated_by = $userId;;
                                 $update_detail->save();
 
@@ -314,7 +316,7 @@
                 }
                 
                 
-                print_r($result); exit();
+                // print_r($result); exit();
                 
             } catch(SapException $ex) {
                 // $result = 'Exception: ' . $ex->getMessage() . PHP_EOL;
@@ -322,10 +324,7 @@
                 $result['message'] = $ex->getMessage();
             }
 
-            return response()->json([
-                'status' => 200,
-                'data'    => $result
-            ], 200);
+            return response()->json(['status' => 200, 'values' => $result]);
         }
 
         public function getDataEkbe($no_po, $gr_no) {

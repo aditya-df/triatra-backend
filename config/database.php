@@ -146,6 +146,20 @@ return [
             'engine' => null,
         ],
 
+        'vicon-slave' => [
+            'driver' => 'mysql',
+            'database' => env('DB_DATABASE_VICON'),
+            'host' => env('DB_HOST_VENDOR_PORTAL'),
+            'port' => env('DB_PORT', '3306'),
+            'username' => env('DB_USERNAME_VENDOR_PORTAL'),
+            'password' => env('DB_PASSWORD_VENDOR_PORTAL'),
+            'charset' => 'utf8mb4',
+            'collation' => 'utf8mb4_unicode_ci',
+            'prefix' => '',
+            'strict' => true,
+            'engine' => null,
+        ],
+
         'iserve' => [
             'driver' => 'mysql',
             'database' => env('DB_DATABASE_ISERVE'),
