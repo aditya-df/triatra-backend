@@ -324,7 +324,7 @@
                 $result['message'] = $ex->getMessage();
             }
 
-            return response()->json(['status' => 200, 'data' => $result]);
+            return response()->json(['status' => 200, 'values' => $result]);
         }
 
         public function getDataEkbe($no_po, $gr_no) {
