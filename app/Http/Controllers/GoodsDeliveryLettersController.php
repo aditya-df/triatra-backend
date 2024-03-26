@@ -704,7 +704,7 @@
                                 <td style="text-align:center">&nbsp;</td>
                             </tr>
                             <tr>
-                                <td><span style="color:#c0392b">1. Kembali ke Triatra setelah tanda tangan Penerima</span></td>
+                                <td><span style="font-style:italic">DOKUMEN INI SUDAH DISETUJUI SECARA ELEKTRONIK</span></td>
                                 <td style="text-align:center">&nbsp;</td>
                                 <td style="text-align:right">GR 109<br />'.$qr_code_2.'</td>
                             </tr>
