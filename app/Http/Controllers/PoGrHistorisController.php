@@ -316,7 +316,7 @@
                 }
                 
                 
-                print_r($result); exit();
+                // print_r($result); exit();
                 
             } catch(SapException $ex) {
                 // $result = 'Exception: ' . $ex->getMessage() . PHP_EOL;
@@ -324,10 +324,7 @@
                 $result['message'] = $ex->getMessage();
             }
 
-            return response()->json([
-                'status' => 200,
-                'data'    => $result
-            ], 200);
+            return response()->json(['status' => 200, 'data' => $result]);
         }
 
         public function getDataEkbe($no_po, $gr_no) {
