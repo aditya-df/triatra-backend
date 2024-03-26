@@ -275,7 +275,9 @@
                                 
                                 $update_detail = SpbDetail::find($data['items'][$i]['detail_id']);
                                 $update_detail->qty_gr_109 = $data['items'][$i]['qty_delivery'];
-                                $update_detail->problem_reason = $data['items'][$i]['problem_reason'];
+                                if (isset($data['items'][$i]['problem_reason'])) {
+                                    $update_detail->problem_reason = $data['items'][$i]['problem_reason'];
+                                }
                                 $update_detail->updated_by = $userId;;
                                 $update_detail->save();
 
