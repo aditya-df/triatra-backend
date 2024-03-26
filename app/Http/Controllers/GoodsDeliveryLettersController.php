@@ -397,7 +397,7 @@
             echo "success";
         }
 
-        function getDetail(Request $request, $id) {
+        public function getDetail(Request $request, $id) {
             $result = array();
             $detailItem = array();
             $detailTimeline = array();
@@ -418,6 +418,7 @@
                                             'trx_spb_headers.*',
                                             'ms_forwarders.forwarder_name',
                                             'ms_forwarders.contact_person_no',
+                                            'ms_forwarders.contact_person_name',
                                             'ms_forwarder_services.service_name'
                                             )
                                     ->leftJoin('ms_forwarders', 'forwarder_id', '=', 'ms_forwarders.id')
