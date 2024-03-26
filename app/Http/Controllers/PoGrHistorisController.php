@@ -209,7 +209,7 @@
                                 "MVT_IND" => "B",
                                 "REF_DOC_YR" => $data['items'][$i]['material_doc_year'],
                                 "REF_DOC" => $data['items'][$i]['material_doc_no'],
-                                "REF_DOC_IT" => $data_ekbe[$po_item]['gr_item'],
+                                "REF_DOC_IT" => strval($data_ekbe[$po_item]['gr_item']),
                                 "STGE_LOC" => $data['items'][$i]['storage_location'],
                                 "BATCH" => $data_ekbe[$po_item]['batch']
                             );
