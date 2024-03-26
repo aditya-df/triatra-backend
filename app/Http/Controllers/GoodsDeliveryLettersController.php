@@ -928,10 +928,20 @@
             $data = array();
             if($params['delivery_stage_id'] == 9){
                 $update_spb = SpbHeader::where('id', $params['spb_header_id'])->update(['latest_status' => 'Delivered', 'updated_by' => 1 ]); 
+                $create_log = new SpbLog;
+                $create_log->spb_header_id = $params['spb_header_id'];
+                $create_log->status = 'Delivered';
+                $create_log->created_by = 1;
+                $create_log->save();
             }
 
             if($params['delivery_stage_id'] == 3){
                 $update_spb = SpbHeader::where('id', $params['spb_header_id'])->update(['latest_status' => 'Picked Up', 'updated_by' => 1 ]);
+                $create_log = new SpbLog;
+                $create_log->spb_header_id = $params['spb_header_id'];
+                $create_log->status = 'Picked Up';
+                $create_log->created_by = 1;
+                $create_log->save();   
             }
             if($update_spb){
                 $data['result'] = "true";
