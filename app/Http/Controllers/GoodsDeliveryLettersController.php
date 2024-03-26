@@ -340,7 +340,7 @@
             if($new_spb->save()){
                 $update_spb = SpbHeader::find($new_spb->id);
                 $update_spb->qr_code_tracking = env('QRCODE_TRACKING_LINK').$new_spb->id;
-                $update_spb->qr_code_gr = env('QRCODE_GR_109_LINK').'whs/incoming-process/purchase-order-receipt/227?spb_id='.$new_spb->id;
+                $update_spb->qr_code_gr = env('URL_DIKANTOR_DESKTOP').'whs/incoming-process/purchase-order-receipt/227?spb_id='.$new_spb->id;
                 $update_spb->save();
     
                 for ($i=0; $i < count($data['items']); $i++) { 
