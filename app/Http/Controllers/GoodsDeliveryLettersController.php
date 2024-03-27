@@ -764,7 +764,6 @@
                                                'trx_po_gr_histories.po_item',
                                                'trx_po_gr_histories.work_location_id',
                                                'trx_po_gr_histories.qty_gr',
-                                               'trx_po_gr_histories.qty_delivery',
                                                'trx_po_gr_histories.uom',
                                                'trx_po_gr_histories.storage_location',
                                                'trx_po_gr_histories.material_doc_no',
