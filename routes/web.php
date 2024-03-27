@@ -504,7 +504,7 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
 
     // End PO GR History
 
-    // Start PO GR History
+    // Start Spb
     $router->post('/goodsdeliveryletters/table-all', [
         'middleware' => 'access:GOODS DELIVERY LETTER - INDEX', 
         'uses' => 'GoodsDeliveryLettersController@showAllTableESpb',
@@ -516,17 +516,26 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
         'middleware' => 'access:GOODS DELIVERY LETTER - CREATE', 
         'uses' => 'GoodsDeliveryLettersController@save_spb',
     ]);
+
     $router->delete('/goodsdeliveryletters/delete/{id}', [
         'middleware' => 'access:GOODS DELIVERY LETTER - DELETE', 
         'uses' => 'GoodsDeliveryLettersController@deleteData',
     ]);
+
+    $router->post('/goodsdeliveryletters/gr_spb', [
+        'middleware' => 'access:GOODS DELIVERY LETTER - CREATE', 
+        'uses' => 'GoodsDeliveryLettersController@gr_spb',
+    ]);
+
+    // $router->post('/goodsdeliveryletters/gr_spb', 'GoodsDeliveryLettersController@gr_spb');
+
     $router->get('/goodsdeliveryletters/get-detail/{id}', 'GoodsDeliveryLettersController@getDetail');
     $router->get('/goodsdeliveryletters/print-spb/{id}', 'GoodsDeliveryLettersController@printSpb');
     $router->post('/goodsdeliveryletters/search-no-spb', 'GoodsDeliveryLettersController@searchNoSpb');
     $router->get('/goodsdeliveryletters/get-list-data-spb/{id}', 'GoodsDeliveryLettersController@getListDataSpb');
     $router->post('/goodsdeliveryletters/export-data', 'GoodsDeliveryLettersController@exportData');
-
-    // End PO GR History
+    $router->post('/goodsdeliveryletters/stage-update', 'GoodsDeliveryLettersController@stageUpdate');
+    //  Start Spb
 
     // Start Work Location
     $router->get('/worklocations/get-all', 'WorkLocationsController@getAll');
