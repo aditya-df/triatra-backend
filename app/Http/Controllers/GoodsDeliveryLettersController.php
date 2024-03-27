@@ -13,11 +13,15 @@
     use App\Http\Models\User;
     use App\Http\Models\SpbHeader;
     use App\Http\Models\SpbDetail;
+    use App\Http\Models\DeliveryProcess;
     use App\Http\Models\SpbLog;
     use App\Http\Controllers\TransactionApprovalTrait;
     use App\Http\Models\Employee;
     use App\Http\Models\OrganizationAssignment;
     use App\Http\Models\SystemConfig;
+    use PhpOffice\PhpSpreadsheet\Spreadsheet;
+    use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
+    use PhpOffice\PhpSpreadsheet\IOFactory;
     use Illuminate\Http\Request;
     use Illuminate\Support\Facades\Validator;
     use Illuminate\Support\Facades\DB;
@@ -336,7 +340,7 @@
             if($new_spb->save()){
                 $update_spb = SpbHeader::find($new_spb->id);
                 $update_spb->qr_code_tracking = env('QRCODE_TRACKING_LINK').$new_spb->id;
-                $update_spb->qr_code_gr = env('QRCODE_GR_109_LINK').$new_spb->id;
+                $update_spb->qr_code_gr = env('URL_DIKANTOR_DESKTOP').'whs/incoming-process/purchase-order-receipt/227?spb_id='.$new_spb->id;
                 $update_spb->save();
     
                 for ($i=0; $i < count($data['items']); $i++) { 
@@ -350,7 +354,9 @@
                     $new_detail_spb->material_desc = $data_detail[$i]['material_desc'];
                     $new_detail_spb->qty_delivery = $data_detail[$i]['qty_delivery'];
                     $new_detail_spb->customer_material_no = $data_detail[$i]['customer_material_no'];
-                    $new_detail_spb->remark = $data['remark'];
+                    if (isset($data['remark'])) {
+                        $new_detail_spb->remark = $data['remark'];
+                    }
                     if($new_detail_spb->save()){
                         $update_gr_history = PoGrHistory::find($new_detail_spb->ref_gr_id);
                         $update_gr_history->qty_delivery = intval($update_gr_history->qty_delivery) + intval($new_detail_spb->qty_delivery);
@@ -393,7 +399,7 @@
             echo "success";
         }
 
-        function getDetail(Request $request, $id) {
+        public function getDetail(Request $request, $id) {
             $result = array();
             $detailItem = array();
             $detailTimeline = array();
@@ -406,7 +412,7 @@
                                                 'trx_po_gr_histories.po_item',
                                                 'trx_po_gr_histories.uom'
                                                 )
-                                       ->join('trx_po_gr_histories', 'trx_spb_details.ref_gr_id', '=', 'trx_po_gr_histories.id')
+                                       ->leftJoin('trx_po_gr_histories', 'trx_spb_details.ref_gr_id', '=', 'trx_po_gr_histories.id')
                                        ->where('spb_header_id', '=', $id)
                                        ->get()->toArray();
     
@@ -414,6 +420,7 @@
                                             'trx_spb_headers.*',
                                             'ms_forwarders.forwarder_name',
                                             'ms_forwarders.contact_person_no',
+                                            'ms_forwarders.contact_person_name',
                                             'ms_forwarder_services.service_name'
                                             )
                                     ->leftJoin('ms_forwarders', 'forwarder_id', '=', 'ms_forwarders.id')
@@ -426,6 +433,12 @@
                                 ->where('status', '=', 'Released')
                                 ->orderBy('id', 'desc')
                                 ->first();
+
+                $detailTimeline = DeliveryProcess::select('trx_delivery_processes.*', 'ms_delivery_stages.stage_name')
+                                                 ->join('ms_delivery_stages', 'trx_delivery_processes.delivery_stage_id', '=', 'ms_delivery_stages.id')
+                                                 ->where('spb_header_id', '=', $id)
+                                                 ->orderBy('delivery_stage_id', 'desc')
+                                                 ->get()->toArray();
                 
                 if ($getLog) {
                     $result['release_date'] = $getLog->updated_at;
@@ -596,15 +609,15 @@
                     <tr>
                         <td colspan="2" rowspan="2">DIPESAN OLEH (ORDERED BY)&nbsp; '.$order_by.'<br />
                         DIKIRIM KE (SHIP TO)&nbsp; '.$delivery_to.'</td>
-                        <td colspan="2" rowspan="1" style="text-align:center">NO. PESANAN (SALES ORDER)<br />
+                        <td colspan="2" rowspan="1" style="text-align:center">SALES ORDER<br />
                         '.$so_no.'</td>
-                        <td colspan="3" rowspan="1" style="text-align:center">NO. PO PELANGGAN (CUSTOMER PO NUMBER)<br />
+                        <td colspan="3" rowspan="1" style="text-align:center">CUSTOMER PO NUMBER<br />
                         '.$cust_po.'</td>
                     </tr>
                     <tr>
-                        <td colspan="2" rowspan="1" style="text-align:center">PENGANGKUT (FORWARDING AGENT)<br />
+                        <td colspan="2" rowspan="1" style="text-align:center">FORWARDING AGENT<br />
                         '.$forwarding.'</td>
-                        <td colspan="3" rowspan="1" style="text-align:center">TGL. ORDER CUST (CUST ORDER DATE)<br />
+                        <td colspan="3" rowspan="1" style="text-align:center">CUST ORDER DATE<br />
                         '.$cust_order_date.'</td>
                     </tr>
                 </tbody>
@@ -660,7 +673,7 @@
                                 <td style="text-align:center">Pengangkut:</td>
                                 <td style="text-align:center">Diterima oleh:</td>
                                 <td style="text-align:center">Jakarta, '.$date_generated.'<br />
-                                WAREHOUSE TSP JKT</td>
+                                WAREHOUSE TRIATRA</td>
                             </tr>
                             <tr>
                                 <td>&nbsp;</td>
@@ -693,7 +706,7 @@
                                 <td style="text-align:center">&nbsp;</td>
                             </tr>
                             <tr>
-                                <td><span style="color:#c0392b">1. Kembali ke Triatra setelah tanda tangan Penerima</span></td>
+                                <td><span style="font-style:italic">DOKUMEN INI SUDAH DISETUJUI SECARA ELEKTRONIK!</span></td>
                                 <td style="text-align:center">&nbsp;</td>
                                 <td style="text-align:right">GR 109<br />'.$qr_code_2.'</td>
                             </tr>
@@ -733,7 +746,7 @@
         public function searchNoSpb(Request $request) {
             try{
                 $result = SpbHeader::select('id', 'spb_no')
-                                   ->where('latest_status', '=', 'Released')
+                                   ->where('latest_status', '=', 'Delivered')
                                    ->get()->toArray();
 
                 return response()->json(['status' => 200, 'values' => $result]);
@@ -751,7 +764,6 @@
                                                'trx_po_gr_histories.po_item',
                                                'trx_po_gr_histories.work_location_id',
                                                'trx_po_gr_histories.qty_gr',
-                                               'trx_po_gr_histories.qty_delivery',
                                                'trx_po_gr_histories.uom',
                                                'trx_po_gr_histories.storage_location',
                                                'trx_po_gr_histories.material_doc_no',
@@ -908,6 +920,293 @@
             } catch (\Exception $error) {
                 // Handle any errors that might occur during export
                 return response()->json(['status' => 500, 'error' => 'Failed to generate Excel file']);
+            }
+        }
+
+        public function stageUpdate(Request $request)
+        {
+            $params = $request->all();
+            $data = array();
+            if($params['delivery_stage_id'] == 9){
+                $update_spb = SpbHeader::where('id', $params['spb_header_id'])->update(['latest_status' => 'Delivered', 'updated_by' => 1 ]); 
+                $create_log = new SpbLog;
+                $create_log->spb_header_id = $params['spb_header_id'];
+                $create_log->status = 'Delivered';
+                $create_log->created_by = 1;
+                $create_log->save();
+            }
+
+            if($params['delivery_stage_id'] == 3){
+                $update_spb = SpbHeader::where('id', $params['spb_header_id'])->update(['latest_status' => 'Picked Up', 'updated_by' => 1 ]);
+                $create_log = new SpbLog;
+                $create_log->spb_header_id = $params['spb_header_id'];
+                $create_log->status = 'Picked Up';
+                $create_log->created_by = 1;
+                $create_log->save();   
+            }
+            if($update_spb){
+                $data['result'] = "true";
+                $data['message'] = 'Successfully processed!';   
+            }else{
+                $data['result'] = "false";
+                $data['message'] = 'Failed to be updated!'; 
+            }
+
+             return response()->json([
+                'data'    => $data
+            ], 200);
+        }
+
+        public function gr_spb(Request $request) {
+            $error_log = "error:configuration SAP";
+            $data = $request->all();
+            $userId = $request->attributes->get('userAuth');
+            // $userId = 1;
+
+            // echo $data['items'][0]['uom']; exit();
+            // echo $data['no_po']; exit();
+            
+            $error_log = "error:import resource SAP config";
+            $config = [
+                'ashost' => env('SAP_AHOST'),
+                'sysnr'  => env('SAP_SYSNR'),
+                'client' => env('SAP_CLIENT'),
+                'user'   => env('SAP_USER'),
+                'passwd' => env('SAP_PASSWORD'),
+                'trace'  => SapConnection::TRACE_LEVEL_OFF,
+            ];
+
+            $error_log = "error:create connection SAP";
+            try {
+                $options = [
+                    'use_function_desc_cache' => false,
+                ];
+                $c = new SapConnection($config, $options);
+                $f = $c->getFunction('BAPI_GOODSMVT_CREATE');
+
+                $good_header = array();
+                $good_code = array();
+                $good_item = array();
+                $list_ekbe = array();
+
+                for ($i=0; $i < count($data['items']); $i++) { 
+                    if ($data['items'][$i]['uom'] == "PC") {
+                        $uom_send = "ST";
+                    } else {
+                        $uom_send = $data['items'][$i]['uom'];
+                    }
+                    if (intval($data['items'][$i]['qty_delivery']) > 0 ) {
+                        
+                        $no_po = $data['items'][$i]['no_po'];
+                        $materialDoc = $data['items'][$i]['material_doc_no'];
+                        $po_item = intval($data['items'][$i]['po_item']);
+
+                        $data_ekbe = $this->getDataEkbe($no_po, $materialDoc);
+
+                        if (count($data_ekbe) == 0 ) {
+                            return "Get Data EKBE is Failed!";
+                        }
+
+                        $list_ekbe[$po_item] = ([
+                            'gr_item' => $data_ekbe[$po_item]['gr_item'],
+                            'batch' => $data_ekbe[$po_item]['batch']
+                        ]);
+
+                        $good_item[] = array(
+                            "PLANT" => $data['items'][$i]['plant'],
+                            "MOVE_TYPE" => $data['items'][$i]['move_type'],
+                            "PO_NUMBER" => $data['items'][$i]['no_po'],
+                            "PO_ITEM" => $data['items'][$i]['po_item'],
+                            "ENTRY_QNT" => $data['items'][$i]['qty_delivery'],
+                            "ENTRY_UOM" => $uom_send,
+                            "MVT_IND" => "B",
+                            "REF_DOC_YR" => $data['items'][$i]['material_doc_year'],
+                            "REF_DOC" => $data['items'][$i]['material_doc_no'],
+                            "REF_DOC_IT" => strval($data_ekbe[$po_item]['gr_item']),
+                            "STGE_LOC" => $data['items'][$i]['storage_location'],
+                            "BATCH" => $data_ekbe[$po_item]['batch']
+                        );
+                        
+                    }
+                }
+
+                $date = date("Ymd");
+                $no_po = $data['no_po'];
+
+
+                if (count($good_item) > 0) {
+                    
+                    $result_query = $f->invoke([
+                                    'GOODSMVT_HEADER' => ["PSTNG_DATE" => $date,
+                                                            "DOC_DATE" => $date,
+                                                            "REF_DOC_NO" => $no_po,
+                                                            "HEADER_TXT" => $no_po
+                                                        ],
+    
+                                    'GOODSMVT_CODE' => ["GM_CODE" => "01"],
+                                    'GOODSMVT_ITEM' => $good_item
+                                ]);
+    
+                    $materialDoc = trim($result_query['MATERIALDOCUMENT']);
+                    $matDocYear = $result_query['MATDOCUMENTYEAR'];
+                    
+                    
+                    if ($materialDoc != '' && $matDocYear != '0000') {
+                        $f_commit = $c->getFunction('BAPI_TRANSACTION_COMMIT');
+                        $f_commit->invoke();
+    
+                        try {
+                            for ($i=0; $i < count($data['items']); $i++) { 
+                                if (intval($data['items'][$i]['qty_delivery']) > 0 ) {
+                                    
+                                    $po_item = intval($data['items'][$i]['po_item']);
+                                    
+                                    $update_detail = SpbDetail::find($data['items'][$i]['detail_id']);
+                                    $update_detail->qty_gr_109 = $data['items'][$i]['qty_delivery'];
+                                    if (isset($data['items'][$i]['problem_reason'])) {
+                                        $update_detail->problem_reason = $data['items'][$i]['problem_reason'];
+                                    }
+                                    $update_detail->updated_by = $userId;
+                                    $update_detail->save();
+    
+                                    $update_gr_history = PoGrHistory::find($update_detail->ref_gr_id);
+                                    $update_gr_history->material_doc_item = $list_ekbe[$po_item]['gr_item'];
+                                    $update_gr_history->batch = $list_ekbe[$po_item]['batch'];
+                                    $update_gr_history->save();
+                                    
+                                    
+                                    $check_count_gr = SpbDetail::where('spb_header_id', '=', $update_detail->spb_header_id)
+                                                            ->where('qty_gr_109', '=', null)
+                                                            ->get();
+    
+                                    if (count($check_count_gr) == 0 ) {
+                                        $update_header = SpbHeader::find($update_detail->spb_header_id);
+                                        $update_header->latest_status = 'Received';
+                                        $update_header->updated_by = $userId;
+                                        $update_header->save();
+
+                                        $addSpbLog = new SpbLog;
+                                        $addSpbLog->created_by = $userId;
+                                        $addSpbLog->spb_header_id = $update_header->id;
+                                        $addSpbLog->status = $update_header->latest_status;
+                                        $addSpbLog->save();
+                                    }
+    
+                                    // echo "Success GR 109";
+                                    
+                                }
+                            }
+                        } catch (\Throwable $th) {
+                            return $th;
+                        }
+                        
+        
+                        $result['data'] = $materialDoc.'|'.$matDocYear;
+                        $result['message'] = 'Successfully Processed';
+                    }else{
+                        print_r($result_query['RETURN']);exit();
+                        $result['message'] = 'Exception 2';
+                    }
+                } else {
+                    $result['data'] = 'No item selected or Qty GR 0';
+                    $result['message'] = 'error';
+                }
+                
+                
+                // print_r($result); exit();
+                
+            } catch(SapException $ex) {
+                // $result = 'Exception: ' . $ex->getMessage() . PHP_EOL;
+                $result['result'] = $error_log;
+                $result['message'] = $ex->getMessage();
+            }
+
+            return response()->json(['status' => 200, 'values' => $result]);
+        }
+
+        public function getDataEkbe($no_po, $gr_no) {
+            // $no_po = '8120000337';
+            // $gr_no = '5000010255';
+
+            $config = [
+                'ashost' => env('SAP_AHOST'),
+                'sysnr'  => env('SAP_SYSNR'),
+                'client' => env('SAP_CLIENT'),
+                'user'   => env('SAP_USER'),
+                'passwd' => env('SAP_PASSWORD'),
+                'trace'  => SapConnection::TRACE_LEVEL_OFF,
+                // 'saprouter' => env('SAP_SAPROUTER'),
+            ];
+            $options = [
+                        'use_function_desc_cache' => false,
+                       ];
+
+            try {
+                $c = new SapConnection($config, $options);
+                $final_result = array();
+                $f_ekbe = $c->getFunction('RFC_READ_TABLE');
+                $result_ekbe = $f_ekbe->invoke([
+                                'QUERY_TABLE' => 'EKBE',
+                                'DELIMITER' => '|',
+                                'OPTIONS' => [
+                                    [
+                                        "TEXT" => "BELNR = '$gr_no'"
+                                    ]
+                                ],
+                                'FIELDS' => [
+                                    [
+                                        "FIELDNAME" => "EBELP",
+                                        "OFFSET" => "000000",
+                                        "LENGTH" => "000005",
+                                        "TYPE" => "N",
+                                        "FIELDTEXT" => "Item Number of Purchasing Document"
+                                    ],
+                                    [
+                                        "FIELDNAME" => "EBELN",
+                                        "OFFSET" => "000027",
+                                        "LENGTH" => "000010",
+                                        "TYPE" => "C",
+                                        "FIELDTEXT" => "Purchasing Document Number"
+                                    ],
+                                    [
+                                        "FIELDNAME" => "BELNR",
+                                        "OFFSET" => "000016",
+                                        "LENGTH" => "000010",
+                                        "TYPE" => "C",
+                                        "FIELDTEXT" => "Number of Material Document"
+                                    ],
+                                    [
+                                        "FIELDNAME" => "CHARG",
+                                        "OFFSET" => "000005",
+                                        "LENGTH" => "000010",
+                                        "TYPE" => "C",
+                                        "FIELDTEXT" => "Batch Number"
+                                    ],
+                                    [
+                                        "FIELDNAME" => "BUZEI",
+                                        "OFFSET" => "000000",
+                                        "LENGTH" => "000004",
+                                        "TYPE" => "N",
+                                        "FIELDTEXT" => "Item in Material Document"
+                                    ]
+                                ]
+                            ]);
+                // print_r($result_ekbe['DATA']);exit();
+                $data = array();
+
+                for ($i=0; $i < count($result_ekbe['DATA']); $i++) { 
+                    $exp = explode('|', trim($result_ekbe['DATA'][$i]['WA']));
+                    $data[intval($exp[0])] = ([
+                        'no_po' => $exp[1],
+                        'gr_po' => $exp[2],
+                        'batch' => $exp[3],
+                        'gr_item' => intval($exp[4]),
+                    ]);
+                }
+
+                return $data;
+            } catch (\Throwable $th) {
+                return 'error';
             }
         }
     }

@@ -969,7 +969,7 @@ class ApprovalsController extends BaseController
         // Build the custom SQL query for data retrieval
         $dataQuery = "
             SELECT
-                trx_approvals.id, trx_approvals.flow_name, trx_approvals.created_at, eSpbApproval.latest_status
+                trx_approvals.id, trx_approvals.flow_name, trx_approvals.created_at, eSpbApproval.latest_status, eSpbApproval.id as spb_id
             FROM
                 trx_approvals
             LEFT JOIN
