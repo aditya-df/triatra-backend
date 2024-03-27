@@ -516,10 +516,19 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
         'middleware' => 'access:GOODS DELIVERY LETTER - CREATE', 
         'uses' => 'GoodsDeliveryLettersController@save_spb',
     ]);
+
     $router->delete('/goodsdeliveryletters/delete/{id}', [
         'middleware' => 'access:GOODS DELIVERY LETTER - DELETE', 
         'uses' => 'GoodsDeliveryLettersController@deleteData',
     ]);
+
+    $router->post('/goodsdeliveryletters/gr_spb', [
+        'middleware' => 'access:GOODS DELIVERY LETTER - CREATE', 
+        'uses' => 'GoodsDeliveryLettersController@gr_spb',
+    ]);
+
+    // $router->post('/goodsdeliveryletters/gr_spb', 'GoodsDeliveryLettersController@gr_spb');
+
     $router->get('/goodsdeliveryletters/get-detail/{id}', 'GoodsDeliveryLettersController@getDetail');
     $router->get('/goodsdeliveryletters/print-spb/{id}', 'GoodsDeliveryLettersController@printSpb');
     $router->post('/goodsdeliveryletters/search-no-spb', 'GoodsDeliveryLettersController@searchNoSpb');
