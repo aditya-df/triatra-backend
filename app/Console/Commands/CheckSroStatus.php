@@ -55,7 +55,46 @@ class CheckSroStatus extends Command
         if ($status_token == 'finish') {
             // Do something with the response (e.g., display or process it)
             $token = $get_token_crm;
-            // $url_get_sro = "https://ptpatria.api.crm5.dynamics.com/api/data/v9.2/opportunities?\$select=opportunityid,_kre_srostatus_value,kre_sronosap,kre_sro_status&\$count=true&\$filter=kre_sronosap+ne+null+and+_kre_srostatus_value+ne+2df30ee5-aa5e-ee11-be6f-6045bd55e414+and+kre_transactiontype+eq+3+and+(kre_servicetype+eq+3+or+kre_servicetype+eq+4)"; //dev&prod
+
+            //get sro status list
+            $url_get_sro_status = SystemConfig::where('id', '41')->first()->value; //dev&prod
+            $ch = curl_init();
+
+            curl_setopt($ch, CURLOPT_URL, $url_get_sro_status);
+            curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+            curl_setopt($ch, CURLOPT_HTTPGET, true);
+            curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+            curl_setopt($ch, CURLOPT_HTTPHEADER, array(
+                'Content-type: application/json',
+                'Authorization: Bearer '.$token
+            ));
+
+            $response = curl_exec($ch);
+            if (curl_errno($ch)) {
+                echo 'cURL error: ' . curl_error($ch);
+            }
+
+            curl_close($ch);
+            $decode = json_decode($response);
+            
+            if(isset($decode->error)) {
+                // Handle the case where the cURL request failed
+                echo "Failed to send the request (get sro status list)"."\r\n";
+                print_r($decode->error);
+                exit();
+            }else {
+                // print_r($decode);exit();
+                $sro_status = array();
+                $i = 0; 
+                foreach ($decode->value as $key => $value) {
+                    $sro_status[$i]['code'] = $value->kre_code;
+                    $sro_status[$i]['id'] = $value->kre_servicesorderstatusid;
+                    $i++;
+                }
+                echo "get sro status"."\r\n";
+            }
+            //get sro status list
+
             $url_get_sro = SystemConfig::where('id', '18')->first()->value; //dev&prod
             $ch = curl_init();
 
@@ -78,13 +117,12 @@ class CheckSroStatus extends Command
             
             if(isset($decode2->error)) {
                 // Handle the case where the cURL request failed
-                echo 'Failed to send the request (get sro list).\r\n';
+                echo "Failed to send the request (get sro list - Oppty)"."\r\n";
                 print_r($decode2->error);
                 exit();
             }else {
                 // print_r($decode2->value);exit();
-                // include_once '../resources/user_sap/CISHELP_PROD.php'; //untuk production
-                // include_once '../resources/user_sap/IT_SUPPORT_QA.php'; //untuk development
+                echo "get sro list from oppty"."\r\n";
                 $config = [
                             'ashost' => env('SAP_AHOST'),
                             'sysnr'  => env('SAP_SYSNR'),
@@ -98,9 +136,10 @@ class CheckSroStatus extends Command
                                 'use_function_desc_cache' => false,
                             ];
                 $text = "";
+
                 for ($i=0; $i < count($decode2->value); $i++) { 
-                    if($decode2->value[$i]->kre_sronosap != null && $decode2->value[$i]->kre_sro_status != null){
-                        $text .= $decode2->value[$i]->kre_sronosap.'~'.$decode2->value[$i]->kre_sro_status;
+                    if($decode2->value[$i]->kre_sronosap != null && $decode2->value[$i]->kre_sro_status != "PTBL"){
+                        $text .= $decode2->value[$i]->kre_sronosap.'~'.$decode2->value[$i]->kre_sro_status."\r\n";
                         try {
                             $c = new SapConnection($config, $options);
 
@@ -133,8 +172,7 @@ class CheckSroStatus extends Command
                                             'kre_sronosap' => $decode2->value[$i]->kre_sronosap,
                                             'kre_sro_status' => $status
                                         );
-                                // $url_update_sro  = "https://ptpatria.api.crm5.dynamics.com/api/data/v9.2/opportunities(".$decode2->value[$i]->opportunityid.")"; //dev&prod
-                                $url_update_sro_before  = SystemConfig::where('id', '19')->first()->value; //dev&prod
+                                $url_update_sro_before = SystemConfig::where('id', '19')->first()->value; //dev&prod
                                 $url_update_sro = str_replace("<guid_data_crm>", $decode2->value[$i]->opportunityid, $url_update_sro_before);
                                 $ch = curl_init();
                                 $payload = json_encode($data);
@@ -159,11 +197,185 @@ class CheckSroStatus extends Command
 
                                 if (isset($decode3->error)) {
                                     // Handle the case where the cURL request failed
-                                    echo "Failed to send the request (Update SRO Status ".$decode2->value[$i]->kre_sronosap.").\r\n";
+                                    echo "Failed to send the request (Update SRO Status - Oppty)".$decode2->value[$i]->kre_sronosap.").\r\n";
                                     print_r($decode3->error);
                                     exit();
                                 }else{
-                                    $text .= "~".$status."\r\n";
+                                    echo "update sro status by oppty success ".$decode2->value[$i]->kre_sronosap."\r\n";
+                                    $opportunityid = $decode2->value[$i]->opportunityid;
+                                    
+                                    //search quote by oppty
+                                    $url_get_quote_before = SystemConfig::where('id', '42')->first()->value; //dev&prod
+                                    $url_get_quote = str_replace("<guid_data_crm>", $opportunityid, $url_get_quote_before);
+                                    
+                                    $ch = curl_init();
+
+                                    curl_setopt($ch, CURLOPT_URL, $url_get_quote);
+                                    curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+                                    curl_setopt($ch, CURLOPT_HTTPGET, true);
+                                    curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+                                    curl_setopt($ch, CURLOPT_HTTPHEADER, array(
+                                        'Content-type: application/json',
+                                        'Authorization: Bearer '.$token
+                                    ));
+
+                                    $response4 = curl_exec($ch);
+                                    if (curl_errno($ch)) {
+                                        echo 'cURL error: ' . curl_error($ch);
+                                    }
+
+                                    curl_close($ch);
+                                    $decode4 = json_decode($response4);
+                                    
+                                    if(isset($decode4->error)) {
+                                        // Handle the case where the cURL request failed
+                                        echo 'Failed to send the request (get sro list - Quote).\r\n';
+                                        print_r($decode4->error);
+                                        exit();
+                                    }else {
+                                        // print_r($decode4->value[0]->quoteid);exit();
+                                        if(!$decode4->value){
+                                            continue;
+                                        }
+                                        if(count($decode4->value) > 1){
+                                            $latest = count($decode4->value) - 1;
+                                        }else{
+                                            $latest = 0;
+                                        }
+                                        echo "search quote by oppty success ".$decode4->value[$latest]->statuscode." ".$decode2->value[$i]->kre_sronosap."\r\n";
+                                        //update sro status quote
+                                        $url_update_sro_before = SystemConfig::where('id', '43')->first()->value; //dev&prod
+                                        $url_update_sro = str_replace("<guid_data_crm>", $decode4->value[$latest]->quoteid, $url_update_sro_before);
+                                        $ch = curl_init();
+                                        for ($j=0; $j < count($sro_status); $j++) { 
+                                            if($sro_status[$j]['code'] == $status){
+                                                $status_id = $sro_status[$j]['id'];
+                                                break;
+                                            }
+                                        }
+                                        $data = array(
+                                            'kre_sronosap' => $decode2->value[$i]->kre_sronosap,
+                                            'kre_srostatus@odata.bind' => "/kre_servicesorderstatuses(".$status_id.")"
+                                        );
+
+                                        $payload = json_encode($data);
+                                        // print_r($payload);exit();
+
+                                        curl_setopt($ch, CURLOPT_URL, $url_update_sro);
+                                        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+                                        curl_setopt($ch, CURLOPT_CUSTOMREQUEST, 'PATCH');
+                                        curl_setopt($ch, CURLOPT_POSTFIELDS, $payload);
+                                        curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+                                        curl_setopt($ch, CURLOPT_HTTPHEADER, array(
+                                            'Content-type: application/json',
+                                            'Authorization: Bearer '.$token
+                                        ));
+
+                                        $response5 = curl_exec($ch);
+                                        if (curl_errno($ch)) {
+                                            echo 'cURL error: ' . curl_error($ch);
+                                        }
+
+                                        curl_close($ch);
+                                        $decode5 = json_decode($response5);
+
+                                        if (isset($decode5->error)) {
+                                            // Handle the case where the cURL request failed
+                                            echo "Failed to send the request (Update SRO Status Quote ".$decode2->value[$i]->kre_sronosap.").\r\n";
+                                            print_r($decode5->error);
+                                            exit();
+                                        }else{
+                                            echo "update sro status by quote success ".$decode2->value[$i]->kre_sronosap."\r\n";
+                                        
+                                            $quoteid = $decode4->value[$latest]->quoteid;
+                                            // kre_purchaseorder
+                                            //search po by quote
+                                            $url_get_po_before = SystemConfig::where('id', '44')->first()->value; //dev&prod
+                                            $url_get_po = str_replace("<guid_data_crm>", $quoteid, $url_get_po_before);
+                                            
+                                            $ch = curl_init();
+
+                                            curl_setopt($ch, CURLOPT_URL, $url_get_po);
+                                            curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+                                            curl_setopt($ch, CURLOPT_HTTPGET, true);
+                                            curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+                                            curl_setopt($ch, CURLOPT_HTTPHEADER, array(
+                                                'Content-type: application/json',
+                                                'Authorization: Bearer '.$token
+                                            ));
+
+                                            $response6 = curl_exec($ch);
+                                            if (curl_errno($ch)) {
+                                                echo 'cURL error: ' . curl_error($ch);
+                                            }
+
+                                            curl_close($ch);
+                                            $decode6 = json_decode($response6);
+                                            
+                                            if(isset($decode6->error)) {
+                                                // Handle the case where the cURL request failed
+                                                echo 'Failed to send the request (get sro list - PO).\r\n';
+                                                print_r($decode6->error);
+                                                exit();
+                                            }else {
+                                                if(!$decode6->value){
+                                                    continue;
+                                                }
+
+                                                echo "search po by quote success ".$decode2->value[$i]->kre_sronosap."\r\n";
+                                                // print_r($decode6->value);exit();
+                                                //update sro status po
+
+                                                $url_update_sro_before  = SystemConfig::where('id', '45')->first()->value; //dev&prod
+                                                $url_update_sro = str_replace("<guid_data_crm>", $decode6->value[0]->kre_purchaseorderid, $url_update_sro_before);
+                                                $ch = curl_init();
+                                                for ($j=0; $j < count($sro_status); $j++) { 
+                                                    if($sro_status[$i]['code'] == $status){
+                                                        $status_id = $sro_status[$j]['id'];
+                                                        break;
+                                                    }
+                                                }
+                                                $data = array(
+                                                    'kre_sronosap' => $decode2->value[$i]->kre_sronosap,
+                                                    'kre_srostatus@odata.bind' => "/kre_servicesorderstatuses(".$status_id.")"
+                                                );
+
+                                                $payload = json_encode($data);
+                                                // print_r($payload);exit();
+
+                                                curl_setopt($ch, CURLOPT_URL, $url_update_sro);
+                                                curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+                                                curl_setopt($ch, CURLOPT_CUSTOMREQUEST, 'PATCH');
+                                                curl_setopt($ch, CURLOPT_POSTFIELDS, $payload);
+                                                curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+                                                curl_setopt($ch, CURLOPT_HTTPHEADER, array(
+                                                    'Content-type: application/json',
+                                                    'Authorization: Bearer '.$token
+                                                ));
+
+                                                $response7 = curl_exec($ch);
+                                                if (curl_errno($ch)) {
+                                                    echo 'cURL error: ' . curl_error($ch);
+                                                }
+
+                                                curl_close($ch);
+                                                $decode7 = json_decode($response7);
+
+                                                if (isset($decode7->error)) {
+                                                    // Handle the case where the cURL request failed
+                                                    echo "Failed to send the request (Update SRO Status PO ".$decode2->value[$i]->kre_sronosap.").\r\n";
+                                                    print_r($decode7->error);
+                                                    exit();
+                                                }else{
+                                                    echo "update sro status by po success ".$decode2->value[$i]->kre_sronosap."\r\n";
+                                                }
+                                                //update sro status po
+                                            }
+                                            //search po by quote
+                                        }
+                                        //update sro status quote
+                                    }
+                                    //search quote by oppty
                                 }
                             }
                         } catch(SapException $ex) {
