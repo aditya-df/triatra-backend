@@ -23,6 +23,9 @@ use App\Http\Models\Holiday;
 use App\Http\Models\CheckInOut;
 use App\Http\Controllers\TransactionApprovalTrait;
 use Dompdf\Dompdf;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
+use PhpOffice\PhpSpreadsheet\IOFactory;
 
 class PresencesController extends BaseController
 {
@@ -1596,5 +1599,88 @@ class PresencesController extends BaseController
         }
 
 
+    }
+
+    public function exportDataSunfish(Request $request){
+        try {
+            $userId = $request->attributes->get('userAuth');
+            $columns = array('EmpNo', 'Date', 'Jam');
+            $data = $request->all();
+
+            $from = date('Y-m-d', strtotime('01-'.$data['month'].'-'.$data['year']));
+            $nextMonth = date('Y-m-d', strtotime($from.' +1 Month'));
+            $to = date('Y-m-d', strtotime($nextMonth.' -1 Day'));
+            // return $from.' = '.$nextMonth.' = '.$to;
+
+            // Construct your query
+            $dataQuery = "
+            SELECT
+                    emp.`nrp`, presensi.`check_date`, presensi.`time_in_out`
+                FROM
+                    `ess-db`.`trx_presences` AS presensi
+                JOIN
+                    `main-db`.`ms_employees` AS emp ON presensi.`employee_id` = emp.`id`
+                JOIN
+                    `main-db`.`trx_organization_assignments` AS ora ON emp.`id` = ora.`employee_id`
+                WHERE
+                    default_ora = 1 
+                    AND work_location_id = '".$data['work_location_id']."' 
+                    AND end_date IS NULL
+                    AND presensi.check_date BETWEEN '".$from."' AND '".$to."'
+                ORDER BY
+                    emp.`nrp` ASC
+            ";
+
+            // Execute your query
+            $dataPresensi = DB::connection('ess')->select($dataQuery);
+            // return $dataPresensi;
+
+            // Create a new Excel workbook and worksheet
+            $workbook = new Spreadsheet();
+            $worksheet = $workbook->getActiveSheet();
+
+            $dataRows = [];
+            $dataRows[] = $columns;
+            
+            foreach ($dataPresensi as $presensi) {
+                $temp_data = array();
+                $temp_data[] = $presensi->nrp;
+                $temp_data[] = $presensi->check_date;
+                $temp_data[] = date('H:i', strtotime($presensi->time_in_out));
+
+                $dataRows[] = $temp_data;
+            }
+
+
+            $worksheet->fromArray($dataRows);
+            // print_r($dataRows); exit();
+
+            // Apply styles to the first row (header row)
+            $headerStyle = [
+                'font' => ['bold' => true],
+                'fill' => [
+                    'fillType' => 'solid',
+                    'startColor' => ['argb' => '87CEEB'], // Sky background color
+                ],
+            ];
+            $worksheet->getStyle('A1:' . $worksheet->getHighestColumn() . '1')->applyFromArray($headerStyle);
+
+            // Generate the Excel file buffer
+            ob_start(); // Start output buffering
+            $writer = IOFactory::createWriter($workbook, 'Xlsx');
+            $writer->save('php://output');
+            $excelData = ob_get_clean(); // Get the buffered output and clean the buffer
+
+            // Set the response headers for file download
+            header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+            header('Content-Disposition: attachment; filename=Delivery Stages Data.xlsx');
+            header('Cache-Control: max-age=0');
+
+            // Send the Excel file buffer in the response
+            return response($excelData);
+        } catch (\Exception $error) {
+            // Handle any errors that might occur during export
+            return response()->json(['status' => 500, 'error' => 'Failed to generate Excel file']);
+        }
     }
 }
