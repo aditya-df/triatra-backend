@@ -1628,7 +1628,8 @@ class PresencesController extends BaseController
                     AND end_date IS NULL
                     AND presensi.check_date BETWEEN '".$from."' AND '".$to."'
                 ORDER BY
-                    emp.`nrp` ASC
+                    emp.`nrp` ASC, 
+                    presensi.`check_date` ASC
             ";
 
             // Execute your query
