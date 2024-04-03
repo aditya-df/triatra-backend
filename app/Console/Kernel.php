@@ -21,7 +21,8 @@ class Kernel extends ConsoleKernel
         Commands\SyncDataPartNumber::class,
         Commands\GetDataDelivery::class,
         Commands\GetDataFillUp::class,
-        Commands\ChangeDataTicketNumber::class
+        Commands\ChangeDataTicketNumber::class,
+        Commands\ClearOldPhotos ::class
     ];
 
     /**
@@ -39,5 +40,6 @@ class Kernel extends ConsoleKernel
         $schedule->command('CP:get-data-delivery')->daily();  
         $schedule->command('CP:get-data-fill-up')->daily();
         $schedule->command('TicketNumber:data-change')->everyMinute();
+        $schedule->command('Etc:delete-photo')->daily();
     }
 }
