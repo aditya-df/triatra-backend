@@ -46,8 +46,15 @@ class ClearOldPhotos extends Command
      */
     public function handle()
     {
-        // Tentukan tanggal batas waktu untuk file foto yang akan dihapus
-        $tanggalBatas = Carbon::now()->subDays(35)->format('Y-m-d'); // Contoh: menghapus file-file yang lebih tua dari 30 hari
+        $monthNow = Carbon::now()->format('m'); 
+        $lastMonth = intval($monthNow)-1;
+        if ($lastMonth == 0) {
+            // ketika bulan berjalan adalah Januari, maka tanggal batas akan di set pada Des tahun sebelumnya
+            $tanggalBatas = Carbon::now()->subYear()->format('Y').'-12-01';
+        } else {
+            $tanggalBatas = Carbon::now()->format('Y').'-'.$lastMonth.'-01';
+        }
+        
 
         $dataPresensi = Presence::where('check_date', '<', $tanggalBatas)
                                 ->where('updated_at', '<', $tanggalBatas)
@@ -60,14 +67,14 @@ class ClearOldPhotos extends Command
             if (file_exists($file) === true) {
                 // echo $this->line($file);
                 @unlink($file);
-                
+
                 $updateData = Presence::find($data->id);
                 $updateData->updated_at = Carbon::now()->format('Y-m-d');
                 $updateData->save();
             }
         }
 
-        echo count($dataPresensi);
+        echo $tanggalBatas;
 
     }
 }
