@@ -1225,11 +1225,6 @@ class PresencesController extends BaseController
                                 ->where('trx_organization_assignments.id', '=', $ora_id)
                                 ->first();
 
-        $get_superior = Employee::select('full_name')
-                                ->join('trx_organization_assignments', 'ms_employees.id', '=', 'trx_organization_assignments.employee_id')
-                                ->where('trx_organization_assignments.id', '=', $get_data_emp->superior_id)
-                                ->first();
-
         // print_r($get_data_emp); exit();
         $array_holiday = array();
         $holidays = Holiday::select('holiday_date')
@@ -1559,30 +1554,24 @@ class PresencesController extends BaseController
             $time_out_clock = "";
             $from = date ("Y-m-d", strtotime("+1 day", strtotime($from)));
         }
-
-        if ($get_superior) {
-            $superior_name = $get_superior->full_name;
-        } else {
-            $superior_name = '( ..................... )';
-        }
         
-        $html .= "<table  class='no_border'>
+        $html .= "</table><br/><br/><table  border='0'>
                     <tr>
                         <td>Supervisor</td>
                         <td width='50%'></td>
-                        <td style='white-space:nowrap'>".$superior_name."</td>
+                        <td style='white-space:nowrap'>".$get_data_emp->full_name."</td>
                     </tr>
                     <tr>
                         <td><br><br><br></td>
                     </tr>
                     <tr>
-                        <td>Date:</td>
+                        <td>Date:".date('d F Y')."</td>
                         <td></td>
-                        <td>Date:</td>
+                        <td>Date:".date('d F Y')."</td>
                     </tr>
                 </table>";   
     
-        // return $html;
+        return $html;
         // Memuat HTML ke Dompdf
         $dompdf->loadHtml($html);
     
