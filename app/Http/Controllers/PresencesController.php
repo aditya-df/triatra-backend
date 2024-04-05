@@ -1217,13 +1217,19 @@ class PresencesController extends BaseController
 
         $to = date('Y-m-t', strtotime($string_time));
         
-        $get_data_emp = Employee::select('full_name', 'nrp', 'work_location_id', 'worktime_id')
+        $get_data_emp = Employee::select('full_name', 'nrp', 'work_location_id', 'worktime_id', 'superior_id')
                                 ->join('trx_organization_assignments', 'ms_employees.id', '=', 'trx_organization_assignments.employee_id')
                                 ->join('ess-db.trx_employee_worktimes', 'trx_organization_assignments.id', '=', 'ess-db.trx_employee_worktimes.ora_id')
                                 ->where('end_date', '=', null)
                                 ->where('default_ora', '=', true)
                                 ->where('trx_organization_assignments.id', '=', $ora_id)
                                 ->first();
+
+        $get_superior = Employee::select('full_name')
+                                ->join('trx_organization_assignments', 'ms_employees.id', '=', 'trx_organization_assignments.employee_id')
+                                ->where('trx_organization_assignments.id', '=', $get_data_emp->superior_id)
+                                ->first();
+
         // print_r($get_data_emp); exit();
         $array_holiday = array();
         $holidays = Holiday::select('holiday_date')
@@ -1554,7 +1560,27 @@ class PresencesController extends BaseController
             $from = date ("Y-m-d", strtotime("+1 day", strtotime($from)));
         }
 
-            
+        if ($get_superior) {
+            $superior_name = $get_superior->full_name;
+        } else {
+            $superior_name = '( ..................... )';
+        }
+        
+        $html .= "<table  class='no_border'>
+                    <tr>
+                        <td>Supervisor</td>
+                        <td width='50%'></td>
+                        <td style='white-space:nowrap'>".$superior_name."</td>
+                    </tr>
+                    <tr>
+                        <td><br><br><br></td>
+                    </tr>
+                    <tr>
+                        <td>Date:</td>
+                        <td></td>
+                        <td>Date:</td>
+                    </tr>
+                </table>";   
     
         // return $html;
         // Memuat HTML ke Dompdf
