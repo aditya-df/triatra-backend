@@ -1571,7 +1571,7 @@ class PresencesController extends BaseController
                     </tr>
                 </table>";   
     
-        return $html;
+        // return $html;
         // Memuat HTML ke Dompdf
         $dompdf->loadHtml($html);
     
