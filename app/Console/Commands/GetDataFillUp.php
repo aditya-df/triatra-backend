@@ -115,86 +115,86 @@ class GetDataFillUp extends Command
                                             ->join('trx_delivered_goods','trx_installations.delivered_good_id', '=', 'trx_delivered_goods.id')
                                             ->where('trx_etr_forms.id', '=', $value['ETR_ID'])
                                             ->first();
-    
-                    $new_data = new DeliveryGood;
+                    if($get_delivery_good->po_backup != NULL){
+                        $new_data = new DeliveryGood;
                     
-                    if (trim($value['SERIAL_NUMBERS']) != null && trim($value['SERIAL_NUMBERS'] != '')) {
-                        $serial_numbers = trim($value['SERIAL_NUMBERS']);
-                        if (preg_match('/[a-zA-Z]/', $serial_numbers)) {
-                            // ketika terdapat karakter huruf SN tidak perlu di convert menjadi int untuk menghilangkan 0 didepan
-                            $new_data->serial_numbers = $serial_numbers;
+                        if (trim($value['SERIAL_NUMBERS']) != null && trim($value['SERIAL_NUMBERS'] != '')) {
+                            $serial_numbers = trim($value['SERIAL_NUMBERS']);
+                            if (preg_match('/[a-zA-Z]/', $serial_numbers)) {
+                                // ketika terdapat karakter huruf SN tidak perlu di convert menjadi int untuk menghilangkan 0 didepan
+                                $new_data->serial_numbers = $serial_numbers;
+                            } else {
+                                $new_data->serial_numbers = intval($serial_numbers);
+                            }
                         } else {
-                            $new_data->serial_numbers = intval($serial_numbers);
+                            $new_data->serial_numbers = '-';
                         }
-                    } else {
-                        $new_data->serial_numbers = '-';
+                        
+                        if (trim($value['UNIT_MODEL']) != null && trim($value['UNIT_MODEL'] != '')) {
+                            $new_data->unit_model = trim($value['UNIT_MODEL']);
+                        } else {
+                            $new_data->unit_model = '-';
+                        }
+        
+                        if (trim($value['MATERIAL_NUMBER']) != null && trim($value['MATERIAL_NUMBER'] != '')) {
+                            $new_data->material_number = trim($value['MATERIAL_NUMBER']);
+                        } else {
+                            $new_data->material_number = '-';
+                        }
+        
+                        if (trim($value['MATERIAL_DESC']) != null && trim($value['MATERIAL_DESC'] != '')) {
+                            $new_data->material_desc = trim($value['MATERIAL_DESC']);
+                        } else {
+                            $new_data->material_desc = '-';
+                        }
+                        
+                        if (trim($value['BATCH']) != null && trim($value['BATCH'] != '')) {
+                            $new_data->batch = trim($value['BATCH']);
+                        } else {
+                            $new_data->batch = '-';
+                        }
+                        
+                        // $new_data->transaction_type = trim($value['LOCATION_ID']);
+                        $get_work_location = WorkLocation::select('id')->where('sname', 'LIKE', trim($value['TRIATRA_SITE']).'%')->first();
+                        $new_data->work_location_id = $get_work_location->id;
+        
+                        $new_data->transaction_type = $get_delivery_good->business_type;
+                        $new_data->business_type = 'Backup Product';
+        
+                        $new_data->rfu_date = '9999-12-31';
+                        $new_data->po_customer = $get_delivery_good->po_backup; // ambil dari ETR
+                        $new_data->po_customer_date = $get_delivery_good->po_backup_date; // ambil dari ETR
+                        $new_data->sales_order = '-';
+                        $new_data->delivery_order = '-';
+                        
+                        if ($value['GI_DATE'] != '00000000') {
+                            $new_data->gi_date = date('Y-m-d', strtotime($value['GI_DATE']));
+                        } else {
+                            $new_data->gi_date = '2099-01-01';
+                        }
+        
+                        $new_data->shipment_no = '-';
+                        
+                        $new_data->sold_to_party = $get_delivery_good->sold_to_party;
+                        $new_data->ship_to_party = $get_delivery_good->ship_to_party;
+                        $new_data->ut_site_id = $get_delivery_good->ut_site_id;
+                        $new_data->end_customer = $get_delivery_good->end_customer;
+        
+                        $new_data->latest_stage = 'delivered';
+                        $new_data->lifetime = 0;
+                        $new_data->created_by = 54;
+                        $new_data->created_at = date('Y-m-d H:i:s');
+                        $new_data->updated_at = date('Y-m-d H:i:s');
+                        $new_data->save();
+        
+                        $new_data_id = $new_data->id;
+                        
+                        $update_etr = ETR::find($get_delivery_good->id);
+                        $update_etr->backup_product_id = $new_data_id;
+                        $update_etr->save();
+        
+                        $created_data++;
                     }
-                    
-                    if (trim($value['UNIT_MODEL']) != null && trim($value['UNIT_MODEL'] != '')) {
-                        $new_data->unit_model = trim($value['UNIT_MODEL']);
-                    } else {
-                        $new_data->unit_model = '-';
-                    }
-    
-                    if (trim($value['MATERIAL_NUMBER']) != null && trim($value['MATERIAL_NUMBER'] != '')) {
-                        $new_data->material_number = trim($value['MATERIAL_NUMBER']);
-                    } else {
-                        $new_data->material_number = '-';
-                    }
-    
-                    if (trim($value['MATERIAL_DESC']) != null && trim($value['MATERIAL_DESC'] != '')) {
-                        $new_data->material_desc = trim($value['MATERIAL_DESC']);
-                    } else {
-                        $new_data->material_desc = '-';
-                    }
-                    
-                    if (trim($value['BATCH']) != null && trim($value['BATCH'] != '')) {
-                        $new_data->batch = trim($value['BATCH']);
-                    } else {
-                        $new_data->batch = '-';
-                    }
-                    
-                    // $new_data->transaction_type = trim($value['LOCATION_ID']);
-                    $get_work_location = WorkLocation::select('id')->where('sname', 'LIKE', trim($value['TRIATRA_SITE']).'%')->first();
-                    $new_data->work_location_id = $get_work_location->id;
-    
-                    $new_data->transaction_type = $get_delivery_good->business_type;
-                    $new_data->business_type = 'Backup Product';
-    
-                    $new_data->rfu_date = '9999-12-31';
-                    $new_data->po_customer = $get_delivery_good->po_backup; // ambil dari ETR
-                    $new_data->po_customer_date = $get_delivery_good->po_backup_date; // ambil dari ETR
-                    $new_data->sales_order = '-';
-                    $new_data->delivery_order = '-';
-                    
-                    if ($value['GI_DATE'] != '00000000') {
-                        $new_data->gi_date = date('Y-m-d', strtotime($value['GI_DATE']));
-                    } else {
-                        $new_data->gi_date = '2099-01-01';
-                    }
-    
-                    $new_data->shipment_no = '-';
-                    
-                    $new_data->sold_to_party = $get_delivery_good->sold_to_party;
-                    $new_data->ship_to_party = $get_delivery_good->ship_to_party;
-                    $new_data->ut_site_id = $get_delivery_good->ut_site_id;
-                    $new_data->end_customer = $get_delivery_good->end_customer;
-    
-                    $new_data->latest_stage = 'delivered';
-                    $new_data->lifetime = 0;
-                    $new_data->created_by = 54;
-                    $new_data->created_at = date('Y-m-d H:i:s');
-                    $new_data->updated_at = date('Y-m-d H:i:s');
-                    $new_data->save();
-    
-                    $new_data_id = $new_data->id;
-                    
-                    $update_etr = ETR::find($get_delivery_good->id);
-                    $update_etr->backup_product_id = $new_data_id;
-                    $update_etr->save();
-    
-                    $created_data++;
-                    
                 }
                 echo 'Created : '.$created_data.', Updated : '.$updated_data.', Skipted : '.$skipted_data;
             }
