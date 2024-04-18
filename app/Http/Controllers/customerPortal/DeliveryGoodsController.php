@@ -1851,20 +1851,20 @@ class DeliveryGoodsController extends BaseController
                     if($requestData['business_type'] != $row[6]){
                         continue;
                     }
-                    $rfu_date_base = Carbon::createFromDate(1900, 1, 1);
-                    $rfu_date_value = $row[8];
-                    $rfu_date_res = $rfu_date_base->addDays($rfu_date_value - 2);
-                    $rfu_date = $rfu_date_res->format('Y-m-d'); 
+                    // $rfu_date_base = Carbon::createFromDate(1900, 1, 1);
+                    // $rfu_date_value = $row[8];
+                    // $rfu_date_res = $rfu_date_base->addDays($rfu_date_value - 2);
+                    // $rfu_date = $rfu_date_res->format('Y-m-d'); 
 
-                    $po_customer_date_base = Carbon::createFromDate(1900, 1, 1);
-                    $po_customer_date_value = $row[10];
-                    $po_customer_date_res = $po_customer_date_base->addDays($po_customer_date_value - 2);
-                    $po_customer_date = $po_customer_date_res->format('Y-m-d'); 
+                    // $po_customer_date_base = Carbon::createFromDate(1900, 1, 1);
+                    // $po_customer_date_value = $row[10];
+                    // $po_customer_date_res = $po_customer_date_base->addDays($po_customer_date_value - 2);
+                    // $po_customer_date = $po_customer_date_res->format('Y-m-d'); 
 
-                    $gi_date_base = Carbon::createFromDate(1900, 1, 1);
-                    $gi_date_values = $row[13];
-                    $gi_date_res = $gi_date_base->addDays($gi_date_values - 2);
-                    $gi_date = $gi_date_res->format('Y-m-d'); 
+                    // $gi_date_base = Carbon::createFromDate(1900, 1, 1);
+                    // $gi_date_values = $row[13];
+                    // $gi_date_res = $gi_date_base->addDays($gi_date_values - 2);
+                    // $gi_date = $gi_date_res->format('Y-m-d'); 
 
                     // Create a new presence code record
                     $newData = new DeliveryGood;
@@ -1876,12 +1876,12 @@ class DeliveryGoodsController extends BaseController
                     $newData->work_location_id = $row[5];
                     $newData->business_type = $row[6];
                     $newData->transaction_type = $row[7];
-                    $newData->rfu_date = $rfu_date;
+                    $newData->rfu_date = date('Y-m-d', strtotime($row[8]));
                     $newData->po_customer = $row[9];
-                    $newData->po_customer_date = $po_customer_date;
+                    $newData->po_customer_date = date('Y-m-d', strtotime($row[10]));
                     $newData->sales_order = $row[11];
                     $newData->delivery_order = $row[12];
-                    $newData->gi_date = $gi_date;
+                    $newData->gi_date = date('Y-m-d', strtotime($row[13]));
                     $newData->shipment_no = $row[14];
                     $newData->sold_to_party = $row[15];
                     $newData->ship_to_party = $row[16];
