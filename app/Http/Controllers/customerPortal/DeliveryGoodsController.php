@@ -1741,7 +1741,7 @@ class DeliveryGoodsController extends BaseController
         // Add data to the worksheet
         $worksheet->fromArray([
             ['Serial Number', 'Unit Model', 'Material Number', 'Material Desc', 'Batch', 'Work Location ID', 'Business Type', 'Transaction Type', 'RFU Date', 'PO Customer', 'PO Customer Date', 'Sales Order', 'Delivery Order', 'GI Date', 'Shipment No', 'Sold to Party', 'Ship to Party', 'End Customer', 'Latest Stage', 'UT Site ID', 'ETR ID'],
-            [ '175143B', '', 'RC14X-22-00142', 'PWM/D85ESS-2(LINKAGE)', '6200088681', '24', 'Switching', 'Flat Rate' , '2099-01-01', '730055597', '2024-01-04', '2120002959', '5205001459', '2024-01-23', '-', 'PT UNITED TRACTORS TBK', 'UT BINUNGAN', 'BUKIT MAKMUR MANDIRI UTAMA', 'delivered', '55', '33 (optional)'],
+            [ '175143B', '', 'RC14X-22-00142', 'PWM/D85ESS-2(LINKAGE)', '6200088681', '24', 'Switching', 'Flat Rate' , '2099-01-01', '730055597', '2024-01-04', '2120002959', '5205001459', '2024-01-23', '-', 'PT UNITED TRACTORS TBK', 'UT BINUNGAN', 'BUKIT MAKMUR MANDIRI UTAMA', 'delivered', '55', '33 (optional if backup product)'],
         ]);
 
         // Apply styles to the first row (header row)
@@ -1849,7 +1849,7 @@ class DeliveryGoodsController extends BaseController
             foreach (array_slice($values, 1) as $row) {
                 try {
                     $status_life_cycle = '';
-                    if($requestData['business_type'] == 'Backup Product'){
+                    if($requestData['business_type'] == 'Backup Product' && $row[20] != null){
                         $get_delivery_good = ETR::select(
                                                 'trx_etr_forms.id',
                                                 'trx_etr_forms.po_backup',
