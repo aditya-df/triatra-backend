@@ -2064,7 +2064,7 @@ class DeliveryGoodsController extends BaseController
                                 $update_data->ut_site_id = 1;
                             }
         
-                            if (trim($row[17]) != null && trim($row[17]) {
+                            if (trim($row[17]) != null && trim($row[17])) {
                                 $update_data->end_customer = trim($row[17]);
                             } else {
                                 $update_data->end_customer = '-';
