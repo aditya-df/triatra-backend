@@ -1740,8 +1740,8 @@ class DeliveryGoodsController extends BaseController
         
         // Add data to the worksheet
         $worksheet->fromArray([
-            ['Serial Number', 'Unit Model', 'Material Number', 'Material Desc', 'Batch', 'Work Location ID', 'Transaction Type', 'RFU Date', 'PO Customer', 'PO Customer Date', 'Delivery Order', 'GI Date', 'Shipment No', 'Sold to Party', 'Ship to Party', 'End Customer', 'Latest Stage', 'UT Site ID', 'Lifetime'],
-            [ 'SN1004', 'RED9', 'KIMEWAZA24', 'ex-aid kamen kamen chronos', 'batch 2', '25', 'reman', '01/25/2024' , 'PO366174', '01/20/2024', 'sebenar benarnya', '01/15/2024', 'MG/10/01/25', 'Sinar Cahaya Hikari', 'Subcon SCH', 'GSI', 'installed', '1', '1' ],
+            ['Serial Number', 'Unit Model', 'Material Number', 'Material Desc', 'Batch', 'Work Location ID', 'Business Type', 'Transaction Type', 'RFU Date', 'PO Customer', 'PO Customer Date', 'Sales Order', 'Delivery Order', 'GI Date', 'Shipment No', 'Sold to Party', 'Ship to Party', 'End Customer', 'Latest Stage', 'UT Site ID'],
+            [ '175143B', '', 'RC14X-22-00142', 'PWM/D85ESS-2(LINKAGE)', '6200088681', '24', 'Switching', 'Flat Rate' , '2099-01-01', '730055597', '2024-01-04', '2120002959', '5205001459', '2024-01-23', '-', 'PT UNITED TRACTORS TBK', 'UT BINUNGAN', 'BUKIT MAKMUR MANDIRI UTAMA', 'delivered', '55'],
         ]);
 
         // Apply styles to the first row (header row)
