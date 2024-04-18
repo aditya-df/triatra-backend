@@ -1740,8 +1740,8 @@ class DeliveryGoodsController extends BaseController
         
         // Add data to the worksheet
         $worksheet->fromArray([
-            ['Serial Number', 'Unit Model', 'Material Number', 'Material Desc', 'Batch', 'Work Location ID', 'Business Type', 'Transaction Type', 'RFU Date', 'PO Customer', 'PO Customer Date', 'Sales Order', 'Delivery Order', 'GI Date', 'Shipment No', 'Sold to Party', 'Ship to Party', 'End Customer', 'Latest Stage', 'UT Site ID'],
-            [ '175143B', '', 'RC14X-22-00142', 'PWM/D85ESS-2(LINKAGE)', '6200088681', '24', 'Switching', 'Flat Rate' , '2099-01-01', '730055597', '2024-01-04', '2120002959', '5205001459', '2024-01-23', '-', 'PT UNITED TRACTORS TBK', 'UT BINUNGAN', 'BUKIT MAKMUR MANDIRI UTAMA', 'delivered', '55'],
+            ['Serial Number', 'Unit Model', 'Material Number', 'Material Desc', 'Batch', 'Work Location ID', 'Business Type', 'Transaction Type', 'RFU Date', 'PO Customer', 'PO Customer Date', 'Sales Order', 'Delivery Order', 'GI Date', 'Shipment No', 'Sold to Party', 'Ship to Party', 'End Customer', 'Latest Stage', 'UT Site ID', 'ETR ID'],
+            [ '175143B', '', 'RC14X-22-00142', 'PWM/D85ESS-2(LINKAGE)', '6200088681', '24', 'Switching', 'Flat Rate' , '2099-01-01', '730055597', '2024-01-04', '2120002959', '5205001459', '2024-01-23', '-', 'PT UNITED TRACTORS TBK', 'UT BINUNGAN', 'BUKIT MAKMUR MANDIRI UTAMA', 'delivered', '55', '33 (optional if backup product)'],
         ]);
 
         // Apply styles to the first row (header row)
@@ -1752,7 +1752,7 @@ class DeliveryGoodsController extends BaseController
                 'startColor' => ['argb' => '87CEEB'], // Sky background color
             ],
         ];
-        $worksheet->getStyle('A1:T1')->applyFromArray($headerStyle);
+        $worksheet->getStyle('A1:U1')->applyFromArray($headerStyle);
 
         // Create another worksheet for lcoation list
         $worksheet2 = $workbook->createSheet();
@@ -1848,54 +1848,302 @@ class DeliveryGoodsController extends BaseController
 
             foreach (array_slice($values, 1) as $row) {
                 try {
-                    if($requestData['business_type'] != $row[6]){
+                    $status_life_cycle = '';
+                    if($requestData['business_type'] == 'Backup Product' && $row[20] != null){
+                        $get_delivery_good = ETR::select(
+                                                'trx_etr_forms.id',
+                                                'trx_etr_forms.po_backup',
+                                                'trx_etr_forms.po_backup_date',
+                                                'trx_delivered_goods.transaction_type',
+                                                'trx_delivered_goods.business_type',
+                                                'trx_delivered_goods.po_customer',
+                                                'trx_delivered_goods.po_customer_date',
+                                                'trx_delivered_goods.sales_order',
+                                                'trx_delivered_goods.delivery_order',
+                                                'trx_delivered_goods.shipment_no',
+                                                'trx_delivered_goods.sold_to_party',
+                                                'trx_delivered_goods.ship_to_party',
+                                                'trx_delivered_goods.ut_site_id',
+                                                'trx_delivered_goods.end_customer'
+                                            )
+                                            ->join('trx_installations', 'trx_etr_forms.installation_id', '=', 'trx_installations.id')
+                                            ->join('trx_delivered_goods','trx_installations.delivered_good_id', '=', 'trx_delivered_goods.id')
+                                            ->where('trx_etr_forms.id', '=', $row[20])
+                                            ->first();
+                        if($get_delivery_good->po_backup != NULL){
+                            $new_data = new DeliveryGood;
+                        
+                            if (trim($row[0]) != null && trim($row[0] != '')) {
+                                $serial_numbers = trim($row[0]);
+                                if (preg_match('/[a-zA-Z]/', $serial_numbers)) {
+                                    // ketika terdapat karakter huruf SN tidak perlu di convert menjadi int untuk menghilangkan 0 didepan
+                                    $new_data->serial_numbers = $serial_numbers;
+                                } else {
+                                    $new_data->serial_numbers = intval($serial_numbers);
+                                }
+                            } else {
+                                $new_data->serial_numbers = '-';
+                            }
+                            
+                            if (trim($row[1]) != null && trim($row[1] != '')) {
+                                $new_data->unit_model = trim($row[1]);
+                            } else {
+                                $new_data->unit_model = '-';
+                            }
+            
+                            if (trim($row[2]) != null && trim($row[2] != '')) {
+                                $new_data->material_number = trim($row[2]);
+                            } else {
+                                $new_data->material_number = '-';
+                            }
+            
+                            if (trim($row[3]) != null && trim($row[3] != '')) {
+                                $new_data->material_desc = trim($row[3]);
+                            } else {
+                                $new_data->material_desc = '-';
+                            }
+                            
+                            if (trim($row[4]) != null && trim($row[4] != '')) {
+                                $new_data->batch = trim($row[4]);
+                            } else {
+                                $new_data->batch = '-';
+                            }
+                            
+                            $new_data->work_location_id = $row[5];
+            
+                            $new_data->transaction_type = $get_delivery_good->business_type;
+                            $new_data->business_type = 'Backup Product';
+            
+                            $new_data->rfu_date = '9999-12-31';
+                            $new_data->po_customer = $get_delivery_good->po_backup; // ambil dari ETR
+                            $new_data->po_customer_date = $get_delivery_good->po_backup_date; // ambil dari ETR
+                            $new_data->sales_order = '-';
+                            $new_data->delivery_order = '-';
+                            
+                            if ($row[6] != '00000000') {
+                                $new_data->gi_date = date('Y-m-d', strtotime($row[13]));
+                            } else {
+                                $new_data->gi_date = '2099-01-01';
+                            }
+            
+                            $new_data->shipment_no = '-';
+                            
+                            $new_data->sold_to_party = $get_delivery_good->sold_to_party;
+                            $new_data->ship_to_party = $get_delivery_good->ship_to_party;
+                            $new_data->ut_site_id = $get_delivery_good->ut_site_id;
+                            $new_data->end_customer = $get_delivery_good->end_customer;
+            
+                            $new_data->latest_stage = 'delivered';
+                            $new_data->lifetime = 0;
+                            $new_data->created_by = 54;
+                            $new_data->created_at = date('Y-m-d H:i:s');
+                            $new_data->updated_at = date('Y-m-d H:i:s');
+                            $new_data->save();
+            
+                            $new_data_id = $new_data->id;
+                            
+                            $update_etr = ETR::find($get_delivery_good->id);
+                            $update_etr->backup_product_id = $new_data_id;
+                            $update_etr->save();
+                        }
                         continue;
                     }
-                    // $rfu_date_base = Carbon::createFromDate(1900, 1, 1);
-                    // $rfu_date_value = $row[8];
-                    // $rfu_date_res = $rfu_date_base->addDays($rfu_date_value - 2);
-                    // $rfu_date = $rfu_date_res->format('Y-m-d'); 
+                    
+                    if (trim($row[0]) != null && trim($row[0] != '')) {
+                        $serial_numbers = trim($row[0]);
+                        if (preg_match('/[a-zA-Z]/', $serial_numbers)) {
+                            // ketika terdapat karakter huruf SN tidak perlu di convert menjadi int untuk menghilangkan 0 didepan
+                        } else {
+                            $serial_numbers = intval($serial_numbers);
+                        }
+                    } else {
+                        $serial_numbers = '-';
+                    }
 
-                    // $po_customer_date_base = Carbon::createFromDate(1900, 1, 1);
-                    // $po_customer_date_value = $row[10];
-                    // $po_customer_date_res = $po_customer_date_base->addDays($po_customer_date_value - 2);
-                    // $po_customer_date = $po_customer_date_res->format('Y-m-d'); 
+                    $cek_data_delivery = DeliveryGood::select('id','po_customer', 'serial_numbers')
+                                        ->where('po_customer', '=', trim($row[9]))
+                                        ->first();
 
-                    // $gi_date_base = Carbon::createFromDate(1900, 1, 1);
-                    // $gi_date_values = $row[13];
-                    // $gi_date_res = $gi_date_base->addDays($gi_date_values - 2);
-                    // $gi_date = $gi_date_res->format('Y-m-d'); 
+                    if ($cek_data_delivery) {
+                        # ketika ditemukan data PO maka akan dilakukan pengecekan SN apakah sama
+                        if ($cek_data_delivery->serial_numbers != $serial_numbers) {
+                            $update_data = DeliveryGood::find($cek_data_delivery->id);
+                            $update_data->serial_numbers = $serial_numbers;
+                            if (trim($row[2]) != null && trim($row[2] != '')) {
+                                $update_data->material_number = trim($row[2]);
+                            } else {
+                                $update_data->material_number = '-';
+                            }
+        
+                            if (trim($row[3]) != null && trim($row[3] != '')) {
+                                $update_data->material_desc = trim($row[3]);
+                            } else {
+                                $update_data->material_desc = '-';
+                            }
+                            
+                            if (trim($row[4]) != null && trim($row[4] != '')) {
+                                $update_data->batch = trim($row[4]);
+                            } else {
+                                $update_data->batch = '-';
+                            }
+                            
+                            $update_data->work_location_id = $row[5];
+        
+        
+                            if (trim($row[7]) != null && trim($row[7] != '')) {
+                                $update_data->transaction_type = trim($row[7]);
+                            } else {
+                                $update_data->transaction_type = '-';
+                            }
+        
+                            if ($row[8] != '00000000') {
+                                $update_data->rfu_date = date('Y-m-d', strtotime($row[8]));
+                            } else {
+                                $update_data->rfu_date = '2099-01-01';
+                            }
+        
+                            if (trim($row[11]) != null && trim($row[11] != '')) {
+                                $update_data->sales_order = trim($row[11]);
+                            } else {
+                                $update_data->sales_order = '-';
+                            }
+        
+                            if (trim($row[9]) != null && trim($row[9] != '')) {
+                                $update_data->po_customer = trim($row[9]);
+                            } else {
+                                $update_data->po_customer = '-';
+                            }
+        
+                            if ($row[10] != '00000000') {
+                                $update_data->po_customer_date = date('Y-m-d', strtotime($row[10]));
+                            } else {
+                                $update_data->po_customer_date = '2099-01-01';
+                            }
+        
+                            if (trim($row[12]) != null && trim($row[12] != '')) {
+                                $update_data->delivery_order = trim($row[12]);
+                            } else {
+                                $update_data->delivery_order = '-';
+                            }
+        
+                            if ($row[13] != '00000000') {
+                                $update_data->gi_date = date('Y-m-d', strtotime($row[13]));
+                            } else {
+                                $update_data->gi_date = '2099-01-01';
+                            }
+        
+                            if (trim($row[14]) != null && trim($row[14] != '')) {
+                                $update_data->shipment_no = trim($row[14]);
+                            } else {
+                                $update_data->shipment_no = '-';
+                            }
+        
+                            if (trim($row[15]) != null && trim($row[15] != '')) {
+                                $update_data->sold_to_party = trim($row[15]);
+                            } else {
+                                $update_data->sold_to_party = '-';
+                            }
+                            
+                            if (trim($row[16]) != null && trim($row[16] != '')) {
+                                $update_data->ship_to_party = trim($row[16]);
+                                
+                                $get_ut_site = UTSite::select('id')->where('site_name', '=', trim($row[16]))->first();
+                                if ($get_ut_site) {
+                                    $update_data->ut_site_id = $get_ut_site->id;
+                                } else {
+                                    $new_ut_site = new UTSite;
+                                    $new_ut_site->site_name = trim($row[16]);
+                                    $new_ut_site->work_location_id = 25;
+                                    $new_ut_site->created_by = 1;
+                                    $new_ut_site->save();
 
-                    // Create a new presence code record
-                    $newData = new DeliveryGood;
-                    $newData->serial_numbers = $row[0];
-                    $newData->unit_model = $row[1];
-                    $newData->material_number = $row[2];
-                    $newData->material_desc = $row[3];
-                    $newData->batch = $row[4];
-                    $newData->work_location_id = $row[5];
-                    $newData->business_type = $row[6];
-                    $newData->transaction_type = $row[7];
-                    $newData->rfu_date = date('Y-m-d', strtotime($row[8]));
-                    $newData->po_customer = $row[9];
-                    $newData->po_customer_date = date('Y-m-d', strtotime($row[10]));
-                    $newData->sales_order = $row[11];
-                    $newData->delivery_order = $row[12];
-                    $newData->gi_date = date('Y-m-d', strtotime($row[13]));
-                    $newData->shipment_no = $row[14];
-                    $newData->sold_to_party = $row[15];
-                    $newData->ship_to_party = $row[16];
-                    $newData->end_customer = $row[17];
-                    $newData->latest_stage = $row[18];
-                    $newData->ut_site_id = $row[19];
-                    $newData->lifetime = 0;
-                    $newData->status = true; 
-                    $newData->created_by = $userId;
-                    $newData->created_at = $currentDateTime;
-                    $newData->updated_at = $currentDateTime; 
-                    $newData->save();
+                                    $update_data->ut_site_id = $new_ut_site->id;
+                                }
+                            } else {
+                                $update_data->ship_to_party = '-';
+                                $update_data->ut_site_id = 1;
+                            }
+        
+                            if (trim($row[17]) != null && trim($row[17])) {
+                                $update_data->end_customer = trim($row[17]);
+                            } else {
+                                $update_data->end_customer = '-';
+                            }
 
-                    $successCount++;
+                            if (trim($row[6]) != null && trim($row[6] != '')) {
+                                $update_data->business_type = trim($row[6]);
+                            } else {
+                                $update_data->business_type = '-';
+                            }
+                            
+                            $update_data->latest_stage = 'delivered';
+                            $update_data->lifetime = 0;
+                            $update_data->updated_by = 54;
+                            $update_data->created_at = date('Y-m-d H:i:s');
+                            $update_data->updated_at = date('Y-m-d H:i:s');
+                            $update_data->save();
+
+                            $successCount++;
+                        }else{
+                            continue;
+                        }
+                    }else{
+                        // Create a new presence code record
+                        $newData = new DeliveryGood;
+                        $newData->serial_numbers = $serial_numbers;
+                        $newData->unit_model = $row[1];
+                        $newData->material_number = $row[2];
+                        $newData->material_desc = $row[3];
+                        $newData->batch = $row[4];
+                        $newData->work_location_id = $row[5];
+                        $newData->business_type = $row[6];
+                        $newData->transaction_type = $row[7];
+                        $newData->rfu_date = date('Y-m-d', strtotime($row[8]));
+                        $newData->po_customer = $row[9];
+                        $newData->po_customer_date = date('Y-m-d', strtotime($row[10]));
+                        $newData->sales_order = $row[11];
+                        $newData->delivery_order = $row[12];
+                        $newData->gi_date = date('Y-m-d', strtotime($row[13]));
+                        $newData->shipment_no = $row[14];
+                        $newData->sold_to_party = $row[15];
+                        $newData->ship_to_party = $row[16];
+                        $newData->end_customer = $row[17];
+                        $newData->latest_stage = $row[18];
+                        $newData->ut_site_id = $row[19];
+                        $newData->lifetime = 0;
+                        $newData->status = true; 
+                        $newData->created_by = $userId;
+                        $newData->created_at = $currentDateTime;
+                        $newData->updated_at = $currentDateTime; 
+                        $newData->save();
+
+                        $successCount++;
+                        $status_life_cycle = 'toBeCheck';
+                    }
+
+                    if($serial_numbers != '-' && $status_life_cycle == 'toBeCheck'){
+                        $cek_data_sn = DeliveryGood::select('id','po_customer', 'serial_numbers')
+                                                    ->where('serial_numbers', '=', $serial_numbers)
+                                                    ->where('po_customer', '<>', trim($row[9]))
+                                                    ->first();
+                        if ($cek_data_sn) {
+                            $cek_life_cycle = SnLifeCycle::select('id', 'cycle_time')
+                                                         ->where('comp_sn', '=', $serial_numbers)
+                                                         ->first();
+                            if ($cek_life_cycle) {
+                                $update_life_cycle = SnLifeCycle::find($cek_life_cycle->id);
+                                $update_life_cycle->cycle_time = intval($cek_life_cycle->cycle_time) + 1;
+                                $update_life_cycle->updated_by = 1;
+                                $update_life_cycle->save();
+                            } else {
+                                $new_life_cycle = new SnLifeCycle;
+                                $new_life_cycle->comp_sn = $serial_numbers;
+                                $new_life_cycle->cycle_time = 1;
+                                $new_life_cycle->created_by = 1;
+                                $new_life_cycle->save();
+                            }   
+                        }
+                    }
                 } catch (\Exception $err) {
                     $errorCount++;
                     $errMsg = $err->getMessage();
