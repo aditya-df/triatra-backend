@@ -1824,6 +1824,7 @@ class DeliveryGoodsController extends BaseController
             $userId = $request->attributes->get('userAuth');
             $date = date('Y-m-d H:i:s');
             $filePath = $request->file('file')->getRealPath();
+            $requestData = $request->all();
 
             $spreadsheet = IOFactory::load($filePath);
             $worksheet = $spreadsheet->getActiveSheet();
@@ -1847,18 +1848,21 @@ class DeliveryGoodsController extends BaseController
 
             foreach (array_slice($values, 1) as $row) {
                 try {
+                    if($requestData['business_type'] != $row[6]){
+                        continue;
+                    }
                     $rfu_date_base = Carbon::createFromDate(1900, 1, 1);
-                    $rfu_date_value = $row[7];
+                    $rfu_date_value = $row[8];
                     $rfu_date_res = $rfu_date_base->addDays($rfu_date_value - 2);
                     $rfu_date = $rfu_date_res->format('Y-m-d'); 
 
                     $po_customer_date_base = Carbon::createFromDate(1900, 1, 1);
-                    $po_customer_date_value = $row[9];
+                    $po_customer_date_value = $row[10];
                     $po_customer_date_res = $po_customer_date_base->addDays($po_customer_date_value - 2);
                     $po_customer_date = $po_customer_date_res->format('Y-m-d'); 
 
                     $gi_date_base = Carbon::createFromDate(1900, 1, 1);
-                    $gi_date_values = $row[11];
+                    $gi_date_values = $row[13];
                     $gi_date_res = $gi_date_base->addDays($gi_date_values - 2);
                     $gi_date = $gi_date_res->format('Y-m-d'); 
 
@@ -1870,19 +1874,21 @@ class DeliveryGoodsController extends BaseController
                     $newData->material_desc = $row[3];
                     $newData->batch = $row[4];
                     $newData->work_location_id = $row[5];
-                    $newData->transaction_type = $row[6];
+                    $newData->business_type = $row[6];
+                    $newData->transaction_type = $row[7];
                     $newData->rfu_date = $rfu_date;
-                    $newData->po_customer = $row[8];
+                    $newData->po_customer = $row[9];
                     $newData->po_customer_date = $po_customer_date;
-                    $newData->delivery_order = $row[10];
+                    $newData->sales_order = $row[11];
+                    $newData->delivery_order = $row[12];
                     $newData->gi_date = $gi_date;
-                    $newData->shipment_no = $row[12];
-                    $newData->sold_to_party = $row[13];
-                    $newData->ship_to_party = $row[14];
-                    $newData->end_customer = $row[15];
-                    $newData->latest_stage = $row[16];
-                    $newData->ut_site_id = $row[17];
-                    $newData->lifetime = $row[18];
+                    $newData->shipment_no = $row[14];
+                    $newData->sold_to_party = $row[15];
+                    $newData->ship_to_party = $row[16];
+                    $newData->end_customer = $row[17];
+                    $newData->latest_stage = $row[18];
+                    $newData->ut_site_id = $row[19];
+                    $newData->lifetime = 0;
                     $newData->status = true; 
                     $newData->created_by = $userId;
                     $newData->created_at = $currentDateTime;
@@ -1902,9 +1908,9 @@ class DeliveryGoodsController extends BaseController
             unlink($filePath);
 
             if ($errorCount === 0) {
-                return response()->json(['status' => 200, 'values' => "{$successCount} Monitoring Serial Number Data created successfully."]);
+                return response()->json(['status' => 200, 'values' => "{$successCount} Monitoring Serial Number Data uploaded successfully."]);
             } else {
-                return response()->json(['status' => 500, 'values' => "{$successCount} Monitoring Serial Number data created. {$errorCount} users failed.", 'msg' => $errMsg]);
+                return response()->json(['status' => 500, 'values' => "{$successCount} Monitoring Serial Number data uploaded. {$errorCount} failed.", 'msg' => $errMsg]);
             }
         } catch (\Exception $error) {
             // Handle any errors that might occur during processing
