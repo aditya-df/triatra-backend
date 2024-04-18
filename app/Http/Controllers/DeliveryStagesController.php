@@ -535,9 +535,9 @@ class DeliveryStagesController extends BaseController
             unlink($filePath);
 
             if ($errorCount === 0) {
-                return response()->json(['status' => 200, 'values' => "{$successCount} Backdate Permit created successfully."]);
+                return response()->json(['status' => 200, 'values' => "{$successCount} Delivery Stages created successfully."]);
             } else {
-                return response()->json(['status' => 500, 'values' => "{$successCount} Bacdate permit created. {$errorCount} users failed.", 'msg' => $errMsg]);
+                return response()->json(['status' => 500, 'values' => "{$successCount} Delivery Stages created. {$errorCount} users failed.", 'msg' => $errMsg]);
             }
         } catch (\Exception $error) {
             // Handle any errors that might occur during processing

@@ -438,7 +438,7 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
         'uses' => 'DeliveryStagesController@exportData',
     ]);
     $router->get('/delivery-stage/download-template', 'DeliveryStagesController@downloadTemplate');
-    $router->post('/delivery-goods/import-data', [
+    $router->post('/delivery-stage/import-data', [
         'middleware' => 'access:DELIVERY STAGES - UPLOAD', 
         'uses' => 'DeliveryStagesController@uploadFile',
     ]);

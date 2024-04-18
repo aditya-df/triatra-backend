@@ -1740,8 +1740,8 @@ class DeliveryGoodsController extends BaseController
         
         // Add data to the worksheet
         $worksheet->fromArray([
-            ['Serial Number', 'Unit Model', 'Material Number', 'Material Desc', 'Batch', 'Work Location ID', 'Transaction Type', 'RFU Date', 'PO Customer', 'PO Customer Date', 'Delivery Order', 'GI Date', 'Shipment No', 'Sold to Party', 'Ship to Party', 'End Customer', 'Latest Stage', 'UT Site ID', 'Lifetime'],
-            [ 'SN1004', 'RED9', 'KIMEWAZA24', 'ex-aid kamen kamen chronos', 'batch 2', '25', 'reman', '01/25/2024' , 'PO366174', '01/20/2024', 'sebenar benarnya', '01/15/2024', 'MG/10/01/25', 'Sinar Cahaya Hikari', 'Subcon SCH', 'GSI', 'installed', '1', '1' ],
+            ['Serial Number', 'Unit Model', 'Material Number', 'Material Desc', 'Batch', 'Work Location ID', 'Business Type', 'Transaction Type', 'RFU Date', 'PO Customer', 'PO Customer Date', 'Sales Order', 'Delivery Order', 'GI Date', 'Shipment No', 'Sold to Party', 'Ship to Party', 'End Customer', 'Latest Stage', 'UT Site ID'],
+            [ '175143B', '', 'RC14X-22-00142', 'PWM/D85ESS-2(LINKAGE)', '6200088681', '24', 'Switching', 'Flat Rate' , '2099-01-01', '730055597', '2024-01-04', '2120002959', '5205001459', '2024-01-23', '-', 'PT UNITED TRACTORS TBK', 'UT BINUNGAN', 'BUKIT MAKMUR MANDIRI UTAMA', 'delivered', '55'],
         ]);
 
         // Apply styles to the first row (header row)
@@ -1752,11 +1752,11 @@ class DeliveryGoodsController extends BaseController
                 'startColor' => ['argb' => '87CEEB'], // Sky background color
             ],
         ];
-        $worksheet->getStyle('A1:S1')->applyFromArray($headerStyle);
+        $worksheet->getStyle('A1:T1')->applyFromArray($headerStyle);
 
         // Create another worksheet for lcoation list
         $worksheet2 = $workbook->createSheet();
-        $worksheet2->setTitle('Location List');
+        $worksheet2->setTitle('Triatra Work Location List');
 
         // Fetch data from the 'lcoation' table
         $locations = WorkLocation::select('ms_work_locations.id as location_id', 'ms_work_locations.sname as location_name', 'locationUnit.id as unit_id', 'locationUnit.sname as unit_name')
@@ -1780,7 +1780,7 @@ class DeliveryGoodsController extends BaseController
 
         // Create another worksheet for ut site list
         $worksheet3 = $workbook->createSheet();
-        $worksheet3->setTitle('Location List');
+        $worksheet3->setTitle('UT Site');
 
         // Fetch data from the 'ut site' table
         $sites = UTSite::select('ms_ut_sites.id', 'ms_ut_sites.site_name','siteLocation.sname as location_name')
@@ -1824,6 +1824,7 @@ class DeliveryGoodsController extends BaseController
             $userId = $request->attributes->get('userAuth');
             $date = date('Y-m-d H:i:s');
             $filePath = $request->file('file')->getRealPath();
+            $requestData = $request->all();
 
             $spreadsheet = IOFactory::load($filePath);
             $worksheet = $spreadsheet->getActiveSheet();
@@ -1847,20 +1848,23 @@ class DeliveryGoodsController extends BaseController
 
             foreach (array_slice($values, 1) as $row) {
                 try {
-                    $rfu_date_base = Carbon::createFromDate(1900, 1, 1);
-                    $rfu_date_value = $row[7];
-                    $rfu_date_res = $rfu_date_base->addDays($rfu_date_value - 2);
-                    $rfu_date = $rfu_date_res->format('Y-m-d'); 
+                    if($requestData['business_type'] != $row[6]){
+                        continue;
+                    }
+                    // $rfu_date_base = Carbon::createFromDate(1900, 1, 1);
+                    // $rfu_date_value = $row[8];
+                    // $rfu_date_res = $rfu_date_base->addDays($rfu_date_value - 2);
+                    // $rfu_date = $rfu_date_res->format('Y-m-d'); 
 
-                    $po_customer_date_base = Carbon::createFromDate(1900, 1, 1);
-                    $po_customer_date_value = $row[9];
-                    $po_customer_date_res = $po_customer_date_base->addDays($po_customer_date_value - 2);
-                    $po_customer_date = $po_customer_date_res->format('Y-m-d'); 
+                    // $po_customer_date_base = Carbon::createFromDate(1900, 1, 1);
+                    // $po_customer_date_value = $row[10];
+                    // $po_customer_date_res = $po_customer_date_base->addDays($po_customer_date_value - 2);
+                    // $po_customer_date = $po_customer_date_res->format('Y-m-d'); 
 
-                    $gi_date_base = Carbon::createFromDate(1900, 1, 1);
-                    $gi_date_values = $row[11];
-                    $gi_date_res = $gi_date_base->addDays($gi_date_values - 2);
-                    $gi_date = $gi_date_res->format('Y-m-d'); 
+                    // $gi_date_base = Carbon::createFromDate(1900, 1, 1);
+                    // $gi_date_values = $row[13];
+                    // $gi_date_res = $gi_date_base->addDays($gi_date_values - 2);
+                    // $gi_date = $gi_date_res->format('Y-m-d'); 
 
                     // Create a new presence code record
                     $newData = new DeliveryGood;
@@ -1870,19 +1874,21 @@ class DeliveryGoodsController extends BaseController
                     $newData->material_desc = $row[3];
                     $newData->batch = $row[4];
                     $newData->work_location_id = $row[5];
-                    $newData->transaction_type = $row[6];
-                    $newData->rfu_date = $rfu_date;
-                    $newData->po_customer = $row[8];
-                    $newData->po_customer_date = $po_customer_date;
-                    $newData->delivery_order = $row[10];
-                    $newData->gi_date = $gi_date;
-                    $newData->shipment_no = $row[12];
-                    $newData->sold_to_party = $row[13];
-                    $newData->ship_to_party = $row[14];
-                    $newData->end_customer = $row[15];
-                    $newData->latest_stage = $row[16];
-                    $newData->ut_site_id = $row[17];
-                    $newData->lifetime = $row[18];
+                    $newData->business_type = $row[6];
+                    $newData->transaction_type = $row[7];
+                    $newData->rfu_date = date('Y-m-d', strtotime($row[8]));
+                    $newData->po_customer = $row[9];
+                    $newData->po_customer_date = date('Y-m-d', strtotime($row[10]));
+                    $newData->sales_order = $row[11];
+                    $newData->delivery_order = $row[12];
+                    $newData->gi_date = date('Y-m-d', strtotime($row[13]));
+                    $newData->shipment_no = $row[14];
+                    $newData->sold_to_party = $row[15];
+                    $newData->ship_to_party = $row[16];
+                    $newData->end_customer = $row[17];
+                    $newData->latest_stage = $row[18];
+                    $newData->ut_site_id = $row[19];
+                    $newData->lifetime = 0;
                     $newData->status = true; 
                     $newData->created_by = $userId;
                     $newData->created_at = $currentDateTime;
@@ -1902,9 +1908,9 @@ class DeliveryGoodsController extends BaseController
             unlink($filePath);
 
             if ($errorCount === 0) {
-                return response()->json(['status' => 200, 'values' => "{$successCount} Monitoring Serial Number Data created successfully."]);
+                return response()->json(['status' => 200, 'values' => "{$successCount} Monitoring Serial Number Data uploaded successfully."]);
             } else {
-                return response()->json(['status' => 500, 'values' => "{$successCount} Monitoring Serial Number data created. {$errorCount} users failed.", 'msg' => $errMsg]);
+                return response()->json(['status' => 500, 'values' => "{$successCount} Monitoring Serial Number data uploaded. {$errorCount} failed.", 'msg' => $errMsg]);
             }
         } catch (\Exception $error) {
             // Handle any errors that might occur during processing
