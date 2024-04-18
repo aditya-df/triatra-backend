@@ -1752,11 +1752,11 @@ class DeliveryGoodsController extends BaseController
                 'startColor' => ['argb' => '87CEEB'], // Sky background color
             ],
         ];
-        $worksheet->getStyle('A1:S1')->applyFromArray($headerStyle);
+        $worksheet->getStyle('A1:T1')->applyFromArray($headerStyle);
 
         // Create another worksheet for lcoation list
         $worksheet2 = $workbook->createSheet();
-        $worksheet2->setTitle('Location List');
+        $worksheet2->setTitle('Triatra Work Location List');
 
         // Fetch data from the 'lcoation' table
         $locations = WorkLocation::select('ms_work_locations.id as location_id', 'ms_work_locations.sname as location_name', 'locationUnit.id as unit_id', 'locationUnit.sname as unit_name')
@@ -1780,7 +1780,7 @@ class DeliveryGoodsController extends BaseController
 
         // Create another worksheet for ut site list
         $worksheet3 = $workbook->createSheet();
-        $worksheet3->setTitle('Location List');
+        $worksheet3->setTitle('UT Site');
 
         // Fetch data from the 'ut site' table
         $sites = UTSite::select('ms_ut_sites.id', 'ms_ut_sites.site_name','siteLocation.sname as location_name')
