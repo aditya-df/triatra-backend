@@ -252,8 +252,8 @@ class WorkLocationsController extends BaseController
 
     public function getSunfish(Request $request) {
         $data = array();
-        // $userId = $request->attributes->get('userAuth');
-        $userId = 1;
+        $userId = $request->attributes->get('userAuth');
+        // $userId = 1;
         $findNrp = user::where('id', $userId)->first();
 
         if (!$findNrp) {
