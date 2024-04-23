@@ -541,6 +541,7 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     // Start Work Location
     $router->get('/worklocations/get-all', 'WorkLocationsController@getAll');
     $router->get('/worklocations/get-depo', 'WorkLocationsController@getDepo');
+    $router->get('/worklocations/get-sunfish', 'WorkLocationsController@getSunfish');
     
     // End Work Location
 });

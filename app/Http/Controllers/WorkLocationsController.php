@@ -250,6 +250,66 @@ class WorkLocationsController extends BaseController
         }
     }
 
+    public function getSunfish(Request $request) {
+        $data = array();
+        // $userId = $request->attributes->get('userAuth');
+        $userId = 1;
+        $findNrp = user::where('id', $userId)->first();
+
+        if (!$findNrp) {
+            return response()->json(['status' => 500, 'values' => 'No User found!']);
+        }
+
+        // Find the employee by NRP
+        $findEmployee = Employee::where('nrp', $findNrp->username)->first();
+
+        if (!$findEmployee) {
+            return response()->json(['status' => 500, 'values' => 'No employee found!']);
+        }
+
+        // Check organization assignments
+        $findOra = OrganizationAssignment::where([
+            'employee_id' => $findEmployee->id,
+            'default_ora' => true
+        ])->first();
+
+        if (!$findOra) {
+            return response()->json(['status' => 500, 'values' => 'No assignment found. Please contact HC!']);
+        }
+
+        try {
+            $configSpecialUser = SystemConfig::where('id', 46)->first();
+            if (!$configSpecialUser) {
+                return response()->json(['status' => 500, 'values' => 'Config (Position Allow to get Presences Sunfish) is missing. Please contact IT!']);
+            }
+
+            $specialUserArray = explode('|', $configSpecialUser->value);
+            // Check if $empId exists in the array
+            $hoSpecialUser = $specialUserArray[0];
+            $siteSpecialUser = $specialUserArray[1];
+
+            $convToArrayHo = explode(',', str_replace('HO:', '', $hoSpecialUser));
+            $convToArraySite = explode(',', str_replace('SITE:', '', $siteSpecialUser));
+            if (in_array($findOra->position_id, $convToArrayHo)) {
+                // Create a new presence code record
+                $data = WorkLocation::orderBy('sname', 'asc')->get()->toArray();
+                
+            } else {
+                if (in_array($findOra->position_id, $convToArraySite)) {
+                    $data = WorkLocation::orderBy('sname', 'asc')->where('id', '=', $findOra->work_location_id)->get()->toArray();
+                } else {
+                    return response()->json(['status' => 200, 'values' => null]);
+                }
+            }
+
+            DB::commit();
+            return response()->json(['status' => 200, 'values' =>$data]);
+        } catch (\Exception $e) {
+            DB::rollback();
+            return response()->json(['status' => 500, 'values' => 'there is error, please contact IT!', 'error' => $e]);
+        }
+    }
+
     public function getDepo(Request $request) {
         $data = array();
 
