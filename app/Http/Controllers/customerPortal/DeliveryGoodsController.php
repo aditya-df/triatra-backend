@@ -74,11 +74,6 @@ class DeliveryGoodsController extends BaseController
                         break;
                     case 'contains':
                         $operatorValue = 'LIKE';
-                        // if ($field == 'user_create') {
-                        //     $condition = "deliveryCreate.sname LIKE '%$value%'";
-                        // } else if ($field == 'user_update') {
-                        //     $condition = "deliveryUpdate.sname LIKE '%$value%'";
-                        // } else 
                         if ($field == 'location_name') {
                             $condition = "deliveryLocation.sname LIKE '%$value%'";
                         } else if ($field == 'site_name') {
@@ -87,11 +82,6 @@ class DeliveryGoodsController extends BaseController
                         break;
                     case 'beginsWith':
                         $operatorValue = 'ILIKE';
-                        // if ($field == 'user_create') {
-                        //     $condition = "deliveryCreate.sname ILIKE '$value%'";
-                        // } else if ($field == 'user_update') {
-                        //     $condition = "deliveryUpdate.sname ILIKE '$value%'";
-                        // } else 
                         if ($field == 'location_name') {
                             $condition = "deliveryLocation.sname ILIKE '$value%'";
                         } else if ($field == 'site_name') {
@@ -100,11 +90,6 @@ class DeliveryGoodsController extends BaseController
                         break;
                     case 'endsWith':
                         $operatorValue = 'ILIKE';
-                        // if ($field == 'user_create') {
-                        //     $condition = "deliveryCreate.sname ILIKE '%$value'";
-                        // } else if ($field == 'user_update') {
-                        //     $condition = "deliveryUpdate.sname ILIKE '%$value'";
-                        // } else 
                         if ($field == 'location_name') {
                             $condition = "deliveryLocation.sname ILIKE '%$value'";
                         } else if ($field == 'site_name') {
@@ -113,11 +98,6 @@ class DeliveryGoodsController extends BaseController
                         break;
                     case 'null':
                         $operatorValue = 'IS';
-                        // if ($field == 'user_create') {
-                        //     $condition = "deliveryCreate.sname IS NULL";
-                        // } else if ($field == 'user_update') {
-                        //     $condition = "deliveryUpdate.sname IS NULL";
-                        // } else 
                         if ($field == 'location_name') {
                             $condition = "deliveryLocation.sname IS NULL";
                         } else if ($field == 'site_name') {
@@ -126,11 +106,6 @@ class DeliveryGoodsController extends BaseController
                         break;
                     case 'notNull':
                         $operatorValue = 'IS NOT';
-                        // if ($field == 'user_create') {
-                        //     $condition = "deliveryCreate.sname IS NOT NULL";
-                        // } else if ($field == 'user_update') {
-                        //     $condition = "deliveryUpdate.sname IS NOT NULL";
-                        // } else 
                         if ($field == 'location_name') {
                             $condition = "deliveryLocation.sname IS NOT NULL";
                         } else if ($field == 'site_name') {
@@ -143,11 +118,6 @@ class DeliveryGoodsController extends BaseController
                 if ($condition) {
                     return $condition;
                 } else {
-                    // if ($field == 'user_create') {
-                    //     return "deliveryCreate.sname $operatorValue '$value'";
-                    // } else if ($field == 'user_update') {
-                    //     return "deliveryUpdate.sname $operatorValue '$value'";
-                    // } else 
                     if ($field == 'location_name') {
                         return "deliveryLocation.sname $operatorValue '$value'";
                     } else if ($field == 'site_name') {
@@ -207,19 +177,9 @@ class DeliveryGoodsController extends BaseController
             'created_by' => null,
             'updated_at' => null,
             'updated_by' => null,
-            // 'user_create' => null,
-            // 'user_update' => null,
         ];
 
         $related = [
-            // [
-            //     'model' => 'users',
-            //     'fields' => ['user_create', 'user_update'],
-            // ],
-            // [
-            //     'model' => 'employees',
-            //     'fields' => ['employee_name', 'nrp'],
-            // ],
             [
                 'model' => 'location',
                 'fields' => ['location_name'],
@@ -253,15 +213,6 @@ class DeliveryGoodsController extends BaseController
         $totalCount = DB::connection('core-slave')->select($countQuery)[0]->total;
 
         // Build the custom SQL query for data retrieval
-        // missing query
-        
-        // deliveryCreate.sname AS user_create, 
-        // deliveryUpdate.sname AS user_update,
-        // LEFT JOIN
-        //     `main-db`.ms_users AS deliveryCreate ON trx_delivered_goods.created_by = deliveryCreate.id
-        // LEFT JOIN
-        //     `main-db`.ms_users AS deliveryUpdate ON trx_delivered_goods.updated_by = deliveryUpdate.id
-
         $dataQuery = "
         SELECT
             trx_delivered_goods.*, 
@@ -344,19 +295,9 @@ class DeliveryGoodsController extends BaseController
             'created_by' => null,
             'updated_at' => null,
             'updated_by' => null,
-            // 'user_create' => null,
-            // 'user_update' => null,
         ];
 
         $related = [
-            // [
-            //     'model' => 'users',
-            //     'fields' => ['user_create', 'user_update'],
-            // ],
-            // [
-            //     'model' => 'employees',
-            //     'fields' => ['employee_name', 'nrp'],
-            // ],
             [
                 'model' => 'location',
                 'fields' => ['location_name'],
@@ -390,15 +331,6 @@ class DeliveryGoodsController extends BaseController
         $totalCount = DB::connection('core-slave')->select($countQuery)[0]->total;
 
         // Build the custom SQL query for data retrieval
-        // missing query
-        
-        // deliveryCreate.sname AS user_create, 
-        // deliveryUpdate.sname AS user_update,
-        // LEFT JOIN
-        //     `main-db`.ms_users AS deliveryCreate ON trx_delivered_goods.created_by = deliveryCreate.id
-        // LEFT JOIN
-        //     `main-db`.ms_users AS deliveryUpdate ON trx_delivered_goods.updated_by = deliveryUpdate.id
-
         $dataQuery = "
             SELECT
                 trx_delivered_goods.*,
@@ -506,19 +438,9 @@ class DeliveryGoodsController extends BaseController
             'created_by' => null,
             'updated_at' => null,
             'updated_by' => null,
-            // 'user_create' => null,
-            // 'user_update' => null,
         ];
 
         $related = [
-            // [
-            //     'model' => 'users',
-            //     'fields' => ['user_create', 'user_update'],
-            // ],
-            // [
-            //     'model' => 'employees',
-            //     'fields' => ['employee_name', 'nrp'],
-            // ],
             [
                 'model' => 'location',
                 'fields' => ['location_name'],
@@ -553,15 +475,6 @@ class DeliveryGoodsController extends BaseController
         $totalCount = DB::connection('core-slave')->select($countQuery)[0]->total;
 
         // Build the custom SQL query for data retrieval
-        // missing query
-        
-        // deliveryCreate.sname AS user_create, 
-        // deliveryUpdate.sname AS user_update,
-        // LEFT JOIN
-        //     `main-db`.ms_users AS deliveryCreate ON trx_delivered_goods.created_by = deliveryCreate.id
-        // LEFT JOIN
-        //     `main-db`.ms_users AS deliveryUpdate ON trx_delivered_goods.updated_by = deliveryUpdate.id
-
         $dataQuery = "
             SELECT
                 trx_delivered_goods.*,
@@ -695,19 +608,9 @@ class DeliveryGoodsController extends BaseController
             'created_by' => null,
             'updated_at' => null,
             'updated_by' => null,
-            // 'user_create' => null,
-            // 'user_update' => null,
         ];
 
         $related = [
-            // [
-            //     'model' => 'users',
-            //     'fields' => ['user_create', 'user_update'],
-            // ],
-            // [
-            //     'model' => 'employees',
-            //     'fields' => ['employee_name', 'nrp'],
-            // ],
             [
                 'model' => 'location',
                 'fields' => ['location_name'],
@@ -766,15 +669,6 @@ class DeliveryGoodsController extends BaseController
         $totalCount = DB::connection('core-slave')->select($countQuery)[0]->total;
 
         // Build the custom SQL query for data retrieval
-        // missing query
-        
-        // deliveryCreate.sname AS user_create, 
-        // deliveryUpdate.sname AS user_update,
-        // LEFT JOIN
-        //     `main-db`.ms_users AS deliveryCreate ON trx_delivered_goods.created_by = deliveryCreate.id
-        // LEFT JOIN
-        //     `main-db`.ms_users AS deliveryUpdate ON trx_delivered_goods.updated_by = deliveryUpdate.id
-
         $dataQuery = "
             SELECT
                 trx_delivered_goods.*,
@@ -908,19 +802,9 @@ class DeliveryGoodsController extends BaseController
             'created_by' => null,
             'updated_at' => null,
             'updated_by' => null,
-            // 'user_create' => null,
-            // 'user_update' => null,
         ];
 
         $related = [
-            // [
-            //     'model' => 'users',
-            //     'fields' => ['user_create', 'user_update'],
-            // ],
-            // [
-            //     'model' => 'employees',
-            //     'fields' => ['employee_name', 'nrp'],
-            // ],
             [
                 'model' => 'location',
                 'fields' => ['location_name'],
@@ -966,15 +850,7 @@ class DeliveryGoodsController extends BaseController
         $totalCount = DB::connection('core-slave')->select($countQuery)[0]->total;
 
         // Build the custom SQL query for data retrieval
-        // missing query
         
-        // deliveryCreate.sname AS user_create, 
-        // deliveryUpdate.sname AS user_update,
-        // LEFT JOIN
-        //     `main-db`.ms_users AS deliveryCreate ON trx_delivered_goods.created_by = deliveryCreate.id
-        // LEFT JOIN
-        //     `main-db`.ms_users AS deliveryUpdate ON trx_delivered_goods.updated_by = deliveryUpdate.id
-
         $dataQuery = "
             SELECT
                 trx_delivered_goods.*,
@@ -1082,19 +958,9 @@ class DeliveryGoodsController extends BaseController
             'created_by' => null,
             'updated_at' => null,
             'updated_by' => null,
-            // 'user_create' => null,
-            // 'user_update' => null,
         ];
 
         $related = [
-            // [
-            //     'model' => 'users',
-            //     'fields' => ['user_create', 'user_update'],
-            // ],
-            // [
-            //     'model' => 'employees',
-            //     'fields' => ['employee_name', 'nrp'],
-            // ],
             [
                 'model' => 'location',
                 'fields' => ['location_name'],
@@ -1129,15 +995,6 @@ class DeliveryGoodsController extends BaseController
         $totalCount = DB::connection('core-slave')->select($countQuery)[0]->total;
 
         // Build the custom SQL query for data retrieval
-        // missing query
-        
-        // deliveryCreate.sname AS user_create, 
-        // deliveryUpdate.sname AS user_update,
-        // LEFT JOIN
-        //     `main-db`.ms_users AS deliveryCreate ON trx_delivered_goods.created_by = deliveryCreate.id
-        // LEFT JOIN
-        //     `main-db`.ms_users AS deliveryUpdate ON trx_delivered_goods.updated_by = deliveryUpdate.id
-
         $dataQuery = "
             SELECT
                 trx_delivered_goods.*,
@@ -1843,7 +1700,7 @@ class DeliveryGoodsController extends BaseController
             $errorCount = 0;
             $errMsg = '';
 
-            $mainConnection = DB::connection('ess');
+            $mainConnection = DB::connection('main');
             $currentDateTime = date('Y-m-d H:i:s');
             $currentDate = date('Y-m-d');
 
@@ -2089,7 +1946,6 @@ class DeliveryGoodsController extends BaseController
                             continue;
                         }
                     }else{
-                        // Create a new presence code record
                         $newData = new DeliveryGood;
                         $newData->serial_numbers = $serial_numbers;
                         $newData->unit_model = $row[1];
