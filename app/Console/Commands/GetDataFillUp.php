@@ -82,7 +82,7 @@ class GetDataFillUp extends Command
                             
             }
 
-            $result_query = $f->invoke([
+            $result_status = $f->invoke([
                 'SRO_NUMBER' => $sro_number_array
             ]);
             
