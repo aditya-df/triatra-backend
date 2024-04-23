@@ -71,19 +71,20 @@ class GetDataFillUp extends Command
                                     ->where('backup_product_id', '=', null)
                                     ->get();
             $result_status = '';
+            $sro_number_array = array();
             foreach ($get_sro_number as $sro_numbers) {
                 $sro_number = str_pad($sro_numbers->sro_warranty,12,"0",STR_PAD_LEFT);
-                $result_status = $f->invoke([
-                                'SRO_NUMBER' => [
-                                    [
-                                        "ETR_ID" => strval($sro_numbers->id),
-                                        "NUMBER" => $sro_number
-                                    ]
-                                ]
-                            ]);
+                $sro_number_array[] = array(
+                    "ETR_ID" => strval($sro_numbers->id),
+                    "NUMBER" => $sro_number
+                );
     
                             
             }
+
+            $result_query = $f->invoke([
+                'SRO_NUMBER' => $good_item
+            ]);
             
             // $data['message'] = 'Successfully processed!';
             $c->close();
