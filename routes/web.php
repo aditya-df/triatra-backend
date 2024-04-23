@@ -17,34 +17,24 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
         return $router->app->version();
     });
 
-    $router->get('/users', 'UsersController@index');
-    
+    //not yet used
     $router->post('/operationsuggestions', 'OperationSuggestionsController@index');
-    
-    $router->post('/pricelists', 'PriceListsController@index');
-    
-    $router->post('/costprices', 'CostPricesController@index');
-    
-    $router->post('/serviceorders/create', 'ServiceOrdersController@create');
-
-    $router->post('/serviceorders/teco', 'ServiceOrdersController@teco');
-    
-    $router->post('/salesorders', 'SalesOrdersController@index');
-    
     $router->get('/billinglists', 'BillingListsController@index');
-    
-    $router->get('/ordernumberdatas', 'OrderNumbersController@index');
-    
+    $router->get('/ordernumberdatas', 'OrderNumbersController@index');    
     $router->get('/timesheetapprovals', 'TimesheetsController@approval');
-
+    //not yet used
+    
+    $router->post('/pricelists', 'PriceListsController@index'); //for get price list from sap    
+    $router->post('/costprices', 'CostPricesController@index'); //for get map from sap   
+    $router->post('/serviceorders/create', 'ServiceOrdersController@create'); //for create sro
+    $router->post('/serviceorders/teco', 'ServiceOrdersController@teco'); //for teco sro
+    $router->post('/salesorders', 'SalesOrdersController@index'); //to create so     
+    
+    
     $router->get('/landing', 'LandingsController@index');
-
     $router->get('/images/{filename}', 'LandingsController@getImage');
-
     $router->get('/image-hm/{filename}', 'LandingsController@getImageHm');
-
     $router->get('/pdf-periodical/{filename}', 'LandingsController@getImagePeriodical');
-
     $router->get('/etr-technical/{filename}', 'LandingsController@getPdfTechnicalDesicion');
 
     // Start presence code api
@@ -539,6 +529,11 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     //  Start Spb
 
     // Start Work Location
+    $router->get('/worklocations/get-sunfish', [
+        'middleware' => 'access:TIME MANAGEMENT - INDEX', 
+        'uses' => 'WorkLocationsController@getSunfish',
+    ]);
+    
     $router->get('/worklocations/get-all', 'WorkLocationsController@getAll');
     $router->get('/worklocations/get-depo', 'WorkLocationsController@getDepo');
     
