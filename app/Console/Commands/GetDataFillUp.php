@@ -83,7 +83,7 @@ class GetDataFillUp extends Command
             }
 
             $result_query = $f->invoke([
-                'SRO_NUMBER' => $good_item
+                'SRO_NUMBER' => $sro_number_array
             ]);
             
             // $data['message'] = 'Successfully processed!';
