@@ -548,4 +548,11 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     $router->get('/worklocations/get-depo', 'WorkLocationsController@getDepo');
     
     // End Work Location
+
+    // Start iServe Report
+    
+    $router->post('/it-reports/iserve-report', 'itReport\IserveReportsController@downloadReport');
+    $router->get('/it-reports/get-list-dept', 'itReport\IserveReportsController@getListDept');
+
+    // End iServe Report
 });
