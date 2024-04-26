@@ -80,6 +80,21 @@ class IserveReportsController extends BaseController
                             ORDER BY
                                 ost_ticket.created ASC", array($start_date, $end_date));
             
+            $columns = array(
+                "ticket_no",
+                "source",
+                "user",
+                "assignee",
+                "help_topic",
+                "classification",
+                "company",
+                "subject",
+                "sla_plan",
+                "created_at",
+                "due_date",
+                "closed_at"
+            );
+
             $workbook = new Spreadsheet();
             $worksheet = $workbook->getActiveSheet();
 
