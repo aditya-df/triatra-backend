@@ -92,7 +92,8 @@ class IserveReportsController extends BaseController
                 "sla_plan",
                 "created_at",
                 "due_date",
-                "closed_at"
+                "closed_at",
+                "leadtime" // closed_at - created_at 
             );
 
             $workbook = new Spreadsheet();
