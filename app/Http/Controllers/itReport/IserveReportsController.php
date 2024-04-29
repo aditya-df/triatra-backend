@@ -90,10 +90,11 @@ class IserveReportsController extends BaseController
                 "company",
                 "subject",
                 "sla_plan",
+                "current_status",
                 "created_at",
                 "due_date",
                 "closed_at",
-                "leadtime" // closed_at - created_at 
+                "status" // closed_at - created_at 
             );
 
             $workbook = new Spreadsheet();
@@ -103,6 +104,25 @@ class IserveReportsController extends BaseController
             $dataRows[] = $columns;
             
             foreach ($iserves as $iserve) {
+                
+                if ($iserve->due_date == null) {
+                    $status_due = '';
+                } else {
+                    $due_date = Carbon::parse($iserve->due_date);
+                    if ($iserve->closed_at == null) {
+                        $closed_at = Carbon::now();
+                    } else {
+                        $closed_at = Carbon::parse($iserve->closed_at);
+                    }
+    
+                    if ($closed_at <= $due_date) {
+                        $status_due = 'Due';
+                    } else {
+                        $status_due = 'Overdue';
+                    }
+
+                }
+
                 $temp_data = array();
                 $temp_data[] = $iserve->ticket_no;
                 $temp_data[] = $iserve->source;
@@ -113,13 +133,14 @@ class IserveReportsController extends BaseController
                 $temp_data[] = $iserve->company;
                 $temp_data[] = $iserve->subject;
                 $temp_data[] = $iserve->sla_plan;
+                $temp_data[] = $iserve->current_status;
                 $temp_data[] = $iserve->created_at;
                 $temp_data[] = $iserve->due_date;
                 $temp_data[] = $iserve->closed_at;
+                $temp_data[] = $status_due;
                 
                 $dataRows[] = $temp_data;
             }
-
 
             $worksheet->fromArray($dataRows);
 
