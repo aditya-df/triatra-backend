@@ -1661,7 +1661,7 @@ class PresencesController extends BaseController
             foreach ($dataPresensi as $presensi) {
                 $temp_data = array();
                 $temp_data[] = $presensi->nrp;
-                $temp_data[] = $presensi->check_date;
+                $temp_data[] = date('d/m/Y', strtotime($presensi->check_date));
                 $temp_data[] = date('H:i', strtotime($presensi->time_in_out));
 
                 $dataRows[] = $temp_data;
