@@ -437,7 +437,7 @@
                 $detailTimeline = DeliveryProcess::select('trx_delivery_processes.*', 'ms_delivery_stages.stage_name')
                                                  ->join('ms_delivery_stages', 'trx_delivery_processes.delivery_stage_id', '=', 'ms_delivery_stages.id')
                                                  ->where('spb_header_id', '=', $id)
-                                                 ->orderBy('delivery_stage_id', 'desc')
+                                                 ->orderBy('trx_delivery_processes.created_at', 'desc')
                                                  ->get()->toArray();
                 
                 if ($getLog) {
