@@ -1,0 +1,176 @@
+<?php
+
+namespace App\Http\Controllers\itReport;
+
+use Illuminate\Support\Facades\DB;
+use Carbon\Carbon;
+use Laravel\Lumen\Routing\Controller as BaseController;
+use Illuminate\Http\Request;
+use App\Http\Middleware\VerifyTokenMiddleware;
+use App\Http\Models\UTSite;
+use App\Http\Models\Employee;
+use App\Http\Models\OrganizationAssignment;
+use App\Http\Models\SystemConfig;
+use App\Http\Models\User;
+use App\Http\Models\WorkLocation;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
+use PhpOffice\PhpSpreadsheet\IOFactory;
+
+class IserveReportsController extends BaseController
+{
+    public function index(){    
+        return "Welcome to API 2 Master Data UT Site TRIATRA by SandiSinbi";
+    }
+
+    public function getListDept(Request $request) {
+        $iserves = DB::connection('iserve')->select("SELECT
+                    ost_department.id,
+                    ost_department.name
+                    FROM
+                        `ost_department`
+                    ORDER BY
+                        ost_department.id ASC");
+
+        return $iserves;
+    }
+
+    public function downloadReport(Request $request) {
+        // return "test";
+        $data = $request->all();
+        // return $data;
+        $start_date = date('Y-m-d 00:00:00', strtotime($data['start_date']));
+		$end_date = date('Y-m-d 00:00:00', strtotime($data['end_date'].'+1 day'));
+        $dept_id = $data['dept_id'];
+
+        // return $start_date.$end_date.$dept_id;
+
+        try {
+            $iserves = DB::connection('iserve')->select("SELECT
+                            ost_ticket.number AS 'ticket_no',
+                            ost_ticket_priority.priority_desc AS 'priority',
+                            IF (ost_ticket.status_id = '1', 'Open', 'Closed') AS 'current_status',
+                            ost_department.name AS 'dept',
+                            ost_ticket.source AS 'source',
+                            ost_user.NAME AS 'user',
+                            ost_staff.firstname AS 'assignee',
+                            ost_help_topic.topic AS 'help_topic',
+                            ost_ticket__cdata.classification AS 'classification',
+                            -- ost_ticket__cdata.subclass_it AS 'subclass_it',
+                            ost_ticket__cdata.company AS 'company',
+                            ost_ticket__cdata.SUBJECT AS 'subject',
+                            ost_sla.grace_period AS 'sla_plan',
+                            ost_ticket.created as 'created_at',
+                            ost_ticket.est_duedate as 'due_date', 
+                            -- DATE_ADD(ost_ticket.created, INTERVAL ost_sla.grace_period HOUR) AS 'due_date',
+                            ost_ticket.closed as 'closed_at'
+                            FROM
+                                `ost_ticket`
+                            INNER JOIN ost_user ON ost_user.id = ost_ticket.user_id
+                            INNER JOIN ost_department ON ost_department.id = ost_ticket.dept_id
+                            INNER JOIN ost_ticket__cdata ON ost_ticket__cdata.ticket_id = ost_ticket.ticket_id
+                            INNER JOIN ost_ticket_priority ON ost_ticket_priority.priority_id = ost_ticket__cdata.priority
+                            INNER JOIN ost_staff ON ost_staff.staff_id = ost_ticket.staff_id
+                            INNER JOIN ost_help_topic ON ost_help_topic.topic_id = ost_ticket.topic_id
+                            INNER JOIN ost_sla ON ost_sla.id = ost_ticket.sla_id
+                            WHERE
+                            ost_ticket.created BETWEEN ? AND ?
+                            AND
+                            ost_department.id = $dept_id
+                            ORDER BY
+                                ost_ticket.created ASC", array($start_date, $end_date));
+            
+            $columns = array(
+                "ticket_no",
+                "source",
+                "user",
+                "assignee",
+                "help_topic",
+                "classification",
+                "company",
+                "subject",
+                "sla_plan",
+                "current_status",
+                "created_at",
+                "due_date",
+                "closed_at",
+                "status_due" // closed_at - created_at 
+            );
+
+            $workbook = new Spreadsheet();
+            $worksheet = $workbook->getActiveSheet();
+
+            $dataRows = [];
+            $dataRows[] = $columns;
+            
+            foreach ($iserves as $iserve) {
+                
+                if ($iserve->due_date == null) {
+                    $status_due = '';
+                } else {
+                    $due_date = Carbon::parse($iserve->due_date);
+                    if ($iserve->closed_at == null) {
+                        $closed_at = Carbon::now();
+                    } else {
+                        $closed_at = Carbon::parse($iserve->closed_at);
+                    }
+    
+                    if ($closed_at <= $due_date) {
+                        $status_due = 'Due';
+                    } else {
+                        $status_due = 'Overdue';
+                    }
+
+                }
+
+                $temp_data = array();
+                $temp_data[] = $iserve->ticket_no;
+                $temp_data[] = $iserve->source;
+                $temp_data[] = $iserve->user;
+                $temp_data[] = $iserve->assignee;
+                $temp_data[] = $iserve->help_topic;
+                $temp_data[] = $iserve->classification;
+                $temp_data[] = $iserve->company;
+                $temp_data[] = $iserve->subject;
+                $temp_data[] = $iserve->sla_plan;
+                $temp_data[] = $iserve->current_status;
+                $temp_data[] = $iserve->created_at;
+                $temp_data[] = $iserve->due_date;
+                $temp_data[] = $iserve->closed_at;
+                $temp_data[] = $status_due;
+                
+                $dataRows[] = $temp_data;
+            }
+
+            $worksheet->fromArray($dataRows);
+
+            $headerStyle = [
+                'font' => ['bold' => true],
+                'fill' => [
+                    'fillType' => 'solid',
+                    'startColor' => ['argb' => '87CEEB'], // Sky background color
+                ],
+            ];
+            $worksheet->getStyle('A1:' . $worksheet->getHighestColumn() . '1')->applyFromArray($headerStyle);
+
+            // Generate the Excel file buffer
+            ob_start(); // Start output buffering
+            $writer = IOFactory::createWriter($workbook, 'Xlsx');
+            $writer->save('php://output');
+            $excelData = ob_get_clean(); // Get the buffered output and clean the buffer
+
+            // Set the response headers for file download
+            header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+            header('Content-Disposition: attachment; filename=Delivery Stages Data.xlsx');
+            header('Cache-Control: max-age=0');
+
+            // Send the Excel file buffer in the response
+            return response($excelData);
+
+            // return $iserves;
+            
+        } catch (\Throwable $th) {
+            return $th;
+        }
+    }
+}
