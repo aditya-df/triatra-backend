@@ -399,7 +399,7 @@
             echo "success";
         }
 
-        public function getDetail(Request $request, $id) {
+        public function getDetail(Request $request, $id) { // untuk data detail SPB beserta timeline tracking
             $result = array();
             $detailItem = array();
             $detailTimeline = array();
@@ -437,7 +437,7 @@
                 $detailTimeline = DeliveryProcess::select('trx_delivery_processes.*', 'ms_delivery_stages.stage_name')
                                                  ->join('ms_delivery_stages', 'trx_delivery_processes.delivery_stage_id', '=', 'ms_delivery_stages.id')
                                                  ->where('spb_header_id', '=', $id)
-                                                 ->orderBy('delivery_stage_id', 'desc')
+                                                 ->orderBy('trx_delivery_processes.created_at', 'desc')
                                                  ->get()->toArray();
                 
                 if ($getLog) {
@@ -800,7 +800,8 @@
                             'material_doc_no' => $detail->material_doc_no,
                             'material_doc_item' => $detail->material_doc_item,
                             'material_doc_year' => $detail->material_doc_year,
-                            'batch' => $detail->batch
+                            'batch' => $detail->batch,
+                            'remark' => $detail->remark
 
                         ]);
                     }
