@@ -399,7 +399,7 @@
             echo "success";
         }
 
-        public function getDetail(Request $request, $id) {
+        public function getDetail(Request $request, $id) { // untuk data detail SPB beserta timeline tracking
             $result = array();
             $detailItem = array();
             $detailTimeline = array();
@@ -800,7 +800,8 @@
                             'material_doc_no' => $detail->material_doc_no,
                             'material_doc_item' => $detail->material_doc_item,
                             'material_doc_year' => $detail->material_doc_year,
-                            'batch' => $detail->batch
+                            'batch' => $detail->batch,
+                            'remark' => $detail->remark
 
                         ]);
                     }
