@@ -550,8 +550,13 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     // End Work Location
 
     // Start iServe Report
+    $router->post('/it-reports/iserve-report', [
+        'middleware' => 'access:HELPDESK MANAGEMENT - INDEX', 
+        'uses' => 'itReport\IserveReportsController@downloadReport',
+    ]);
     
-    $router->post('/it-reports/iserve-report', 'itReport\IserveReportsController@downloadReport');
+    // $router->post('/it-reports/iserve-report', 'itReport\IserveReportsController@downloadReport');
+
     $router->get('/it-reports/get-list-dept', 'itReport\IserveReportsController@getListDept');
 
     // End iServe Report
