@@ -74,42 +74,72 @@ class DeliveryGoodsController extends BaseController
                         break;
                     case 'contains':
                         $operatorValue = 'LIKE';
-                        if ($field == 'location_name') {
-                            $condition = "deliveryLocation.sname LIKE '%$value%'";
-                        } else if ($field == 'site_name') {
-                            $condition = "deliverySite.site_name LIKE '%$value%'";
+                        switch ($field) {
+                            case 'location_name':
+                                $condition = "deliveryLocation.sname LIKE '%$value%'";
+                                break;
+                            case 'site_name':
+                                $condition = "deliverySite.site_name LIKE '%$value%'";
+                                break;
+                            case 'ship_to_party':
+                                $condition = "deliverySite.ship_to_party LIKE '%$value%'";
+                                break;
                         }
                         break;
                     case 'beginsWith':
                         $operatorValue = 'ILIKE';
-                        if ($field == 'location_name') {
-                            $condition = "deliveryLocation.sname ILIKE '$value%'";
-                        } else if ($field == 'site_name') {
-                            $condition = "deliverySite.site_name ILIKE '$value%'";
+                        switch ($field) {
+                            case 'location_name':
+                                $condition = "deliveryLocation.sname ILIKE '$value%'";
+                                break;
+                            case 'site_name':
+                                $condition = "deliverySite.site_name ILIKE '$value%'";
+                                break;
+                            case 'ship_to_party':
+                                $condition = "deliverySite.ship_to_party ILIKE '$value%'";
+                                break;
                         }
                         break;
                     case 'endsWith':
                         $operatorValue = 'ILIKE';
-                        if ($field == 'location_name') {
-                            $condition = "deliveryLocation.sname ILIKE '%$value'";
-                        } else if ($field == 'site_name') {
-                            $condition = "deliverySite.site_name ILIKE '%$value'";
+                        switch ($field) {
+                            case 'location_name':
+                                $condition = "deliveryLocation.sname ILIKE '%$value'";
+                                break;
+                            case 'site_name':
+                                $condition = "deliverySite.site_name ILIKE '%$value'";
+                                break;
+                            case 'ship_to_party':
+                                $condition = "deliverySite.ship_to_party ILIKE '%$value'";
+                                break;
                         }
                         break;
                     case 'null':
                         $operatorValue = 'IS';
-                        if ($field == 'location_name') {
-                            $condition = "deliveryLocation.sname IS NULL";
-                        } else if ($field == 'site_name') {
-                            $condition = "deliverySite.site_name IS NULL";
+                        switch ($field) {
+                            case 'location_name':
+                                $condition = "deliveryLocation.sname IS NULL";
+                                break;
+                            case 'site_name':
+                                $condition = "deliverySite.site_name IS NULL";
+                                break;
+                            case 'ship_to_party':
+                                $condition = "deliverySite.ship_to_party IS NULL";
+                                break;
                         }
                         break;
                     case 'notNull':
                         $operatorValue = 'IS NOT';
-                        if ($field == 'location_name') {
-                            $condition = "deliveryLocation.sname IS NOT NULL";
-                        } else if ($field == 'site_name') {
-                            $condition = "deliverySite.site_name IS NOT NULL";
+                        switch ($field) {
+                            case 'location_name':
+                                $condition = "deliveryLocation.sname IS NOT NULL";
+                                break;
+                            case 'site_name':
+                                $condition = "deliverySite.site_name IS NOT NULL";
+                                break;
+                            case 'ship_to_party':
+                                $condition = "deliverySite.ship_to_party IS NOT NULL";
+                                break;
                         }
                         break;
                     // Add more cases for other operators as needed
