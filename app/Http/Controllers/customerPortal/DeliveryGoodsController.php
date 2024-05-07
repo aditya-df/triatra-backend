@@ -82,7 +82,7 @@ class DeliveryGoodsController extends BaseController
                                 $condition = "deliverySite.site_name LIKE '%$value%'";
                                 break;
                             case 'ship_to_party':
-                                $condition = "deliverySite.ship_to_party LIKE '%$value%'";
+                                $condition = "trx_delivered_goods.ship_to_party LIKE '%$value%'";
                                 break;
                         }
                         break;
@@ -96,7 +96,7 @@ class DeliveryGoodsController extends BaseController
                                 $condition = "deliverySite.site_name ILIKE '$value%'";
                                 break;
                             case 'ship_to_party':
-                                $condition = "deliverySite.ship_to_party ILIKE '$value%'";
+                                $condition = "trx_delivered_goods.ship_to_party ILIKE '$value%'";
                                 break;
                         }
                         break;
@@ -110,7 +110,7 @@ class DeliveryGoodsController extends BaseController
                                 $condition = "deliverySite.site_name ILIKE '%$value'";
                                 break;
                             case 'ship_to_party':
-                                $condition = "deliverySite.ship_to_party ILIKE '%$value'";
+                                $condition = "trx_delivered_goods.ship_to_party ILIKE '%$value'";
                                 break;
                         }
                         break;
@@ -124,7 +124,7 @@ class DeliveryGoodsController extends BaseController
                                 $condition = "deliverySite.site_name IS NULL";
                                 break;
                             case 'ship_to_party':
-                                $condition = "deliverySite.ship_to_party IS NULL";
+                                $condition = "trx_delivered_goods.ship_to_party IS NULL";
                                 break;
                         }
                         break;
@@ -138,7 +138,7 @@ class DeliveryGoodsController extends BaseController
                                 $condition = "deliverySite.site_name IS NOT NULL";
                                 break;
                             case 'ship_to_party':
-                                $condition = "deliverySite.ship_to_party IS NOT NULL";
+                                $condition = "trx_delivered_goods.ship_to_party IS NOT NULL";
                                 break;
                         }
                         break;
