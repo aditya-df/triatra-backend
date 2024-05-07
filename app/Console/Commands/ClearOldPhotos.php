@@ -58,15 +58,17 @@ class ClearOldPhotos extends Command
 
         $dataPresensi = Presence::where('check_date', '<', $tanggalBatas)
                                 ->where('updated_at', '<', $tanggalBatas)
-                                ->where('presence_type', '=', 'Realtime')
+                                ->whereIn('presence_type', array('Realtime', 'Realtime Mobile'))
                                 ->get();
-
+        $success_deleted = 0;
         foreach ($dataPresensi as $data) {
             $file = app()->basePath('public/uploads/etc') . '/' . $data->photo;
 
             if (file_exists($file) === true) {
                 // echo $this->line($file);
-                @unlink($file);
+                if(@unlink($file)){
+                    $success_deleted++;
+                }
 
                 $updateData = Presence::find($data->id);
                 $updateData->updated_at = Carbon::now()->format('Y-m-d');
@@ -74,7 +76,7 @@ class ClearOldPhotos extends Command
             }
         }
 
-        echo $tanggalBatas;
+        echo $success_deleted;
 
     }
 }
