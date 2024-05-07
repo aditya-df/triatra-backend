@@ -76,13 +76,13 @@ class DeliveryGoodsController extends BaseController
                         $operatorValue = 'LIKE';
                         switch ($field) {
                             case 'location_name':
-                                $condition = "deliveryLocation.sname ILIKE '%$value%'";
+                                $condition = "deliveryLocation.sname LIKE '%$value%'";
                                 break;
                             case 'site_name':
-                                $condition = "deliverySite.site_name ILIKE '%$value%'";
+                                $condition = "deliverySite.site_name LIKE '%$value%'";
                                 break;
                             case 'ship_to_party':
-                                $condition = "trx_delivered_goods.ship_to_party ILIKE '%$value%'";
+                                $condition = "trx_delivered_goods.ship_to_party LIKE '%$value%'";
                                 break;
                         }
                         break;
