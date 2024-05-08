@@ -13,14 +13,23 @@ use App\Http\Models\OrganizationAssignment;
 use App\Http\Models\SystemConfig;
 use App\Http\Models\User;
 use App\Http\Models\WorkLocation;
+use App\Http\Models\Access;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 
-class IserveReportsController extends BaseController
+class HelpdeskReportsController extends BaseController
 {
-    public function index(){    
-        return "Welcome to API 2 Master Data UT Site TRIATRA by SandiSinbi";
+    public function getReportList(Request $request) {
+        $data = $request->all();
+
+        $get_list = Access::select('ms_permissions.description')
+                          ->join('ms_permissions', 'trx_accesses.permission_id', '=', 'ms_permissions.id')
+                          ->where('menu_id', '=', $data['menu_id'])
+                          ->where('ms_permissions.sname', '<>', 'INDEX')
+                          ->get()->toArray();
+                          
+        return response()->json(['status' => 200, 'values' => $get_list, 'message' => 'Successfully processed!']);
     }
 
     public function getListDept(Request $request) {
@@ -32,7 +41,7 @@ class IserveReportsController extends BaseController
                     ORDER BY
                         ost_department.id ASC");
 
-        return $iserves;
+        return response()->json(['status' => 200, 'values' => $iserves, 'message' => 'Successfully processed!']);
     }
 
     public function downloadReport(Request $request) {
