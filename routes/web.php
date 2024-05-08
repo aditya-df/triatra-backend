@@ -528,33 +528,37 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     // End Work Location
     
     // Start HR Reports - Time Report
-    $router->post('/hr-reports/time-report-list', [
+    $router->post('/hr-reports/time-report/get-report-list', [
         'middleware' => 'access:TIME REPORT - INDEX', 
-        'uses' => 'itReport\HelpdeskReportsController@getReportList',
+        'uses' => 'hrReport\TimeReportsController@getReportList',
     ]);
 
-    $router->get('/worklocations/get-sunfish', [
-        'middleware' => 'access:TIME MANAGEMENT - INDEX', 
-        'uses' => 'WorkLocationsController@getSunfish',
+    $router->get('/hr-reports/time-report/get-sub-ordinate', [
+        'middleware' => 'access:TIME REPORT - INDEX', 
+        'uses' => 'hrReport\TimeReportsController@getSubOrdinate',
+    ]);
+    
+    $router->post('/hr-reports/time-report/export-data-presences', [
+        'middleware' => 'access:TIME REPORT - PRESENCE REPORTS', 
+        'uses' => 'hrReport\TimeReportsController@exportDataPresences',
+    ]);
+    
+    $router->post('/hr-reports/time-report/export-data-sunfish', [
+        'middleware' => 'access:TIME REPORT - SUNFISH REPORTS', 
+        'uses' => 'hrReport\TimeReportsController@exportDataSunfish',
     ]);
 
-    $router->get('/time-cards/sub-ordinate', [
-        'middleware' => 'access:EMPLOYEE TIME CARDS - VALIDATE', 
-        'uses' => 'PresencesController@getSubOrdinate',
+    $router->get('/hr-reports/time-report/get-location-sunfish', [
+        'middleware' => 'access:TIME REPORT - SUNFISH REPORTS', 
+        'uses' => 'hrReport\TimeReportsController@getLocationSunfish',
     ]);
-
-    $router->get('/time-cards/sub-ordinate', [
-        'middleware' => 'access:EMPLOYEE TIME CARDS - VALIDATE', 
-        'uses' => 'PresencesController@getSubOrdinate',
-    ]);
-
-    $router->post('/time-cards/data-presences', 'PresencesController@dataPresences');
-    $router->post('/time-cards/data-detail-presences', 'PresencesController@dataDetailPresences');
-    $router->post('/time-cards/export-data-presences', 'PresencesController@exportDataPresences');
-    $router->post('/time-cards/export-data-sunfish', 'PresencesController@exportDataSunfish');
+    
+    
+    $router->post('/hr-reports/time-report/data-presences', 'hrReport\TimeReportsController@dataPresences');
+    $router->post('/hr-reports/time-report/data-detail-presences', 'hrReport\TimeReportsController@dataDetailPresences');
     // End HR Reports - Time Report
 
-    // Start iServe Report
+    // Start IT Reports - Helpdesk Report
     $router->post('/it-reports/helpdesk-report/get-report-list', [
         'middleware' => 'access:HELPDESK REPORT - INDEX', 
         'uses' => 'itReport\HelpdeskReportsController@getReportList',
@@ -569,5 +573,5 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
 
     $router->get('/it-reports/helpdesk-report/get-list-dept', 'itReport\HelpdeskReportsController@getListDept');
 
-    // End iServe Report
+    // End IT Reports - Helpdesk Report
 });
