@@ -77,18 +77,12 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
         'middleware' => 'access:EMPLOYEE TIME CARDS - VALIDATE', 
         'uses' => 'PresencesController@pendingToSPV',
     ]);
-    $router->get('/time-cards/sub-ordinate', [
-        'middleware' => 'access:EMPLOYEE TIME CARDS - VALIDATE', 
-        'uses' => 'PresencesController@getSubOrdinate',
-    ]);
+
     $router->post('/time-cards/check-location-presence', [
         'middleware' => 'access:EMPLOYEE TIME CARDS - INDEX', 
         'uses' => 'PresencesController@checkLocationPresence',
     ]);
-    $router->post('/time-cards/data-presences', 'PresencesController@dataPresences');
-    $router->post('/time-cards/data-detail-presences', 'PresencesController@dataDetailPresences');
-    $router->post('/time-cards/export-data-presences', 'PresencesController@exportDataPresences');
-    $router->post('/time-cards/export-data-sunfish', 'PresencesController@exportDataSunfish');
+    
     // End empolyee time card api
 
     // Start presence backdate permit
@@ -529,25 +523,51 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     //  Start Spb
 
     // Start Work Location
+    $router->get('/worklocations/get-all', 'WorkLocationsController@getAll');
+    $router->get('/worklocations/get-depo', 'WorkLocationsController@getDepo');
+    // End Work Location
+    
+    // Start HR Reports - Time Report
+    $router->post('/hr-reports/time-report-list', [
+        'middleware' => 'access:TIME REPORT - INDEX', 
+        'uses' => 'itReport\HelpdeskReportsController@getReportList',
+    ]);
+
     $router->get('/worklocations/get-sunfish', [
         'middleware' => 'access:TIME MANAGEMENT - INDEX', 
         'uses' => 'WorkLocationsController@getSunfish',
     ]);
-    
-    $router->get('/worklocations/get-all', 'WorkLocationsController@getAll');
-    $router->get('/worklocations/get-depo', 'WorkLocationsController@getDepo');
-    
-    // End Work Location
+
+    $router->get('/time-cards/sub-ordinate', [
+        'middleware' => 'access:EMPLOYEE TIME CARDS - VALIDATE', 
+        'uses' => 'PresencesController@getSubOrdinate',
+    ]);
+
+    $router->get('/time-cards/sub-ordinate', [
+        'middleware' => 'access:EMPLOYEE TIME CARDS - VALIDATE', 
+        'uses' => 'PresencesController@getSubOrdinate',
+    ]);
+
+    $router->post('/time-cards/data-presences', 'PresencesController@dataPresences');
+    $router->post('/time-cards/data-detail-presences', 'PresencesController@dataDetailPresences');
+    $router->post('/time-cards/export-data-presences', 'PresencesController@exportDataPresences');
+    $router->post('/time-cards/export-data-sunfish', 'PresencesController@exportDataSunfish');
+    // End HR Reports - Time Report
 
     // Start iServe Report
-    $router->post('/it-reports/iserve-report', [
-        'middleware' => 'access:HELPDESK MANAGEMENT - INDEX', 
-        'uses' => 'itReport\IserveReportsController@downloadReport',
+    $router->post('/it-reports/helpdesk-report/get-report-list', [
+        'middleware' => 'access:HELPDESK REPORT - INDEX', 
+        'uses' => 'itReport\HelpdeskReportsController@getReportList',
     ]);
     
-    // $router->post('/it-reports/iserve-report', 'itReport\IserveReportsController@downloadReport');
+    $router->post('/it-reports/helpdesk-report/download-report', [
+        'middleware' => 'access:HELPDESK REPORT - DUE OVERDUE ISERVE', 
+        'uses' => 'itReport\HelpdeskReportsController@downloadReport',
+    ]);
 
-    $router->get('/it-reports/get-list-dept', 'itReport\IserveReportsController@getListDept');
+    // $router->post('/it-reports/iserve-report', 'itReport\HelpdeskReportsController@downloadReport');
+
+    $router->get('/it-reports/helpdesk-report/get-list-dept', 'itReport\HelpdeskReportsController@getListDept');
 
     // End iServe Report
 });
