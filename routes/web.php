@@ -563,11 +563,6 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
         'uses' => 'hrReport\TimeReportsController@getLocationSunfish',
     ]);
     
-    // $router->post('hr-reports/time-report/export-data-presences', 'hrReport\TimeReportsController@exportDataPresences');
-    // $router->post('/time-cards/export-data-sunfish', 'PresencesController@exportDataSunfish');
-    
-    
-    // $router->get('/time-cards/sub-ordinate', 'hrReport\TimeReportsController@getSubOrdinate');
     
     $router->post('/hr-reports/time-report/data-presences', 'hrReport\TimeReportsController@dataPresences');
     $router->post('/hr-reports/time-report/data-detail-presences', 'hrReport\TimeReportsController@dataDetailPresences');
