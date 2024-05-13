@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\DB;
 use App\Models\SystemConfig;
+use App\Models\CommandLog;
 use App\Http\Models\DeliveryGood;
 use App\Http\Models\WorkLocation;
 use App\Http\Models\UTSite;
@@ -49,6 +50,11 @@ class GetDataFillUp extends Command
      */
     public function handle()
     {
+        $command_log = new CommandLog;
+        $command_log->created_by = 1;
+        $command_log->command = 'CP:get-data-fill-up';
+        $command_log->save();
+        
         $config = [
                 'ashost' => env('SAP_AHOST'),
                 'sysnr'  => env('SAP_SYSNR'),
