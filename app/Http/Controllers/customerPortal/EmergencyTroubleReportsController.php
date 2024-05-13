@@ -2604,6 +2604,11 @@ class EmergencyTroubleReportsController extends BaseController
             $newData->updated_at = $currentDateTime;
             $newData->save();
 
+            $disable_sn = DeliveryGood::find($installationData->delivered_good_id);
+            $disable_sn->status = 0;
+            $disable_sn->updated_by = $userId;
+            $disable_sn->save();
+            
             DB::commit();
 
             return response()->json(['status' => 200, 'values' => 'Success Generate Delivery Baru! ']);
