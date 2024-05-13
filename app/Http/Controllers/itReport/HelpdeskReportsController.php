@@ -91,6 +91,7 @@ class HelpdeskReportsController extends BaseController
             
             $columns = array(
                 "ticket_no",
+                "department",
                 "source",
                 "user",
                 "assignee",
@@ -134,6 +135,7 @@ class HelpdeskReportsController extends BaseController
 
                 $temp_data = array();
                 $temp_data[] = $iserve->ticket_no;
+                $temp_data[] = $iserve->dept;
                 $temp_data[] = $iserve->source;
                 $temp_data[] = $iserve->user;
                 $temp_data[] = $iserve->assignee;
