@@ -23,7 +23,7 @@ class HelpdeskReportsController extends BaseController
     public function getReportList(Request $request) {
         $data = $request->all();
 
-        $get_list = Access::select('ms_permissions.description')
+        $get_list = Access::select('ms_permissions.sname')
                           ->join('ms_permissions', 'trx_accesses.permission_id', '=', 'ms_permissions.id')
                           ->where('menu_id', '=', $data['menu_id'])
                           ->where('ms_permissions.sname', '<>', 'INDEX')
