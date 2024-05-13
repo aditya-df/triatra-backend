@@ -11,6 +11,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Facades\Http;
 use App\Models\SystemConfig;
+use App\Models\CommandLog;
 use App\Http\Controllers\GlobalController;
  
 class CheckSnCreate extends Command
@@ -44,6 +45,11 @@ class CheckSnCreate extends Command
      */
     public function handle()
     {
+        $command_log = new CommandLog;
+        $command_log->created_by = 1;
+        $command_log->command = 'Sn:create-check';
+        $command_log->save();
+
         $status_token = 'on_process';
         $limit_loop = 0;
         while ($status_token == 'on_process' && $limit_loop < 10) {
@@ -65,8 +71,6 @@ class CheckSnCreate extends Command
             // echo $token;
             // exit();
 
-            // include_once '../resources/user_sap/CISHELP_PROD.php'; //untuk production
-            // include_once '../resources/user_sap/IT_SUPPORT_QA.php'; //untuk development
             $config = [
                     'ashost' => env('SAP_AHOST'),
                     'sysnr'  => env('SAP_SYSNR'),
