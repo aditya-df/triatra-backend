@@ -1639,6 +1639,11 @@ class EmergencyTroubleReportsController extends BaseController
             $url = env('API1') . '/system-monitoring/add-mail-queue';
 
             if ($requestData['valid']) {
+                $update_lifetime = DeliveryGood::find($installationData->delivered_good_id);
+                $update_lifetime->lifetime = $ETRData->lifetime_comp;
+                $update_lifetime->updated_by = $userId;
+                $update_lifetime->save();
+                
                 $bodyMail = "
                     <div style='margin: 20px; font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #ddd; border-radius: 8px; background-color: #fff;'>
 
