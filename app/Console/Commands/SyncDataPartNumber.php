@@ -8,6 +8,7 @@ use SAPNWRFC\Connection as SapConnection;
 use SAPNWRFC\Exception as SapException;
 use Illuminate\Console\Command;
 use App\Models\SystemConfig;
+use App\Models\CommandLog;
 use App\Http\Controllers\GlobalController;
  
 class SyncDataPartNumber extends Command
@@ -40,8 +41,10 @@ class SyncDataPartNumber extends Command
      */
     public function handle()
     {
-        // include_once '../resources/user_sap/CISHELP_PROD.php'; //untuk production
-        // include_once '../resources/user_sap/IT_SUPPORT_QA.php'; //untuk development
+        $command_log = new CommandLog;
+        $command_log->created_by = 1;
+        $command_log->command = 'PartNumber:data-sync';
+        $command_log->save();
 
         $config = [
                     'ashost' => env('SAP_AHOST'),

@@ -11,6 +11,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Facades\Http;
 use App\Models\SystemConfig;
+use App\Models\CommandLog;
 use App\Http\Controllers\GlobalController;
 use Carbon\Carbon;
 use App\Http\Models\Presence;
@@ -46,6 +47,11 @@ class ClearOldPhotos extends Command
      */
     public function handle()
     {
+        $command_log = new CommandLog;
+        $command_log->created_by = 1;
+        $command_log->command = 'Etc:delete-photo';
+        $command_log->save();
+        
         $monthNow = Carbon::now()->format('m'); 
         $lastMonth = intval($monthNow)-1;
         if ($lastMonth == 0) {
