@@ -34,20 +34,6 @@ return [
             'engine' => null,
         ],
 
-        'trial' => [
-            'driver' => 'mysql',
-            'database' => env('DB_DATABASE_TRIAL'),
-            'host' => env('DB_HOST'),
-            'port' => env('DB_PORT', '3306'),
-            'username' => env('DB_USERNAME'),
-            'password' => env('DB_PASSWORD'),
-            'charset' => 'utf8mb4',
-            'collation' => 'utf8mb4_unicode_ci',
-            'prefix' => '',
-            'strict' => true,
-            'engine' => null,
-        ],
-
         'article' => [
             'driver' => 'mysql',
             'database' => env('DB_DATABASE_ARTICLE'),
@@ -76,7 +62,7 @@ return [
             'engine' => null,
         ],
 
-        'core-master' => [
+        'core-master' => [ //core-db yang ada di dikantor
             'driver' => 'mysql',
             'database' => env('DB_DATABASE_CORE'),
             'host' => env('DB_HOST'),
@@ -90,7 +76,7 @@ return [
             'engine' => null,
         ],
 
-        'core-slave' => [
+        'core-slave' => [ //core-db yang ada di core
             'driver' => 'mysql',
             'database' => env('DB_DATABASE_CORE'),
             'host' => env('DB_HOST_CUSTOMER_PORTAL'),
@@ -104,7 +90,7 @@ return [
             'engine' => null,
         ],
 
-        'main-slave' => [
+        'main-slave' => [ //main-db yang ada di core
             'driver' => 'mysql',
             'database' => env('DB_DATABASE_MAIN'),
             'host' => env('DB_HOST_CUSTOMER_PORTAL'),
@@ -132,7 +118,7 @@ return [
             'engine' => null,
         ],
 
-        'vicon' => [
+        'vicon' => [ //vicon-db yang ada di dikantor
             'driver' => 'mysql',
             'database' => env('DB_DATABASE_VICON'),
             'host' => env('DB_HOST'),
@@ -146,7 +132,7 @@ return [
             'engine' => null,
         ],
 
-        'vicon-slave' => [
+        'vicon-slave' => [ //vicon-db yang ada di dikantor
             'driver' => 'mysql',
             'database' => env('DB_DATABASE_VICON'),
             'host' => env('DB_HOST_VENDOR_PORTAL'),
