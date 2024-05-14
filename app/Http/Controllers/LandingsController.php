@@ -24,16 +24,16 @@ class LandingsController extends BaseController
         // Access the ess database connection
         $essConnection = DB::connection('ess');
 
-        // Access the core database connection
-        $essConnection = DB::connection('core-master');
+        // Access the core on dikantor database connection
+        $coreDikantorConnection = DB::connection('core-master');
 
-        // Access the ess database connection
-        $essConnection = DB::connection('core-slave');
+        // Access the core on core database connection
+        $coreConnection = DB::connection('core-slave');
 
-        // Access the core database connection
-        $essConnection = DB::connection('main-slave');
+        // Access the main on core database connection
+        $mainCoreConnection = DB::connection('main-slave');
 
-        return "Welcome to API 2 TRIATRA by SandiSinbi";
+        return "Welcome to API 2 TRIATRA";
     }
 
     public function getImage($filename)
