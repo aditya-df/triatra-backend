@@ -220,15 +220,16 @@
 
                 $date = date("Ymd");
                 $no_po = $data['no_po'];
-
+                $invoice_no = $data['invoice_number'];
+                $username = substr($find_user->sname,0,25);
 
                 if (count($good_item) > 0) {
                     
                     $result_query = $f->invoke([
                                     'GOODSMVT_HEADER' => ["PSTNG_DATE" => $date,
                                                             "DOC_DATE" => $date,
-                                                            "REF_DOC_NO" => $data['invoice_number'], //untuk  invoice
-                                                            "HEADER_TXT" => substr($find_user->sname,0,25) //untuk save nama user
+                                                            "REF_DOC_NO" => $invoice_no, //untuk  invoice
+                                                            "HEADER_TXT" => $username //untuk save nama user
                                                         ],
     
                                     'GOODSMVT_CODE' => ["GM_CODE" => "01"],
