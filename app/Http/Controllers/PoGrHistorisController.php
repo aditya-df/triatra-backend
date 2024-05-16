@@ -139,7 +139,7 @@
             $error_log = "error:configuration SAP";
             $data = $request->all();
             $userId = $request->attributes->get('userAuth');
-            $find_user = User::where('$userId');
+            $find_user = User::where('id', $userId);
 
             // echo $data['items'][0]['uom']; exit();
             // echo $data['no_po']; exit();
