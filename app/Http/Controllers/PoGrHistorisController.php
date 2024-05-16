@@ -139,7 +139,7 @@
             $error_log = "error:configuration SAP";
             $data = $request->all();
             $userId = $request->attributes->get('userAuth');
-            // $userId = 1;
+            $find_user = User::where('$userId');
 
             // echo $data['items'][0]['uom']; exit();
             // echo $data['no_po']; exit();
@@ -227,8 +227,8 @@
                     $result_query = $f->invoke([
                                     'GOODSMVT_HEADER' => ["PSTNG_DATE" => $date,
                                                             "DOC_DATE" => $date,
-                                                            "REF_DOC_NO" => $no_po,
-                                                            "HEADER_TXT" => $no_po
+                                                            "REF_DOC_NO" => $data['invoice_no'], //untuk  invoice
+                                                            "HEADER_TXT" => substr($find_user->sname,0,25) //untuk save nama user
                                                         ],
     
                                     'GOODSMVT_CODE' => ["GM_CODE" => "01"],
