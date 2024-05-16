@@ -227,7 +227,7 @@
                     $result_query = $f->invoke([
                                     'GOODSMVT_HEADER' => ["PSTNG_DATE" => $date,
                                                             "DOC_DATE" => $date,
-                                                            "REF_DOC_NO" => $data['invoice_no'], //untuk  invoice
+                                                            "REF_DOC_NO" => $data['invoice_number'], //untuk  invoice
                                                             "HEADER_TXT" => substr($find_user->sname,0,25) //untuk save nama user
                                                         ],
     
