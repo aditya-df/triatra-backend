@@ -577,6 +577,7 @@
             $forwarding = $getData->forwarder_name;
             $cust_order_date = $getData->po_customer_date;
             $recipient_name = $getData->recipient_name;
+            $recipient_phone_number = $getData->recipient_phone_number;
             $total_bale = $getData->total_bale.' KOLI';
             $total_weight = $getData->total_weight.' '.$getData->uom_weight;
             $date_generated = date('d F Y');
@@ -611,7 +612,7 @@
                     </tr>
                     <tr>
                         <td colspan="2" rowspan="2">DIPESAN OLEH (ORDERED BY):&nbsp; '.$order_by.'<br />
-                        DIKIRIM KE (SHIP TO):&nbsp; '.$recipient_name.' | '.$delivery_to.'</td>
+                        DIKIRIM KE (SHIP TO):&nbsp; '.$delivery_to.'<br/> '.$recipient_name.' - '.$recipient_phone_number.'</td>
                         <td colspan="2" rowspan="1" style="text-align:center">SALES ORDER<br />
                         '.$so_no.'</td>
                         <td colspan="3" rowspan="1" style="text-align:center">CUSTOMER PO NUMBER<br />
