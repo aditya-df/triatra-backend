@@ -576,6 +576,9 @@
             $cust_po = $getData->po_customer_no;
             $forwarding = $getData->forwarder_name;
             $cust_order_date = $getData->po_customer_date;
+            $recipient_name = $getData->recipient_name;
+            $total_bale = $getData->total_bale.' KOLI';
+            $total_weight = $getData->total_weight.' '.$getData->uom_weight;
             $date_generated = date('d F Y');
 
             $html = '<head>
@@ -607,8 +610,8 @@
                         <td rowspan="1" style="text-align:right; width:75px">Tracking<br />'.$qr_code_1.'</td>
                     </tr>
                     <tr>
-                        <td colspan="2" rowspan="2">DIPESAN OLEH (ORDERED BY)&nbsp; '.$order_by.'<br />
-                        DIKIRIM KE (SHIP TO)&nbsp; '.$delivery_to.'</td>
+                        <td colspan="2" rowspan="2">DIPESAN OLEH (ORDERED BY):&nbsp; '.$order_by.'<br />
+                        DIKIRIM KE (SHIP TO):&nbsp; '.$recipient_name.' | '.$delivery_to.'</td>
                         <td colspan="2" rowspan="1" style="text-align:center">SALES ORDER<br />
                         '.$so_no.'</td>
                         <td colspan="3" rowspan="1" style="text-align:center">CUSTOMER PO NUMBER<br />
@@ -637,28 +640,49 @@
                                 (DESCRIPTION)</td>
                                 <td>NOMOR PEMESANAN<br />
                                 (PURCHASE ORDER NUMBER)</td>
+                                <td>PO ITEM<br />
+                                (PO ITEM)</td>
                                 <td>NOMOR SERI CUST<br />
                                 (CUST PART NUMBER)</td>
                                 <td>CATATAN LAIN-LAIN<br />
                                 (REMARKS)</td>
                             </tr>';
 
-            $getDetail = SpbDetail::select('trx_spb_details.*', 'trx_po_gr_histories.po_no')
+            $getDetail = SpbDetail::select('trx_spb_details.*', 'trx_po_gr_histories.po_no', 'trx_po_gr_histories.po_item')
                                   ->join('trx_po_gr_histories', 'ref_gr_id', '=', 'trx_po_gr_histories.id')
                                   ->where('spb_header_id', '=', $id)
                                   ->get();
             $no = 1;
+            $rowspan = count($getDetail);
             foreach ($getDetail as $detail) {
-                $html .= '<tr>
-                        <td>'.$no++.'</td>
-                        <td>'.$detail->qty_delivery.'</td>
-                        <td>'.$detail->material_no.'</td>
-                        <td>'.$detail->material_desc.'</td>
-                        <td>'.$detail->po_no.'</td>
-                        <td>'.$detail->customer_material_no.'</td>
-                        <td>'.$detail->remark.'</td>
-                    </tr>';
+                if ($no == 1) {
+                    $html .= '<tr>
+                            <td>'.$no++.'</td>
+                            <td>'.$detail->qty_delivery.'</td>
+                            <td>'.$detail->material_no.'</td>
+                            <td>'.$detail->material_desc.'</td>
+                            <td>'.$detail->po_no.'</td>
+                            <td>'.$detail->po_item.'</td>
+                            <td>'.$detail->customer_material_no.'</td>
+                            <td style="text-align: center" colspan="1" rowspan="'.$rowspan.'">'
+                                .$detail->remark.'<br/>'
+                                .$total_bale.'<br/>'
+                                .$total_weight.
+                            '</td>
+                            </tr>';
+                } else {
+                    $html .= '<tr>
+                            <td>'.$no++.'</td>
+                            <td>'.$detail->qty_delivery.'</td>
+                            <td>'.$detail->material_no.'</td>
+                            <td>'.$detail->material_desc.'</td>
+                            <td>'.$detail->po_no.'</td>
+                            <td>'.$detail->po_item.'</td>
+                            <td>'.$detail->customer_material_no.'</td>
+                            </tr>';
+                }
                 
+                        
             }
 
 
