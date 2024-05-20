@@ -57,15 +57,15 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
         'middleware' => 'access:EMPLOYEE TIME CARDS - INDEX', 
         'uses' => 'PresencesController@timeCard',
     ]);
-    $router->post('/time-cards/presence', [
+    $router->post('/time-cards/presence', [ //realtime (desktop & mobile)
         'middleware' => 'access:EMPLOYEE TIME CARDS - CREATE', 
         'uses' => 'PresencesController@checkLog',
     ]);
-    $router->post('/time-cards/mobile-presence', [
+    $router->post('/time-cards/mobile-presence', [ //qr code (mobile)
         'middleware' => 'access:EMPLOYEE TIME CARDS - CREATE', 
         'uses' => 'PresencesController@mobileCheckLog',
     ]);
-    $router->post('/time-cards/backdate', [
+    $router->post('/time-cards/backdate', [ 
         'middleware' => 'access:EMPLOYEE TIME CARDS - CREATE', 
         'uses' => 'PresencesController@backdateValidation',
     ]);
