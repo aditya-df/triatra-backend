@@ -22,7 +22,9 @@ class Kernel extends ConsoleKernel
         Commands\GetDataDelivery::class,
         Commands\GetDataFillUp::class,
         Commands\ChangeDataTicketNumber::class,
-        Commands\ClearOldPhotos ::class
+        Commands\ClearOldPhotos ::class,
+        Commands\PebPermataIn ::class,
+        Commands\PebPermataOut ::class
     ];
 
     /**
