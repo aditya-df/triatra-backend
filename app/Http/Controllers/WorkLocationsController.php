@@ -257,7 +257,7 @@ class WorkLocationsController extends BaseController
             // Create a new presence code record
             $data = WorkLocation::select('ms_work_locations.*')
                                 ->join('ms_work_territories', 'work_territory_id', '=', 'ms_work_territories.id')
-                                ->where('ms_work_territories.code', '=', 'DEPO')
+                                ->where('ms_work_territories.code', '=', 'DPO')
                                 ->get()->toArray();
 
             DB::commit();
