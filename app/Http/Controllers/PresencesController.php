@@ -713,54 +713,54 @@ class PresencesController extends BaseController
             }
         // }
 
-        if ($siteHeader == 'mobile-site') {
-            try {
-                $date = Carbon::createFromFormat('Y-m-d', $slotdate);
-                $date->modify('-1 day');
+        // if ($siteHeader == 'mobile-site') {
+        //     try {
+        //         $date = Carbon::createFromFormat('Y-m-d', $slotdate);
+        //         $date->modify('-1 day');
         
-                // Get yesterday's date in 'Y-m-d' format
-                $yesterday = $date->format('Y-m-d');
+        //         // Get yesterday's date in 'Y-m-d' format
+        //         $yesterday = $date->format('Y-m-d');
         
-                $cekYesterday = Presence::select(
-                    'trx_presences.*'
-                )
-                ->where([
-                    'trx_presences.ora_id' => $findOra->id,
-                    'check_date' => $yesterday 
-                ])
-                ->where('status', '!=', 'rejected')->get();    
+        //         $cekYesterday = Presence::select(
+        //             'trx_presences.*'
+        //         )
+        //         ->where([
+        //             'trx_presences.ora_id' => $findOra->id,
+        //             'check_date' => $yesterday 
+        //         ])
+        //         ->where('status', '!=', 'rejected')->get();    
                 
-                $results = Presence::select(
-                    'trx_presences.*',
-                )
-                ->where([
-                    'trx_presences.ora_id' => $findOra->id,
-                    'check_date' => $slotdate
-                ])
-                ->orderBy('trx_presences.id', 'asc')
-                ->where('status', '!=', 'rejected')->get();
+        //         $results = Presence::select(
+        //             'trx_presences.*',
+        //         )
+        //         ->where([
+        //             'trx_presences.ora_id' => $findOra->id,
+        //             'check_date' => $slotdate
+        //         ])
+        //         ->orderBy('trx_presences.id', 'asc')
+        //         ->where('status', '!=', 'rejected')->get();
 
-                $resan = [];
-                if (count($results) == 2) {
-                    $resan =$results;
-                } else {
-                    if (count($cekYesterday) == 1) {
-                        $resan = $cekYesterday;
-                    } else {
-                        $resan = $results;
-                    }
-                }
+        //         $resan = [];
+        //         if (count($results) == 2) {
+        //             $resan =$results;
+        //         } else {
+        //             if (count($cekYesterday) == 1) {
+        //                 $resan = $cekYesterday;
+        //             } else {
+        //                 $resan = $results;
+        //             }
+        //         }
 
-                $resData = [];
-                $resData['data'] = $resan;
-                $resData['areas'] = $areas;
-                $resData['timezone'] = $findOra->timezone;
-                $resData['worktime'] = $findWorktimeDetail;
-                return response()->json(['status' => 200, 'values' => $resData]);
-            } catch (\Exception $e) {
-                return response()->json(['status' => 500, 'values' => 'there is error, please contact IT!', 'error' => $e]);
-            }
-        } else {
+        //         $resData = [];
+        //         $resData['data'] = $resan;
+        //         $resData['areas'] = $areas;
+        //         $resData['timezone'] = $findOra->timezone;
+        //         $resData['worktime'] = $findWorktimeDetail;
+        //         return response()->json(['status' => 200, 'values' => $resData]);
+        //     } catch (\Exception $e) {
+        //         return response()->json(['status' => 500, 'values' => 'there is error, please contact IT!', 'error' => $e]);
+        //     }
+        // } else {
             try {
                 $results = Presence::where([
                     'employee_id' => $findEmployee->id,
@@ -783,7 +783,7 @@ class PresencesController extends BaseController
             } catch (\Exception $e) {
                 return response()->json(['status' => 500, 'values' => 'there is error, please contact IT!', 'error' => $e]);
             }
-        }
+        // }
     }
 
     public function backdateValidation(Request $request)
