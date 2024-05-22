@@ -123,12 +123,21 @@ trait TransactionApprovalTrait
                 } else {
                     // Handle non-superior approvers
                     if ($type == "E-SPB") {
-                        $approver = OrganizationAssignment::select('empSpr.id as approver_employee_id', 'empSpr.office_email', 'empSpr.user_id', 'trx_organization_assignments.id as approver_ora_id', 'positionOra.sname as position_name')
+                        $data_approver = OrganizationAssignment::select('empSpr.id as approver_employee_id', 'empSpr.office_email', 'empSpr.user_id', 'trx_organization_assignments.id as approver_ora_id', 'positionOra.sname as position_name', 'trx_organization_assignments.work_location_id as work_location')
                             ->where('position_id', $approverList[0])
                             ->leftJoin('ms_employees as empSpr', 'trx_organization_assignments.employee_id', '=', 'empSpr.id')
                             ->leftJoin('ms_positions as positionOra', 'trx_organization_assignments.position_id', '=', 'positionOra.id')
                             ->get()->toArray();
-                        print_r($approver); exit();
+                            
+                        $array_data_approver = $this->filterDataArray($data_approver, 'work_location', 32);
+
+                        // Mengubah array menjadi JSON string
+                        $json = json_encode($array_data_approver);
+
+                        // Mengubah JSON string menjadi stdClass object
+                        $approver = json_decode($json);
+
+                        // print_r($approver); exit();
                     } else {
                         $approver = OrganizationAssignment::select('empSpr.id as approver_employee_id', 'empSpr.office_email', 'empSpr.user_id', 'trx_organization_assignments.id as approver_ora_id', 'positionOra.sname as position_name')
                             ->where('position_id', $approverList[0])
@@ -229,6 +238,12 @@ trait TransactionApprovalTrait
                 echo 'Type B selected';
                 break;
         }
+    }
+
+    function filterDataArray($data, $parameter, $value) {
+        return array_filter($data, function($item) use ($parameter, $value) {
+            return $item[$parameter] == $value;
+        });
     }
 
     // Add more shared functions as needed
