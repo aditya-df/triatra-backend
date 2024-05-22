@@ -958,7 +958,7 @@ class PresencesController extends BaseController
         $userId = $request->attributes->get('userAuth');
         $requestData = $request->all();
         $currentDateTime = date('Y-m-d H:i:s');
-        $checktime = date('Y-m-d H:i:s', strtotime($requestData['checktime']));
+        $checkTime = date('Y-m-d H:i:s', strtotime($requestData['checkTime']));
 
         // find nrp
         $findNrp = User::where('id', $userId)->first();
