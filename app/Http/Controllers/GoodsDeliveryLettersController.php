@@ -361,6 +361,8 @@
                     return response()->json(['status' => 500, 'values' => $san]);
                 }
 
+                print_r($san);exit();
+
                 $update_spb = SpbHeader::find($new_spb->id);
                 $update_spb->qr_code_tracking = env('QRCODE_TRACKING_LINK').$new_spb->id;
                 $update_spb->qr_code_gr = env('URL_DIKANTOR_DESKTOP').'whs/incoming-process/purchase-order-receipt/227?spb_id='.$new_spb->id;
