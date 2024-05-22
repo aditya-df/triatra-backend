@@ -335,7 +335,7 @@ class PresencesController extends BaseController
         return response()->json(['status' => 200, 'values' => 'You are inside working area!']);
     }
 
-    public function checkLog(Request $request)
+    public function checkLog(Request $request) //realtime (desktop & mobile)
     {
         $userId = $request->attributes->get('userAuth');
         $requestData = $request->all();
@@ -446,7 +446,7 @@ class PresencesController extends BaseController
             try {
                 $newETC->save();
                 DB::commit();
-                $status_webster = $this->save_to_webster($findNrp->username, $request->input('check_time'));
+                // $status_webster = $this->save_to_webster($findNrp->username, $request->input('check_time'));
                 return response()->json(['status' => 200, 'values' => 'Success record check-log!', 'distance' => $jarak, 'time_now' => $currentDateTime, 'status_webster' => $status_webster]);
             } catch (\Exception $e) {
                 DB::rollback();
@@ -513,7 +513,7 @@ class PresencesController extends BaseController
     
                     $existingData->save();
                 } else {
-                    $this->save_to_webster($findNrp->username, $request->input('check_time'));
+                    // $this->save_to_webster($findNrp->username, $request->input('check_time'));
                 }
 
                 return response()->json(['status' => 200, 'values' => 'Success record check-log!', 'time_now' => $currentDateTime]);
@@ -526,7 +526,7 @@ class PresencesController extends BaseController
         }
     } 
 
-    public function mobileCheckLog(Request $request)
+    public function mobileCheckLog(Request $request) //qr code (mobile)
     {
         $userId = $request->attributes->get('userAuth');
         $requestData = $request->all();
@@ -556,7 +556,7 @@ class PresencesController extends BaseController
         }
 
         // Check organization assignments
-        $ora = OrganizationAssignment::where('employee_id', $findEmployee->id)->get();
+        // $ora = OrganizationAssignment::where('employee_id', $findEmployee->id)->get();
 
         // Check organization assignments
         $findOra = OrganizationAssignment::where([
@@ -647,7 +647,7 @@ class PresencesController extends BaseController
         try {
             $newETC->save();
             DB::commit();
-            $this->save_to_webster($findNrp->username, $requestData['check_time']);
+            // $this->save_to_webster($findNrp->username, $requestData['check_time']);
             return response()->json(['status' => 200, 'values' => 'Success record check-log!']);
         } catch (\Exception $e) {
             DB::rollback();
@@ -713,54 +713,54 @@ class PresencesController extends BaseController
             }
         // }
 
-        if ($siteHeader == 'mobile-site') {
-            try {
-                $date = Carbon::createFromFormat('Y-m-d', $slotdate);
-                $date->modify('-1 day');
+        // if ($siteHeader == 'mobile-site') {
+        //     try {
+        //         $date = Carbon::createFromFormat('Y-m-d', $slotdate);
+        //         $date->modify('-1 day');
         
-                // Get yesterday's date in 'Y-m-d' format
-                $yesterday = $date->format('Y-m-d');
+        //         // Get yesterday's date in 'Y-m-d' format
+        //         $yesterday = $date->format('Y-m-d');
         
-                $cekYesterday = Presence::select(
-                    'trx_presences.*'
-                )
-                ->where([
-                    'trx_presences.ora_id' => $findOra->id,
-                    'check_date' => $yesterday 
-                ])
-                ->where('status', '!=', 'rejected')->get();    
+        //         $cekYesterday = Presence::select(
+        //             'trx_presences.*'
+        //         )
+        //         ->where([
+        //             'trx_presences.ora_id' => $findOra->id,
+        //             'check_date' => $yesterday 
+        //         ])
+        //         ->where('status', '!=', 'rejected')->get();    
                 
-                $results = Presence::select(
-                    'trx_presences.*',
-                )
-                ->where([
-                    'trx_presences.ora_id' => $findOra->id,
-                    'check_date' => $slotdate
-                ])
-                ->orderBy('trx_presences.id', 'asc')
-                ->where('status', '!=', 'rejected')->get();
+        //         $results = Presence::select(
+        //             'trx_presences.*',
+        //         )
+        //         ->where([
+        //             'trx_presences.ora_id' => $findOra->id,
+        //             'check_date' => $slotdate
+        //         ])
+        //         ->orderBy('trx_presences.id', 'asc')
+        //         ->where('status', '!=', 'rejected')->get();
 
-                $resan = [];
-                if (count($results) == 2) {
-                    $resan =$results;
-                } else {
-                    if (count($cekYesterday) == 1) {
-                        $resan = $cekYesterday;
-                    } else {
-                        $resan = $results;
-                    }
-                }
+        //         $resan = [];
+        //         if (count($results) == 2) {
+        //             $resan =$results;
+        //         } else {
+        //             if (count($cekYesterday) == 1) {
+        //                 $resan = $cekYesterday;
+        //             } else {
+        //                 $resan = $results;
+        //             }
+        //         }
 
-                $resData = [];
-                $resData['data'] = $resan;
-                $resData['areas'] = $areas;
-                $resData['timezone'] = $findOra->timezone;
-                $resData['worktime'] = $findWorktimeDetail;
-                return response()->json(['status' => 200, 'values' => $resData]);
-            } catch (\Exception $e) {
-                return response()->json(['status' => 500, 'values' => 'there is error, please contact IT!', 'error' => $e]);
-            }
-        } else {
+        //         $resData = [];
+        //         $resData['data'] = $resan;
+        //         $resData['areas'] = $areas;
+        //         $resData['timezone'] = $findOra->timezone;
+        //         $resData['worktime'] = $findWorktimeDetail;
+        //         return response()->json(['status' => 200, 'values' => $resData]);
+        //     } catch (\Exception $e) {
+        //         return response()->json(['status' => 500, 'values' => 'there is error, please contact IT!', 'error' => $e]);
+        //     }
+        // } else {
             try {
                 $results = Presence::where([
                     'employee_id' => $findEmployee->id,
@@ -783,7 +783,7 @@ class PresencesController extends BaseController
             } catch (\Exception $e) {
                 return response()->json(['status' => 500, 'values' => 'there is error, please contact IT!', 'error' => $e]);
             }
-        }
+        // }
     }
 
     public function backdateValidation(Request $request)
@@ -954,14 +954,26 @@ class PresencesController extends BaseController
         return $distance;
     }
     
-    public function save_to_webster($userId, $checkTime) {
-        if (strpos($userId, 'PWST') !== false) {
+    public function save_to_webster(Request $request) {
+        $userId = $request->attributes->get('userAuth');
+        $requestData = $request->all();
+        $currentDateTime = date('Y-m-d H:i:s');
+        $checktime = date('Y-m-d H:i:s', strtotime($requestData['checktime']));
+
+        // find nrp
+        $findNrp = User::where('id', $userId)->first();
+
+        if (!$findNrp) {
+            return response()->json(['status' => 500, 'values' => 'No User found!']);
+        }
+        
+        if (strpos($findNrp->username, 'PWST') !== false) {
             $replace_emp = str_replace('PWST', '8000', $userId);
         } else {
             if (strpos($userId, 'P') !== false) {
                 $replace_emp = str_replace('P', '6', $userId);
             } else {
-                $replace_emp = $userId;
+                $replace_emp = $findNrp->username;
             }
         }
 
@@ -983,8 +995,6 @@ class PresencesController extends BaseController
         } catch (\Exception $th) {
             return $status_error.$th;
         }
-
-
     }
 
 }
