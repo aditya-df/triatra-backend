@@ -130,6 +130,7 @@ trait TransactionApprovalTrait
                             ->leftJoin('ms_positions as positionOra', 'trx_organization_assignments.position_id', '=', 'positionOra.id')
                             ->orderBy('empSpr.id', 'asc')
                             ->first();
+                        print_r($approver); exit();
                     } else {
                         $approver = OrganizationAssignment::select('empSpr.id as approver_employee_id', 'empSpr.office_email', 'empSpr.user_id', 'trx_organization_assignments.id as approver_ora_id', 'positionOra.sname as position_name')
                             ->where('position_id', $approverList[0])
