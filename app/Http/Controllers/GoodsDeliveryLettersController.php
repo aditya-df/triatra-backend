@@ -339,8 +339,9 @@
             $new_spb->approval_id = 0;
 
             DB::beginTransaction();
-            
-            if($new_spb->save()){
+
+            try {
+                $new_spb->save();
                 $update_spb = SpbHeader::find($new_spb->id);
                 $update_spb->qr_code_tracking = env('QRCODE_TRACKING_LINK').$new_spb->id;
                 $update_spb->qr_code_gr = env('URL_DIKANTOR_DESKTOP').'whs/incoming-process/purchase-order-receipt/227?spb_id='.$new_spb->id;
@@ -369,8 +370,6 @@
 
                     }
                 }
-                
-                DB::commit();
 
                 $bodyMail = "
                             <div " . 'style="margin: 20px"' . ">
@@ -387,7 +386,6 @@
                         ";
 
                 $san = $this->addnewApproval('E-SPB', $userId, $findOra->id,  $findEmployee->id, $findOra->work_location_id, date('Y-m-d'), $new_spb->id, 1, $bodyMail);
-                // $san = $this->addnewApproval('E-SPB', $userId, $findOra->id,  $findEmployee->id, $findOra->work_location_id, date('Y-m-d'), $new_spb->id, 1, $bodyMail);
                 
                 if (!$san['status']) {
                     DB::rollback();
@@ -404,9 +402,16 @@
                 $addSpbLog->spb_header_id = $new_spb->id;
                 $addSpbLog->status = $existingData->latest_status;
                 $addSpbLog->save();
-            }
 
-            echo "success";
+                DB::commit();
+                
+                return response()->json(['status' => 200, 'values' => 'Success Created']);
+            } catch (\Throwable $th) {
+                DB::rollback();
+                return response()->json(['status' => 500, 'values' => 'Error Created']);
+            }
+            
+
         }
 
         public function getDetail(Request $request, $id) { // untuk data detail SPB beserta timeline tracking
