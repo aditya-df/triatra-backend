@@ -83,7 +83,10 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
         'uses' => 'PresencesController@checkLocationPresence',
     ]);
 
-    $router->get('/time-cards/save_to_webster/{nrp}/{checktime}', 'PresencesController@save_to_webster');
+    $router->post('/time-cards/save_to_webster', [
+        'middleware' => 'access:EMPLOYEE TIME CARDS - CREATE', 
+        'uses' => 'PresencesController@save_to_webster',
+    ]);
     
     // End empolyee time card api
 
