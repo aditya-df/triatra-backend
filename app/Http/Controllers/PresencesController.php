@@ -446,7 +446,7 @@ class PresencesController extends BaseController
             try {
                 $newETC->save();
                 DB::commit();
-                // $status_webster = $this->save_to_webster($findNrp->username, $request->input('check_time'));
+                $status_webster = $this->save_to_webster_old($findNrp->username, $request->input('check_time'));
                 return response()->json(['status' => 200, 'values' => 'Success record check-log!', 'distance' => $jarak, 'time_now' => $currentDateTime, 'status_webster' => $status_webster]);
             } catch (\Exception $e) {
                 DB::rollback();
@@ -513,7 +513,7 @@ class PresencesController extends BaseController
     
                     $existingData->save();
                 } else {
-                    // $this->save_to_webster($findNrp->username, $request->input('check_time'));
+                    $this->save_to_webster_old($findNrp->username, $request->input('check_time'));
                 }
 
                 return response()->json(['status' => 200, 'values' => 'Success record check-log!', 'time_now' => $currentDateTime]);
@@ -647,7 +647,7 @@ class PresencesController extends BaseController
         try {
             $newETC->save();
             DB::commit();
-            // $this->save_to_webster($findNrp->username, $requestData['check_time']);
+            $this->save_to_webster_old($findNrp->username, $requestData['check_time']);
             return response()->json(['status' => 200, 'values' => 'Success record check-log!']);
         } catch (\Exception $e) {
             DB::rollback();
@@ -958,7 +958,7 @@ class PresencesController extends BaseController
         $userId = $request->attributes->get('userAuth');
         $requestData = $request->all();
         $currentDateTime = date('Y-m-d H:i:s');
-        $checktime = date('Y-m-d H:i:s', strtotime($requestData['checktime']));
+        $checkTime = date('Y-m-d H:i:s', strtotime($requestData['checkTime']));
 
         // find nrp
         $findNrp = User::where('id', $userId)->first();
@@ -968,10 +968,10 @@ class PresencesController extends BaseController
         }
         
         if (strpos($findNrp->username, 'PWST') !== false) {
-            $replace_emp = str_replace('PWST', '8000', $userId);
+            $replace_emp = str_replace('PWST', '8000', $findNrp->username);
         } else {
-            if (strpos($userId, 'P') !== false) {
-                $replace_emp = str_replace('P', '6', $userId);
+            if (strpos($findNrp->username, 'P') !== false) {
+                $replace_emp = str_replace('P', '6', $findNrp->username);
             } else {
                 $replace_emp = $findNrp->username;
             }
@@ -995,6 +995,39 @@ class PresencesController extends BaseController
         } catch (\Exception $th) {
             return $status_error.$th;
         }
+    }
+
+    public function save_to_webster_old($nrp, $checkTime) {
+        if (strpos($nrp, 'PWST') !== false) {
+            $replace_emp = str_replace('PWST', '8000', $nrp);
+        } else {
+            if (strpos($nrp, 'P') !== false) {
+                $replace_emp = str_replace('P', '6', $nrp);
+            } else {
+                $replace_emp = $nrp;
+            }
+        }
+
+        $status_error = 'Processed : ';
+
+        try {
+            $new_webster = new CheckInOut;
+            $new_webster->userid = $replace_emp;
+            $new_webster->checktime = $checkTime;
+            $new_webster->checktype = '0';
+            $new_webster->verifycode = 1;
+            $new_webster->serialno = '8888888_dikantor';
+            if($new_webster->save()){
+                return $status_error.'success '.$replace_emp.' '.$checkTime;
+            }else{
+                return $status_error.'error saved';
+            }
+            
+        } catch (\Exception $th) {
+            return $status_error.$th;
+        }
+
+
     }
 
 }
