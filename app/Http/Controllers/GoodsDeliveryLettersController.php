@@ -406,9 +406,9 @@
                 DB::commit();
                 
                 return response()->json(['status' => 200, 'values' => 'Success Created']);
-            } catch (\Throwable $th) {
+            } catch (\Exception $e) {
                 DB::rollback();
-                return response()->json(['status' => 500, 'values' => 'Error Created']);
+                return response()->json(['status' => 500, 'values' => 'Error Created', 'message' => $e]);
             }
             
 
