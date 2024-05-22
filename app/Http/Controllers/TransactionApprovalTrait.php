@@ -128,7 +128,7 @@ trait TransactionApprovalTrait
                             ->leftJoin('ms_employees as empSpr', 'trx_organization_assignments.employee_id', '=', 'empSpr.id')
                             ->leftJoin('ms_positions as positionOra', 'trx_organization_assignments.position_id', '=', 'positionOra.id')
                             ->get()->toArray();
-                            
+
                         $array_data_approver = $this->filterDataArray($data_approver, 'work_location', 32);
 
                         // Mengubah array menjadi JSON string
@@ -137,7 +137,7 @@ trait TransactionApprovalTrait
                         // Mengubah JSON string menjadi stdClass object
                         $approver = json_decode($json);
 
-                        // print_r($approver); exit();
+                        print_r($approver); exit();
                     } else {
                         $approver = OrganizationAssignment::select('empSpr.id as approver_employee_id', 'empSpr.office_email', 'empSpr.user_id', 'trx_organization_assignments.id as approver_ora_id', 'positionOra.sname as position_name')
                             ->where('position_id', $approverList[0])
