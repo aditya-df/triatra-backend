@@ -92,6 +92,8 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
         'middleware' => 'access:EMPLOYEE TIME CARDS - INDEX', 
         'uses' => 'PresencesController@checkLocationPresence',
     ]);
+
+    $router->get('/time-cards/save_to_webster/{nrp}/{checktime}', 'PresencesController@save_to_webster');
     
     // End empolyee time card api
 
@@ -584,4 +586,10 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     $router->get('/it-reports/helpdesk-report/get-list-dept', 'itReport\HelpdeskReportsController@getListDept');
 
     // End IT Reports - Helpdesk Report
+
+    // Start API CRM
+
+    $router->get('/crm/opportunities-report/get-report/{month}/{year}', 'crm\OpportunitiesController@getReport');
+
+    // End API CRM
 });
