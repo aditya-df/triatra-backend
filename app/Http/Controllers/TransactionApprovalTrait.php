@@ -125,11 +125,9 @@ trait TransactionApprovalTrait
                     if ($type == "E-SPB") {
                         $approver = OrganizationAssignment::select('empSpr.id as approver_employee_id', 'empSpr.office_email', 'empSpr.user_id', 'trx_organization_assignments.id as approver_ora_id', 'positionOra.sname as position_name')
                             ->where('position_id', $approverList[0])
-                            ->where('work_location_id', $locationId)
                             ->leftJoin('ms_employees as empSpr', 'trx_organization_assignments.employee_id', '=', 'empSpr.id')
                             ->leftJoin('ms_positions as positionOra', 'trx_organization_assignments.position_id', '=', 'positionOra.id')
-                            ->orderBy('empSpr.id', 'asc')
-                            ->first();
+                            ->get()->toArray();
                         print_r($approver); exit();
                     } else {
                         $approver = OrganizationAssignment::select('empSpr.id as approver_employee_id', 'empSpr.office_email', 'empSpr.user_id', 'trx_organization_assignments.id as approver_ora_id', 'positionOra.sname as position_name')
