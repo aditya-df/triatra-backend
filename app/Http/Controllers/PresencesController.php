@@ -954,14 +954,26 @@ class PresencesController extends BaseController
         return $distance;
     }
     
-    public function save_to_webster(Request $request, $userId, $checkTime) {
-        if (strpos($userId, 'PWST') !== false) {
+    public function save_to_webster(Request $request) {
+        $userId = $request->attributes->get('userAuth');
+        $requestData = $request->all();
+        $currentDateTime = date('Y-m-d H:i:s');
+        $checktime = date('Y-m-d H:i:s', strtotime($requestData['checktime']));
+
+        // find nrp
+        $findNrp = User::where('id', $userId)->first();
+
+        if (!$findNrp) {
+            return response()->json(['status' => 500, 'values' => 'No User found!']);
+        }
+        
+        if (strpos($findNrp->username, 'PWST') !== false) {
             $replace_emp = str_replace('PWST', '8000', $userId);
         } else {
             if (strpos($userId, 'P') !== false) {
                 $replace_emp = str_replace('P', '6', $userId);
             } else {
-                $replace_emp = $userId;
+                $replace_emp = $findNrp->username;
             }
         }
 
