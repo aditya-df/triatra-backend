@@ -338,10 +338,29 @@
             $new_spb->latest_status = 'created';
             $new_spb->approval_id = 0;
 
-            DB::beginTransaction();
+            if($new_spb->save()) {
 
-            try {
-                $new_spb->save();
+                $bodyMail = "
+                            <div " . 'style="margin: 20px"' . ">
+                            Dengan hormat Trial System,
+                            <br>
+                            <br>
+                            <b>  ".$findEmployee->full_name."  </b> telah mengajukan permintaan persetujuan E-SPB dengan nomor $new_spb->spb_no,
+                            Mohon segera melakukan proses pengecekkan.
+                            <br>
+                            <br> 
+                            Terima kasih dan Salam Hormat,
+                            <br>
+                            </div>
+                        ";
+
+                $san = $this->addnewApproval('E-SPB', $userId, $findOra->id,  $findEmployee->id, $findOra->work_location_id, date('Y-m-d'), $new_spb->id, 1, $bodyMail);
+                
+                if (!$san['status']) {
+                    $deleteRecord = SpbHeader::where('id', $new_spb->id)->delete();
+                    return response()->json(['status' => 500, 'values' => $san]);
+                }
+
                 $update_spb = SpbHeader::find($new_spb->id);
                 $update_spb->qr_code_tracking = env('QRCODE_TRACKING_LINK').$new_spb->id;
                 $update_spb->qr_code_gr = env('URL_DIKANTOR_DESKTOP').'whs/incoming-process/purchase-order-receipt/227?spb_id='.$new_spb->id;
@@ -371,27 +390,6 @@
                     }
                 }
 
-                $bodyMail = "
-                            <div " . 'style="margin: 20px"' . ">
-                            Dengan hormat Trial System,
-                            <br>
-                            <br>
-                            <b>  ".$findEmployee->full_name."  </b> telah mengajukan permintaan persetujuan E-SPB dengan nomor $new_spb->spb_no,
-                            Mohon segera melakukan proses pengecekkan.
-                            <br>
-                            <br> 
-                            Terima kasih dan Salam Hormat,
-                            <br>
-                            </div>
-                        ";
-
-                $san = $this->addnewApproval('E-SPB', $userId, $findOra->id,  $findEmployee->id, $findOra->work_location_id, date('Y-m-d'), $new_spb->id, 1, $bodyMail);
-                
-                if (!$san['status']) {
-                    DB::rollback();
-                    return response()->json(['status' => 500, 'values' => $san]);
-                }
-
                 $existingData = SpbHeader::findOrFail($new_spb->id);
                 $existingData->approval_id = $san['values']->id;
                 $existingData->latest_status = 'Created';
@@ -402,13 +400,10 @@
                 $addSpbLog->spb_header_id = $new_spb->id;
                 $addSpbLog->status = $existingData->latest_status;
                 $addSpbLog->save();
-
-                DB::commit();
                 
                 return response()->json(['status' => 200, 'values' => 'Success Created']);
-            } catch (\Exception $e) {
-                DB::rollback();
-                return response()->json(['status' => 500, 'values' => 'Error Created', 'message' => $e]);
+            } else {
+                return response()->json(['status' => 500, 'values' => 'Failed Created Header']);
             }
             
 
