@@ -174,47 +174,15 @@
                         $uom_send = $data['items'][$i]['uom'];
                     }
                     if (intval($data['items'][$i]['qty_gr']) > 0 ) {
-                        if ($data['items'][$i]['move_type'] == '107') {
-                            $good_item[] = array(
-                                "PLANT" => $data['items'][$i]['plant'],
-                                "MOVE_TYPE" => $data['items'][$i]['move_type'],
-                                "PO_NUMBER" => $data['items'][$i]['no_po'],
-                                "PO_ITEM" => $data['items'][$i]['po_item'],
-                                "ENTRY_QNT" => $data['items'][$i]['qty_gr'],
-                                "ENTRY_UOM" => $uom_send,
-                                "MVT_IND" => "B"
-                            );
-                        } else {
-                            $no_po = $data['items'][$i]['no_po'];
-                            $materialDoc = $data['items'][$i]['material_doc_no'];
-                            $po_item = intval($data['items'][$i]['po_item']);
-
-                            $data_ekbe = $this->getDataEkbe($no_po, $materialDoc);
-
-                            if (count($data_ekbe) == 0 ) {
-                                return "Get Data EKBE is Failed!";
-                            }
-
-                            $list_ekbe[$po_item] = ([
-                                'gr_item' => $data_ekbe[$po_item]['gr_item'],
-                                'batch' => $data_ekbe[$po_item]['batch']
-                            ]);
-
-                            $good_item[] = array(
-                                "PLANT" => $data['items'][$i]['plant'],
-                                "MOVE_TYPE" => $data['items'][$i]['move_type'],
-                                "PO_NUMBER" => $data['items'][$i]['no_po'],
-                                "PO_ITEM" => $data['items'][$i]['po_item'],
-                                "ENTRY_QNT" => $data['items'][$i]['qty_delivery'],
-                                "ENTRY_UOM" => $uom_send,
-                                "MVT_IND" => "B",
-                                "REF_DOC_YR" => $data['items'][$i]['material_doc_year'],
-                                "REF_DOC" => $data['items'][$i]['material_doc_no'],
-                                "REF_DOC_IT" => strval($data_ekbe[$po_item]['gr_item']),
-                                "STGE_LOC" => $data['items'][$i]['storage_location'],
-                                "BATCH" => $data_ekbe[$po_item]['batch']
-                            );
-                        }
+                        $good_item[] = array(
+                            "PLANT" => $data['items'][$i]['plant'],
+                            "MOVE_TYPE" => $data['items'][$i]['move_type'],
+                            "PO_NUMBER" => $data['items'][$i]['no_po'],
+                            "PO_ITEM" => $data['items'][$i]['po_item'],
+                            "ENTRY_QNT" => $data['items'][$i]['qty_gr'],
+                            "ENTRY_UOM" => $uom_send,
+                            "MVT_IND" => "B"
+                        );
                     }
                 }
 
@@ -246,70 +214,32 @@
                         try {
                             for ($i=0; $i < count($data['items']); $i++) { 
                                 if (intval($data['items'][$i]['qty_gr']) > 0 ) {
-                                    if ($data['items'][$i]['move_type'] == '107') {
                                         
-                                        $po_item = intval($data['items'][$i]['po_item']);
-                                        // return $data_ekbe[$po_item]['batch'];
-        
-                                        $new_gr_history = new PoGrHistory;
-                                        $new_gr_history->po_no = $data['items'][$i]['no_po'];
-                                        
-                                        $get_work_location = WorkLocation::select('id')->where('sname', 'LIKE', trim($data['items'][$i]['plant']).'%')->first();
-                                        $new_gr_history->work_location_id = $get_work_location->id;
-                                        
-                                        $new_gr_history->storage_location = $data['items'][$i]['storage_location'];
-                                        $new_gr_history->po_item = $po_item;
-                                        $new_gr_history->material_no = $data['items'][$i]['material_no'];
-                                        $new_gr_history->material_desc = $data['items'][$i]['material_desc'];
-                                        $new_gr_history->material_doc_item = 0;
-                                        // $new_gr_history->batch = $data_ekbe[$po_item]['batch'];
-                                        $new_gr_history->qty_po = $data['items'][$i]['qty_po'];
-                                        $new_gr_history->qty_gr = $data['items'][$i]['qty_gr'];
-                                        $new_gr_history->qty_on_hand = intval($data['items'][$i]['qty_on_hand']) + intval($data['items'][$i]['qty_gr']);
-                                        $new_gr_history->uom = $data['items'][$i]['uom'];
-                                        $new_gr_history->material_doc_no = $materialDoc;
-                                        $new_gr_history->material_doc_year = $matDocYear;
-                                        $new_gr_history->movement_type = $data['items'][$i]['move_type'];
-                                        $new_gr_history->queue = intval($data['items'][$i]['queue'])+1;
-                                        $new_gr_history->created_by = $userId;
-                                        $new_gr_history->save();
-                                    } else {
-                                        $po_item = intval($data['items'][$i]['po_item']);
-                                        
-                                        $update_detail = SpbDetail::find($data['items'][$i]['detail_id']);
-                                        $update_detail->qty_gr_109 = $data['items'][$i]['qty_delivery'];
-                                        if (isset($data['items'][$i]['problem_reason'])) {
-                                            $update_detail->problem_reason = $data['items'][$i]['problem_reason'];
-                                        }
-                                        $update_detail->updated_by = $userId;
-                                        $update_detail->save();
-        
-                                        $update_gr_history = PoGrHistory::find($update_detail->ref_gr_id);
-                                        $update_gr_history->material_doc_item = $list_ekbe[$po_item]['gr_item'];
-                                        $update_gr_history->batch = $list_ekbe[$po_item]['batch'];
-                                        $update_gr_history->save();
-                                        
-                                        
-                                        $check_count_gr = SpbDetail::where('spb_header_id', '=', $update_detail->spb_header_id)
-                                                                ->where('qty_gr_109', '=', null)
-                                                                ->get();
-        
-                                        if (count($check_count_gr) == 0 ) {
-                                            $update_header = SpbHeader::find($update_detail->spb_header_id);
-                                            $update_header->latest_status = 'Received';
-                                            $update_header->updated_by = $userId;
-                                            $update_header->save();
-
-                                            $addSpbLog = new SpbLog;
-                                            $addSpbLog->created_by = $userId;
-                                            $addSpbLog->spb_header_id = $update_header->id;
-                                            $addSpbLog->status = $update_header->latest_status;
-                                            $addSpbLog->save();
-                                        }
-        
-        
-                                        // echo "Success GR 109";
-                                    }
+                                    $po_item = intval($data['items'][$i]['po_item']);
+                                    // return $data_ekbe[$po_item]['batch'];
+    
+                                    $new_gr_history = new PoGrHistory;
+                                    $new_gr_history->po_no = $data['items'][$i]['no_po'];
+                                    
+                                    $get_work_location = WorkLocation::select('id')->where('sname', 'LIKE', trim($data['items'][$i]['plant']).'%')->first();
+                                    $new_gr_history->work_location_id = $get_work_location->id;
+                                    
+                                    $new_gr_history->storage_location = $data['items'][$i]['storage_location'];
+                                    $new_gr_history->po_item = $po_item;
+                                    $new_gr_history->material_no = $data['items'][$i]['material_no'];
+                                    $new_gr_history->material_desc = $data['items'][$i]['material_desc'];
+                                    $new_gr_history->material_doc_item = 0;
+                                    // $new_gr_history->batch = $data_ekbe[$po_item]['batch'];
+                                    $new_gr_history->qty_po = $data['items'][$i]['qty_po'];
+                                    $new_gr_history->qty_gr = $data['items'][$i]['qty_gr'];
+                                    $new_gr_history->qty_on_hand = intval($data['items'][$i]['qty_on_hand']) + intval($data['items'][$i]['qty_gr']);
+                                    $new_gr_history->uom = $data['items'][$i]['uom'];
+                                    $new_gr_history->material_doc_no = $materialDoc;
+                                    $new_gr_history->material_doc_year = $matDocYear;
+                                    $new_gr_history->movement_type = $data['items'][$i]['move_type'];
+                                    $new_gr_history->queue = intval($data['items'][$i]['queue'])+1;
+                                    $new_gr_history->created_by = $userId;
+                                    $new_gr_history->save();
                                 }
                             
                             }
