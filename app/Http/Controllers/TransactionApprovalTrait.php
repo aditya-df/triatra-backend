@@ -130,7 +130,7 @@ trait TransactionApprovalTrait
                             ->orderBy('trx_organization_assignments.id', 'asc')
                             ->get()->toArray();
 
-                        $array_data_approver = $this->filterDataArray($data_approver, 'work_location', 32);
+                        $array_data_approver = $this->filterDataArray($data_approver, 'work_location', $locationId);
 
                         // Mengubah array menjadi JSON string
                         $json = json_encode($array_data_approver[0]);
