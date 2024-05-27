@@ -213,7 +213,7 @@
                         $f_commit->invoke();
     
                         try {
-                            sleep(0.5);
+                            sleep(1);
                             $data_ekbe = $this->getDataEkbe($no_po, $materialDoc);
                             for ($i=0; $i < count($data['items']); $i++) { 
                                 if (intval($data['items'][$i]['qty_gr']) > 0 ) {
