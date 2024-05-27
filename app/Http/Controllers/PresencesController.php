@@ -446,7 +446,7 @@ class PresencesController extends BaseController
             try {
                 $newETC->save();
                 DB::commit();
-                $status_webster = $this->save_to_webster_old($findNrp->username, $request->input('check_time'));
+                // $status_webster = $this->save_to_webster_old($findNrp->username, $request->input('check_time'));
                 return response()->json(['status' => 200, 'values' => 'Success record check-log!', 'distance' => $jarak, 'time_now' => $currentDateTime, 'status_webster' => $status_webster]);
             } catch (\Exception $e) {
                 DB::rollback();
@@ -513,7 +513,7 @@ class PresencesController extends BaseController
     
                     $existingData->save();
                 } else {
-                    $this->save_to_webster_old($findNrp->username, $request->input('check_time'));
+                    // $this->save_to_webster_old($findNrp->username, $request->input('check_time'));
                 }
 
                 return response()->json(['status' => 200, 'values' => 'Success record check-log!', 'time_now' => $currentDateTime]);
@@ -647,7 +647,7 @@ class PresencesController extends BaseController
         try {
             $newETC->save();
             DB::commit();
-            $this->save_to_webster_old($findNrp->username, $requestData['check_time']);
+            // $this->save_to_webster_old($findNrp->username, $requestData['check_time']);
             return response()->json(['status' => 200, 'values' => 'Success record check-log!']);
         } catch (\Exception $e) {
             DB::rollback();
