@@ -424,6 +424,8 @@ class PresencesController extends BaseController
             // Save the compressed image
             $compressedImage->save(app()->basePath('public/uploads/etc') . '/' . $imageName);
 
+            DB::beginTransaction();
+
             // Create a new presence code record
             $newETC = new Presence;
             $newETC->employee_id = $findEmployee->id;
@@ -441,19 +443,17 @@ class PresencesController extends BaseController
             $newETC->updated_at = $currentDateTime;
             $newETC->status = 'approved';
 
-            DB::beginTransaction();
 
-            // try {
+            try {
                 $newETC->save();
                 DB::commit();
                 // $status_webster = $this->save_to_webster_old($findNrp->username, $request->input('check_time'));
-            //     return response()->json(['status' => 200, 'values' => 'Success record check-log!', 'distance' => $jarak, 'time_now' => $currentDateTime, 'status_webster' => $status_webster]);
-            // } catch (\Exception $e) {
-            //     DB::rollback();
-            //     return response()->json(['status' => 500, 'values' => 'there is error, please contact IT!', 'error' => $e, 'check' => $newETC]);
-            // }
-            echo "Success";
-            // return response()->json(['message' => 'Image uploaded successfully'], 200);
+                return response()->json(['status' => 200, 'values' => 'Success record check-log!', 'distance' => $jarak, 'time_now' => $currentDateTime, 'status_webster' => $status_webster]);
+            } catch (\Exception $e) {
+                DB::rollback();
+                return response()->json(['status' => 500, 'values' => 'there is error, please contact IT!', 'error' => $e, 'check' => $newETC]);
+            }
+            return response()->json(['message' => 'Image uploaded successfully'], 200);
         } else {
             // Create a new presence code record
             $newETC = new Presence;
