@@ -6,6 +6,7 @@ set_time_limit(0);
 ini_set('memory_limit', '2G');
 use Illuminate\Console\Command;
 use App\Models\SystemConfig;
+use App\Models\CommandLog;
 use App\Http\Models\Ticket;
 use App\Http\Models\FormEntry;
 use App\Http\Models\FormEntryValue;
@@ -43,6 +44,11 @@ class ChangeDataTicketNumber extends Command
      */
     public function handle()
     {
+        $command_log = new CommandLog;
+        $command_log->created_by = 1;
+        $command_log->command = 'TicketNumber:data-change';
+        $command_log->save();
+        
         $find_topic_id = SystemConfig::where("id", 38)->first();
         $find_form_id = SystemConfig::where("id", 39)->first();
         $find_field_id = SystemConfig::where("id", 40)->first();

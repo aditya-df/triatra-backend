@@ -17,34 +17,24 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
         return $router->app->version();
     });
 
-    $router->get('/users', 'UsersController@index');
-    
+    //not yet used
     $router->post('/operationsuggestions', 'OperationSuggestionsController@index');
-    
-    $router->post('/pricelists', 'PriceListsController@index');
-    
-    $router->post('/costprices', 'CostPricesController@index');
-    
-    $router->post('/serviceorders/create', 'ServiceOrdersController@create');
-
-    $router->post('/serviceorders/teco', 'ServiceOrdersController@teco');
-    
-    $router->post('/salesorders', 'SalesOrdersController@index');
-    
     $router->get('/billinglists', 'BillingListsController@index');
-    
-    $router->get('/ordernumberdatas', 'OrderNumbersController@index');
-    
+    $router->get('/ordernumberdatas', 'OrderNumbersController@index');    
     $router->get('/timesheetapprovals', 'TimesheetsController@approval');
-
+    //not yet used
+    
+    $router->post('/pricelists', 'PriceListsController@index'); //for get price list from sap    
+    $router->post('/costprices', 'CostPricesController@index'); //for get map from sap   
+    $router->post('/serviceorders/create', 'ServiceOrdersController@create'); //for create sro
+    $router->post('/serviceorders/teco', 'ServiceOrdersController@teco'); //for teco sro
+    $router->post('/salesorders', 'SalesOrdersController@index'); //to create so     
+    
+    
     $router->get('/landing', 'LandingsController@index');
-
     $router->get('/images/{filename}', 'LandingsController@getImage');
-
     $router->get('/image-hm/{filename}', 'LandingsController@getImageHm');
-
     $router->get('/pdf-periodical/{filename}', 'LandingsController@getImagePeriodical');
-
     $router->get('/etr-technical/{filename}', 'LandingsController@getPdfTechnicalDesicion');
 
     // Start presence code api
@@ -67,15 +57,15 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
         'middleware' => 'access:EMPLOYEE TIME CARDS - INDEX', 
         'uses' => 'PresencesController@timeCard',
     ]);
-    $router->post('/time-cards/presence', [
+    $router->post('/time-cards/presence', [ //realtime (desktop & mobile)
         'middleware' => 'access:EMPLOYEE TIME CARDS - CREATE', 
         'uses' => 'PresencesController@checkLog',
     ]);
-    $router->post('/time-cards/mobile-presence', [
+    $router->post('/time-cards/mobile-presence', [ //qr code (mobile)
         'middleware' => 'access:EMPLOYEE TIME CARDS - CREATE', 
         'uses' => 'PresencesController@mobileCheckLog',
     ]);
-    $router->post('/time-cards/backdate', [
+    $router->post('/time-cards/backdate', [ 
         'middleware' => 'access:EMPLOYEE TIME CARDS - CREATE', 
         'uses' => 'PresencesController@backdateValidation',
     ]);
@@ -486,15 +476,11 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
         'middleware' => 'access:PURCHASE ORDER RECEIPT - INDEX', 
         'uses' => 'PoGrHistorisController@search_po',
     ]);
-
-    // $router->post('/pogrhistories/search_po', 'PoGrHistorisController@search_po');
     
     $router->post('/pogrhistories/gr_po', [
         'middleware' => 'access:PURCHASE ORDER RECEIPT - CREATE', 
         'uses' => 'PoGrHistorisController@gr_po',
     ]);
-    
-    // $router->post('/pogrhistories/gr_po', 'PoGrHistorisController@gr_po');
 
     $router->post('/pogrhistories/gr_detail', 'PoGrHistorisController@get_detail_po');
     $router->post('/pogrhistories/get_po_to_spb', 'PoGrHistorisController@get_po_to_spb');

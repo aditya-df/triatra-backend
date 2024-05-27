@@ -8,6 +8,7 @@ use SAPNWRFC\Connection as SapConnection;
 use SAPNWRFC\Exception as SapException;
 use Illuminate\Console\Command;
 use App\Models\SystemConfig;
+use App\Models\CommandLog;
 use App\Http\Controllers\GlobalController;
  
 class CheckSroStatus extends Command
@@ -41,6 +42,11 @@ class CheckSroStatus extends Command
      */
     public function handle()
     {
+        $command_log = new CommandLog;
+        $command_log->created_by = 1;
+        $command_log->command = 'Sro:status-check';
+        $command_log->save();
+        
         $status_token = 'on_process';
         $limit_loop = 0;
         while ($status_token == 'on_process' && $limit_loop < 10) {

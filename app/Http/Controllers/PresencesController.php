@@ -334,7 +334,9 @@ class PresencesController extends BaseController
         return response()->json(['status' => 200, 'values' => 'You are inside working area!']);
     }
 
-    public function checkLog(Request $request) {
+
+    public function checkLog(Request $request) //realtime (desktop & mobile)
+    {
         $userId = $request->attributes->get('userAuth');
         $requestData = $request->all();
         $currentDateTime = date('Y-m-d H:i:s');
@@ -524,7 +526,8 @@ class PresencesController extends BaseController
         }
     } 
 
-    public function mobileCheckLog(Request $request) {
+    public function mobileCheckLog(Request $request) //qr code (mobile)
+    {
         $userId = $request->attributes->get('userAuth');
         $requestData = $request->all();
         $today = date('Y-m-d');
@@ -553,7 +556,7 @@ class PresencesController extends BaseController
         }
 
         // Check organization assignments
-        $ora = OrganizationAssignment::where('employee_id', $findEmployee->id)->get();
+        // $ora = OrganizationAssignment::where('employee_id', $findEmployee->id)->get();
 
         // Check organization assignments
         $findOra = OrganizationAssignment::where([
@@ -989,8 +992,6 @@ class PresencesController extends BaseController
         } catch (\Exception $th) {
             return $status_error.$th;
         }
-
-
     }
 
     public function save_to_webster_old($nrp, $checkTime) {
