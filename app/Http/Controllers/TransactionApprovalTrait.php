@@ -121,8 +121,14 @@ trait TransactionApprovalTrait
                     $approverData = $findSuperior;   
                     break; // Break the loop if an approver is found for the current level         
                 } else {
-                    // Handle non-superior approvers
-                    if ($type == "E-SPB") {
+                    // if ($type == "E-SPB") {
+                        /*
+                            Handle non-superior approvers
+                            ketika pada workflow yang termaintan terdapat lebih dari satu posisi, 
+                            maka akan diambil posisi yang paling awal saja
+                            diperhatikan proses maintain workflow yang sesuai dengan lapangan
+                            digunakan pada : Presence (setelah dari Superior), E-SPB
+                        */
                         $data_approver = OrganizationAssignment::select('empSpr.id as approver_employee_id', 'empSpr.office_email', 'empSpr.user_id', 'trx_organization_assignments.id as approver_ora_id', 'positionOra.sname as position_name', 'trx_organization_assignments.work_location_id as work_location')
                             ->where('position_id', $approverList[0])
                             ->leftJoin('ms_employees as empSpr', 'trx_organization_assignments.employee_id', '=', 'empSpr.id')
@@ -130,23 +136,36 @@ trait TransactionApprovalTrait
                             ->orderBy('trx_organization_assignments.id', 'asc')
                             ->get()->toArray();
 
+                        if (count($data_approver) < 1) {
+                            return ['status' => false, 'values' => 'Approver Position '.$approverList[0].' is not maintenanced!'];
+                        }
+
                         $array_data_approver = $this->filterDataArray($data_approver, 'work_location', $locationId);
 
-                        // Mengubah array menjadi JSON string
+                        if (count($array_data_approver) < 1) {
+                            return ['status' => false, 'values' => 'Position is not maintenance in Work Location '.$locationId.' !'];
+                        }
+
+                        // Untuk mengurutkan dari approver_employee_id terkecil
+                        usort($array_data_approver, function($a, $b) {
+                            return $a['approver_employee_id'] <=> $b['approver_employee_id'];
+                        });
+
+                        // Mengubah array menjadi JSON string, ketika terdapat lebih dari 1 approver, maka akan diambil yang paling awal
                         $json = json_encode($array_data_approver[0]);
 
                         // Mengubah JSON string menjadi stdClass object
                         $approver = json_decode($json);
 
                         // print_r($approver); exit();
-                    } else {
-                        $approver = OrganizationAssignment::select('empSpr.id as approver_employee_id', 'empSpr.office_email', 'empSpr.user_id', 'trx_organization_assignments.id as approver_ora_id', 'positionOra.sname as position_name')
-                            ->where('position_id', $approverList[0])
-                            ->where('work_location_id', $locationId)
-                            ->leftJoin('ms_employees as empSpr', 'trx_organization_assignments.employee_id', '=', 'empSpr.id')
-                            ->leftJoin('ms_positions as positionOra', 'trx_organization_assignments.position_id', '=', 'positionOra.id')
-                            ->first();
-                    }
+                    // } else {
+                    //     $approver = OrganizationAssignment::select('empSpr.id as approver_employee_id', 'empSpr.office_email', 'empSpr.user_id', 'trx_organization_assignments.id as approver_ora_id', 'positionOra.sname as position_name')
+                    //         ->where('position_id', $approverList[0])
+                    //         ->where('work_location_id', $locationId)
+                    //         ->leftJoin('ms_employees as empSpr', 'trx_organization_assignments.employee_id', '=', 'empSpr.id')
+                    //         ->leftJoin('ms_positions as positionOra', 'trx_organization_assignments.position_id', '=', 'positionOra.id')
+                    //         ->first();
+                    // }
                     
 
                     if (!$approver) {
