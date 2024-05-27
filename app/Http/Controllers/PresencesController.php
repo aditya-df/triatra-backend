@@ -280,8 +280,7 @@ class PresencesController extends BaseController
         return response()->json(['status' => 200, 'values' =>$data]);
     }    
 
-    public function checkLocationPresence(Request $request)
-    {
+    public function checkLocationPresence(Request $request){
         $userId = $request->attributes->get('userAuth');
         $requestData = $request->all();
         $currentDateTime = date('Y-m-d H:i:s');
@@ -335,8 +334,7 @@ class PresencesController extends BaseController
         return response()->json(['status' => 200, 'values' => 'You are inside working area!']);
     }
 
-    public function checkLog(Request $request)
-    {
+    public function checkLog(Request $request) {
         $userId = $request->attributes->get('userAuth');
         $requestData = $request->all();
         $currentDateTime = date('Y-m-d H:i:s');
@@ -443,17 +441,17 @@ class PresencesController extends BaseController
 
             DB::beginTransaction();
 
-            try {
+            // try {
                 $newETC->save();
                 DB::commit();
                 // $status_webster = $this->save_to_webster_old($findNrp->username, $request->input('check_time'));
-                return response()->json(['status' => 200, 'values' => 'Success record check-log!', 'distance' => $jarak, 'time_now' => $currentDateTime, 'status_webster' => $status_webster]);
-            } catch (\Exception $e) {
-                DB::rollback();
-                return response()->json(['status' => 500, 'values' => 'there is error, please contact IT!', 'error' => $e, 'check' => $newETC]);
-            }
-        
-            return response()->json(['message' => 'Image uploaded successfully'], 200);
+            //     return response()->json(['status' => 200, 'values' => 'Success record check-log!', 'distance' => $jarak, 'time_now' => $currentDateTime, 'status_webster' => $status_webster]);
+            // } catch (\Exception $e) {
+            //     DB::rollback();
+            //     return response()->json(['status' => 500, 'values' => 'there is error, please contact IT!', 'error' => $e, 'check' => $newETC]);
+            // }
+            echo "Success";
+            // return response()->json(['message' => 'Image uploaded successfully'], 200);
         } else {
             // Create a new presence code record
             $newETC = new Presence;
@@ -526,8 +524,7 @@ class PresencesController extends BaseController
         }
     } 
 
-    public function mobileCheckLog(Request $request)
-    {
+    public function mobileCheckLog(Request $request) {
         $userId = $request->attributes->get('userAuth');
         $requestData = $request->all();
         $today = date('Y-m-d');
@@ -657,8 +654,7 @@ class PresencesController extends BaseController
         return response()->json(['message' => 'Image uploaded successfully'], 200);
     }
 
-    public function checkLogDate(Request $request)
-    {
+    public function checkLogDate(Request $request) {
         $userId = $request->attributes->get('userAuth');
         $requestData = $request->all();
         $slotdate = $requestData['slot_date'];
@@ -917,8 +913,7 @@ class PresencesController extends BaseController
         }
     }
 
-    public function detailData(Request $request, $id)
-    {
+    public function detailData(Request $request, $id) {
         try {
             $result = Presence::where('id', $id)->first();
 
@@ -932,8 +927,7 @@ class PresencesController extends BaseController
         }
     }
 
-    function calculateDistance($lat1, $lon1, $lat2, $lon2)
-    {
+    function calculateDistance($lat1, $lon1, $lat2, $lon2) {
         // Radius of the Earth in kilometers
         $R = 6371.0;
 
