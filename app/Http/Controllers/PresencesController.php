@@ -447,7 +447,7 @@ class PresencesController extends BaseController
             if ($newETC->save()) {
                 DB::commit();
                 // $status_webster = $this->save_to_webster_old($findNrp->username, $request->input('check_time'));
-                return response()->json(['status' => 200, 'values' => 'Success record check-log!', 'distance' => $jarak, 'time_now' => $currentDateTime, 'status_webster' => $status_webster]);
+                return response()->json(['status' => 200, 'values' => 'Success record check-log!', 'distance' => $jarak, 'time_now' => $currentDateTime]);
             } else {
                 DB::rollback();
                 return response()->json(['status' => 500, 'values' => 'there is error, please contact IT!', 'error' => $e, 'check' => $newETC]);
