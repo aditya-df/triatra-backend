@@ -446,7 +446,7 @@ class PresencesController extends BaseController
 
             if ($newETC->save()) {
                 DB::commit();
-                // $status_webster = $this->save_to_webster_old($findNrp->username, $request->input('check_time'));
+                $status_webster = $this->save_to_webster_old($findNrp->username, $request->input('check_time'));
                 return response()->json(['status' => 200, 'values' => 'Success record check-log!', 'distance' => $jarak, 'time_now' => $currentDateTime]);
             } else {
                 DB::rollback();
@@ -499,7 +499,7 @@ class PresencesController extends BaseController
                         <br>
                         </div>
                     ";
-                    $san = $this->addnewApproval('Presences', $userId, $findOra->id,  $findEmployee->id, $findOra->work_location_id, $request->input('check_date'), $newETC->id, 1, $bodyMail);
+                    $san = $this->addnewApproval('Presences', $userId, $findOra->id,  $findEmployee->id, $findOra->work_location_id, date('Y-m-d'), $newETC->id, 1, $bodyMail);
                 
                     if (!$san['status']) {
                         DB::rollback();
@@ -513,7 +513,7 @@ class PresencesController extends BaseController
     
                     $existingData->save();
                 } else {
-                    // $this->save_to_webster_old($findNrp->username, $request->input('check_time'));
+                    $this->save_to_webster_old($findNrp->username, $request->input('check_time'));
                 }
 
                 return response()->json(['status' => 200, 'values' => 'Success record check-log!', 'time_now' => $currentDateTime]);
@@ -647,7 +647,7 @@ class PresencesController extends BaseController
         try {
             $newETC->save();
             DB::commit();
-            // $this->save_to_webster_old($findNrp->username, $requestData['check_time']);
+            $this->save_to_webster_old($findNrp->username, $requestData['check_time']);
             return response()->json(['status' => 200, 'values' => 'Success record check-log!']);
         } catch (\Exception $e) {
             DB::rollback();
