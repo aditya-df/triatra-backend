@@ -254,7 +254,13 @@
                         $result['data'] = $materialDoc.'|'.$matDocYear;
                         $result['message'] = 'Successfully Processed';
                     }else{
-                        print_r($result_query['RETURN']);exit();
+                        $error_message = array();
+                        
+                        foreach ($result_query['RETURN'] as $item) {
+                            $error_message[] = $item['MESSAGE'];
+                        }
+
+                        $result['data'] = $error_message;
                         $result['message'] = 'Exception 2';
                     }
                 } else {
