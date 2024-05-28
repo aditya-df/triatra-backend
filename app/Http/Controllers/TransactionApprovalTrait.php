@@ -35,15 +35,16 @@ trait TransactionApprovalTrait
             ->whereNull('valid_to')
             ->first();
 
+            
         if (!$workflowHead) {
             $workflowHead = Workflow::where(['flow_id' => $flow->id, 'work_location_id' => $locationId])
-                ->where('valid_to', '>=', $dateProcess)
-                ->first();
+            ->where('valid_to', '>=', $dateProcess)
+            ->first();
             if (!$workflowHead) {
                 return ['status' => false, 'values' => 'Your location is not yet maintained for workflow!', 'cek' => $type];
             }
         }
-
+        
         $workflowCount = WorkflowDetail::select(
                 'ms_workflow_details.*',
                 'detailData.id as idworkflow',
@@ -56,6 +57,7 @@ trait TransactionApprovalTrait
             ->leftJoin('ms_workflows as detailData', 'ms_workflow_details.workflow_id', '=', 'detailData.id')
             ->orderBy('ms_workflow_details.level')
             ->get()->toArray();
+            
 
         // Set the maximum level count
         $maxLevel = count($workflowCount);
@@ -77,6 +79,7 @@ trait TransactionApprovalTrait
                 ->where('ms_workflow_details.level', $levelProcess)
                 ->leftJoin('ms_workflows as detailData', 'ms_workflow_details.workflow_id', '=', 'detailData.id')
                 ->first();
+            
 
             if (!$workflow) {
                 return ['status' => true, 'finish' => true, 'values' => 'Done approve', 'cek' => $type, 'notes' => 'at select workflow'];
