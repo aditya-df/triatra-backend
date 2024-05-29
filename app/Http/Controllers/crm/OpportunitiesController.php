@@ -85,7 +85,7 @@ class OpportunitiesController extends BaseController
 
                                 $data_owner = $this->get_owner($token);
 
-                                // print_r($data_owner); exit();
+                                // print_r($decode); exit();
 
                                 $result = array();
                                 $queue = 0;
@@ -97,7 +97,7 @@ class OpportunitiesController extends BaseController
                                     $result[$queue]['topic'] = $value->name;
                                     $result[$queue]['created_on'] = $value->createdon;
 
-                                    $result[$queue]['created_by'] = $get_data_emp['fullname'];
+                                    $result[$queue]['owner'] = $get_data_emp['fullname'];
 
                                     $result[$queue]['actual_revenue'] = $value->actualvalue;
                                     $result[$queue]['currency'] = $value->transactioncurrencyid->isocurrencycode;
@@ -277,6 +277,7 @@ class OpportunitiesController extends BaseController
                                     }
 
                                     $result[$queue]['business_segment'] = $business_segment;
+                                    $result[$queue]['estimatedclosedate'] = $value->estimatedclosedate;
                                     $queue++;
                                 }
 
