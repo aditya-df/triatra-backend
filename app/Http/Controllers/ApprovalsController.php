@@ -220,9 +220,11 @@ class ApprovalsController extends BaseController
         return $conditions->implode(" $combinator ");
     }
 
-    public function countTotalAllApproval(Request $request)
+    public function countTotalAllApproval(Request $request , $month, $year)
     {
         $userId = $request->attributes->get('userAuth');
+        $date_start = date('Y-m-d', strtotime($year.'-'.$month.'-01'));
+        $date_end = date('Y-m-d', strtotime($date_start.'last day of this month'));
 
         // find nrp
         $findNrp = User::where('id', $userId)->first();
@@ -253,7 +255,8 @@ class ApprovalsController extends BaseController
 
         // query total data of each flow
         foreach ($flowDatas as $flow) {
-            $countQuery = "
+            if($month == null && $year == null){
+                 $countQuery = "
                         SELECT
                             COUNT(*) AS total
                         FROM
@@ -264,12 +267,26 @@ class ApprovalsController extends BaseController
                             ms_workflow_details AS statusApproval ON trx_approvals.workflow_detail_id = statusApproval.id
                         WHERE trx_approvals.ora_id = " . $findOra->id . " AND trx_approvals.processed = 'waiting' AND trx_approvals.flow_name = '" . $flow->flow_name . "';
                     ";
+            }else{
+                 $countQuery = "
+                        SELECT
+                            COUNT(*) AS total
+                        FROM
+                            trx_approvals
+                        LEFT JOIN
+                            trx_organization_assignments AS oraApproval ON trx_approvals.ora_id = oraApproval.id
+                        LEFT JOIN
+                            ms_workflow_details AS statusApproval ON trx_approvals.workflow_detail_id = statusApproval.id
+                        WHERE trx_approvals.ora_id = " . $findOra->id . " AND trx_approvals.processed = 'waiting' AND trx_approvals.flow_name = " . $flow->flow_name . " AND (trx_approvals.created_at BETWEEN ".$date_start." AND ".$date_end.")';
+                    ";
+            }
+           
 
             // Get the total count of records that match the filter criteria
             $totalCount = DB::connection('main')->select($countQuery)[0]->total;
             
             // place result at array
-            $dataResult[] = ['flow' => $flow->flow_name, 'total' => $totalCount, 'icon' => $flow->icon,];
+            $dataResult[] = ['flow' => $flow->flow_name, 'total' => $totalCount, 'icon' => $flow->icon];
         }        
 
         return response()->json(['status' => 200, 'values' => $dataResult]);
