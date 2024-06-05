@@ -280,8 +280,7 @@ class PresencesController extends BaseController
         return response()->json(['status' => 200, 'values' =>$data]);
     }    
 
-    public function checkLocationPresence(Request $request)
-    {
+    public function checkLocationPresence(Request $request){
         $userId = $request->attributes->get('userAuth');
         $requestData = $request->all();
         $currentDateTime = date('Y-m-d H:i:s');
@@ -334,6 +333,7 @@ class PresencesController extends BaseController
 
         return response()->json(['status' => 200, 'values' => 'You are inside working area!']);
     }
+
 
     public function checkLog(Request $request) //realtime (desktop & mobile)
     {
@@ -424,6 +424,8 @@ class PresencesController extends BaseController
             // Save the compressed image
             $compressedImage->save(app()->basePath('public/uploads/etc') . '/' . $imageName);
 
+            DB::beginTransaction();
+
             // Create a new presence code record
             $newETC = new Presence;
             $newETC->employee_id = $findEmployee->id;
@@ -441,18 +443,16 @@ class PresencesController extends BaseController
             $newETC->updated_at = $currentDateTime;
             $newETC->status = 'approved';
 
-            DB::beginTransaction();
 
-            try {
-                $newETC->save();
+            if ($newETC->save()) {
                 DB::commit();
-                // $status_webster = $this->save_to_webster($findNrp->username, $request->input('check_time'));
-                return response()->json(['status' => 200, 'values' => 'Success record check-log!', 'distance' => $jarak, 'time_now' => $currentDateTime, 'status_webster' => $status_webster]);
-            } catch (\Exception $e) {
+                $status_webster = $this->save_to_webster_old($findNrp->username, $request->input('check_time'));
+                return response()->json(['status' => 200, 'values' => 'Success record check-log!', 'distance' => $jarak, 'time_now' => $currentDateTime]);
+            } else {
                 DB::rollback();
                 return response()->json(['status' => 500, 'values' => 'there is error, please contact IT!', 'error' => $e, 'check' => $newETC]);
             }
-        
+            
             return response()->json(['message' => 'Image uploaded successfully'], 200);
         } else {
             // Create a new presence code record
@@ -499,7 +499,7 @@ class PresencesController extends BaseController
                         <br>
                         </div>
                     ";
-                    $san = $this->addnewApproval('Presences', $userId, $findOra->id,  $findEmployee->id, $findOra->work_location_id, $request->input('check_date'), $newETC->id, 1, $bodyMail);
+                    $san = $this->addnewApproval('Presences', $userId, $findOra->id,  $findEmployee->id, $findOra->work_location_id, date('Y-m-d'), $newETC->id, 1, $bodyMail);
                 
                     if (!$san['status']) {
                         DB::rollback();
@@ -513,7 +513,7 @@ class PresencesController extends BaseController
     
                     $existingData->save();
                 } else {
-                    // $this->save_to_webster($findNrp->username, $request->input('check_time'));
+                    $this->save_to_webster_old($findNrp->username, $request->input('check_time'));
                 }
 
                 return response()->json(['status' => 200, 'values' => 'Success record check-log!', 'time_now' => $currentDateTime]);
@@ -647,7 +647,7 @@ class PresencesController extends BaseController
         try {
             $newETC->save();
             DB::commit();
-            // $this->save_to_webster($findNrp->username, $requestData['check_time']);
+            $this->save_to_webster_old($findNrp->username, $requestData['check_time']);
             return response()->json(['status' => 200, 'values' => 'Success record check-log!']);
         } catch (\Exception $e) {
             DB::rollback();
@@ -657,8 +657,7 @@ class PresencesController extends BaseController
         return response()->json(['message' => 'Image uploaded successfully'], 200);
     }
 
-    public function checkLogDate(Request $request)
-    {
+    public function checkLogDate(Request $request) {
         $userId = $request->attributes->get('userAuth');
         $requestData = $request->all();
         $slotdate = $requestData['slot_date'];
@@ -917,8 +916,7 @@ class PresencesController extends BaseController
         }
     }
 
-    public function detailData(Request $request, $id)
-    {
+    public function detailData(Request $request, $id) {
         try {
             $result = Presence::where('id', $id)->first();
 
@@ -932,8 +930,7 @@ class PresencesController extends BaseController
         }
     }
 
-    function calculateDistance($lat1, $lon1, $lat2, $lon2)
-    {
+    function calculateDistance($lat1, $lon1, $lat2, $lon2) {
         // Radius of the Earth in kilometers
         $R = 6371.0;
 
@@ -958,7 +955,7 @@ class PresencesController extends BaseController
         $userId = $request->attributes->get('userAuth');
         $requestData = $request->all();
         $currentDateTime = date('Y-m-d H:i:s');
-        $checktime = date('Y-m-d H:i:s', strtotime($requestData['checktime']));
+        $checkTime = date('Y-m-d H:i:s', strtotime($requestData['checkTime']));
 
         // find nrp
         $findNrp = User::where('id', $userId)->first();
@@ -968,10 +965,10 @@ class PresencesController extends BaseController
         }
         
         if (strpos($findNrp->username, 'PWST') !== false) {
-            $replace_emp = str_replace('PWST', '8000', $userId);
+            $replace_emp = str_replace('PWST', '8000', $findNrp->username);
         } else {
-            if (strpos($userId, 'P') !== false) {
-                $replace_emp = str_replace('P', '6', $userId);
+            if (strpos($findNrp->username, 'P') !== false) {
+                $replace_emp = str_replace('P', '6', $findNrp->username);
             } else {
                 $replace_emp = $findNrp->username;
             }
@@ -995,6 +992,39 @@ class PresencesController extends BaseController
         } catch (\Exception $th) {
             return $status_error.$th;
         }
+    }
+
+    public function save_to_webster_old($nrp, $checkTime) {
+        if (strpos($nrp, 'PWST') !== false) {
+            $replace_emp = str_replace('PWST', '8000', $nrp);
+        } else {
+            if (strpos($nrp, 'P') !== false) {
+                $replace_emp = str_replace('P', '6', $nrp);
+            } else {
+                $replace_emp = $nrp;
+            }
+        }
+
+        $status_error = 'Processed : ';
+
+        try {
+            $new_webster = new CheckInOut;
+            $new_webster->userid = $replace_emp;
+            $new_webster->checktime = $checkTime;
+            $new_webster->checktype = '0';
+            $new_webster->verifycode = 1;
+            $new_webster->serialno = '8888888_dikantor';
+            if($new_webster->save()){
+                return $status_error.'success '.$replace_emp.' '.$checkTime;
+            }else{
+                return $status_error.'error saved';
+            }
+            
+        } catch (\Exception $th) {
+            return $status_error.$th;
+        }
+
+
     }
 
 }

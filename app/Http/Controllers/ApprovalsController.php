@@ -474,7 +474,7 @@ class ApprovalsController extends BaseController
                         </div>
                     ";
 
-                    $san = $this->addnewApproval($approvalData->flow_name, $userId, $oraData->id,  $oraData->employee_id, $oraData->work_location_id, $trxData->check_date, $trxData->id, $levelProcess, $bodyMail);        
+                    $san = $this->addnewApproval($approvalData->flow_name, $userId, $oraData->id,  $oraData->employee_id, $oraData->work_location_id, date('Y-m-d'), $trxData->id, $levelProcess, $bodyMail);        
                     
                     if (!$san['status']) {
                         DB::rollback();
