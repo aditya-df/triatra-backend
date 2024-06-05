@@ -155,7 +155,7 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     // End employee worktime
 
     // Start approval
-    $router->get('/approval/outstanding', [
+    $router->get('/approval/outstanding/{month}/{year}', [
         'middleware' => 'access:APPROVAL MONITORING - INDEX', 
         'uses' => 'ApprovalsController@countTotalAllApproval',
     ]);
