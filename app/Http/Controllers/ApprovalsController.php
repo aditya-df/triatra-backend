@@ -253,31 +253,6 @@ class ApprovalsController extends BaseController
 
         // query total data of each flow
         foreach ($flowDatas as $flow) {
-            // switch ($flow->flow_name) {
-            //     case 'Presences':
-            //     case 'E-SPB':
-            //         $countQuery = "
-            //             SELECT
-            //                 COUNT(*) AS total
-            //             FROM
-            //                 trx_approvals
-            //             LEFT JOIN
-            //                 trx_organization_assignments AS oraApproval ON trx_approvals.ora_id = oraApproval.id
-            //             LEFT JOIN
-            //                 ms_workflow_details AS statusApproval ON trx_approvals.workflow_detail_id = statusApproval.id
-            //             WHERE trx_approvals.ora_id = " . $findOra->id . " AND trx_approvals.processed = 'waiting' AND trx_approvals.flow_name = '" . $flow->flow_name . "';
-            //         ";
-            //         break;
-            //     default:
-            //         $countQuery = 'not processed';
-            //         break;
-            // }
-            
-            // if ($countQuery == 'not processed') {
-            //     $totalCount = 0;
-            // } else {
-            // }
-
             $countQuery = "
                         SELECT
                             COUNT(*) AS total
@@ -294,7 +269,7 @@ class ApprovalsController extends BaseController
             $totalCount = DB::connection('main')->select($countQuery)[0]->total;
             
             // place result at array
-            $dataResult[] = ['flow' => $flow->flow_name, 'total' => $totalCount];
+            $dataResult[] = ['flow' => $flow->flow_name, 'total' => $totalCount, 'icon' => $flow->icon,];
         }        
 
         return response()->json(['status' => 200, 'values' => $dataResult]);
