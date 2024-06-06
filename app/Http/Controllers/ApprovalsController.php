@@ -280,7 +280,7 @@ class ApprovalsController extends BaseController
                             trx_organization_assignments AS oraApproval ON trx_approvals.ora_id = oraApproval.id
                         LEFT JOIN
                             ms_workflow_details AS statusApproval ON trx_approvals.workflow_detail_id = statusApproval.id
-                        WHERE trx_approvals.ora_id = " . $findOra->id . " AND trx_approvals.processed = 'waiting' AND trx_approvals.flow_name = " . $flow->flow_name . " AND MONTH(trx_approvals.created_at) = ".$month." AND YEAR(trx_approvals.created_at) = ".$year.";
+                        WHERE trx_approvals.ora_id = " . $findOra->id . " AND trx_approvals.processed = 'waiting' AND trx_approvals.flow_name = " . $flow->flow_name . " AND MONTH(trx_approvals.created_at) = ".$month." AND YEAR(trx_approvals.created_at) = ".$year."";
             }
            
 
