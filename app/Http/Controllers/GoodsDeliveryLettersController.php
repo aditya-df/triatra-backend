@@ -965,7 +965,7 @@
         {
             $params = $request->all();
             $data = array();
-            if($params['delivery_stage_id'] == 9){
+            if($params['delivery_stage_id'] == 10){
                 $update_spb = SpbHeader::where('id', $params['spb_header_id'])->update(['latest_status' => 'Delivered', 'updated_by' => 1 ]); 
                 $create_log = new SpbLog;
                 $create_log->spb_header_id = $params['spb_header_id'];
