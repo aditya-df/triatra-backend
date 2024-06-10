@@ -37,8 +37,7 @@ class ApprovalsController extends BaseController
         return "Welcome to API 2 Presence TRIATRA by SandiSinbi";
     }
 
-    private function buildCustomWhereClause($filterObj)
-    {
+    private function buildCustomWhereClause($filterObj) {
         $rules = $filterObj['rules'];
         $combinator = $filterObj['combinator'];
 
@@ -280,7 +279,7 @@ class ApprovalsController extends BaseController
                             trx_organization_assignments AS oraApproval ON trx_approvals.ora_id = oraApproval.id
                         LEFT JOIN
                             ms_workflow_details AS statusApproval ON trx_approvals.workflow_detail_id = statusApproval.id
-                        WHERE trx_approvals.ora_id = " . $findOra->id . " AND trx_approvals.processed = 'waiting' AND trx_approvals.flow_name = " . $flow->flow_name . " AND MONTH(trx_approvals.created_at) = ".$month." AND YEAR(trx_approvals.created_at) = ".$year."";
+                        WHERE trx_approvals.ora_id = " . $findOra->id . " AND trx_approvals.processed = 'waiting' AND trx_approvals.flow_name = '" . $flow->flow_name . "' AND MONTH(trx_approvals.created_at) = ".$month." AND YEAR(trx_approvals.created_at) = ".$year."";
             }
            
 
@@ -294,8 +293,7 @@ class ApprovalsController extends BaseController
         return response()->json(['status' => 200, 'values' => $dataResult]);
     }
 
-    public function showAllTablePresence(Request $request)
-    {
+    public function showAllTablePresence(Request $request) {
         $userId = $request->attributes->get('userAuth');
         
         // find nrp
