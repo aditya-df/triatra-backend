@@ -219,8 +219,7 @@ class ApprovalsController extends BaseController
         return $conditions->implode(" $combinator ");
     }
 
-    public function countTotalAllApproval(Request $request , $month, $year)
-    {
+    public function countTotalAllApproval(Request $request , $month, $year) {
         $userId = $request->attributes->get('userAuth');
         $date_start = date('Y-m-d', strtotime($year.'-'.$month.'-01'));
         $date_end = date('Y-m-d', strtotime($date_start.'last day of this month'));
@@ -351,8 +350,52 @@ class ApprovalsController extends BaseController
             $whereCondition = $this->buildCustomWhereClause($filterObj);
         }
 
-        // Build the custom SQL query for count
-        $countQuery = "
+        $month = $requestData['month'];
+        $year = $requestData['year'];
+
+        if($month == 0 && $year == 0){
+            // Build the custom SQL query for count
+            $countQuery = "
+                SELECT
+                    COUNT(*) AS total
+                FROM
+                    trx_approvals
+                LEFT JOIN
+                    ms_employees AS employeeApproval ON trx_approvals.employee_id = employeeApproval.id
+                LEFT JOIN
+                    trx_organization_assignments AS oraApproval ON trx_approvals.ora_id = oraApproval.id
+                LEFT JOIN
+                    ms_workflow_details AS statusApproval ON trx_approvals.workflow_detail_id = statusApproval.id
+                LEFT JOIN
+                    `ess-db`.trx_presences AS presenceApproval ON trx_approvals.trx_id = presenceApproval.id
+                WHERE trx_approvals.flow_name = 'presences' AND trx_approvals.processed = 'waiting' AND trx_approvals.ora_id = " . $findOra->id . " " . ($whereCondition ? 'AND ' . $whereCondition : '') .";
+            ";
+
+            // Build the custom SQL query for data retrieval
+            $dataQuery = "
+                SELECT
+                    trx_approvals.id, trx_approvals.flow_name, trx_approvals.created_at, submitterApproval.full_name as requester_name, submitterApproval.nrp as requester_nrp, presenceApproval.status
+                FROM
+                    trx_approvals
+                LEFT JOIN
+                    trx_organization_assignments AS oraApproval ON trx_approvals.ora_id = oraApproval.id
+                LEFT JOIN
+                    ms_workflow_details AS statusApproval ON trx_approvals.workflow_detail_id = statusApproval.id
+                LEFT JOIN
+                    `ess-db`.trx_presences AS presenceApproval ON trx_approvals.trx_id = presenceApproval.id
+                LEFT JOIN
+                    ms_employees AS submitterApproval ON presenceApproval.employee_id = submitterApproval.id
+                WHERE trx_approvals.flow_name = 'presences' AND trx_approvals.processed = 'waiting' AND trx_approvals.ora_id = " . $findOra->id . " " . ($whereCondition ? 'AND ' . $whereCondition : '') ."
+                ORDER BY
+                    $sortCol $sortVal
+                LIMIT
+                    $pageSize
+                OFFSET
+                    $offset;
+            ";
+        } else {
+            // Build the custom SQL query for count
+            $countQuery = "
             SELECT
                 COUNT(*) AS total
             FROM
@@ -365,14 +408,11 @@ class ApprovalsController extends BaseController
                 ms_workflow_details AS statusApproval ON trx_approvals.workflow_detail_id = statusApproval.id
             LEFT JOIN
                 `ess-db`.trx_presences AS presenceApproval ON trx_approvals.trx_id = presenceApproval.id
-            WHERE trx_approvals.flow_name = 'presences' AND trx_approvals.processed = 'waiting' AND trx_approvals.ora_id = " . $findOra->id . " " . ($whereCondition ? 'AND ' . $whereCondition : '') .";
-        ";
+            WHERE trx_approvals.flow_name = 'presences' AND trx_approvals.processed = 'waiting' AND trx_approvals.ora_id = " . $findOra->id . "  AND MONTH(trx_approvals.created_at) = ".$month." AND YEAR(trx_approvals.created_at) = ".$year." " . ($whereCondition ? 'AND ' . $whereCondition : '') .";
+            ";
 
-        // Get the total count of records that match the filter criteria
-        $totalCount = DB::connection('main')->select($countQuery)[0]->total;
-
-        // Build the custom SQL query for data retrieval
-        $dataQuery = "
+            // Build the custom SQL query for data retrieval
+            $dataQuery = "
             SELECT
                 trx_approvals.id, trx_approvals.flow_name, trx_approvals.created_at, submitterApproval.full_name as requester_name, submitterApproval.nrp as requester_nrp, presenceApproval.status
             FROM
@@ -385,14 +425,19 @@ class ApprovalsController extends BaseController
                 `ess-db`.trx_presences AS presenceApproval ON trx_approvals.trx_id = presenceApproval.id
             LEFT JOIN
                 ms_employees AS submitterApproval ON presenceApproval.employee_id = submitterApproval.id
-            WHERE trx_approvals.flow_name = 'presences' AND trx_approvals.processed = 'waiting' AND trx_approvals.ora_id = " . $findOra->id . " " . ($whereCondition ? 'AND ' . $whereCondition : '') ."
+            WHERE trx_approvals.flow_name = 'presences' AND trx_approvals.processed = 'waiting' AND trx_approvals.ora_id = " . $findOra->id . " AND MONTH(trx_approvals.created_at) = ".$month." AND YEAR(trx_approvals.created_at) = ".$year."  " . ($whereCondition ? 'AND ' . $whereCondition : '') ."
             ORDER BY
                 $sortCol $sortVal
             LIMIT
                 $pageSize
             OFFSET
                 $offset;
-        ";
+            ";
+        }
+        
+
+        // Get the total count of records that match the filter criteria
+        $totalCount = DB::connection('main')->select($countQuery)[0]->total;
 
         $data = DB::connection('main')->select($dataQuery);
 
@@ -940,44 +985,85 @@ class ApprovalsController extends BaseController
             $whereCondition = $this->buildCustomWhereClause($filterObj);
         }
 
-        // Build the custom SQL query for count
-        $countQuery = "
-            SELECT
-                COUNT(*) AS total
-            FROM
-                trx_approvals
-            LEFT JOIN
-                ms_workflow_details AS statusApproval ON trx_approvals.workflow_detail_id = statusApproval.id
-            LEFT JOIN
-                `vicon-db`.trx_spb_headers AS eSpbApproval ON trx_approvals.trx_id = eSpbApproval.id
-            WHERE 
-                trx_approvals.flow_name = 'E-SPB' AND trx_approvals.processed = 'waiting' AND statusApproval.position_id_included = " . $findOra->position_id . " " . ($whereCondition ? 'AND ' . $whereCondition : '') .";
-        ";
+        $month = $requestData['month'];
+        $year = $requestData['year'];
+
+        if($month == 0 && $year == 0){
+            // Build the custom SQL query for count
+            $countQuery = "
+                SELECT
+                    COUNT(*) AS total
+                FROM
+                    trx_approvals
+                LEFT JOIN
+                    ms_workflow_details AS statusApproval ON trx_approvals.workflow_detail_id = statusApproval.id
+                LEFT JOIN
+                    `vicon-db`.trx_spb_headers AS eSpbApproval ON trx_approvals.trx_id = eSpbApproval.id
+                WHERE 
+                    trx_approvals.flow_name = 'E-SPB' AND trx_approvals.processed = 'waiting' AND statusApproval.position_id_included = " . $findOra->position_id . " " . ($whereCondition ? 'AND ' . $whereCondition : '') .";
+            ";
+            
+            // Build the custom SQL query for data retrieval
+            $dataQuery = "
+                SELECT
+                    trx_approvals.id, trx_approvals.flow_name, trx_approvals.created_at, eSpbApproval.latest_status, eSpbApproval.id as spb_id
+                FROM
+                    trx_approvals
+                LEFT JOIN
+                    ms_workflow_details AS statusApproval ON trx_approvals.workflow_detail_id = statusApproval.id
+                LEFT JOIN
+                    `vicon-db`.trx_spb_headers AS eSpbApproval ON trx_approvals.trx_id = eSpbApproval.id
+                WHERE 
+                    trx_approvals.flow_name = 'E-SPB' AND trx_approvals.processed = 'waiting' AND statusApproval.position_id_included = " . $findOra->position_id . " " . ($whereCondition ? 'AND ' . $whereCondition : '') ."
+                ORDER BY
+                    $sortCol $sortVal
+                LIMIT
+                    $pageSize
+                OFFSET
+                    $offset;
+            ";
+
+        }else{
+            // Build the custom SQL query for count
+            $countQuery = "
+                SELECT
+                    COUNT(*) AS total
+                FROM
+                    trx_approvals
+                LEFT JOIN
+                    ms_workflow_details AS statusApproval ON trx_approvals.workflow_detail_id = statusApproval.id
+                LEFT JOIN
+                    `vicon-db`.trx_spb_headers AS eSpbApproval ON trx_approvals.trx_id = eSpbApproval.id
+                WHERE 
+                    trx_approvals.flow_name = 'E-SPB' AND trx_approvals.processed = 'waiting' AND statusApproval.position_id_included = " . $findOra->position_id . " AND MONTH(trx_approvals.created_at) = ".$month." AND YEAR(trx_approvals.created_at) = ".$year."  " . ($whereCondition ? 'AND ' . $whereCondition : '') .";
+            ";
+            
+            // Build the custom SQL query for data retrieval
+            $dataQuery = "
+                SELECT
+                    trx_approvals.id, trx_approvals.flow_name, trx_approvals.created_at, eSpbApproval.latest_status, eSpbApproval.id as spb_id
+                FROM
+                    trx_approvals
+                LEFT JOIN
+                    ms_workflow_details AS statusApproval ON trx_approvals.workflow_detail_id = statusApproval.id
+                LEFT JOIN
+                    `vicon-db`.trx_spb_headers AS eSpbApproval ON trx_approvals.trx_id = eSpbApproval.id
+                WHERE 
+                    trx_approvals.flow_name = 'E-SPB' AND trx_approvals.processed = 'waiting' AND statusApproval.position_id_included = " . $findOra->position_id . " AND MONTH(trx_approvals.created_at) = ".$month." AND YEAR(trx_approvals.created_at) = ".$year."  " . ($whereCondition ? 'AND ' . $whereCondition : '') ."
+                ORDER BY
+                    $sortCol $sortVal
+                LIMIT
+                    $pageSize
+                OFFSET
+                    $offset;
+            ";
+        }
+        
 
         // Get the total count of records that match the filter criteria
         $totalCount = DB::connection('main')->select($countQuery)[0]->total;
 
         // echo $findOra->id; exit();
-
-        // Build the custom SQL query for data retrieval
-        $dataQuery = "
-            SELECT
-                trx_approvals.id, trx_approvals.flow_name, trx_approvals.created_at, eSpbApproval.latest_status, eSpbApproval.id as spb_id
-            FROM
-                trx_approvals
-            LEFT JOIN
-                ms_workflow_details AS statusApproval ON trx_approvals.workflow_detail_id = statusApproval.id
-            LEFT JOIN
-                `vicon-db`.trx_spb_headers AS eSpbApproval ON trx_approvals.trx_id = eSpbApproval.id
-            WHERE 
-                trx_approvals.flow_name = 'E-SPB' AND trx_approvals.processed = 'waiting' AND statusApproval.position_id_included = " . $findOra->position_id . " " . ($whereCondition ? 'AND ' . $whereCondition : '') ."
-            ORDER BY
-                $sortCol $sortVal
-            LIMIT
-                $pageSize
-            OFFSET
-                $offset;
-        ";
 
         $data = DB::connection('main')->select($dataQuery);
 
