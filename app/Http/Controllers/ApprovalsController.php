@@ -257,7 +257,7 @@ class ApprovalsController extends BaseController
 
         // query total data of each flow
         foreach ($flowDatas as $flow) {
-            if($month == null && $year == null){
+            if($month == 0 && $year == 0){
                  $countQuery = "
                         SELECT
                             COUNT(*) AS total
