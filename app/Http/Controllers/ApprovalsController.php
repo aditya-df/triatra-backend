@@ -1007,7 +1007,7 @@ class ApprovalsController extends BaseController
             // Build the custom SQL query for data retrieval
             $dataQuery = "
                 SELECT
-                    trx_approvals.id, trx_approvals.flow_name, trx_approvals.created_at, eSpbApproval.latest_status, eSpbApproval.id as spb_id
+                    trx_approvals.id, trx_approvals.flow_name, trx_approvals.created_at, eSpbApproval.latest_status, eSpbApproval.id as spb_id, eSpbApproval.spb_no, eSpbApproval.spb_date
                 FROM
                     trx_approvals
                 LEFT JOIN
@@ -1015,7 +1015,7 @@ class ApprovalsController extends BaseController
                 LEFT JOIN
                     `vicon-db`.trx_spb_headers AS eSpbApproval ON trx_approvals.trx_id = eSpbApproval.id
                 WHERE 
-                    trx_approvals.flow_name = 'E-SPB' AND trx_approvals.processed = 'waiting' AND statusApproval.position_id_included = " . $findOra->position_id . " " . ($whereCondition ? 'AND ' . $whereCondition : '') ."
+                    trx_approvals.flow_name = 'E-SPB' AND trx_approvals.processed = 'waiting' AND trx_approvals.ora_id = " . $findOra->id . " " . ($whereCondition ? 'AND ' . $whereCondition : '') ."
                 ORDER BY
                     $sortCol $sortVal
                 LIMIT
@@ -1050,7 +1050,7 @@ class ApprovalsController extends BaseController
                 LEFT JOIN
                     `vicon-db`.trx_spb_headers AS eSpbApproval ON trx_approvals.trx_id = eSpbApproval.id
                 WHERE 
-                    trx_approvals.flow_name = 'E-SPB' AND trx_approvals.processed = 'waiting' AND statusApproval.position_id_included = " . $findOra->position_id . " AND MONTH(trx_approvals.created_at) = ".$month." AND YEAR(trx_approvals.created_at) = ".$year."  " . ($whereCondition ? 'AND ' . $whereCondition : '') ."
+                    trx_approvals.flow_name = 'E-SPB' AND trx_approvals.processed = 'waiting' AND trx_approvals.ora_id = " . $findOra->id . " AND MONTH(trx_approvals.created_at) = ".$month." AND YEAR(trx_approvals.created_at) = ".$year."  " . ($whereCondition ? 'AND ' . $whereCondition : '') ."
                 ORDER BY
                     $sortCol $sortVal
                 LIMIT
