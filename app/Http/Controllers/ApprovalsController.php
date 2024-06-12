@@ -1085,5 +1085,59 @@ class ApprovalsController extends BaseController
             return response()->json(['status' => 200, 'values' => $connectionRespond]);
         }
     }
+
+    public function showRecentTable(Request $request) {
+        $userId = $request->attributes->get('userAuth');
+        // $userId = 434;
+        
+        // find nrp
+        $findNrp = User::where('id', $userId)->first();
+        if (!$findNrp) {
+            return response()->json(['status' => 500, 'values' => 'No User found!']);
+        }
+
+        // Find the employee by NRP
+        $findEmployee = Employee::where('nrp', $findNrp->username)->first();
+        if (!$findEmployee) {
+            return response()->json(['status' => 500, 'values' => 'No employee found!']);
+        }
+
+        // Check organization assignments
+        $findOra = OrganizationAssignment::where([
+            'employee_id' => $findEmployee->id,
+            'default_ora' => true
+        ])->first();
+        if (!$findOra) {
+            return response()->json(['status' => 500, 'values' => 'No assignment found!']);
+        }
+
+        $dataApproval = Approval::select(
+                                        'trx_approvals.id',
+                                        'trx_approvals.flow_name',
+                                        'ms_users.sname as submitter',
+                                        'trx_approvals.created_at',
+                                        'trx_approvals.processed',
+                                        )
+                                ->join('ms_users', 'trx_approvals.created_by', '=', 'ms_users.id')
+                                ->where('trx_approvals.ora_id', '=', $findOra->id)
+                                ->where('trx_approvals.processed', '=', 'waiting')
+                                ->orderBy('trx_approvals.id', 'desc')
+                                ->limit(5)
+                                ->get();
+
+        $values = array();
+        foreach ($dataApproval as $data) {
+            $result = array();
+            $result['id'] = $data->id;
+            $result['flow_name'] = $data->flow_name;
+            $result['submitter'] = $data->submitter;
+            $result['created_date'] = date('d F Y - H:i', strtotime($data->created_at));
+            $result['processed'] = $data->processed;
+            
+            $values[] = $result;
+        }
+
+        return response()->json(['status' => 200, 'values' => $values]);
+    }
     
 }
