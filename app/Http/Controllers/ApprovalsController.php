@@ -339,6 +339,8 @@ class ApprovalsController extends BaseController
             'created_at' => null,
             'requester_name' => null,
             'nrp' => null,
+            'check_date'=> null,
+            'time_in_out'=> null,
             'status' => null,
         ];
 
@@ -374,7 +376,7 @@ class ApprovalsController extends BaseController
             // Build the custom SQL query for data retrieval
             $dataQuery = "
                 SELECT
-                    trx_approvals.id, trx_approvals.flow_name, trx_approvals.created_at, submitterApproval.full_name as requester_name, submitterApproval.nrp as requester_nrp, presenceApproval.status
+                    trx_approvals.id, trx_approvals.flow_name, trx_approvals.created_at, submitterApproval.full_name as requester_name, submitterApproval.nrp as requester_nrp, presenceApproval.status, presenceApproval.check_date, presenceApproval.time_in_out
                 FROM
                     trx_approvals
                 LEFT JOIN
@@ -414,7 +416,7 @@ class ApprovalsController extends BaseController
             // Build the custom SQL query for data retrieval
             $dataQuery = "
             SELECT
-                trx_approvals.id, trx_approvals.flow_name, trx_approvals.created_at, submitterApproval.full_name as requester_name, submitterApproval.nrp as requester_nrp, presenceApproval.status
+                trx_approvals.id, trx_approvals.flow_name, trx_approvals.created_at, submitterApproval.full_name as requester_name, submitterApproval.nrp as requester_nrp, presenceApproval.status, presenceApproval.check_date, presenceApproval.time_in_out
             FROM
                 trx_approvals
             LEFT JOIN
