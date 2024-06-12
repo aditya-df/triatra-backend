@@ -972,9 +972,10 @@ class ApprovalsController extends BaseController
             'id' => null,
             'flow_name' => null,
             'created_at' => null,
-            'requester_name' => null,
-            'nrp' => null,
-            'status' => null,
+            'spb_no'=> null,
+            'spb_date' => null,
+            'spb_id' => null,
+            'latest_status' => null,
         ];
 
         $related = [];
@@ -1041,7 +1042,7 @@ class ApprovalsController extends BaseController
             // Build the custom SQL query for data retrieval
             $dataQuery = "
                 SELECT
-                    trx_approvals.id, trx_approvals.flow_name, trx_approvals.created_at, eSpbApproval.latest_status, eSpbApproval.id as spb_id
+                    trx_approvals.id, trx_approvals.flow_name, trx_approvals.created_at, eSpbApproval.latest_status, eSpbApproval.id as spb_id, eSpbApproval.spb_no, eSpbApproval.spb_date
                 FROM
                     trx_approvals
                 LEFT JOIN
