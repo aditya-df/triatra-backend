@@ -123,7 +123,7 @@ trait TransactionApprovalTrait
                     $approverPosition = $approverList[0];
                     $approverData = $findSuperior;   
                     break; // Break the loop if an approver is found for the current level         
-                } else {
+                } else { // by position ID
                     // if ($type == "E-SPB") {
                         /*
                             Handle non-superior approvers
