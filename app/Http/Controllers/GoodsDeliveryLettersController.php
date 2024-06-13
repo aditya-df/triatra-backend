@@ -18,6 +18,7 @@
     use App\Http\Controllers\TransactionApprovalTrait;
     use App\Http\Models\Employee;
     use App\Http\Models\OrganizationAssignment;
+    use App\Http\Models\Approval;
     use App\Http\Models\SystemConfig;
     use PhpOffice\PhpSpreadsheet\Spreadsheet;
     use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
@@ -526,6 +527,7 @@
                         $updatePoHistory->save();
                     }
                     
+                    $deleteRecordApproval = Approval::where('trx_id', $id)->where('flow_name', '=', 'E-SPB')->delete();
                     $deleteRecord = SpbHeader::where('id', $id)->delete();
                     DB::commit();
     
@@ -965,7 +967,7 @@
         {
             $params = $request->all();
             $data = array();
-            if($params['delivery_stage_id'] == 9){
+            if($params['delivery_stage_id'] == 10){
                 $update_spb = SpbHeader::where('id', $params['spb_header_id'])->update(['latest_status' => 'Delivered', 'updated_by' => 1 ]); 
                 $create_log = new SpbLog;
                 $create_log->spb_header_id = $params['spb_header_id'];
