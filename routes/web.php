@@ -155,7 +155,7 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     // End employee worktime
 
     // Start approval
-    $router->get('/approval/outstanding', [
+    $router->get('/approval/outstanding/{month}/{year}', [
         'middleware' => 'access:APPROVAL MONITORING - INDEX', 
         'uses' => 'ApprovalsController@countTotalAllApproval',
     ]);
@@ -185,7 +185,13 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
         'middleware' => 'access:APPROVAL MONITORING - INDEX', 
         'uses' => 'ApprovalsController@showAllTableESpb',
     ]);
-    // $router->post('/approval/espb-approval', 'ApprovalsController@showAllTableESpb');
+
+    $router->post('/approval/recent-approval', [
+        'middleware' => 'access:APPROVAL MONITORING - INDEX', 
+        'uses' => 'ApprovalsController@showRecentTable',
+    ]);
+    
+    // $router->post('/approval/recent-approval', 'ApprovalsController@showRecentTable');
     // End approval
 
     // Start warranty
