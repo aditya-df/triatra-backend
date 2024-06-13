@@ -18,6 +18,7 @@
     use App\Http\Controllers\TransactionApprovalTrait;
     use App\Http\Models\Employee;
     use App\Http\Models\OrganizationAssignment;
+    use App\Http\Models\Approval;
     use App\Http\Models\SystemConfig;
     use PhpOffice\PhpSpreadsheet\Spreadsheet;
     use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
@@ -526,6 +527,7 @@
                         $updatePoHistory->save();
                     }
                     
+                    $deleteRecordApproval = Approval::where('trx_id', $id)->where('flow_name', '=', 'E-SPB')->delete();
                     $deleteRecord = SpbHeader::where('id', $id)->delete();
                     DB::commit();
     
