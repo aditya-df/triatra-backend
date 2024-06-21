@@ -684,9 +684,19 @@ class PresencesController extends BaseController
         if (!$findOra) {
             return response()->json(['status' => 500, 'values' => 'No assignment found!']);
         }
+
+        $findEwt = EmployeeWorktime::where('ora_id', $findOra->id)
+            ->where('valid_from', '<=', $slotdate)
+            ->where('valid_to', '>=', $slotdate)
+            ->first();
+
+        if (!$findEwt) {
+            return response()->json(['status' => 500, 'values' => 'Your worktime not found, please contact superior or HC!', 'data' => $findEwt]);
+        }
+
         $dayOfWeek = Carbon::parse($slotdate)->dayOfWeek;
 
-        $findWorktimeDetail = EmployeeWorktime::select('ms_worktimes.id as worktime_id',
+        $findWorktimeDetail = Worktime::select('ms_worktimes.id as worktime_id',
                                                         'ms_worktimes.worktime_name',
                                                         'ms_worktimes.day_type',
                                                         'trx_worktime_details.id as worktime_detail_id',
@@ -694,15 +704,14 @@ class PresencesController extends BaseController
                                                         'trx_worktime_details.time_in',
                                                         'trx_worktime_details.time_out'
                                                         )
-                                               ->where('ora_id', $findOra->id)
-                                               ->where('valid_from', '<=', $slotdate)
-                                               ->where('valid_to', '>=', $slotdate)
-                                               ->where('day_of_week', $dayOfWeek)
-                                               ->first();
+                                            ->join('trx_worktime_details', 'ms_worktimes.id', '=', 'trx_worktime_details.worktime_id') 
+                                            ->where('worktime_id', $findEwt->worktime_id)
+                                            ->where('day_of_week', $dayOfWeek)
+                                            ->first();
 
-        if (!$findEwt) {
-            return response()->json(['status' => 500, 'values' => 'Your worktime not found, please contact superior or HC!']);
-        }
+        // if (!$findWorktimeDetail) {
+        //     return response()->json(['status' => 500, 'values' => 'No worktime found, please COntact IT!', 'data' => $findEwt]);
+        // }
 
         $areas = [];
         // foreach ($ora as $assignment) {
@@ -773,7 +782,7 @@ class PresencesController extends BaseController
                 $resData['data'] = $results;
                 $resData['areas'] = $areas;
                 $resData['timezone'] = $findOra->timezone;
-                $resData['worktime'] = $findWorktimeDetail; 
+                $resData['worktime'] = $findWorktimeDetail;
                 if ($results) {
                     return response()->json(['status' => 200, 'values' => $resData]);
                 } else {
