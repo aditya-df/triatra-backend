@@ -50,11 +50,8 @@ class MtcTechnicalsController extends BaseController
         }
         
         $get_order_number = $get_order_number->get()->toArray();
-
-        print_r($get_order_number);
-        exit();
                           
-        return response()->json(['status' => 200, 'values' => $get_list, 'message' => 'Successfully processed!']);
+        return response()->json(['status' => 200, 'values' => $get_order_number, 'message' => 'Successfully processed!']);
     }
 
     public function getMtcData(Request $request) {
