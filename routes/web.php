@@ -587,4 +587,11 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     $router->get('/crm/opportunities-report/get-report/{month}/{year}', 'crm\OpportunitiesController@getReport');
 
     // End API CRM
+
+    // Start MTC TECHNICAL
+
+    $router->post('/mtc/mtc-technicals/get-sro-list', 'mtc\MtcTechnicalsController@getSroList');
+    $router->post('/mtc/mtc-technicals/get-mtc-data', 'mtc\MtcTechnicalsController@getMtcData');
+
+    // End MTC TECHNICAL
 });
