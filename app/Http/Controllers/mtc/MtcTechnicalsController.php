@@ -26,10 +26,10 @@ use PhpOffice\PhpSpreadsheet\IOFactory;
 class MtcTechnicalsController extends BaseController
 {
     
-    protected $globalController;
+    public $globalController;
     use TransactionApprovalTrait;
 
-    public function __construct(GlobalController $globalController){
+    public function __construct(GlobalController $globalController) {
         $this->globalController = $globalController;
     }
 
@@ -57,27 +57,22 @@ class MtcTechnicalsController extends BaseController
     public function getMtcData(Request $request) {
         $data = $request->all();
         $userId = $request->attributes->get('userAuth');
+        // $userId = 6;
         
-        // find nrp
-        $findNrp = User::where('id', $userId)->first();
-        if (!$findNrp) {
-            return response()->json(['status' => 500, 'values' => 'No User found!']);
-        }
+        /*------------------------------------------------------------------*/
+        /* get info user login in Global 
+            findNrp -> data from table user
+            findEmp -> data from table Employee
+            findOra -> data from table OrganizationAssignment
+            findEwt -> data from table EmployeeWorktime
+            to call data : $data_user['findEmp']->id
+        */
+        $data_user = $this->globalController->get_info_user($userId);
 
-        // Find the employee by NRP
-        $findEmployee = Employee::where('nrp', $findNrp->username)->first();
-        if (!$findEmployee) {
-            return response()->json(['status' => 500, 'values' => 'No employee found!']);
+        if ($data_user['status'] == 500) {
+            return response()->json(['status' => 500, 'values' => $data_user['values']]);
         }
-
-        // Check organization assignments
-        $findOra = OrganizationAssignment::where([
-            'employee_id' => $findEmployee->id,
-            'default_ora' => true
-        ])->first();
-        if (!$findOra) {
-            return response()->json(['status' => 500, 'values' => 'No assignment found!']);
-        }
+        /*------------------------------------------------------------------*/
         
         $mtc_date = date('Y-m-d', strtotime($data['work_date']));
 
@@ -98,8 +93,15 @@ class MtcTechnicalsController extends BaseController
                                             )
                                      ->join('trx_mtc_technical_details', 'trx_mtc_technicals.id', '=', 'trx_mtc_technical_details.mtc_technical_id')
                                      ->where('trx_mtc_technical_details.work_date', '=', $mtc_date)
+                                     ->where('trx_mtc_technicals.employee_id', '=', $data_user['findEmp']->id)
                                      ->get()->toArray();
-        print_r($mtc_tech_data);
+
+        $values = array(
+            'count_technical' => count($mtc_tech_data),
+            'data_technical' => $mtc_tech_data
+        );
+
+        return response()->json(['status' => 200, 'values' => $values, 'message' => 'Successfully processed!']);
     }
 
 }

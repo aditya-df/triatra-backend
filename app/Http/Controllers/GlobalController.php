@@ -5,6 +5,10 @@ namespace App\Http\Controllers;
 use Laravel\Lumen\Routing\Controller as BaseController;
 use App\Models\SystemConfig;
 use Firebase\JWT\JWT;
+use App\Http\Models\Employee;
+use App\Http\Models\OrganizationAssignment;
+use App\Http\Models\User;
+use App\Http\Models\EmployeeWorktime;
 
 class GlobalController extends BaseController
 {
@@ -122,5 +126,50 @@ class GlobalController extends BaseController
         } catch (\Exception $e) {
             return response()->json(['error' => $e->getMessage()], 401);
         }
+    }
+
+    public function get_info_user($userId) {
+        // find nrp
+        $findNrp = user::where('id', $userId)->first();
+        if (!$findNrp) {
+            return array('status' => 500, 'values' => 'No User found!');
+        }
+
+        // Find the employee by NRP
+        $findEmployee = Employee::where('nrp', $findNrp->username)->first();
+        if (!$findEmployee) {
+            return array('status' => 500, 'values' => 'No employee found!');
+        }
+
+        // Check organization assignments
+        $findOra = OrganizationAssignment::where([
+            'employee_id' => $findEmployee->id,
+            'default_ora' => true
+        ])->first();
+
+        if (!$findOra) {
+            return array('status' => 500, 'values' => 'No assignment found!');
+        }
+
+        $cur_date = date('Y-m-d');
+
+        $findEwt = EmployeeWorktime::where('ora_id', $findOra->id)
+            ->where('valid_from', '<=', $cur_date)
+            ->where('valid_to', '>=', $cur_date)
+            ->first();
+
+        if (!$findEwt) {
+            return array('status' => 500, 'values' => 'Your worktime not found, please contact superior or HC!');
+        }
+
+        $values = array(
+            'status' => 200,
+            'findNrp' => $findNrp,
+            'findEmp' => $findEmployee,
+            'findOra' => $findOra,
+            'findEwt' => $findEwt
+        );
+
+        return $values;
     }
 }
