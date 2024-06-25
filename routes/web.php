@@ -152,6 +152,8 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
         'middleware' => 'access:EMPLOYEE WORK TIME - UPLOAD', 
         'uses' => 'EmployeeWorktimesController@uploadFile',
     ]);
+
+    $router->post('/employee-worktime/data-month', 'EmployeeWorktimesController@dataEmpWrtMonth');
     // End employee worktime
 
     // Start approval
@@ -590,8 +592,13 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
 
     // Start MTC TECHNICAL
 
+    $router->post('/mtc/mtc-technicals/get-mtc-data', [
+        'middleware' => 'access:EMPLOYEE TIME CARDS - INDEX', 
+        'uses' => 'mtc\MtcTechnicalsController@getMtcData',
+    ]);
+
     $router->post('/mtc/mtc-technicals/get-sro-list', 'mtc\MtcTechnicalsController@getSroList');
-    $router->post('/mtc/mtc-technicals/get-mtc-data', 'mtc\MtcTechnicalsController@getMtcData');
+    // $router->post('/mtc/mtc-technicals/get-mtc-data', 'mtc\MtcTechnicalsController@getMtcData');
 
     // End MTC TECHNICAL
 });
