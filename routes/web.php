@@ -152,8 +152,13 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
         'middleware' => 'access:EMPLOYEE WORK TIME - UPLOAD', 
         'uses' => 'EmployeeWorktimesController@uploadFile',
     ]);
+    
+    $router->post('/employee-worktime/data-month', [
+        'middleware' => 'access:EMPLOYEE TIME CARDS - INDEX', 
+        'uses' => 'EmployeeWorktimesController@dataEmpWrtMonth',
+    ]);
 
-    $router->post('/employee-worktime/data-month', 'EmployeeWorktimesController@dataEmpWrtMonth');
+    // $router->post('/employee-worktime/data-month', 'EmployeeWorktimesController@dataEmpWrtMonth');
     // End employee worktime
 
     // Start approval
