@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\mtc;
 
+use SAPNWRFC\Connection as SapConnection;
+use SAPNWRFC\Exception as SapException;
 use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
 use Laravel\Lumen\Routing\Controller as BaseController;
@@ -102,6 +104,73 @@ class MtcTechnicalsController extends BaseController
         );
 
         return response()->json(['status' => 200, 'values' => $values, 'message' => 'Successfully processed!']);
+    }
+
+    public function getActivityMtc(Request $request) {
+        $data = $request->all();
+        
+        $config = [
+            'ashost' => env('SAP_AHOST'),
+            'sysnr'  => env('SAP_SYSNR'),
+            'client' => env('SAP_CLIENT'),
+            'user'   => env('SAP_USER'),
+            'passwd' => env('SAP_PASSWORD'),
+            'trace'  => SapConnection::TRACE_LEVEL_OFF,
+        ];
+
+        $options = [
+            'use_function_desc_cache' => false,
+        ];
+        $c = new SapConnection($config, $options);
+
+        $order_no = str_pad($data['order_number'],12,"0",STR_PAD_LEFT);
+        $order_no_head = substr($data['order_number'], 0, 1);
+        if($order_no_head == '2' || $order_no_head == '4' || $order_no_head == '3'){
+            $f = $c->getFunction('RFC_READ_TABLE');
+            $result_query = $f->invoke([
+                'QUERY_TABLE' => 'VIAUF_AFVC',
+                'DELIMITER' => '|',
+                'OPTIONS' => [
+                    [
+                        "TEXT" => "AUFNR = '$order_no' AND STEUS <> 'EXT' AND STEUS <> 'SM02'"
+                    ] 
+                ],
+                'FIELDS' => [
+                    [
+                        "FIELDNAME" => "LTXA1",
+                        "OFFSET" => "000263",
+                        "LENGTH" => "000040",
+                        "TYPE" => "C",
+                        "FIELDTEXT" => "OPERATION SHORT TEXT"
+                    ],
+                    [
+                        "FIELDNAME" => "STEUS",
+                        "OFFSET" => "000236",
+                        "LENGTH" => "000004",
+                        "TYPE" => "C",
+                        "FIELDTEXT" => "CONTROL KEY"
+                    ],
+                    [
+                        "FIELDNAME" => "VORNR",
+                        "OFFSET" => "000231",
+                        "LENGTH" => "000004",
+                        "TYPE" => "C",
+                        "FIELDTEXT" => "OPERATION"
+                    ]
+                ]
+            ]);
+            
+            $array_result = $result_query['DATA'];
+            $data = array();
+            for ($i=0; $i < count($array_result); $i++) { 
+                $exp_result = explode('|', $array_result[$i]['WA']);
+                $data[] = array(
+                    'activity' => trim($exp_result[0])
+                );
+            }
+
+            return response()->json(['status' => 200, 'values' => $data, 'message' => 'Successfully processed!']);
+        }
     }
 
 }
