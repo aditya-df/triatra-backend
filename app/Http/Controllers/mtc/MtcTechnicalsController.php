@@ -19,6 +19,8 @@ use App\Http\Models\Access;
 use App\Http\Models\OrderNumber;
 use App\Http\Models\MtcTechnical;
 use App\Http\Models\MtcTechnicalDetail;
+use App\Http\Models\WorkHour;
+use App\Http\Models\WorkHourDetail;
 use App\Http\Controllers\GlobalController;
 use App\Http\Controllers\TransactionApprovalTrait;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
@@ -176,8 +178,49 @@ class MtcTechnicalsController extends BaseController
 
     public function getWorkHour(Request $request) {
         $data = $request->all();
+        $userId = $request->attributes->get('userAuth');
+        // $userId = 6;
         
-        
+        /*------------------------------------------------------------------*/
+        /* get info user login in Global 
+            findNrp -> data from table user
+            findEmp -> data from table Employee
+            findOra -> data from table OrganizationAssignment
+            findEwt -> data from table EmployeeWorktime
+            to call data : $data_user['findEmp']->id
+        */
+        $data_user = $this->globalController->get_info_user($userId);
+
+        if ($data_user['status'] == 500) {
+            return response()->json(['status' => 500, 'values' => $data_user['values']]);
+        }
+        /*------------------------------------------------------------------*/
+
+        $get_mtc_data = MtcTechnical::select('work_hour_detail_id')
+                                    ->join('trx_mtc_technical_details', 'trx_mtc_technicals.id', '=', 'trx_mtc_technical_details.mtc_technical_id')
+                                    ->join('trx_mtc_technical_work_hours', 'trx_mtc_technical_details.id', '=', 'trx_mtc_technical_work_hours.mtc_technical_detail_id')
+                                    ->where('trx_mtc_technicals.ora_id', '=', $data_user['findOra']->id)
+                                    ->where('trx_mtc_technical_work_hours.actual_date', '=', date('Y-m-d', strtotime($data['date'])))
+                                    ->get();
+
+        $list_exclude = array();
+        foreach ($get_mtc_data as $mtc_data) {
+            $list_exclude[] = $mtc_data->work_hour_detail_id;
+        }
+
+        $get_work_hour = WorkHour::select('trx_work_hour_details.id', 'trx_work_hour_details.time_start','trx_work_hour_details.time_stop')
+                                 ->join('trx_work_hour_details', 'ms_work_hours.id', '=', 'trx_work_hour_details.work_hour_id')
+                                 ->where('ms_work_hours.type', '=', 'mtc')
+                                 ->where('work_location_id', '=', $data_user['findOra']->work_location_id)
+                                 ->whereNotIn('trx_work_hour_details.id', $list_exclude)
+                                 ->orderBy('trx_work_hour_details.time_start', 'asc')
+                                 ->get()->toArray();
+
+        foreach ($get_work_hour as $key => $value) {
+            $get_work_hour[$key]['date'] = $data['date'];
+        }
+
+        return response()->json(['status' => 200, 'values' => $get_work_hour, 'message' => 'Successfully processed!']);
     }
 
 }
