@@ -91,6 +91,7 @@ class MtcTechnicalsController extends BaseController
                                             'trx_mtc_technical_details.tagging_process',
                                             'trx_mtc_technical_details.hours_duration',
                                             'trx_mtc_technical_details.cancellation_reason',
+                                            'trx_mtc_technical_details.activity',
                                             'trx_mtc_technical_details.actual_cost'
                                             )
                                      ->join('trx_mtc_technical_details', 'trx_mtc_technicals.id', '=', 'trx_mtc_technical_details.mtc_technical_id')
@@ -165,12 +166,18 @@ class MtcTechnicalsController extends BaseController
             for ($i=0; $i < count($array_result); $i++) { 
                 $exp_result = explode('|', $array_result[$i]['WA']);
                 $data[] = array(
-                    'activity' => trim($exp_result[0])
+                    'activity' => trim($exp_result[2]).' - '.trim($exp_result[0])
                 );
             }
 
             return response()->json(['status' => 200, 'values' => $data, 'message' => 'Successfully processed!']);
         }
+    }
+
+    public function getWorkHour(Request $request) {
+        $data = $request->all();
+        
+        
     }
 
 }
