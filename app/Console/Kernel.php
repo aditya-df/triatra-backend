@@ -24,7 +24,9 @@ class Kernel extends ConsoleKernel
         Commands\ChangeDataTicketNumber::class,
         Commands\ClearOldPhotos ::class,
         Commands\PebPermataIn ::class,
-        Commands\PebPermataOut ::class
+        Commands\PebPermataOut ::class,
+        Commands\SyncDataOrderNumber ::class,
+        Commands\UpdateActRevenueOrdNo ::class
     ];
 
     /**
