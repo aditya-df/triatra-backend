@@ -82,10 +82,10 @@ class OpportunitiesController extends BaseController
 
                                 curl_close($ch);
                                 $decode = json_decode($response);
+                                // print_r($ch); exit();
 
                                 $data_owner = $this->get_owner($token);
 
-                                // print_r($decode); exit();
 
                                 $result = array();
                                 $queue = 0;
@@ -278,6 +278,7 @@ class OpportunitiesController extends BaseController
 
                                     $result[$queue]['business_segment'] = $business_segment;
                                     $result[$queue]['estimatedclosedate'] = $value->estimatedclosedate;
+                                    $result[$queue]['actualclosedate'] = $value->actualclosedate;
                                     $queue++;
                                 }
 

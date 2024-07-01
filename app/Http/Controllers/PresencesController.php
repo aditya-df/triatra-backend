@@ -696,9 +696,18 @@ class PresencesController extends BaseController
 
         $dayOfWeek = Carbon::parse($slotdate)->dayOfWeek;
 
-        $findWorktimeDetail = WorktimeDetail::where('worktime_id', $findEwt->worktime_id)
-            ->where('day_of_week', $dayOfWeek)
-            ->first();
+        $findWorktimeDetail = Worktime::select('ms_worktimes.id as worktime_id',
+                                                        'ms_worktimes.worktime_name',
+                                                        'ms_worktimes.day_type',
+                                                        'trx_worktime_details.id as worktime_detail_id',
+                                                        'trx_worktime_details.day_of_week',
+                                                        'trx_worktime_details.time_in',
+                                                        'trx_worktime_details.time_out'
+                                                        )
+                                            ->join('trx_worktime_details', 'ms_worktimes.id', '=', 'trx_worktime_details.worktime_id') 
+                                            ->where('worktime_id', $findEwt->worktime_id)
+                                            ->where('day_of_week', $dayOfWeek)
+                                            ->first();
 
         // if (!$findWorktimeDetail) {
         //     return response()->json(['status' => 500, 'values' => 'No worktime found, please COntact IT!', 'data' => $findEwt]);
