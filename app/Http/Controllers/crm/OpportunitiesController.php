@@ -75,17 +75,34 @@ class OpportunitiesController extends BaseController
                                     'Authorization: Bearer '.$token
                                 ));
 
-                                $response = curl_exec($ch);
+                                // $response = curl_exec($ch);
+                                // if (curl_errno($ch)) {
+                                //     echo 'cURL error: ' . curl_error($ch);
+                                // }
+
+                                // curl_close($ch);
+                                // $decode = json_decode($response);
+                                // print_r($ch); exit();
+
                                 if (curl_errno($ch)) {
                                     echo 'cURL error: ' . curl_error($ch);
+                                } else {
+                                    // Mendapatkan kode status HTTP
+                                    $http_code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+                                
+                                    if ($http_code == 200) {
+                                        echo "Request berhasil.\n";
+                                        $decode = json_decode($response, true);
+                                        print_r($decode); // Menampilkan hasil decoded response
+                                    } else {
+                                        echo "Request gagal. HTTP Status Code: " . $http_code;
+                                    }
                                 }
 
-                                curl_close($ch);
-                                $decode = json_decode($response);
+                                exit();
 
                                 $data_owner = $this->get_owner($token);
 
-                                // print_r($decode); exit();
 
                                 $result = array();
                                 $queue = 0;
@@ -278,6 +295,7 @@ class OpportunitiesController extends BaseController
 
                                     $result[$queue]['business_segment'] = $business_segment;
                                     $result[$queue]['estimatedclosedate'] = $value->estimatedclosedate;
+                                    $result[$queue]['actualclosedate'] = $value->actualclosedate;
                                     $queue++;
                                 }
 
