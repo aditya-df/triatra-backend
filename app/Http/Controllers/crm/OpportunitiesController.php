@@ -82,7 +82,7 @@ class OpportunitiesController extends BaseController
 
                                 curl_close($ch);
                                 $decode = json_decode($response);
-                                // print_r($ch); exit();
+                                // print_r($response); exit();
 
                                 $data_owner = $this->get_owner($token);
 
