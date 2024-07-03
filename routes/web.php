@@ -17,6 +17,9 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
         return $router->app->version();
     });
 
+    $router->post('/vhs/index-mobile', 'VhsController@getTotalTransaction');
+    $router->post('/vhs/get-recent-wr', 'VhsController@getRecentWR');
+
     //not yet used
     $router->post('/operationsuggestions', 'OperationSuggestionsController@index');
     $router->get('/billinglists', 'BillingListsController@index');
@@ -478,10 +481,11 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
 
     // Start PO GR History
     
-    $router->post('/pogrhistories/search_po', [
-        'middleware' => 'access:PURCHASE ORDER RECEIPT - INDEX', 
-        'uses' => 'PoGrHistorisController@search_po',
-    ]);
+    // $router->post('/pogrhistories/search_po', [
+    //     'middleware' => 'access:PURCHASE ORDER RECEIPT - INDEX', 
+    //     'uses' => 'PoGrHistorisController@search_po',
+    // ]);
+    $router->post('/pogrhistories/search_po', 'PoGrHistorisController@search_po');
     
     $router->post('/pogrhistories/gr_po', [
         'middleware' => 'access:PURCHASE ORDER RECEIPT - CREATE', 
