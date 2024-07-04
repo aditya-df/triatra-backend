@@ -223,4 +223,76 @@ class MtcTechnicalsController extends BaseController
         return response()->json(['status' => 200, 'values' => $get_work_hour, 'message' => 'Successfully processed!']);
     }
 
+    public function getDetailMtc(Request $request) {
+        $data = $request->all();
+        $array_keys = array_keys($data);
+        $value_return = array();
+
+        $userId = $request->attributes->get('userAuth');
+        // $userId = 6;
+        
+        /*------------------------------------------------------------------*/
+        /* get info user login in Global 
+            findNrp -> data from table user
+            findEmp -> data from table Employee
+            findOra -> data from table OrganizationAssignment
+            findEwt -> data from table EmployeeWorktime
+            to call data : $data_user['findEmp']->id
+        */
+        $data_user = $this->globalController->get_info_user($userId);
+
+        if ($data_user['status'] == 500) {
+            return response()->json(['status' => 500, 'values' => $data_user['values']]);
+        }
+        /*------------------------------------------------------------------*/
+        
+        try {
+            $get_detail_mtc = MtcTechnicalDetail::select('trx_mtc_technical_details.*');
+            $get_detail_mtc = $get_detail_mtc->join('trx_mtc_technicals', 'trx_mtc_technical_details.mtc_technical_id', '=', 'trx_mtc_technicals.id');
+            $get_detail_mtc = $get_detail_mtc->where('trx_mtc_technicals.employee_id', '=', $data_user['findEmp']->id);
+            foreach ($data as $key => $value) {
+                if ($value != null && $value != '') {
+
+                    if ($key == 'work_date') {
+                        $value = date('Y-m-d', strtotime($value));
+                    }
+                    
+                    switch ($key) {
+                        case 'multiple_status':
+                            $get_detail_mtc = $get_detail_mtc->whereIn('trx_mtc_technical_details.status', explode(',', $value));
+                            break;
+                        case 'year_month':
+                            $date_start = date('Y-m-d', strtotime($value.'-01'));
+                            $date_end = date('Y-m-d', strtotime($date_start.'last day of this month'));
+                            
+                            $get_detail_mtc = $get_detail_mtc->where('trx_mtc_technical_details.work_date', '>=', $date_start);
+                            $get_detail_mtc = $get_detail_mtc->where('trx_mtc_technical_details.work_date', '<=', $date_end);
+                            break;
+                        default:
+                            $get_detail_mtc = $get_detail_mtc->whereRaw('LOWER(trx_mtc_technical_details.'.$key.') LIKE ?', ['%' . strtolower($value) . '%']);
+                            break;
+                    }
+                }
+                    
+            }
+            
+            
+            $get_detail_mtc = $get_detail_mtc->get()->toArray();
+            
+            for ($i=0; $i < count($get_detail_mtc); $i++) { 
+                $get_header_mtc = MtcTechnical::where('id', '=', $get_detail_mtc[$i]['mtc_technical_id'])->first()->toArray();
+
+                $value_return[] = array(
+                    'mtc_tech_header' => $get_header_mtc,
+                    'mtc_tech_detail' => $get_detail_mtc[$i]
+                );
+            }
+
+            return response()->json(['status' => 200, 'values' => $value_return, 'message' => 'Successfully processed!']);
+        } catch (\Exception $error) {
+            return response()->json(['status' => 500, 'values' => $error]);
+        }
+        
+    }
+
 }
