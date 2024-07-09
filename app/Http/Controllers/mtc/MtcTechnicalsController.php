@@ -16,6 +16,7 @@ use App\Http\Models\SystemConfig;
 use App\Http\Models\User;
 use App\Http\Models\WorkLocation;
 use App\Http\Models\Access;
+use App\Http\Models\Customer;
 use App\Http\Models\OrderNumber;
 use App\Http\Models\MtcTechnical;
 use App\Http\Models\MtcTechnicalDetail;
@@ -327,111 +328,142 @@ class MtcTechnicalsController extends BaseController
         }
         /*------------------------------------------------------------------*/
         $check_mtc_tech_header = MtcTechnical::select('trx_mtc_technicals.*')
-                                             ->join('trx_mtc_technical_details', 'trx_mtc_technicals.id', '=', 'trx_mtc_technical_details.mtc_technical_id')
                                              ->where('ora_id', '=', $data_user['findOra']->id)
                                              ->where('order_number_id', '=', $data['order_number_id'])
-                                             ->first();
+                                             ->get();
+        // print_r($check_mtc_tech_header->toArray()); exit();
 
-        if($check_mtc_tech_header){
-            return 'ada data';
+        $mtc_tech_header_id = '';
+        if(count($check_mtc_tech_header) > 0){
+            $mtc_tech_header_id = $check_mtc_tech_header[0]['id'];
         } else {
-            // $new_mtc_tech = new MtcTechnical;
-            // $new_mtc_tech->created_by = $userId;
-            // $new_mtc_tech->employee_id = $data['spb_type'];
-            // $new_mtc_tech->ora_id = $spb_no;
-            // $new_mtc_tech->status = date('Ymd');
-            // $new_mtc_tech->ordered_by = $data['ordered_by'];
-            // $new_mtc_tech->delivery_from = $data['delivery_from'];
-            // $new_mtc_tech->destination = $data['destination'];
-            // $new_mtc_tech->sender_name = $data['sender_name'];
-            // $new_mtc_tech->sender_phone_number = $data['sender_phone_number'];
-            // $new_mtc_tech->recipient_name = $data['recipient_name'];
-            // $new_mtc_tech->recipient_phone_number = $data['recipient_phone_number'];
-            // $new_mtc_tech->total_bale = $data['total_bale'];
-            // $new_mtc_tech->total_weight = $data['total_weight'];
-            // $new_mtc_tech->uom_weight = $data['uom_weight'];
-            // $new_mtc_tech->total_volume = $data['total_volume'];
-            // $new_mtc_tech->uom_volume = $data['uom_volume'];
-            // $new_mtc_tech->forwarder_id = $data['forwarder_id'];
-            // $new_mtc_tech->forwarder_service_id = $data['forwarder_service_id'];
-            // $new_mtc_tech->qr_code_tracking = '-';
-            // $new_mtc_tech->qr_code_gr = '-';
-            // $new_mtc_tech->latest_status = 'created';
-            // $new_mtc_tech->approval_id = 0;
+            $new_mtc_tech = new MtcTechnical;
+            $new_mtc_tech->created_by = $userId;
+            $new_mtc_tech->employee_id = $data_user['findEmp']->id;
+            $new_mtc_tech->ora_id = $data_user['findOra']->id;
+            $new_mtc_tech->order_number_id = $data['order_number_id'];
+            $new_mtc_tech->latest_status = 'On Process';
+            $new_mtc_tech->save();
+
+            $mtc_tech_header_id = $new_mtc_tech->id;
         }
 
-        return 'exit';
+        // return $mtc_tech_header_id;
             
 
-            if($new_mtc_tech->save()) {
+        if($mtc_tech_header_id != '') {
 
-                $bodyMail = "
-                            <div " . 'style="margin: 20px"' . ">
-                            Dengan hormat Trial System,
-                            <br>
-                            <br>
-                            <b>  ".$findEmployee->full_name."  </b> telah mengajukan permintaan persetujuan E-SPB dengan nomor $new_mtc_tech->spb_no,
-                            Mohon segera melakukan proses pengecekkan.
-                            <br>
-                            <br> 
-                            Terima kasih dan Salam Hormat,
-                            <br>
-                            </div>
-                        ";
+            $get_data_order_number = OrderNumber::where('id', '=', $data['order_number_id'])->first();
 
-                $san = $this->addnewApproval('E-SPB', $userId, $findOra->id,  $findEmployee->id, $findOra->work_location_id, date('Y-m-d'), $new_mtc_tech->id, 1, $bodyMail);
-                
-                if (!$san['status']) {
-                    $deleteRecord = SpbHeader::where('id', $new_mtc_tech->id)->delete();
-                    return response()->json(['status' => 500, 'values' => $san]);
+            $get_work_hour = WorkHour::select('trx_work_hour_details.id', 'time_start', 'time_stop')
+                                     ->join('trx_work_hour_details', 'ms_work_hours.id', '=', 'trx_work_hour_details.work_hour_id')
+                                     ->where('work_location_id', '=', $data_user['findOra']->work_location_id)
+                                     ->orderBy('time_start', 'asc')
+                                     ->get()->toArray();
+
+            $time_start = date('H:i:s', strtotime($data['time_start']));
+            $time_stop = date('H:i:s', strtotime($data['time_finish']));
+            
+            $selected_work_hour = array();
+            $total_minutes = 0;
+
+            foreach ($get_work_hour as $time_range) {
+                if ($time_range['time_start'] >= $time_start && $time_range['time_stop'] <= $time_stop) {
+                    $selected_work_hour[] = $time_range['id'];
+                    $total_minutes = $total_minutes + 15;
+
                 }
-
-                // print_r($san);exit();
-
-                $update_spb = SpbHeader::find($new_mtc_tech->id);
-                $update_spb->qr_code_tracking = env('QRCODE_TRACKING_LINK').$new_mtc_tech->id;
-                $update_spb->qr_code_gr = env('URL_DIKANTOR_DESKTOP').'whs/incoming-process/purchase-order-receipt/227?spb_id='.$new_mtc_tech->id;
-                $update_spb->save();
-    
-                for ($i=0; $i < count($data['items']); $i++) { 
-                    $data_detail = $data['items'];
-
-                    $new_detail_spb = new SpbDetail;
-                    $new_detail_spb->created_by = $userId;
-                    $new_detail_spb->spb_header_id = $new_mtc_tech->id;
-                    $new_detail_spb->ref_gr_id = $data_detail[$i]['ref_gr_id'];
-                    $new_detail_spb->material_no = $data_detail[$i]['material_no'];
-                    $new_detail_spb->material_desc = $data_detail[$i]['material_desc'];
-                    $new_detail_spb->qty_delivery = $data_detail[$i]['qty_delivery'];
-                    $new_detail_spb->customer_material_no = $data_detail[$i]['customer_material_no'];
-                    if (isset($data['remark'])) {
-                        $new_detail_spb->remark = $data['remark'];
-                    }
-                    if($new_detail_spb->save()){
-                        $update_gr_history = PoGrHistory::find($new_detail_spb->ref_gr_id);
-                        $update_gr_history->qty_delivery = intval($update_gr_history->qty_delivery) + intval($new_detail_spb->qty_delivery);
-                        $update_gr_history->updated_by = 1;
-                        $update_gr_history->save();
-
-
-                    }
-                }
-
-                $existingData = SpbHeader::findOrFail($new_mtc_tech->id);
-                $existingData->approval_id = $san['values']->id;
-                $existingData->latest_status = 'Created';
-                $existingData->save();
-
-                $addSpbLog = new SpbLog;
-                $addSpbLog->created_by = $new_mtc_tech->created_by;
-                $addSpbLog->spb_header_id = $new_mtc_tech->id;
-                $addSpbLog->status = $existingData->latest_status;
-                $addSpbLog->save();
-                
-                return response()->json(['status' => 200, 'values' => 'Success Created']);
-            } else {
-                return response()->json(['status' => 500, 'values' => 'Failed Created Header']);
             }
+
+            $total_hours = $total_minutes/60;
+
+            if (is_float($total_hours) || strpos($total_hours, '.') !== false) {
+                // Format bilangan menjadi 2 angka di belakang koma
+                $total_hours = number_format((float)$total_hours, 2, '.', '');
+            }
+
+            // print_r($select_work_hour); exit();
+
+            $new_detail_mtc_tech = new MtcTechnicalDetail;
+            $new_detail_mtc_tech->created_by = $userId;
+            $new_detail_mtc_tech->mtc_technical_id = $mtc_tech_header_id;
+            $new_detail_mtc_tech->activity = $data['activity'];
+            $new_detail_mtc_tech->status = 'submitted';
+            $new_detail_mtc_tech->final_confirmation = 'yes';
+            $new_detail_mtc_tech->confirmation_number = '0001';
+            $new_detail_mtc_tech->counter = '0001';
+            $new_detail_mtc_tech->work_date = date('Y-m-d', strtotime($data['work_date']));
+            $new_detail_mtc_tech->tagging_process = 'self_service';
+            $new_detail_mtc_tech->hours_duration = $total_hours;
+            $new_detail_mtc_tech->cancellation_reason = '-';
+            $new_detail_mtc_tech->actual_cost = 0;
+            $new_detail_mtc_tech->save();
+
+
+
+            $bodyMail = "
+                        <div " . 'style="margin: 20px"' . ">
+                        Dengan hormat,
+                        <br>
+                        <br>
+                        <b>  ".$data_user['findEmp']->full_name."  </b> telah mengajukan permintaan persetujuan MTC Technical dengan Order Number : <b>$get_data_order_number->order_number</b>,
+                        Mohon segera melakukan proses pengecekkan.
+                        <br>
+                        <br> 
+                        Terima kasih dan Salam Hormat,
+                        <br>
+                        </div>
+                    ";
+
+            $san = $this->addnewApproval('MTC TECHNICAL', $userId, $data_user['findOra']->id,  $data_user['findEmp']->id, $data_user['findOra']->work_location_id, date('Y-m-d'), $new_detail_mtc_tech->id, 1, $bodyMail);
+            
+            if (!$san['status']) {
+                $deleteRecord = SpbHeader::where('id', $new_detail_mtc_tech->id)->delete();
+                return response()->json(['status' => 500, 'values' => $san]);
+            }
+
+            $existingData = MtcTechnicalDetail::findOrFail($new_detail_mtc_tech->id);
+            $existingData->approval_id = $san['values']->id;
+            $existingData->save();
+
+            // print_r($san);exit();
+
+            for ($i=0; $i < count($data['items']); $i++) { 
+                $data_detail = $data['items'];
+
+                $new_detail_spb = new SpbDetail;
+                $new_detail_spb->created_by = $userId;
+                $new_detail_spb->spb_header_id = $new_mtc_tech->id;
+                $new_detail_spb->ref_gr_id = $data_detail[$i]['ref_gr_id'];
+                $new_detail_spb->material_no = $data_detail[$i]['material_no'];
+                $new_detail_spb->material_desc = $data_detail[$i]['material_desc'];
+                $new_detail_spb->qty_delivery = $data_detail[$i]['qty_delivery'];
+                $new_detail_spb->customer_material_no = $data_detail[$i]['customer_material_no'];
+                if (isset($data['remark'])) {
+                    $new_detail_spb->remark = $data['remark'];
+                }
+                if($new_detail_spb->save()){
+                    $update_gr_history = PoGrHistory::find($new_detail_spb->ref_gr_id);
+                    $update_gr_history->qty_delivery = intval($update_gr_history->qty_delivery) + intval($new_detail_spb->qty_delivery);
+                    $update_gr_history->updated_by = 1;
+                    $update_gr_history->save();
+
+
+                }
+            }
+
+            
+
+            $addSpbLog = new SpbLog;
+            $addSpbLog->created_by = $new_mtc_tech->created_by;
+            $addSpbLog->spb_header_id = $new_mtc_tech->id;
+            $addSpbLog->status = $existingData->latest_status;
+            $addSpbLog->save();
+            
+            return response()->json(['status' => 200, 'values' => 'Success Created']);
+        } else {
+            return response()->json(['status' => 500, 'values' => 'Failed Created Header']);
+        }
     }
 
 }
