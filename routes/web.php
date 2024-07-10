@@ -197,6 +197,11 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
         'middleware' => 'access:APPROVAL MONITORING - INDEX', 
         'uses' => 'ApprovalsController@showRecentTable',
     ]);
+
+    $router->post('/approval/mtc-technical-approval', [
+        'middleware' => 'access:APPROVAL MONITORING - INDEX', 
+        'uses' => 'ApprovalsController@showAllTableMtcTechical',
+    ]);
     
     // $router->post('/approval/recent-approval', 'ApprovalsController@showRecentTable');
     // End approval
