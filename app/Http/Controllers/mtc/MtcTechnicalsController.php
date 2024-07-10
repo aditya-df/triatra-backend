@@ -20,6 +20,7 @@ use App\Http\Models\Customer;
 use App\Http\Models\OrderNumber;
 use App\Http\Models\MtcTechnical;
 use App\Http\Models\MtcTechnicalDetail;
+use App\Http\Models\MtcTechnicalWorkHour;
 use App\Http\Models\WorkHour;
 use App\Http\Models\WorkHourDetail;
 use App\Http\Controllers\GlobalController;
@@ -362,16 +363,57 @@ class MtcTechnicalsController extends BaseController
                                      ->get()->toArray();
 
             $time_start = date('H:i:s', strtotime($data['time_start']));
-            $time_stop = date('H:i:s', strtotime($data['time_finish']));
+            $time_stop = date('H:i:s', strtotime($data['time_stop']));
             
             $selected_work_hour = array();
             $total_minutes = 0;
+            $act_date = date('Y-m-d', strtotime($data['time_start']));
 
-            foreach ($get_work_hour as $time_range) {
-                if ($time_range['time_start'] >= $time_start && $time_range['time_stop'] <= $time_stop) {
-                    $selected_work_hour[] = $time_range['id'];
-                    $total_minutes = $total_minutes + 15;
+            if ($time_start < $time_stop) {
+                foreach ($get_work_hour as $time_range) {
+                    if ($time_range['time_start'] >= $time_start && $time_range['time_stop'] <= $time_stop) {
+                        $selected_work_hour[] = array(
+                            'work_hour_detail_id' => $time_range['id'],
+                            'duration' => $time_range['time_start'].' - '.$time_range['time_stop'],
+                            'actual_date' => date('Y-m-d', strtotime($data['time_start']))
+                        );
+                        
+                        if ($time_range['time_stop'] == '23:59:59') {
+                            $act_date = date('Y-m-d', strtotime($act_date.'+1 day'));
+                        }
+                        
+                        $total_minutes = $total_minutes + 15;
+                    }
+                }
+            } else {
+                foreach ($get_work_hour as $time_range) {
+                    if ($time_range['time_start'] >= $time_start && $time_range['time_stop'] <= '23:59:59') {
+                        $selected_work_hour[] = array(
+                            'work_hour_detail_id' => $time_range['id'],
+                            'duration' => $time_range['time_start'].' - '.$time_range['time_stop'],
+                            'actual_date' => date('Y-m-d', strtotime($data['time_start']))
+                        );
+                        
+                        if ($time_range['time_stop'] == '23:59:59') {
+                            $act_date = date('Y-m-d', strtotime($act_date.'+1 day'));
+                        }
+                        
+                        $total_minutes = $total_minutes + 15;
+                    }
 
+                    if ($time_range['time_start'] >= '00:00:00' && $time_range['time_stop'] <= $time_stop) {
+                        $selected_work_hour[] = array(
+                            'work_hour_detail_id' => $time_range['id'],
+                            'duration' => $time_range['time_start'].' - '.$time_range['time_stop'],
+                            'actual_date' => date('Y-m-d', strtotime($data['time_stop']))
+                        );
+                        
+                        if ($time_range['time_stop'] == '23:59:59') {
+                            $act_date = date('Y-m-d', strtotime($act_date.'+1 day'));
+                        }
+                        
+                        $total_minutes = $total_minutes + 15;
+                    }
                 }
             }
 
@@ -382,7 +424,7 @@ class MtcTechnicalsController extends BaseController
                 $total_hours = number_format((float)$total_hours, 2, '.', '');
             }
 
-            // print_r($select_work_hour); exit();
+            // return $selected_work_hour; exit();
 
             $new_detail_mtc_tech = new MtcTechnicalDetail;
             $new_detail_mtc_tech->created_by = $userId;
@@ -428,38 +470,14 @@ class MtcTechnicalsController extends BaseController
 
             // print_r($san);exit();
 
-            for ($i=0; $i < count($data['items']); $i++) { 
-                $data_detail = $data['items'];
-
-                $new_detail_spb = new SpbDetail;
-                $new_detail_spb->created_by = $userId;
-                $new_detail_spb->spb_header_id = $new_mtc_tech->id;
-                $new_detail_spb->ref_gr_id = $data_detail[$i]['ref_gr_id'];
-                $new_detail_spb->material_no = $data_detail[$i]['material_no'];
-                $new_detail_spb->material_desc = $data_detail[$i]['material_desc'];
-                $new_detail_spb->qty_delivery = $data_detail[$i]['qty_delivery'];
-                $new_detail_spb->customer_material_no = $data_detail[$i]['customer_material_no'];
-                if (isset($data['remark'])) {
-                    $new_detail_spb->remark = $data['remark'];
-                }
-                if($new_detail_spb->save()){
-                    $update_gr_history = PoGrHistory::find($new_detail_spb->ref_gr_id);
-                    $update_gr_history->qty_delivery = intval($update_gr_history->qty_delivery) + intval($new_detail_spb->qty_delivery);
-                    $update_gr_history->updated_by = 1;
-                    $update_gr_history->save();
-
-
-                }
+            for ($i=0; $i < count($selected_work_hour); $i++) { 
+                $new_mtc_work_hour = new MtcTechnicalWorkHour;
+                $new_mtc_work_hour->created_by = $userId;
+                $new_mtc_work_hour->mtc_technical_detail_id = $new_detail_mtc_tech->id;
+                $new_mtc_work_hour->work_hour_detail_id = $selected_work_hour[$i]['work_hour_detail_id'];
+                $new_mtc_work_hour->actual_date = $selected_work_hour[$i]['actual_date'];
+                $new_mtc_work_hour->save();
             }
-
-            
-
-            $addSpbLog = new SpbLog;
-            $addSpbLog->created_by = $new_mtc_tech->created_by;
-            $addSpbLog->spb_header_id = $new_mtc_tech->id;
-            $addSpbLog->status = $existingData->latest_status;
-            $addSpbLog->save();
-            
             return response()->json(['status' => 200, 'values' => 'Success Created']);
         } else {
             return response()->json(['status' => 500, 'values' => 'Failed Created Header']);
