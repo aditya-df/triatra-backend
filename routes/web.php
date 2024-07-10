@@ -17,8 +17,11 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
         return $router->app->version();
     });
 
-    $router->post('/vhs/index-mobile', 'VhsController@getTotalTransaction');
-    $router->post('/vhs/get-recent-wr', 'VhsController@getRecentWR');
+    $router->post('/vhs/index-mobile', 'VendorHeldStocksController@getTotalTransaction');
+    $router->post('/vhs/get-recent-wr', 'VendorHeldStocksController@getRecentWR');
+    $router->post('/vhs/product', 'VendorHeldStocksController@getProduct');
+    $router->post('/vhs/customer', 'VendorHeldStocksController@getCustomer');
+    $router->post('/vhs/create-wr', 'VendorHeldStocksController@createWR');
 
     //not yet used
     $router->post('/operationsuggestions', 'OperationSuggestionsController@index');
