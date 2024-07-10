@@ -311,8 +311,8 @@ class MtcTechnicalsController extends BaseController
     public function submitMtcTech(Request $request) {
         $data = $request->all();
         // return $data;
-        // $userId = $request->attributes->get('userAuth');
-        $userId = 6;
+        $userId = $request->attributes->get('userAuth');
+        // $userId = 6;
         
         /*------------------------------------------------------------------*/
         /* get info user login in Global 
@@ -430,7 +430,7 @@ class MtcTechnicalsController extends BaseController
             $new_detail_mtc_tech->created_by = $userId;
             $new_detail_mtc_tech->mtc_technical_id = $mtc_tech_header_id;
             $new_detail_mtc_tech->activity = $data['activity'];
-            $new_detail_mtc_tech->status = 'submitted';
+            $new_detail_mtc_tech->status = 'Submitted';
             $new_detail_mtc_tech->final_confirmation = 'yes';
             $new_detail_mtc_tech->confirmation_number = '0001';
             $new_detail_mtc_tech->counter = '0001';
