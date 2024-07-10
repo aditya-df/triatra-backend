@@ -310,7 +310,6 @@ class MtcTechnicalsController extends BaseController
 
     public function submitMtcTech(Request $request) {
         $data = $request->all();
-        // return $data;
         $userId = $request->attributes->get('userAuth');
         // $userId = 6;
         
