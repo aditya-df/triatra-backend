@@ -197,6 +197,11 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
         'middleware' => 'access:APPROVAL MONITORING - INDEX', 
         'uses' => 'ApprovalsController@showRecentTable',
     ]);
+
+    $router->post('/approval/mtc-technical-approval', [
+        'middleware' => 'access:APPROVAL MONITORING - INDEX', 
+        'uses' => 'ApprovalsController@showAllTableMtcTechical',
+    ]);
     
     // $router->post('/approval/recent-approval', 'ApprovalsController@showRecentTable');
     // End approval
@@ -607,8 +612,28 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
         'uses' => 'mtc\MtcTechnicalsController@getWorkHour',
     ]);
 
+    $router->post('/mtc/mtc-technicals/get-detail-mtc', [
+        'middleware' => 'access:EMPLOYEE TIME CARDS - INDEX', 
+        'uses' => 'mtc\MtcTechnicalsController@getDetailMtc',
+    ]);
+
+    $router->get('/mtc/mtc-technicals/delete-mtc/{id}', [
+        'middleware' => 'access:EMPLOYEE TIME CARDS - INDEX', 
+        'uses' => 'mtc\MtcTechnicalsController@deleteMtc',
+    ]);
+
+    $router->post('/mtc/mtc-technicals/submit-mtc-tech', [
+        'middleware' => 'access:EMPLOYEE TIME CARDS - INDEX', 
+        'uses' => 'mtc\MtcTechnicalsController@submitMtcTech',
+    ]);
+
     $router->post('/mtc/mtc-technicals/get-sro-list', 'mtc\MtcTechnicalsController@getSroList');
     $router->post('/mtc/mtc-technicals/get-activity-list', 'mtc\MtcTechnicalsController@getActivityMtc');
+
+
+    // $router->get('/mtc/mtc-technicals/delete-mtc/{id}', 'mtc\MtcTechnicalsController@deleteMtc');
+    // $router->post('/mtc/mtc-technicals/submit-mtc-tech', 'mtc\MtcTechnicalsController@submitMtcTech');
+    // $router->post('/mtc/mtc-technicals/get-detail-mtc', 'mtc\MtcTechnicalsController@getDetailMtc');
     // $router->post('/mtc/mtc-technicals/get-mtc-data', 'mtc\MtcTechnicalsController@getMtcData');
     // $router->post('/mtc/mtc-technicals/get-work-hour', 'mtc\MtcTechnicalsController@getWorkHour');
 
