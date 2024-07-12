@@ -39,7 +39,7 @@ class VHSRequest extends Model
     //     return $this->belongsTo(User::class, 'user_id');
     // }
 
-    public function vhsRequestDetails()
+    public function details()
     {
         return $this->hasMany(VHSRequestDetail::class, 'vhs_request_id');
     }
