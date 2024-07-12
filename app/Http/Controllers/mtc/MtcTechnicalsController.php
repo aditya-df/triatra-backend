@@ -97,11 +97,16 @@ class MtcTechnicalsController extends BaseController
                                             'trx_mtc_technical_details.hours_duration',
                                             'trx_mtc_technical_details.cancellation_reason',
                                             'trx_mtc_technical_details.activity',
-                                            'trx_mtc_technical_details.actual_cost'
+                                            'trx_mtc_technical_details.actual_cost',
+                                            'trx_order_numbers.order_number',
+                                            'trx_order_numbers.description',
+                                            'trx_order_numbers.order_type'
                                             )
                                      ->join('trx_mtc_technical_details', 'trx_mtc_technicals.id', '=', 'trx_mtc_technical_details.mtc_technical_id')
+                                     ->join('trx_order_numbers', 'trx_mtc_technicals.order_number_id', '=', 'trx_order_numbers.id')
                                      ->where('trx_mtc_technical_details.work_date', '=', $mtc_date)
                                      ->where('trx_mtc_technicals.employee_id', '=', $data_user['findEmp']->id)
+                                     ->orderBy('trx_mtc_technical_details.id', 'desc')
                                      ->get()->toArray();
 
         $values = array(
@@ -309,7 +314,7 @@ class MtcTechnicalsController extends BaseController
                                                                 limit 1'
                                                             );
 
-                $get_time_stop = DB::connection('mtc')->select('SELECT `trx_work_hour_details`.`time_start`, `trx_mtc_technical_work_hours`.`actual_date`
+                $get_time_stop = DB::connection('mtc')->select('SELECT `trx_work_hour_details`.`time_stop`, `trx_mtc_technical_work_hours`.`actual_date`
                                                                 FROM `mtc-db`.`trx_mtc_technical_work_hours`
                                                                 JOIN `main-db`.`trx_work_hour_details` on `trx_mtc_technical_work_hours`.`work_hour_detail_id` = `trx_work_hour_details`.`id`
                                                                 WHERE `mtc_technical_detail_id` = '. $get_detail_mtc[$i]['id'].'
