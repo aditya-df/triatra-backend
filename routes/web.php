@@ -22,6 +22,7 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     $router->post('/vhs/product', 'VendorHeldStocksController@getProduct');
     $router->post('/vhs/customer', 'VendorHeldStocksController@getCustomer');
     $router->post('/vhs/create-wr', 'VendorHeldStocksController@createWR');
+    $router->get('/vhs/detail-wr', 'VendorHeldStocksController@getWRDetailByRequestReference');
 
     //not yet used
     $router->post('/operationsuggestions', 'OperationSuggestionsController@index');

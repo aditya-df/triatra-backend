@@ -27,4 +27,9 @@ class VHSRequestDetail extends Model
     // {
     //     return $this->belongsTo(User::class, 'user_id');
     // }
+
+    public function vhsRequest()
+    {
+        return $this->belongsTo(VHSRequest::class, 'vhs_request_id');
+    }
 }

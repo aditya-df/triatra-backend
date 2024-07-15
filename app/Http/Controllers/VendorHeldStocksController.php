@@ -132,19 +132,22 @@ class VendorHeldStocksController extends Controller
                 $month = $parameter['month'];
                 $year = $parameter['year'];
 
-                $query = VHSRequest::whereMonth('created_at', $month)
-                    ->whereYear('created_at', $year)
-                    ->orderBy('created_at', 'desc')
-                    ->select(DB::raw('request_reference as requestReference, request_by as requestBy, latest_status as latestStatus'))
-                    ->withCount([
-                        'vhsRequestDetails as totalItems' => function ($query) {
-                            $query->select(DB::raw('SUM(qty_request)'));
-                        }
-                    ]);
+                $query = VHSRequest::whereMonth('trx_vhs_requests.created_at', $month)
+                    ->whereYear('trx_vhs_requests.created_at', $year)
+                    ->select(
+                        DB::raw('trx_vhs_requests.request_reference as requestReference'),
+                        DB::raw('MAX(trx_vhs_requests.request_by) as requestBy'),
+                        DB::raw('MAX(trx_vhs_requests.latest_status) as latestStatus'),
+                        DB::raw('SUM(trx_vhs_request_details.qty_request) as totalItems')
+                    )
+                    ->join('trx_vhs_request_details', 'trx_vhs_requests.id', '=', 'trx_vhs_request_details.vhs_request_id')
+                    ->groupBy('trx_vhs_requests.request_reference')
+                    ->orderBy(DB::raw('MAX(trx_vhs_requests.created_at)'), 'desc');
 
                 if (isset($parameter['limit'])) {
                     $limit = (int) $parameter['limit'];
-                    $data = $query->take($limit)->get();
+                    $offset = isset($parameter['offset']) ? (int) $parameter['offset'] : 0;
+                    $data = $query->skip($offset)->take($limit)->get();
                 } else {
                     $data = $query->get();
                 }
@@ -158,7 +161,7 @@ class VendorHeldStocksController extends Controller
         }
         return response()->json(['data' => $data], 200);
     }
-    
+
     public function getCustomer(Request $request)
     {
         date_default_timezone_set('Asia/Jakarta');
@@ -191,6 +194,7 @@ class VendorHeldStocksController extends Controller
     public function createWR(Request $request)
     {
         date_default_timezone_set('Asia/Jakarta');
+        $error_log = "error:call function & variable declaration";
         $parameter = $request->all();
         $bearerToken = $request->bearerToken();
 
@@ -202,7 +206,6 @@ class VendorHeldStocksController extends Controller
                 $customerId = $parameter['customerId'];
                 $requestDate = $parameter['requestDate'];
                 $items = $parameter['items'];
-                $isAvailable = true;
 
                 $customer = Customer::where('id', $customerId)->first();
 
@@ -210,9 +213,9 @@ class VendorHeldStocksController extends Controller
                     $customerStorage = CustomerStorage::where('customer_id', $customerId)
                         ->with('workLocation')
                         ->first();
-                    $site = '';
-
+                    $site = 0;
                     $sname = strtolower($customerStorage->workLocation->sname);
+                    $plant = preg_match('/^\d+/', $sname, $matches) ? $matches[0] : 0;
 
                     if (strpos($sname, 'tanjung redeb') !== false) {
                         $site = 'TJR';
@@ -225,6 +228,11 @@ class VendorHeldStocksController extends Controller
                     } else if (strpos($sname, 'sangatta') !== false) {
                         $site = 'SGT';
                     }
+
+                    $lastRequest = VHSRequest::whereRaw('vhs_number LIKE ?', ["%$site%"])->count();
+                    $nextNumber = $lastRequest > 0 ? $lastRequest + 1 : 1;
+
+                    $newVHSId = 'VHS/' . $site . '/' . $nextNumber;
 
                     $error_log = "error:import resource SAP config";
                     $config = [
@@ -252,15 +260,19 @@ class VendorHeldStocksController extends Controller
                         foreach ($items as $item) {
                             $item_array[] = array(
                                 "MATNR" => $item["materialNumber"],
-                                "WERKS" => $item["plant"],
-                                "LGORT" => $item["storageLocation"]
+                                "WERKS" => $plant,
+                                "LGORT" => $customerStorage->storage_location
                             );
                         }
 
                         $result_status = $f->invoke([
-                            'WMARD' => $item_array // pake apa?
+                            'WMARD' => array(
+                                "MATNR" => $item["materialNumber"],
+                                "WERKS" => $plant,
+                                "LGORT" => $customerStorage->storage_location
+                            )
                         ]);
-
+                        
                         $c->close();
 
                         if ($result_status != '') {
@@ -294,6 +306,8 @@ class VendorHeldStocksController extends Controller
                                     ];
                                 }
                             }
+                            print_r($availableItems);
+                            exit();
 
                             $error_log = "error:processing results";
 
@@ -304,7 +318,7 @@ class VendorHeldStocksController extends Controller
                                     "request_reference" => $requestReference,
                                     "customer_id" => $customer->id,
                                     "request_by" => $customer->company_name,
-                                    "vhs_number" => $items['vhs'],
+                                    "vhs_number" => $newVHSId,
                                     "request_date" => $requestDate,
                                     "available_status" => "Yes",
                                     "latest_status" => "Submitted"
@@ -328,7 +342,7 @@ class VendorHeldStocksController extends Controller
                                     "request_reference" => $requestReference,
                                     "customer_id" => $customer->id,
                                     "request_by" => $customer->company_name,
-                                    "vhs_number" => $items['vhs'],
+                                    "vhs_number" => $newVHSId,
                                     "request_date" => $requestDate,
                                     "available_status" => "No",
                                     "latest_status" => "Submitted"
@@ -344,6 +358,8 @@ class VendorHeldStocksController extends Controller
                                     ]);
                                 }
                             }
+                            $data['result'] = 'Success';
+                            $data['message'] = 'Successfully create WR';
                         }
                     } catch (SapException $ex) {
                         $data['result'] = $error_log;
@@ -353,6 +369,56 @@ class VendorHeldStocksController extends Controller
                     $data['result'] = NULL;
                     $data['message'] = 'Customer not found!';
                 }
+            } else {
+                $data['result'] = NULL;
+                $data['message'] = 'Token verification failed!';
+            }
+        } else {
+            $data['result'] = NULL;
+            $data['message'] = 'Authorization Required!';
+        }
+        return response()->json(['data' => $data], 200);
+    }
+
+    public function getWRDetailByRequestReference(Request $request)
+    {
+        date_default_timezone_set('Asia/Jakarta');
+        $parameter = $request->all();
+        $bearerToken = $request->bearerToken();
+
+        if ($bearerToken != '' && $bearerToken != null) {
+            $auth = $this->globalController->auth($bearerToken);
+            if (!isset($auth->original['error'])) {
+                $requestReference = $parameter['requestReference'];
+
+                $vhsRequests = VHSRequest::with('details')
+                    ->where('request_reference', $requestReference)
+                    ->get();
+
+                if ($vhsRequests->isEmpty()) {
+                    return response()->json(['data' => null, 'message' => 'No requests found!'], 404);
+                }
+
+                $combinedDetails = [];
+                foreach ($vhsRequests as $vhsRequest) {
+                    foreach ($vhsRequest->details as $detail) {
+                        $combinedDetails[] = [
+                            'part_number' => $detail->part_number,
+                            'part_description' => $detail->part_description,
+                            'qty_request' => $detail->qty_request,
+                            'date' => $vhsRequests->first()->created_at->format('d M Y'),
+                            'time' => $vhsRequests->first()->created_at->format('H.i')
+                        ];
+                    }
+                }
+
+                $data = [
+                    'request_reference' => $requestReference,
+                    'request_by' => $vhsRequests->first()->request_by,
+                    'request_date' => $vhsRequests->first()->request_date,
+                    'latest_status' => $vhsRequests->first()->latest_status,
+                    'vhs_request_details' => $combinedDetails
+                ];
             } else {
                 $data['result'] = NULL;
                 $data['message'] = 'Token verification failed!';
