@@ -17,12 +17,17 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
         return $router->app->version();
     });
 
+    // VHS - mobile
     $router->post('/vhs/index-mobile', 'VendorHeldStocksController@getTotalTransaction');
     $router->post('/vhs/get-recent-wr', 'VendorHeldStocksController@getRecentWR');
-    $router->post('/vhs/product', 'VendorHeldStocksController@getProduct');
     $router->post('/vhs/customer', 'VendorHeldStocksController@getCustomer');
     $router->post('/vhs/create-wr', 'VendorHeldStocksController@createWR');
-    $router->get('/vhs/detail-wr', 'VendorHeldStocksController@getWRDetailByRequestReference');
+    $router->post('/vhs/detail-wr', 'VendorHeldStocksController@getWRDetailByRequestReference');
+
+    // VHS - desktop
+    $router->post('/vhs/get-submitted-wr', 'VendorHeldStocksController@getSubmittedWR');
+    $router->put('/vhs/detail/edit/{id}', 'VendorHeldStocksController@editVHSDetail');
+    $router->put('/vhs/detail/delete/{id}', 'VendorHeldStocksController@deleteVHSDetail');
 
     //not yet used
     $router->post('/operationsuggestions', 'OperationSuggestionsController@index');
