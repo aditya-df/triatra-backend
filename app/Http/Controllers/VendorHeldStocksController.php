@@ -213,7 +213,7 @@ class VendorHeldStocksController extends Controller
                     $customerStorage = CustomerStorage::where('customer_id', $customerId)
                         ->with('workLocation')
                         ->first();
-                    $site = 0;
+                    $site = '';
                     $sname = strtolower($customerStorage->workLocation->sname);
                     $plant = preg_match('/^\d+/', $sname, $matches) ? $matches[0] : 0;
 
@@ -227,12 +227,16 @@ class VendorHeldStocksController extends Controller
                         $site = 'TBG';
                     } else if (strpos($sname, 'sangatta') !== false) {
                         $site = 'SGT';
+                    } else {
+                        $data['result'] = NULL;
+                        $data['message'] = 'Invalid site!';
+                        return response()->json(['data' => $data], 200);
                     }
 
                     $lastRequest = VHSRequest::whereRaw('vhs_number LIKE ?', ["%$site%"])->count();
                     $nextNumber = $lastRequest > 0 ? $lastRequest + 1 : 1;
 
-                    $newVHSId = 'VHS/' . $site . '/' . $nextNumber;
+                    $newVHSId = "VHS/$site/$nextNumber";
 
                     $error_log = "error:import resource SAP config";
                     $config = [
@@ -253,34 +257,26 @@ class VendorHeldStocksController extends Controller
                         $c = new SapConnection($config, $options);
 
                         $error_log = "error:access function SAP";
-                        $f = $c->getFunction('MARD_SINGLE_READ');
+                        $f = $c->getFunction('ZFMMM018');
 
-                        $result_status = '';
-                        $item_array = array();
+                        $result_status = array();
+
                         foreach ($items as $item) {
-                            $item_array[] = array(
-                                "MATNR" => $item["materialNumber"],
-                                "WERKS" => $plant,
-                                "LGORT" => $customerStorage->storage_location
-                            );
-                        }
-
-                        $result_status = $f->invoke([
-                            'WMARD' => array(
-                                "MATNR" => $item["materialNumber"],
-                                "WERKS" => $plant,
-                                "LGORT" => $customerStorage->storage_location
-                            )
+                            $result_status[] = $f->invoke([
+                                "MATNR" => strval($item["partNumber"]),
+                                "WERKS" => strval($plant),
+                                "LGORT" => strval($customerStorage->storage_location)
                         ]);
+                        }
                         
                         $c->close();
 
-                        if ($result_status != '') {
+                        if (count($result_status) != 0) {
                             $availableItems = [];
                             $unavailableItems = [];
 
-                            for ($i = 0; $i < count($result_status['WMARD']); $i++) {
-                                $value = $result_status['WMARD'][$i];
+                            for ($i = 0; $i < count($result_status); $i++) {
+                                $value = $result_status[$i]['WMARD'];
                                 $item = $items[$i];
 
                                 // Jika stok kurang dari permintaan
@@ -289,26 +285,30 @@ class VendorHeldStocksController extends Controller
                                     if ($value['LABST'] > 0) {
                                         $availableItems[] = [
                                             'partNumber' => $item['partNumber'],
-                                            'qty' => $value['LABST'],
+                                            'description' => $item["description"],
+                                            'qty' => $value['LABST']
                                         ];
                                     }
 
                                     // Barang yang tidak tersedia
                                     $unavailableItems[] = [
                                         'partNumber' => $item['partNumber'],
-                                        'qty' => $item['qty'] - $value['LABST'],
+                                        'description' => $item["description"],
+                                        'qty' => $item['qty'] - $value['LABST']
                                     ];
                                 } else {
                                     // Jika stok mencukupi
                                     $availableItems[] = [
                                         'partNumber' => $item['partNumber'],
-                                        'qty' => $item['qty'],
+                                        'description' => $item["description"],
+                                        'qty' => $item['qty']
                                     ];
                                 }
                             }
-                            print_r($availableItems);
-                            exit();
 
+                            DB::beginTransaction();
+
+                            try {
                             $error_log = "error:processing results";
 
                             if (!empty($availableItems)) {
@@ -330,7 +330,8 @@ class VendorHeldStocksController extends Controller
                                         "updated_by" => $userId,
                                         "vhs_request_id" => $request->id,
                                         "part_number" => $item["partNumber"],
-                                        "qty" => $item["qty"]
+                                            "part_description" => $item["description"],
+                                            "qty_request" => $item["qty"]
                                     ]);
                                 }
                             }
@@ -354,12 +355,21 @@ class VendorHeldStocksController extends Controller
                                         "updated_by" => $userId,
                                         "vhs_request_id" => $request->id,
                                         "part_number" => $item["partNumber"],
-                                        "qty" => $item["qty"]
+                                            "part_description" => $item["description"],
+                                            "qty_request" => $item["qty"]
                                     ]);
                                 }
                             }
+
+                                DB::commit();
+
                             $data['result'] = 'Success';
                             $data['message'] = 'Successfully create WR';
+                            } catch (\Exception $e) {
+                                DB::rollBack();
+                                $data['result'] = 'error:processing results';
+                                $data['message'] = $e->getMessage();
+                            }
                         }
                     } catch (SapException $ex) {
                         $data['result'] = $error_log;
