@@ -299,6 +299,8 @@
                                     $new_gr_history->material_doc_no = $materialDoc;
                                     $new_gr_history->material_doc_year = $matDocYear;
                                     $new_gr_history->movement_type = $good_item_gr[$i]['move_type'];
+                                    $new_gr_history->delivery_inbound = $deliv_numb_to_search;
+                                    $new_gr_history->delivery_inbound_item = $good_item_gr[$i]['deliv_item_to_search'];
                                     $new_gr_history->queue = intval($good_item_gr[$i]['queue'])+1;
                                     $new_gr_history->created_by = $userId;
                                     $new_gr_history->save();
