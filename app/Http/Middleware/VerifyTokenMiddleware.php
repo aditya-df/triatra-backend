@@ -52,7 +52,7 @@ class VerifyTokenMiddleware
                 return $next($request);
             }
         } catch (\Exception $e) {
-            return response()->json(['status' => 403, 'values' => '3 Forbidden!']);
+            return response()->json(['status' => 403, 'values' => '3 Forbidden!', 'message' => $e ]);
         }
     }
 }
