@@ -25,9 +25,9 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     $router->post('/vhs/detail-wr', 'VendorHeldStocksController@getWRDetailByRequestReference');
 
     // VHS - desktop
-    $router->post('/vhs/get-submitted-wr', 'VendorHeldStocksController@getSubmittedWR');
-    $router->put('/vhs/detail/edit/{id}', 'VendorHeldStocksController@editVHSDetail');
-    $router->put('/vhs/detail/delete/{id}', 'VendorHeldStocksController@deleteVHSDetail');
+    $router->post('/vhs/outstanding-release/index', 'VendorHeldStocksController@getSubmittedWR');
+    $router->put('/vhs/outstanding-release/detail/edit/{id}', 'VendorHeldStocksController@editWRDetail');
+    $router->delete('/vhs/outstanding-release/detail/delete/{id}', 'VendorHeldStocksController@deleteWRDetail');
 
     //not yet used
     $router->post('/operationsuggestions', 'OperationSuggestionsController@index');
