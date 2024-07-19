@@ -9,6 +9,7 @@ use Illuminate\Http\Request;
 use App\Http\Models\MtcTechnicalBackdate;
 use Illuminate\Support\Str;
 use App\Http\Controllers\GlobalController;
+use App\Http\Middleware\VerifyTokenMiddleware;
 
 class MtcTechnicalBackdatesController extends BaseController
 {
@@ -68,7 +69,7 @@ class MtcTechnicalBackdatesController extends BaseController
     public function createBackdate(Request $request)
     {
         $userId = $request->attributes->get('userAuth');
-        // $userId = 6;
+        // $userId = 6;    
 
         try{
         $this->validate($request, [
@@ -91,10 +92,12 @@ class MtcTechnicalBackdatesController extends BaseController
             'values' => $record,
             'message' => 'Data created successfully'
         ], 200);
-    } catch (\Exception $e){
+    } catch (\Exception $e) {
         return response()->json([
-            'status' => 500, 'values' => $error, 'message' => 'Somethings Error!'
-        ]);
+            'status' => 500,
+            'values' => $e->getMessage(),
+            'message' => 'Something went wrong!',
+        ], 500);
     }
     }
     
