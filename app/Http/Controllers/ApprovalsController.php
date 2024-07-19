@@ -551,6 +551,7 @@ class ApprovalsController extends BaseController
                         return response()->json(['status' => 500, 'values' => 'No transaction found!']);
                     }
                     break;
+
             }
             
 
@@ -1137,6 +1138,166 @@ class ApprovalsController extends BaseController
         }
 
         return response()->json(['status' => 200, 'values' => $values]);
+    }
+
+    public function showAllTableMtcTechical(Request $request) {
+        $userId = $request->attributes->get('userAuth');
+        // $userId = 2965;
+        
+        /*------------------------------------------------------------------*/
+        /* get info user login in Global 
+            findNrp -> data from table user
+            findEmp -> data from table Employee
+            findOra -> data from table OrganizationAssignment
+            findEwt -> data from table EmployeeWorktime
+            to call data : $data_user['findEmp']->id
+        */
+        $data_user = $this->globalController->get_info_user($userId);
+
+        if ($data_user['status'] == 500) {
+            return response()->json(['status' => 500, 'values' => $data_user['values']]);
+        }
+        /*------------------------------------------------------------------*/
+
+        // Extract request data
+        $requestData = $request->all();
+        $page = $requestData['page'] ? $requestData['page'] : 1;
+        $pageSize = $requestData['pageSize'] ??  10;
+        $sortCol = $requestData['sortCol'] ?? 'id';
+        $sortVal = $requestData['sortVal'] ?? 'asc';
+        $filters = $requestData['filters'] ?? null;
+
+        $offset = ($page - 1) * $pageSize;
+
+        $paginationEmpty = [
+            'currentPage' => (int)$page,
+            'pageSize' => (int)$pageSize,
+            'totalPages' => 1,
+            'totalRecord' => 0,
+        ];
+
+        $dataNull = [
+            'id' => null,
+            'flow_name' => null,
+            'created_at' => null,
+            'order_number'=> null,
+            'activity' => null,
+            'mtc_id' => null,
+            'status' => null,
+        ];
+
+        $related = [];
+
+        $whereCondition = '';
+        if ($filters) {
+            $filterObj = json_decode($filters, true);
+            $whereCondition = $this->buildCustomWhereClause($filterObj);
+        }
+
+        $month = $requestData['month'];
+        $year = $requestData['year'];
+
+        if($month == 0 && $year == 0){
+            // Build the custom SQL query for count
+            $countQuery = "
+                SELECT
+                    COUNT(*) AS total
+                FROM
+                    trx_approvals
+                LEFT JOIN
+                    ms_workflow_details AS statusApproval ON trx_approvals.workflow_detail_id = statusApproval.id
+                LEFT JOIN
+                    `mtc-db`.trx_mtc_technical_details AS mtc_tech_detail ON trx_approvals.trx_id = mtc_tech_detail.id
+                WHERE 
+                    trx_approvals.flow_name = 'MTC TECHNICAL' AND trx_approvals.processed = 'waiting' AND statusApproval.ora_id = " . $findOra->id . " " . ($whereCondition ? 'AND ' . $whereCondition : '') .";
+            ";
+            
+            // Build the custom SQL query for data retrieval
+            $dataQuery = "
+                SELECT
+                    trx_approvals.id, trx_approvals.flow_name, trx_approvals.created_at, mtc_tech_detail.status, mtc_tech_detail.id as mtc_id, ord_no.order_number, mtc_tech_detail.activity
+                FROM
+                    trx_approvals
+                LEFT JOIN
+                    ms_workflow_details AS statusApproval ON trx_approvals.workflow_detail_id = statusApproval.id
+                LEFT JOIN
+                    `mtc-db`.trx_mtc_technical_details AS mtc_tech_detail ON trx_approvals.trx_id = mtc_tech_detail.id
+                LEFT JOIN
+                    `mtc-db`.trx_mtc_technicals AS mtc_tech ON mtc_tech_detail.mtc_technical_id = mtc_tech.id
+                LEFT JOIN
+                    `mtc-db`.trx_order_numbers AS ord_no ON mtc_tech.order_number_id = ord_no.id
+                WHERE 
+                    trx_approvals.flow_name = 'MTC TECHNICAL' AND trx_approvals.processed = 'waiting' AND trx_approvals.ora_id = " . $findOra->id . " " . ($whereCondition ? 'AND ' . $whereCondition : '') ."
+                ORDER BY
+                    $sortCol $sortVal
+                LIMIT
+                    $pageSize
+                OFFSET
+                    $offset;
+            ";
+
+        }else{
+            // Build the custom SQL query for count
+            $countQuery = "
+                SELECT
+                    COUNT(*) AS total
+                FROM
+                    trx_approvals
+                LEFT JOIN
+                    ms_workflow_details AS statusApproval ON trx_approvals.workflow_detail_id = statusApproval.id
+                LEFT JOIN
+                    `mtc-db`.trx_mtc_technical_details AS mtc_tech_detail ON trx_approvals.trx_id = mtc_tech_detail.id
+                WHERE 
+                    trx_approvals.flow_name = 'MTC TECHNICAL' AND trx_approvals.processed = 'waiting' AND trx_approvals.ora_id = " . $findOra->id . " AND MONTH(trx_approvals.created_at) = ".$month." AND YEAR(trx_approvals.created_at) = ".$year."  " . ($whereCondition ? 'AND ' . $whereCondition : '') .";
+            ";
+            
+            // Build the custom SQL query for data retrieval
+            $dataQuery = "
+                SELECT
+                    trx_approvals.id, trx_approvals.flow_name, trx_approvals.created_at, mtc_tech_detail.status, mtc_tech_detail.id as mtc_id, ord_no.order_number, mtc_tech_detail.activity
+                FROM
+                    trx_approvals
+                LEFT JOIN
+                    ms_workflow_details AS statusApproval ON trx_approvals.workflow_detail_id = statusApproval.id
+                LEFT JOIN
+                    `mtc-db`.trx_mtc_technical_details AS mtc_tech_detail ON trx_approvals.trx_id = mtc_tech_detail.id
+                LEFT JOIN
+                    `mtc-db`.trx_mtc_technicals AS mtc_tech ON mtc_tech_detail.mtc_technical_id = mtc_tech.id
+                LEFT JOIN
+                    `mtc-db`.trx_order_numbers AS ord_no ON mtc_tech.order_number_id = ord_no.id
+                WHERE 
+                    trx_approvals.flow_name = 'MTC TECHNICAL' AND trx_approvals.processed = 'waiting' AND trx_approvals.ora_id = " . $findOra->id . " AND MONTH(trx_approvals.created_at) = ".$month." AND YEAR(trx_approvals.created_at) = ".$year."  " . ($whereCondition ? 'AND ' . $whereCondition : '') ."
+                ORDER BY
+                    $sortCol $sortVal
+                LIMIT
+                    $pageSize
+                OFFSET
+                    $offset;
+            ";
+        }
+        
+
+        // Get the total count of records that match the filter criteria
+        $totalCount = DB::connection('main')->select($countQuery)[0]->total;
+
+        // echo $findOra->id; exit();
+
+        $data = DB::connection('main')->select($dataQuery);
+
+        $pagination = [
+            'currentPage' => $page,
+            'pageSize' => $pageSize,
+            'totalPages' => ceil(($totalCount ? $totalCount : 1) / $pageSize),
+            'totalRecord' => $totalCount,
+        ];
+
+        if (count($data) > 0) {
+            $connectionRespond = ['data' => $data, 'pagination' => $pagination, 'related' => $related];
+            return response()->json(['status' => 200, 'values' => $connectionRespond]);
+        } else {
+            $connectionRespond = ['data' => [$dataNull], 'pagination' => $paginationEmpty, 'related' => $related];
+            return response()->json(['status' => 200, 'values' => $connectionRespond]);
+        }
     }
     
 }
