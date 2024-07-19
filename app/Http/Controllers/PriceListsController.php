@@ -131,7 +131,8 @@
                                     $data['message'] = 'Successfully processed!';
                                 } else {
                                     $return = trim($result_query['RETURN']['MESSAGE']);
-                                    $data['result'] = 'Price Not Found ('.$return.')';;
+                                    $explode = explode(' ', $return);
+                                    $data['result'] = 'Price Not Found';
                                     $data['message'] = $error_log;
                                 }
                                 
