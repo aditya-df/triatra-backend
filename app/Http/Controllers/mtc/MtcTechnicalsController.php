@@ -186,8 +186,8 @@ class MtcTechnicalsController extends BaseController
 
     public function getWorkHour(Request $request) {
         $data = $request->all();
-        $userId = $request->attributes->get('userAuth');
-        // $userId = 6;
+        // $userId = $request->attributes->get('userAuth');
+        $userId = 434;
         
         /*------------------------------------------------------------------*/
         /* get info user login in Global 
@@ -224,11 +224,57 @@ class MtcTechnicalsController extends BaseController
                                  ->orderBy('trx_work_hour_details.time_start', 'asc')
                                  ->get()->toArray();
 
+        // foreach ($get_work_hour as $key => $value) {
+        //     $get_work_hour[$key]['date'] = $data['date'];
+        // }
+
+        $return_value = array();
+        $check_time = '';
         foreach ($get_work_hour as $key => $value) {
-            $get_work_hour[$key]['date'] = $data['date'];
+            $return_data = array();
+            if ($check_time == '') {
+                $return_data['id'] = $value['id'];
+                $return_data['time_start'] = $value['time_start'];
+                $return_data['time_stop'] = $value['time_stop'];
+                $return_data['date'] = $data['date'];
+                $return_value[] = $return_data;
+                $check_time = $value['time_stop'];
+            } else {
+                if ($value['time_start'] == $check_time) {
+                    $return_data['id'] = $value['id'];
+                    $return_data['time_start'] = $value['time_start'];
+                    $return_data['time_stop'] = $value['time_stop'];
+                    $return_data['date'] = $data['date'];
+                    $return_value[] = $return_data;
+                    $check_time = $value['time_stop'];
+                } else {
+                    $get_last_hour = WorkHour::select('trx_work_hour_details.id', 'trx_work_hour_details.time_start','trx_work_hour_details.time_stop')
+                                            ->join('trx_work_hour_details', 'ms_work_hours.id', '=', 'trx_work_hour_details.work_hour_id')
+                                            ->where('ms_work_hours.type', '=', 'mtc')
+                                            ->where('work_location_id', '=', $data_user['findOra']->work_location_id)
+                                            ->where('time_start', '=', $check_time)
+                                            ->first();
+
+                    $return_data['id'] = $get_last_hour->id;
+                    $return_data['time_start'] = $get_last_hour->time_start;
+                    $return_data['time_stop'] = $get_last_hour->time_stop;
+                    $return_data['date'] = $data['date'];
+                    $return_value[] = $return_data;
+                    $return_data = array();
+
+                    $return_data['id'] = $value['id'];
+                    $return_data['time_start'] = $value['time_start'];
+                    $return_data['time_stop'] = $value['time_stop'];
+                    $return_data['date'] = $data['date'];
+                    $return_value[] = $return_data;
+                    $check_time = '';
+                }
+                
+            }
+            
         }
 
-        return response()->json(['status' => 200, 'values' => $get_work_hour, 'message' => 'Successfully processed!']);
+        return response()->json(['status' => 200, 'values' => $return_value, 'message' => 'Successfully processed!']);
     }
 
     public function getDetailMtc(Request $request) {
@@ -340,7 +386,23 @@ class MtcTechnicalsController extends BaseController
 
     public function deleteMtc(Request $request, $id) {
         try {
-            MtcTechnical::find($id)->delete();
+            $mtc_detail = MtcTechnicalDetail::find($id);
+
+            if ($mtc_detail) {
+                $mtc_technical_id = $mtc_detail->mtc_technical_id;
+                $mtc_detail->delete();
+
+                $check_mtc_detail = MtcTechnicalDetail::where('mtc_technical_id', '=', $mtc_technical_id)->first();
+
+                if (!$check_mtc_detail) {
+                    $mtc_tech = MtcTechnical::find($mtc_technical_id);
+                    if ($mtc_tech) {
+                        $mtc_tech->delete();
+                    }
+                }
+            } else {
+                return response()->json(['status' => 200, 'values' => 'Detail not found.', 'message' => 'Somethings Error!']);
+            }
             
             return response()->json(['status' => 200, 'values' => 'Success Delete Record!', 'message' => 'Successfully processed!']);
         } catch (\Exception $error) {
@@ -480,36 +542,19 @@ class MtcTechnicalsController extends BaseController
             $new_detail_mtc_tech->actual_cost = 0;
             $new_detail_mtc_tech->save();
 
-
-
             $bodyMail = "
-                        <div " . 'style="margin: 20px"' . ">
-                        <p>Dengan hormat,<br />
-                        <br />
-                        <strong>".$data_user['findEmp']->full_name." </strong> telah mengajukan permintaan persetujuan MTC Technical dengan detail</p>
-
-                        <table".'border="0" cellpadding="1" cellspacing="0"'.">
-                            <tbody>
-                                <tr>
-                                    <td>Order Number</td>
-                                    <td>: <strong>".$get_data_order_number->order_number."</strong></td>
-                                </tr>
-                                <tr>
-                                    <td>Tanggal</td>
-                                    <td>: ".date('Y-m-d', strtotime($data['work_date']))."</td>
-                                </tr>
-                                <tr>
-                                    <td>Aktivitas</td>
-                                    <td>: ".$data['activity']."</td>
-                                </tr>
-                            </tbody>
-                        </table>
-
-                        <p>Mohon segera melakukan proses pengecekkan.<br />
-                        <br />
-                        Terima kasih dan Salam Hormat,</p>
-                        </div>
-                    ";
+                    <div " . 'style="margin: 20px"' . ">
+                    Dengan hormat,
+                    <br>
+                    <br>
+                    <strong>".$data_user['findEmp']->full_name." </strong> telah mengajukan permintaan persetujuan MTC Technical <strong>".$get_data_order_number->order_number." | ".$data['activity']."</strong> untuk tanggal <strong>".date('Y-m-d', strtotime($data['work_date']))."</strong>
+                    </p>
+                    <br>
+                    <br> 
+                    Terima kasih dan Salam Hormat,
+                    <br>
+                    </div>
+                ";
 
             $san = $this->addnewApproval('MTC TECHNICAL', $userId, $data_user['findOra']->id,  $data_user['findEmp']->id, $data_user['findOra']->work_location_id, date('Y-m-d'), $new_detail_mtc_tech->id, 1, $bodyMail);
             
