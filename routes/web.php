@@ -638,4 +638,16 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     // $router->post('/mtc/mtc-technicals/get-work-hour', 'mtc\MtcTechnicalsController@getWorkHour');
 
     // End MTC TECHNICAL
+
+    // Start Back Date MTC Technical
+
+    $router->get('/mtc/mtc-technicals/getAll-back-date', 'mtc\MtcTechnicalBackdatesController@getAll');
+    $router->get('/mtc/mtc-technicals/show-backdates/{id}', 'mtc\MtcTechnicalBackdatesController@showBackdate');
+    $router->post('/mtc/mtc-technicals/create-backdates', 'mtc\MtcTechnicalBackdatesController@createBackdate');
+    $router->put('/mtc/mtc-technicals/update-backdates/{id}', 'mtc\MtcTechnicalBackdatesController@updateBackdate');
+    $router->delete('/mtc/mtc-technicals/delete-backdates/{id}', 'mtc\MtcTechnicalBackdatesController@deleteBackdate');
+
+
+    // End Back Date MTC Technical 
+
 });

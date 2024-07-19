@@ -524,18 +524,17 @@ class ApprovalsController extends BaseController
         
                     $formattedDate = Carbon::parse($trxData->check_date)->isoFormat('D MMMM YYYY');
                     $bodyMail = "
-                        <div " . 'style="margin: 20px"' . ">
-                        Dengan hormat,
-                        <br>
-                        <br>
-                        <b> $findEmployee->nrp - $findEmployee->full_name </b> telah mengajukan permintaan persetujuan presensi backdate
-                        untuk tanggal $formattedDate pada jenjang ke $levelProcess,
+                    <div style=\"margin: 20px; font-family: Arial, sans-serif; line-height: 1.6; color: #333;\">
+                    <p style=\"margin-bottom: 20px;\">Dengan hormat,</p>
+                    <p style=\"margin-bottom: 20px;\">
+                    <b>$findEmployee->nrp - $findEmployee->full_name</b> telah mengajukan permintaan persetujuan presensi backdate
+                        untuk tanggal <b>$formattedDate</b> pada jenjang ke <b>$levelProcess</b>.
                         Mohon segera melakukan proses pengecekkan.
-                        <br>
-                        <br> 
+                    </p>
+                    <p style=\"margin-bottom: 20px;\">
                         Terima kasih dan Salam Hormat,
-                        <br>
-                        </div>
+                    </p>
+                    </div>
                     ";
 
                     $san = $this->addnewApproval($approvalData->flow_name, $userId, $oraData->id,  $oraData->employee_id, $oraData->work_location_id, date('Y-m-d'), $trxData->id, $levelProcess, $bodyMail);        
@@ -632,14 +631,14 @@ class ApprovalsController extends BaseController
                         <div " . 'style="margin: 20px"' . ">
                         Dengan hormat,
                         <br>
-                        <br>
+                        <br>    
                         Pengajuan Form SPB dengan nomor $existingDataSpb->spb_no telah di setujui 
                         <br>
                         <br> 
                         Terima kasih dan Salam Hormat,
                         <br>
                         </div>
-                    ";
+                    ";              
                     
                     $currentDateTime = date('Y-m-d H:i:s');
                     $newMail = new EmailQueue;
