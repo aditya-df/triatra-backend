@@ -16,13 +16,16 @@ use App\Http\Models\SystemConfig;
 use App\Http\Models\User;
 use App\Http\Models\WorkLocation;
 use App\Http\Models\Access;
+use App\Http\Models\Customer;
 use App\Http\Models\OrderNumber;
 use App\Http\Models\MtcTechnical;
 use App\Http\Models\MtcTechnicalDetail;
+use App\Http\Models\MtcTechnicalWorkHour;
 use App\Http\Models\WorkHour;
 use App\Http\Models\WorkHourDetail;
 use App\Http\Controllers\GlobalController;
 use App\Http\Controllers\TransactionApprovalTrait;
+use App\Http\Models\Approval;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use PhpOffice\PhpSpreadsheet\IOFactory;
@@ -83,8 +86,8 @@ class MtcTechnicalsController extends BaseController
         $mtc_tech_data = MtcTechnical::select(
                                             'trx_mtc_technicals.id as mtc_tech_id',
                                             'trx_mtc_technicals.latest_status',
+                                            'trx_mtc_technicals.order_number_id',
                                             'trx_mtc_technical_details.id as mtc_tech_detail_id',
-                                            'trx_mtc_technical_details.order_number_id',
                                             'trx_mtc_technical_details.status',
                                             'trx_mtc_technical_details.final_confirmation',
                                             'trx_mtc_technical_details.confirmation_number',
@@ -219,8 +222,265 @@ class MtcTechnicalsController extends BaseController
         foreach ($get_work_hour as $key => $value) {
             $get_work_hour[$key]['date'] = $data['date'];
         }
-
+        
         return response()->json(['status' => 200, 'values' => $get_work_hour, 'message' => 'Successfully processed!']);
+    }
+
+    public function getDetailMtc(Request $request) {
+        $data = $request->all();
+        $array_keys = array_keys($data);
+        $value_return = array();
+
+        $userId = $request->attributes->get('userAuth');
+        // $userId = 6;
+        
+        /*------------------------------------------------------------------*/
+        /* get info user login in Global 
+            findNrp -> data from table user
+            findEmp -> data from table Employee
+            findOra -> data from table OrganizationAssignment
+            findEwt -> data from table EmployeeWorktime
+            to call data : $data_user['findEmp']->id
+        */
+        $data_user = $this->globalController->get_info_user($userId);
+
+        if ($data_user['status'] == 500) {
+            return response()->json(['status' => 500, 'values' => $data_user['values']]);
+        }
+        /*------------------------------------------------------------------*/
+        
+        try {
+            $get_detail_mtc = MtcTechnicalDetail::select('trx_mtc_technical_details.*');
+            $get_detail_mtc = $get_detail_mtc->join('trx_mtc_technicals', 'trx_mtc_technical_details.mtc_technical_id', '=', 'trx_mtc_technicals.id');
+            $get_detail_mtc = $get_detail_mtc->where('trx_mtc_technicals.employee_id', '=', $data_user['findEmp']->id);
+            foreach ($data as $key => $value) {
+                if ($value != null && $value != '') {
+
+                    if ($key == 'work_date') {
+                        $value = date('Y-m-d', strtotime($value));
+                    }
+                    
+                    switch ($key) {
+                        case 'multiple_status':
+                            $get_detail_mtc = $get_detail_mtc->whereIn('trx_mtc_technical_details.status', explode(',', $value));
+                            break;
+                        case 'year_month':
+                            $date_start = date('Y-m-d', strtotime($value.'-01'));
+                            $date_end = date('Y-m-d', strtotime($date_start.'last day of this month'));
+                            
+                            $get_detail_mtc = $get_detail_mtc->where('trx_mtc_technical_details.work_date', '>=', $date_start);
+                            $get_detail_mtc = $get_detail_mtc->where('trx_mtc_technical_details.work_date', '<=', $date_end);
+                            break;
+                        default:
+                            $get_detail_mtc = $get_detail_mtc->whereRaw('LOWER(trx_mtc_technical_details.'.$key.') LIKE ?', ['%' . strtolower($value) . '%']);
+                            break;
+                    }
+                }
+                    
+            }
+            
+            
+            $get_detail_mtc = $get_detail_mtc->get()->toArray();
+            
+            for ($i=0; $i < count($get_detail_mtc); $i++) { 
+                $get_header_mtc = MtcTechnical::where('id', '=', $get_detail_mtc[$i]['mtc_technical_id'])->first()->toArray();
+
+                $value_return[] = array(
+                    'mtc_tech_header' => $get_header_mtc,
+                    'mtc_tech_detail' => $get_detail_mtc[$i]
+                );
+            }
+
+            return response()->json(['status' => 200, 'values' => $value_return, 'message' => 'Successfully processed!']);
+        } catch (\Exception $error) {
+            return response()->json(['status' => 500, 'values' => $error, 'message' => 'Somethings Error!']);
+        }
+        
+    }
+
+    public function deleteMtc(Request $request, $id) {
+        try {
+            MtcTechnical::find($id)->delete();
+            
+            return response()->json(['status' => 200, 'values' => 'Success Delete Record!', 'message' => 'Successfully processed!']);
+        } catch (\Exception $error) {
+            return response()->json(['status' => 500, 'values' => $error, 'message' => 'Somethings Error!']);
+        }
+    }
+
+    public function submitMtcTech(Request $request) {
+        $data = $request->all();
+        $userId = $request->attributes->get('userAuth');
+        // $userId = 6;
+        
+        /*------------------------------------------------------------------*/
+        /* get info user login in Global 
+            findNrp -> data from table user
+            findEmp -> data from table Employee
+            findOra -> data from table OrganizationAssignment
+            findEwt -> data from table EmployeeWorktime
+            to call data : $data_user['findEmp']->id
+        */
+        $data_user = $this->globalController->get_info_user($userId);
+
+        if ($data_user['status'] == 500) {
+            return response()->json(['status' => 500, 'values' => $data_user['values']]);
+        }
+        /*------------------------------------------------------------------*/
+        $check_mtc_tech_header = MtcTechnical::select('trx_mtc_technicals.*')
+                                             ->where('ora_id', '=', $data_user['findOra']->id)
+                                             ->where('order_number_id', '=', $data['order_number_id'])
+                                             ->get();
+        // print_r($check_mtc_tech_header->toArray()); exit();
+
+        $mtc_tech_header_id = '';
+        if(count($check_mtc_tech_header) > 0){
+            $mtc_tech_header_id = $check_mtc_tech_header[0]['id'];
+        } else {
+            $new_mtc_tech = new MtcTechnical;
+            $new_mtc_tech->created_by = $userId;
+            $new_mtc_tech->employee_id = $data_user['findEmp']->id;
+            $new_mtc_tech->ora_id = $data_user['findOra']->id;
+            $new_mtc_tech->order_number_id = $data['order_number_id'];
+            $new_mtc_tech->latest_status = 'On Process';
+            $new_mtc_tech->save();
+
+            $mtc_tech_header_id = $new_mtc_tech->id;
+        }
+
+        // return $mtc_tech_header_id;
+            
+
+        if($mtc_tech_header_id != '') {
+
+            $get_data_order_number = OrderNumber::where('id', '=', $data['order_number_id'])->first();
+
+            $get_work_hour = WorkHour::select('trx_work_hour_details.id', 'time_start', 'time_stop')
+                                     ->join('trx_work_hour_details', 'ms_work_hours.id', '=', 'trx_work_hour_details.work_hour_id')
+                                     ->where('work_location_id', '=', $data_user['findOra']->work_location_id)
+                                     ->orderBy('time_start', 'asc')
+                                     ->get()->toArray();
+
+            $time_start = date('H:i:s', strtotime($data['time_start']));
+            $time_stop = date('H:i:s', strtotime($data['time_stop']));
+            
+            $selected_work_hour = array();
+            $total_minutes = 0;
+            $act_date = date('Y-m-d', strtotime($data['time_start']));
+
+            if ($time_start < $time_stop) {
+                foreach ($get_work_hour as $time_range) {
+                    if ($time_range['time_start'] >= $time_start && $time_range['time_stop'] <= $time_stop) {
+                        $selected_work_hour[] = array(
+                            'work_hour_detail_id' => $time_range['id'],
+                            'duration' => $time_range['time_start'].' - '.$time_range['time_stop'],
+                            'actual_date' => date('Y-m-d', strtotime($data['time_start']))
+                        );
+                        
+                        if ($time_range['time_stop'] == '23:59:59') {
+                            $act_date = date('Y-m-d', strtotime($act_date.'+1 day'));
+                        }
+                        
+                        $total_minutes = $total_minutes + 15;
+                    }
+                }
+            } else {
+                foreach ($get_work_hour as $time_range) {
+                    if ($time_range['time_start'] >= $time_start && $time_range['time_stop'] <= '23:59:59') {
+                        $selected_work_hour[] = array(
+                            'work_hour_detail_id' => $time_range['id'],
+                            'duration' => $time_range['time_start'].' - '.$time_range['time_stop'],
+                            'actual_date' => date('Y-m-d', strtotime($data['time_start']))
+                        );
+                        
+                        if ($time_range['time_stop'] == '23:59:59') {
+                            $act_date = date('Y-m-d', strtotime($act_date.'+1 day'));
+                        }
+                        
+                        $total_minutes = $total_minutes + 15;
+                    }
+
+                    if ($time_range['time_start'] >= '00:00:00' && $time_range['time_stop'] <= $time_stop) {
+                        $selected_work_hour[] = array(
+                            'work_hour_detail_id' => $time_range['id'],
+                            'duration' => $time_range['time_start'].' - '.$time_range['time_stop'],
+                            'actual_date' => date('Y-m-d', strtotime($data['time_stop']))
+                        );
+                        
+                        if ($time_range['time_stop'] == '23:59:59') {
+                            $act_date = date('Y-m-d', strtotime($act_date.'+1 day'));
+                        }
+                        
+                        $total_minutes = $total_minutes + 15;
+                    }
+                }
+            }
+
+            $total_hours = $total_minutes/60;
+
+            if (is_float($total_hours) || strpos($total_hours, '.') !== false) {
+                // Format bilangan menjadi 2 angka di belakang koma
+                $total_hours = number_format((float)$total_hours, 2, '.', '');
+            }
+
+            // return $selected_work_hour; exit();
+
+            $new_detail_mtc_tech = new MtcTechnicalDetail;
+            $new_detail_mtc_tech->created_by = $userId;
+            $new_detail_mtc_tech->mtc_technical_id = $mtc_tech_header_id;
+            $new_detail_mtc_tech->activity = $data['activity'];
+            $new_detail_mtc_tech->status = 'Submitted';
+            $new_detail_mtc_tech->final_confirmation = 'yes';
+            $new_detail_mtc_tech->confirmation_number = '0001';
+            $new_detail_mtc_tech->counter = '0001';
+            $new_detail_mtc_tech->work_date = date('Y-m-d', strtotime($data['work_date']));
+            $new_detail_mtc_tech->tagging_process = 'self_service';
+            $new_detail_mtc_tech->hours_duration = $total_hours;
+            $new_detail_mtc_tech->cancellation_reason = '-';
+            $new_detail_mtc_tech->actual_cost = 0;
+            $new_detail_mtc_tech->save();
+
+
+
+            $bodyMail = "
+                        <div " . 'style="margin: 20px"' . ">
+                        Dengan hormat,
+                        <br>
+                        <br>
+                        <b>  ".$data_user['findEmp']->full_name."  </b> telah mengajukan permintaan persetujuan MTC Technical dengan Order Number : <b>$get_data_order_number->order_number</b>,
+                        Mohon segera melakukan proses pengecekkan.
+                        <br>
+                        <br> 
+                        Terima kasih dan Salam Hormat,
+                        <br>
+                        </div>
+                    ";
+
+            $san = $this->addnewApproval('MTC TECHNICAL', $userId, $data_user['findOra']->id,  $data_user['findEmp']->id, $data_user['findOra']->work_location_id, date('Y-m-d'), $new_detail_mtc_tech->id, 1, $bodyMail);
+            
+            if (!$san['status']) {
+                $deleteRecord = SpbHeader::where('id', $new_detail_mtc_tech->id)->delete();
+                return response()->json(['status' => 500, 'values' => $san]);
+            }
+
+            $existingData = MtcTechnicalDetail::findOrFail($new_detail_mtc_tech->id);
+            $existingData->approval_id = $san['values']->id;
+            $existingData->save();
+
+            // print_r($san);exit();
+
+            for ($i=0; $i < count($selected_work_hour); $i++) { 
+                $new_mtc_work_hour = new MtcTechnicalWorkHour;
+                $new_mtc_work_hour->created_by = $userId;
+                $new_mtc_work_hour->mtc_technical_detail_id = $new_detail_mtc_tech->id;
+                $new_mtc_work_hour->work_hour_detail_id = $selected_work_hour[$i]['work_hour_detail_id'];
+                $new_mtc_work_hour->actual_date = $selected_work_hour[$i]['actual_date'];
+                $new_mtc_work_hour->save();
+            }
+            return response()->json(['status' => 200, 'values' => 'Success Created']);
+        } else {
+            return response()->json(['status' => 500, 'values' => 'Failed Created Header']);
+        }
     }
 
 }
