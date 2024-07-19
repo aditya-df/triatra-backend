@@ -227,7 +227,7 @@ class MtcTechnicalsController extends BaseController
         foreach ($get_work_hour as $key => $value) {
             $get_work_hour[$key]['date'] = $data['date'];
         }
-
+        
         return response()->json(['status' => 200, 'values' => $get_work_hour, 'message' => 'Successfully processed!']);
     }
 
@@ -237,7 +237,7 @@ class MtcTechnicalsController extends BaseController
         $value_return = array();
 
         $userId = $request->attributes->get('userAuth');
-        // $userId = 434;
+        // $userId = 6;
         
         /*------------------------------------------------------------------*/
         /* get info user login in Global 
@@ -267,9 +267,11 @@ class MtcTechnicalsController extends BaseController
                     
                     switch ($key) {
                         case 'multiple_status':
+
                             if ($value != 'All') {
                                 $get_detail_mtc = $get_detail_mtc->whereIn('trx_mtc_technical_details.status', explode(',', $value));
                             }
+
                             break;
                         case 'year_month':
                             $date_start = date('Y-m-d', strtotime($value.'-01'));
