@@ -26,6 +26,10 @@ use App\Http\Models\PoGrHistory;
 use App\Http\Models\SpbHeader;
 use App\Http\Models\SpbDetail;
 use App\Http\Models\SpbLog;
+use App\Http\Models\OrderNumber;
+use App\Http\Models\MtcTechnical;
+use App\Http\Models\MtcTechnicalDetail;
+use App\Http\Models\MtcTechnicalWorkHour;
 use App\Http\Controllers\TransactionApprovalTrait;
 use App\Http\Models\EmailQueue;
 
@@ -524,17 +528,18 @@ class ApprovalsController extends BaseController
         
                     $formattedDate = Carbon::parse($trxData->check_date)->isoFormat('D MMMM YYYY');
                     $bodyMail = "
-                    <div style=\"margin: 20px; font-family: Arial, sans-serif; line-height: 1.6; color: #333;\">
-                    <p style=\"margin-bottom: 20px;\">Dengan hormat,</p>
-                    <p style=\"margin-bottom: 20px;\">
-                    <b>$findEmployee->nrp - $findEmployee->full_name</b> telah mengajukan permintaan persetujuan presensi backdate
-                        untuk tanggal <b>$formattedDate</b> pada jenjang ke <b>$levelProcess</b>.
+                        <div " . 'style="margin: 20px"' . ">
+                        Dengan hormat,
+                        <br>
+                        <br>
+                        <b> $findEmployee->nrp - $findEmployee->full_name </b> telah mengajukan permintaan persetujuan presensi backdate
+                        untuk tanggal $formattedDate pada jenjang ke $levelProcess,
                         Mohon segera melakukan proses pengecekkan.
-                    </p>
-                    <p style=\"margin-bottom: 20px;\">
+                        <br>
+                        <br> 
                         Terima kasih dan Salam Hormat,
-                    </p>
-                    </div>
+                        <br>
+                        </div>
                     ";
 
                     $san = $this->addnewApproval($approvalData->flow_name, $userId, $oraData->id,  $oraData->employee_id, $oraData->work_location_id, date('Y-m-d'), $trxData->id, $levelProcess, $bodyMail);        
@@ -546,6 +551,13 @@ class ApprovalsController extends BaseController
                     break;
                 case 'E-SPB':
                     $trxData = SpbHeader::where('id', $approvalData->trx_id)->first();
+        
+                    if (!$trxData) {
+                        return response()->json(['status' => 500, 'values' => 'No transaction found!']);
+                    }
+                    break;
+                case 'MTC TECHNICAL':
+                    $trxData = MtcTechnicalDetail::where('id', $approvalData->trx_id)->first();
         
                     if (!$trxData) {
                         return response()->json(['status' => 500, 'values' => 'No transaction found!']);
@@ -631,14 +643,14 @@ class ApprovalsController extends BaseController
                         <div " . 'style="margin: 20px"' . ">
                         Dengan hormat,
                         <br>
-                        <br>    
+                        <br>
                         Pengajuan Form SPB dengan nomor $existingDataSpb->spb_no telah di setujui 
                         <br>
                         <br> 
                         Terima kasih dan Salam Hormat,
                         <br>
                         </div>
-                    ";              
+                    ";
                     
                     $currentDateTime = date('Y-m-d H:i:s');
                     $newMail = new EmailQueue;
@@ -654,10 +666,72 @@ class ApprovalsController extends BaseController
                     
                     $newMail->save();
                     break;
-                case 'Overtimes':
-                    // Code for type B
-                    return response()->json(['status' => 500, 'values' => 'Not maintain yet!']);
+                case 'MTC TECHNICAL':
+                    $existingDataMtcTech = MtcTechnicalDetail::findOrFail($approvalData->trx_id);
+                    $status_approve = '';
+                    if ($existingDataMtcTech->status == "Submitted"){
+                        $existingDataMtcTech->status = "Approved";
+                        $status_approve = 'Persetujuan';
+                    } else {
+                        $existingDataMtcTech->status = "Cancelled";
+                        $status_approve = 'Pembatalan';
+                    }
+                    
+                    $existingDataMtcTech->updated_by = $userId;
+                    $existingDataMtcTech->save();
+                    DB::commit();
+                    
+                    $check_mtc_tech = MtcTechnicalDetail::where('mtc_technical_id', '=', $existingDataMtcTech->mtc_technical_id)
+                                                        ->whereIn('status', array('Submitted', 'Request Cancel'))
+                                                        ->first();
+                    
+                    if (!$check_mtc_tech) {
+                        $update_mtch_tech_header = MtcTechnical::findOrFail($existingDataMtcTech->mtc_technical_id);
+                        $update_mtch_tech_header->latest_status = 'Fully Approved';
+                        $update_mtch_tech_header->updated_by = $userId;
+                        $update_mtch_tech_header->latest_status->save();
+
+                        $get_order_no = OrderNumber::where('id', '=', $update_mtch_tech_header->order_number_id)->first();
+                    }
+
+
+                    $findEmployee = Employee::where('user_id', $existingDataMtcTech->created_by)->first();
+                    if (!$findEmployee) {
+                        return response()->json(['status' => 500, 'values' => 'No employee found!']);
+                    }
+                    
+
+                    $bodyMail = "
+                        <div " . 'style="margin: 20px"' . ">
+                        Dengan hormat,
+                        <br>
+                        <br>
+                        Pengajuan $status_approve MTC Technical anda $get_order_no->order_number : $existingDataMtcTech->activity telah di setujui 
+                        <br>
+                        <br> 
+                        Terima kasih dan Salam Hormat,
+                        <br>
+                        </div>
+                    ";
+                    
+                    $currentDateTime = date('Y-m-d H:i:s');
+                    $newMail = new EmailQueue;
+                    $newMail->recipient_email = $findEmployee->office_email;
+                    $newMail->subject = 'Form E-SPB ('.$status_approve.')';
+                    $newMail->user_id_target = $findEmployee->user_id;
+                    $newMail->email_body_custom = $bodyMail;
+                    $newMail->action_from = 'approval';
+                    $newMail->status_send = false;
+                    $newMail->created_by = $userId;
+                    $newMail->created_at = $currentDateTime;
+                    $newMail->updated_at = $currentDateTime;
+                    
+                    $newMail->save();
                     break;
+                case 'Overtimes':
+                // Code for type B
+                return response()->json(['status' => 500, 'values' => 'Not maintain yet!']);
+                break;
             }
         }
         

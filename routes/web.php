@@ -627,8 +627,15 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
         'uses' => 'mtc\MtcTechnicalsController@submitMtcTech',
     ]);
 
+    $router->post('/mtc/mtc-technicals/request-cancel-mtc-tech', [
+        'middleware' => 'access:EMPLOYEE TIME CARDS - INDEX', 
+        'uses' => 'mtc\MtcTechnicalsController@cancelMtcTech',
+    ]);
+
     $router->post('/mtc/mtc-technicals/get-sro-list', 'mtc\MtcTechnicalsController@getSroList');
     $router->post('/mtc/mtc-technicals/get-activity-list', 'mtc\MtcTechnicalsController@getActivityMtc');
+    $router->get('/mtc/mtc-technicals/count-pending-mtc_tech', 'mtc\MtcTechnicalsController@countPendingMtcTech');
+    $router->get('/mtc/mtc-technicals/latest-approval-mtc_tech', 'mtc\MtcTechnicalsController@latestApprovalMtcTech');
 
 
     // $router->get('/mtc/mtc-technicals/delete-mtc/{id}', 'mtc\MtcTechnicalsController@deleteMtc');
