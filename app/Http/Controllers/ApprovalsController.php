@@ -1412,8 +1412,23 @@ class ApprovalsController extends BaseController
                                         )
                                  ->join('ms_users', 'trx_approvals.created_by', '=', 'ms_users.id')
                                  ->where('trx_approvals.ora_id', '=', $ora_id)
-                                 ->get()->toArray();
+                                 ->where('trx_approvals.processed', '=', 'waiting')
+                                 ->orderBy('trx_approvals.created_at', 'desc')
+                                 ->limit(5)
+                                 ->get();
 
-        return response()->json(['status' => 200, 'values' => $data_approval, 'message' => 'Successfully processed!']);
+        $return_values = array();
+
+        foreach ($data_approval as $key) {
+            $return_values[] = array(
+                'id' => $key->id,
+                'flow_name' => $key->flow_name,
+                'status' => $key->processed,
+                'submitter' => $key->username.' - '.$key->sname,
+                'created_at' => date('d M Y - H.i', strtotime($key->created_at)).' WIB'
+            );
+        }
+
+        return response()->json(['status' => 200, 'values' => $return_values, 'message' => 'Successfully processed!']);
     }
 }
