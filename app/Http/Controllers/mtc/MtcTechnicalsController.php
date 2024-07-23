@@ -615,36 +615,32 @@ class MtcTechnicalsController extends BaseController
 
         $get_order_no = OrderNumber::where('id', '=', $update_mtc_tech->order_number_id)->first();
 
-        if($mtc_tech_header_id != '') {
+        $bodyMail = "
+                <div " . 'style="margin: 20px"' . ">
+                Dengan hormat,
+                <br>
+                <br>
+                <strong>".$data_user['findEmp']->full_name." </strong> telah mengajukan permintaan pembatalan MTC Technical <strong>".$get_order_no->order_number." | ".$update_mtc_tech_detail->activity."</strong> untuk tanggal <strong>".date('d F Y', strtotime($update_mtc_tech_detail->work_date))."</strong>
+                </p>
+                <br>
+                <br> 
+                Terima kasih dan Salam Hormat,
+                <br>
+                </div>
+            ";
 
-            $bodyMail = "
-                    <div " . 'style="margin: 20px"' . ">
-                    Dengan hormat,
-                    <br>
-                    <br>
-                    <strong>".$data_user['findEmp']->full_name." </strong> telah mengajukan permintaan pembatalan MTC Technical <strong>".$get_order_no->order_number." | ".$update_mtc_tech_detail->activity."</strong> untuk tanggal <strong>".date('d F Y', strtotime($update_mtc_tech_detail->work_date))."</strong>
-                    </p>
-                    <br>
-                    <br> 
-                    Terima kasih dan Salam Hormat,
-                    <br>
-                    </div>
-                ";
-
-            $san = $this->addnewApproval('MTC TECHNICAL', $userId, $data_user['findOra']->id,  $data_user['findEmp']->id, $data_user['findOra']->work_location_id, date('Y-m-d'), $update_mtc_tech_detail->id, 1, $bodyMail);
-            
-            if (!$san['status']) {
-                return response()->json(['status' => 500, 'values' => $san]);
-            }
-
-            $existingData = MtcTechnicalDetail::findOrFail($update_mtc_tech_detail->id);
-            $existingData->approval_id = $san['values']->id;
-            $existingData->save();
-
-            return response()->json(['status' => 200, 'values' => 'Success Created']);
-        } else {
-            return response()->json(['status' => 500, 'values' => 'Failed Created Header']);
+        $san = $this->addnewApproval('MTC TECHNICAL', $userId, $data_user['findOra']->id,  $data_user['findEmp']->id, $data_user['findOra']->work_location_id, date('Y-m-d'), $update_mtc_tech_detail->id, 1, $bodyMail);
+        
+        if (!$san['status']) {
+            return response()->json(['status' => 500, 'values' => $san]);
         }
+
+        $existingData = MtcTechnicalDetail::findOrFail($update_mtc_tech_detail->id);
+        $existingData->approval_id = $san['values']->id;
+        $existingData->save();
+
+        return response()->json(['status' => 200, 'values' => 'Success Created']);
+        
     }
 
     public function countPendingMtcTech(Request $request) {
@@ -824,51 +820,5 @@ class MtcTechnicalsController extends BaseController
         return response()->json(['status' => 200, 'values' => $value_return, 'message' => 'Successfully processed!']);
     }
 
-    public function latestApprovalMtcTech(Request $request) {
-        $userId = $request->attributes->get('userAuth');
-        // $data = $request->all();
-
-        /*------------------------------------------------------------------*/
-        /* get info user login in Global 
-            findNrp -> data from table user
-            findEmp -> data from table Employee
-            findOra -> data from table OrganizationAssignment
-            findEwt -> data from table EmployeeWorktime
-            to call data : $data_user['findEmp']->id
-        */
-        $data_user = $this->globalController->get_info_user($userId);
-
-        if ($data_user['status'] == 500) {
-            return response()->json(['status' => 500, 'values' => $data_user['values']]);
-        }
-        /*------------------------------------------------------------------*/
-
-        $ora_id = $data_user['findOra']->id;
-
-        $query_data_mtc_tech = "
-                                select
-                                    apv.id as approval_id,
-                                    mtc_det.id as mtc_tech_detail_id,
-                                    ord_no.order_number,
-                                    mtc_det.activity,
-                                    mtc_det.work_date,
-                                    mtc_det.hours_duration,
-                                    emp.nrp,
-                                    emp.full_name,
-                                    apv.processed as approval_status,
-                                    mtc_det.status as mtc_tech_detail_status
-                                FROM `main-db`.`trx_approvals` as apv
-                                join `mtc-db`.`trx_mtc_technical_details` as mtc_det on apv.id = mtc_det.approval_id
-                                join `mtc-db`.`trx_mtc_technicals` as mtc_tech on mtc_det.mtc_technical_id = mtc_tech.id
-                                join `mtc-db`.`trx_order_numbers` as ord_no on mtc_tech.order_number_id = ord_no.id
-                                join `main-db`.`ms_employees` as emp on mtc_tech.employee_id = emp.id
-                                where `apv`.ora_id = ".$ora_id." and `apv`.flow_name = 'MTC TECHNICAL'
-                                order by apv.created_at desc
-                                limit 5
-                            ";
-
-            $data_mtc_tech = DB::connection('main')->select($query_data_mtc_tech);
-
-            return response()->json(['status' => 200, 'values' => $data_mtc_tech, 'message' => 'Successfully processed!']);
-    }
+    
 }
