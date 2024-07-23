@@ -25,9 +25,14 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     $router->post('/vhs/detail-wr', 'VendorHeldStocksController@getWRDetailByRequestReference');
 
     // VHS - desktop
-    $router->post('/vhs/outstanding-release/index', 'VendorHeldStocksController@getSubmittedWR');
+    $router->post('/vhs/billing-management/index', 'VendorHeldStocksController@getAllWRByStatus');
     $router->put('/vhs/outstanding-release/detail/edit/{id}', 'VendorHeldStocksController@editWRDetail');
     $router->delete('/vhs/outstanding-release/detail/delete/{id}', 'VendorHeldStocksController@deleteWRDetail');
+    $router->post('/vhs/outstanding-release/release/{id}', 'VendorHeldStocksController@release');
+    $router->post('/vhs/outstanding-release/bulk-release', 'VendorHeldStocksController@bulkRelease');
+    $router->post('/vhs/outstanding-release/upload-attachment/{id}', 'VendorHeldStocksController@uploadAttachment');
+    $router->post('/vhs/outstanding-release/refresh/{id}', 'VendorHeldStocksController@refreshAvailableStatus');
+    $router->get('/vhs/unbilled/attachment/{id}', 'VendorHeldStocksController@getAttachment');
 
     //not yet used
     $router->post('/operationsuggestions', 'OperationSuggestionsController@index');

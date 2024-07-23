@@ -11,6 +11,8 @@ use App\Http\Controllers\GlobalController;
 
 use App\Models\User;
 use App\Models\UserToken;
+use App\Http\Models\Employee;
+use App\Http\Models\OrganizationAssignment;
 use App\Http\Models\Customer;
 use App\Http\Models\CustomerStorage;
 use App\Http\Models\VHSRequest;
@@ -231,25 +233,9 @@ class VendorHeldStocksController extends Controller
                     $customerStorage = CustomerStorage::where('customer_id', $customerId)
                         ->with('workLocation')
                         ->first();
-                    $site = '';
+                    $site = $customerStorage->workLocation->code;
                     $sname = strtolower($customerStorage->workLocation->sname);
                     $plant = preg_match('/^\d+/', $sname, $matches) ? $matches[0] : 0;
-
-                    if (strpos($sname, 'tanjung redeb') !== false) {
-                        $site = 'TJR';
-                    } else if (strpos($sname, 'melak') !== false) {
-                        $site = 'MLK';
-                    } else if (strpos($sname, 'tanjung') !== false) {
-                        $site = 'TJG';
-                    } else if (strpos($sname, 'tabang') !== false) {
-                        $site = 'TBG';
-                    } else if (strpos($sname, 'sangatta') !== false) {
-                        $site = 'SGT';
-                    } else {
-                        $data['result'] = NULL;
-                        $data['message'] = 'Invalid site!';
-                        return response()->json(['data' => $data], 200);
-                    }
 
                     $lastRequest = VHSRequest::whereRaw('vhs_number LIKE ?', ["%$site%"])->count();
                     $nextNumber = $lastRequest > 0 ? $lastRequest + 1 : 1;
@@ -533,9 +519,11 @@ class VendorHeldStocksController extends Controller
 
                 $data = $query->paginate($perPage, ['*'], 'page', $page);
 
-                // if (count($data) ==) {
-                //     # code...
-                // }
+                if (count($data) == 0) {
+                    $data['result'] = NULL;
+                    $data['message'] = 'No requests found!';
+                    return response()->json(['data' => $data], 200);
+                }
             } else {
                 $data['result'] = NULL;
                 $data['message'] = 'Token verification failed!';
@@ -763,100 +751,79 @@ class VendorHeldStocksController extends Controller
             if (!isset($auth->original['error'])) {
                 $parameter = $request->all();
 
-                // Validasi file
-                $validator = app('validator')->make($request->all(), [
-                    'attachment' => 'mimes:jpeg,png,jpg,gif,pdf|max:51200', // Validasi hanya menerima file gambar dan PDF
-                ]);
+                DB::beginTransaction();
 
-                if ($validator->fails()) {
+                // Dapatkan request berdasarkan ID
+                $vhsRequest = VHSRequest::with('details')->where('id', $id)
+                    ->where('available_status', 'Yes')
+                    ->where('latest_status', 'Submitted')
+                    ->first();
+
+                if (!$vhsRequest) {
                     $data['result'] = NULL;
-                    $data['message'] = $validator->errors();
+                    $data['message'] = 'Request not found or not in the correct status.';
                     return response()->json(['data' => $data], 200);
                 }
 
-                $file = $request->file('attachment');
-                if ($file) {
-                    $fileName = $auth->userId . '-' . time() . '_' . uniqid() . '.' . $file->getClientOriginalExtension();
+                $customerStorage = CustomerStorage::where('customer_id', $vhsRequest->customer_id)->first();
 
-                    DB::beginTransaction();
+                $sname = strtolower($customerStorage->workLocation->sname);
+                $plant = preg_match('/^\d+/', $sname, $matches) ? $matches[0] : 0;
 
-                    // Dapatkan request berdasarkan ID
-                    $vhsRequest = VHSRequest::with('details')->where('id', $id)
-                        ->where('available_status', 'Yes')
-                        ->where('latest_status', 'Submitted')
-                        ->first();
+                // Buat koneksi ke SAP
+                $error_log = "error:import resource SAP config";
+                $config = [
+                    'ashost' => env('SAP_AHOST'),
+                    'sysnr' => env('SAP_SYSNR'),
+                    'client' => env('SAP_CLIENT'),
+                    'user' => env('SAP_USER'),
+                    'passwd' => env('SAP_PASSWORD'),
+                    'trace' => SapConnection::TRACE_LEVEL_OFF,
+                ];
 
-                    if (!$vhsRequest) {
+                $error_log = "error:create connection SAP";
+                try {
+                    $options = ['use_function_desc_cache' => false];
+                    $c = new SapConnection($config, $options);
+
+                    $error_log = "error:access function SAP";
+                    $f = $c->getFunction('ZFMMM018');
+
+                    // Cek stok barang di SAP
+                    $isStockAvailable = true;
+                    foreach ($vhsRequest->details as $item) {
+                        $result = $f->invoke([
+                            'MATNR' => strval($item->part_number),
+                            'WERKS' => strval($plant),
+                            'LGORT' => strval($customerStorage->storage_location)
+                        ]);
+
+                        if ($result['WMARD']['LABST'] < $item->qty_request) {
+                            $isStockAvailable = false;
+                            break;
+                        }
+                    }
+
+                    if ($isStockAvailable) {
+                        // Update status menjadi Released
+
+                        $vhsRequest->update([
+                            'latest_status' => 'Released'
+                        ]);
+                    } else {
+                        $vhsRequest->update(['available_status' => 'No']);
                         $data['result'] = NULL;
-                        $data['message'] = 'Request not found or not in the correct status.';
+                        $data['message'] = 'Stock is not sufficient in SAP.';
                         return response()->json(['data' => $data], 200);
                     }
 
-                    $customerStorage = CustomerStorage::where('customer_id', $vhsRequest->customer_id)->first();
-
-                    $sname = strtolower($customerStorage->workLocation->sname);
-                    $plant = preg_match('/^\d+/', $sname, $matches) ? $matches[0] : 0;
-
-                    // Buat koneksi ke SAP
-                    $error_log = "error:import resource SAP config";
-                    $config = [
-                        'ashost' => env('SAP_AHOST'),
-                        'sysnr' => env('SAP_SYSNR'),
-                        'client' => env('SAP_CLIENT'),
-                        'user' => env('SAP_USER'),
-                        'passwd' => env('SAP_PASSWORD'),
-                        'trace' => SapConnection::TRACE_LEVEL_OFF,
-                    ];
-
-                    $error_log = "error:create connection SAP";
-                    try {
-                        $options = ['use_function_desc_cache' => false];
-                        $c = new SapConnection($config, $options);
-
-                        $error_log = "error:access function SAP";
-                        $f = $c->getFunction('ZFMMM018');
-
-                        // Cek stok barang di SAP
-                        $isStockAvailable = true;
-                        foreach ($vhsRequest->details as $item) {
-                            $result = $f->invoke([
-                                'MATNR' => strval($item->part_number),
-                                'WERKS' => strval($plant),
-                                'LGORT' => strval($customerStorage->storage_location)
-                            ]);
-
-                            if ($result['WMARD']['LABST'] < $item->qty_request) {
-                                $isStockAvailable = false;
-                                break;
-                            }
-                        }
-
-                        if ($isStockAvailable) {
-                            // Update status menjadi Released
-                            $file->move(app()->basePath('public/uploads/vhs'), $fileName);
-
-                            $vhsRequest->update([
-                                'attachment' => $fileName,
-                                'latest_status' => 'Released'
-                            ]);
-                        } else {
-                            $vhsRequest->update(['available_status' => 'No']);
-                            $data['result'] = NULL;
-                            $data['message'] = 'Stock is not sufficient in SAP.';
-                            return response()->json(['data' => $data], 200);
-                        }
-
-                        DB::commit();
-                        $data['result'] = NULL;
-                        $data['message'] = 'Request released successfully.';
-                    } catch (SapException $ex) {
-                        DB::rollback();
-                        $data['result'] = $error_log;
-                        $data['message'] = $ex->getMessage();
-                    }
-                } else {
+                    DB::commit();
                     $data['result'] = NULL;
-                    $data['message'] = 'No file uploaded!';
+                    $data['message'] = 'Request released successfully.';
+                } catch (SapException $ex) {
+                    DB::rollback();
+                    $data['result'] = $error_log;
+                    $data['message'] = $ex->getMessage();
                 }
             } else {
                 $data['result'] = NULL;
@@ -881,9 +848,104 @@ class VendorHeldStocksController extends Controller
                 $parameter = $request->all();
                 $requestIds = $parameter['ids'];
 
+                DB::beginTransaction();
+
+                $error_log = "error:import resource SAP config";
+                $config = [
+                    'ashost' => env('SAP_AHOST'),
+                    'sysnr' => env('SAP_SYSNR'),
+                    'client' => env('SAP_CLIENT'),
+                    'user' => env('SAP_USER'),
+                    'passwd' => env('SAP_PASSWORD'),
+                    'trace' => SapConnection::TRACE_LEVEL_OFF,
+                ];
+
+                $error_log = "error:create connection SAP";
+                try {
+                    // Buat koneksi ke SAP
+
+                    $options = ['use_function_desc_cache' => false];
+                    $c = new SapConnection($config, $options);
+
+                    $error_log = "error:access function SAP";
+                    $f = $c->getFunction('ZFMMM018');
+
+                    foreach ($requestIds as $id) {
+                        // Dapatkan request berdasarkan ID
+                        $vhsRequest = VHSRequest::with('details')->where('id', $id)
+                            ->where('available_status', 'Yes')
+                            ->where('latest_status', 'Submitted')
+                            ->first();
+
+                        if (!$vhsRequest) {
+                            continue; // Skip jika request tidak ditemukan atau tidak dalam status yang benar
+                        }
+
+                        $customerStorage = CustomerStorage::where('customer_id', $vhsRequest->customer_id)->first();
+
+                        $sname = strtolower($customerStorage->workLocation->sname);
+                        $plant = preg_match('/^\d+/', $sname, $matches) ? $matches[0] : 0;
+
+                        // Cek stok barang di SAP
+                        $isStockAvailable = true;
+                        foreach ($vhsRequest->details as $item) {
+                            $result = $f->invoke([
+                                'MATNR' => strval($item->part_number),
+                                'WERKS' => strval($plant),
+                                'LGORT' => strval($customerStorage->storage_location)
+                            ]);
+
+                            if ($result['WMARD']['LABST'] < $item->qty_request) {
+                                $isStockAvailable = false;
+                                break;
+                            }
+                        }
+
+                        if ($isStockAvailable) {
+                            // Update status menjadi Released
+
+                            $vhsRequest->update([
+                                'latest_status' => 'Released'
+                            ]);
+                        } else {
+                            $vhsRequest->update(['available_status' => 'No']);
+                        }
+                    }
+
+                    DB::commit();
+                    $data['result'] = NULL;
+                    $data['message'] = 'Requests released successfully.';
+                } catch (SapException $ex) {
+                    DB::rollback();
+                    $data['result'] = $error_log;
+                    $data['message'] = $ex->getMessage();
+                }
+            } else {
+                $data['result'] = NULL;
+                $data['message'] = 'Token verification failed!';
+            }
+        } else {
+            $data['result'] = NULL;
+            $data['message'] = 'Authorization Required!';
+        }
+
+        return response()->json(['data' => $data], 200);
+    }
+
+    public function uploadAttachment(Request $request, $id)
+    {
+        date_default_timezone_set('Asia/Jakarta');
+        $bearerToken = $request->bearerToken();
+
+        if ($bearerToken != '' && $bearerToken != null) {
+            $auth = $this->globalController->auth($bearerToken);
+
+            if (!isset($auth->original['error'])) {
+                $parameter = $request->all();
+
                 // Validasi file
                 $validator = app('validator')->make($request->all(), [
-                    'attachment' => 'mimes:jpeg,png,jpg,gif,pdf|max:51200', // Validasi hanya menerima file gambar dan PDF
+                    'attachment' => 'mimes:pdf|max:51200', // Validasi hanya menerima file PDF
                 ]);
 
                 if ($validator->fails()) {
@@ -895,82 +957,34 @@ class VendorHeldStocksController extends Controller
                 $file = $request->file('attachment');
                 if ($file) {
                     $fileName = $auth->userId . '-' . time() . '_' . uniqid() . '.' . $file->getClientOriginalExtension();
-                    $filePath = app()->basePath('public/uploads/vhs') . '/' . $fileName;
 
-                    DB::beginTransaction();
+                    // Dapatkan request berdasarkan ID
+                    $vhsRequest = VHSRequest::where('id', $id)
+                        ->where('available_status', 'Yes')
+                        ->where('latest_status', 'Submitted')
+                        ->first();
 
-                    $error_log = "error:import resource SAP config";
-                    $config = [
-                        'ashost' => env('SAP_AHOST'),
-                        'sysnr' => env('SAP_SYSNR'),
-                        'client' => env('SAP_CLIENT'),
-                        'user' => env('SAP_USER'),
-                        'passwd' => env('SAP_PASSWORD'),
-                        'trace' => SapConnection::TRACE_LEVEL_OFF,
-                    ];
-
-                    $error_log = "error:create connection SAP";
-                    try {
-                        // Buat koneksi ke SAP
-
-                        $options = ['use_function_desc_cache' => false];
-                        $c = new SapConnection($config, $options);
-
-                        $error_log = "error:access function SAP";
-                        $f = $c->getFunction('ZFMMM018');
-
-                        foreach ($requestIds as $id) {
-                            // Dapatkan request berdasarkan ID
-                            $vhsRequest = VHSRequest::with('details')->where('id', $id)
-                                ->where('available_status', 'Yes')
-                                ->where('latest_status', 'Submitted')
-                                ->first();
-
-                            if (!$vhsRequest) {
-                                continue; // Skip jika request tidak ditemukan atau tidak dalam status yang benar
-                            }
-
-                            $customerStorage = CustomerStorage::where('customer_id', $vhsRequest->customer_id)->first();
-
-                            $sname = strtolower($customerStorage->workLocation->sname);
-                            $plant = preg_match('/^\d+/', $sname, $matches) ? $matches[0] : 0;
-
-                            // Cek stok barang di SAP
-                            $isStockAvailable = true;
-                            foreach ($vhsRequest->details as $item) {
-                                $result = $f->invoke([
-                                    'MATNR' => strval($item->part_number),
-                                    'WERKS' => strval($plant),
-                                    'LGORT' => strval($customerStorage->storage_location)
-                                ]);
-
-                                if ($result['WMARD']['LABST'] < $item->qty_request) {
-                                    $isStockAvailable = false;
-                                    break;
-                                }
-                            }
-
-                            if ($isStockAvailable) {
-                                // Update status menjadi Released
-                                $file->move(app()->basePath('public/uploads/vhs'), $fileName);
-
-                                $vhsRequest->update([
-                                    'attachment' => $fileName,
-                                    'latest_status' => 'Released'
-                                ]);
-                            } else {
-                                $vhsRequest->update(['available_status' => 'No']);
-                            }
-                        }
-
-                        DB::commit();
+                    if (!$vhsRequest) {
                         $data['result'] = NULL;
-                        $data['message'] = 'Requests released successfully.';
-                    } catch (SapException $ex) {
-                        DB::rollback();
-                        $data['result'] = $error_log;
-                        $data['message'] = $ex->getMessage();
+                        $data['message'] = 'Request not found or not in the correct status.';
+                        return response()->json(['data' => $data], 200);
                     }
+
+                    if ($vhsRequest->attachment != null) {
+                        $oldFilePath = app()->basePath('public/uploads/vhs/') . $vhsRequest->attachment;
+                        if (file_exists($oldFilePath)) {
+                            unlink($oldFilePath);
+                        }
+                    }
+
+                    $file->move(app()->basePath('public/uploads/vhs'), $fileName);
+
+                    $vhsRequest->update([
+                        'attachment' => $fileName
+                    ]);
+
+                    $data['result'] = NULL;
+                    $data['message'] = 'File uploaded successfully.';
                 } else {
                     $data['result'] = NULL;
                     $data['message'] = 'No file uploaded!';
@@ -983,7 +997,6 @@ class VendorHeldStocksController extends Controller
             $data['result'] = NULL;
             $data['message'] = 'Authorization Required!';
         }
-
         return response()->json(['data' => $data], 200);
     }
 
@@ -1167,10 +1180,10 @@ class VendorHeldStocksController extends Controller
                     $filePath = app()->basePath("public/uploads/vhs/$attachment");
 
                     if (file_exists($filePath)) {
-                        return response(file_get_contents($filePath), 200)->header('Content-Type', 'image/jpeg');
+                        return response(file_get_contents($filePath), 200)->header('Content-Type', mime_content_type($filePath));
                     } else {
                         $data['result'] = NULL;
-                        $data['message'] = 'No image in storage found!';
+                        $data['message'] = 'No attachment in storage found!';
                     }
                 } else {
                     $data['result'] = NULL;
