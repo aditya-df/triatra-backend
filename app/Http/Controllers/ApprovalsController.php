@@ -32,6 +32,7 @@ use App\Http\Models\MtcTechnicalDetail;
 use App\Http\Models\MtcTechnicalWorkHour;
 use App\Http\Controllers\TransactionApprovalTrait;
 use App\Http\Models\EmailQueue;
+use App\Http\Controllers\GlobalController;
 
 class ApprovalsController extends BaseController
 {
@@ -39,6 +40,12 @@ class ApprovalsController extends BaseController
     
     public function index(){    
         return "Welcome to API 2 Presence TRIATRA by SandiSinbi";
+    }
+
+    public $globalController;
+
+    public function __construct(GlobalController $globalController) {
+        $this->globalController = $globalController;
     }
 
     private function buildCustomWhereClause($filterObj) {
@@ -1374,4 +1381,39 @@ class ApprovalsController extends BaseController
         }
     }
     
+    public function latestApproval(Request $request) {
+        $userId = $request->attributes->get('userAuth');
+        // $data = $request->all();
+
+        /*------------------------------------------------------------------*/
+        /* get info user login in Global 
+            findNrp -> data from table user
+            findEmp -> data from table Employee
+            findOra -> data from table OrganizationAssignment
+            findEwt -> data from table EmployeeWorktime
+            to call data : $data_user['findEmp']->id
+        */
+        $data_user = $this->globalController->get_info_user($userId);
+
+        if ($data_user['status'] == 500) {
+            return response()->json(['status' => 500, 'values' => $data_user['values']]);
+        }
+        /*------------------------------------------------------------------*/
+
+        $ora_id = $data_user['findOra']->id;
+
+        $data_approval = Approval::select(
+                                            'trx_approvals.id',
+                                            'trx_approvals.created_at',
+                                            'trx_approvals.flow_name',
+                                            'trx_approvals.processed',
+                                            'ms_users.username',
+                                            'ms_users.sname'
+                                        )
+                                 ->join('ms_users', 'trx_approvals.created_by', '=', 'ms_users.id')
+                                 ->where('trx_approvals.ora_id', '=', $ora_id)
+                                 ->get()->toArray();
+
+        return response()->json(['status' => 200, 'values' => $data_approval, 'message' => 'Successfully processed!']);
+    }
 }
