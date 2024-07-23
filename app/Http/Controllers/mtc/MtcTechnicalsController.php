@@ -639,7 +639,7 @@ class MtcTechnicalsController extends BaseController
         $existingData->approval_id = $san['values']->id;
         $existingData->save();
 
-        return response()->json(['status' => 200, 'values' => 'Success Created']);
+        return response()->json(['status' => 200, 'values' => 'Success Updated!']);
         
     }
 

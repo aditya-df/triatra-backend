@@ -202,6 +202,11 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
         'middleware' => 'access:APPROVAL MONITORING - INDEX', 
         'uses' => 'ApprovalsController@showAllTableMtcTechical',
     ]);
+
+    $router->get('/approval/latest-approval', [
+        'middleware' => 'access:APPROVAL MONITORING - INDEX', 
+        'uses' => 'ApprovalsController@latestApproval',
+    ]);
     
     // $router->post('/approval/recent-approval', 'ApprovalsController@showRecentTable');
     // End approval
@@ -632,14 +637,9 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
         'uses' => 'mtc\MtcTechnicalsController@cancelMtcTech',
     ]);
 
-    $router->post('/mtc/mtc-technicals/count-pending-mtc_tech', [
+    $router->get('/mtc/mtc-technicals/count-pending-mtc_tech', [
         'middleware' => 'access:EMPLOYEE TIME CARDS - INDEX', 
         'uses' => 'mtc\MtcTechnicalsController@countPendingMtcTech',
-    ]);
-
-    $router->get('/mtc/mtc-technicals/latest-approval-mtc_tech', [
-        'middleware' => 'access:EMPLOYEE TIME CARDS - INDEX', 
-        'uses' => 'mtc\MtcTechnicalsController@latestApprovalMtcTech',
     ]);
 
     $router->post('/mtc/mtc-technicals/get-sro-list', 'mtc\MtcTechnicalsController@getSroList');
