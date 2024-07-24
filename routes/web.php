@@ -158,6 +158,11 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
         'uses' => 'EmployeeWorktimesController@dataEmpWrtMonth',
     ]);
 
+    $router->get('/approval/latest-approval', [
+        'middleware' => 'access:APPROVAL MONITORING - INDEX', 
+        'uses' => 'ApprovalsController@latestApproval',
+    ]);
+
     // $router->post('/employee-worktime/data-month', 'EmployeeWorktimesController@dataEmpWrtMonth');
     // End employee worktime
 
@@ -649,7 +654,7 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     $router->get('/mtc/mtc-technicals/getAll-backdates', 'mtc\MtcTechnicalBackdatesController@getAll');
     $router->post('/mtc/mtc-technicals/getAll-pagination-backdates','mtc\MtcTechnicalBackdatesController@getAll');
     $router->post('/mtc/mtc-technicals/create-backdates', 'mtc\MtcTechnicalBackdatesController@createBackdate');
-    
+
     // End Back Date MTC Technical 
 
 });
