@@ -219,9 +219,6 @@ trait TransactionApprovalTrait
                 case 'E-SPB':
                     $subject = 'Approval Form SPB';
                     break;
-                case 'MTC TECHNICAL':
-                    $subject = 'Approval Form MTC Technical';
-                    break;
                 default:
                     $subject = '';
                     break;
