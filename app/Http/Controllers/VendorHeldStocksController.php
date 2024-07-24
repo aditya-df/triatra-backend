@@ -144,7 +144,7 @@ class VendorHeldStocksController extends Controller
                         DB::raw('SUM(trx_vhs_request_details.qty_request) as totalItems')
                     )
                     ->join('trx_vhs_request_details', 'trx_vhs_requests.id', '=', 'trx_vhs_request_details.vhs_request_id')
-                    ->groupBy('trx_vhs_requests.request_reference')
+                    ->groupBy('trx_vhs_requests.request_reference', 'trx_vhs_requests.request_by')
                     ->orderBy(DB::raw('MAX(trx_vhs_requests.created_at)'), 'desc');
 
                 if (isset($parameter['limit'])) {
@@ -1149,7 +1149,7 @@ class VendorHeldStocksController extends Controller
                     ]);
                 }
                 $data['result'] = NULL;
-                $data['message'] = 'Requests released successfully.';
+                $data['message'] = 'Requests reconsilled successfully.';
             } else {
                 $data['result'] = NULL;
                 $data['message'] = 'Token verification failed!';
@@ -1200,7 +1200,7 @@ class VendorHeldStocksController extends Controller
         return response()->json(['data' => $data], 200);
     }
 
-    // Reconsilled
+    // BA Receipt
     public function BAReceipt(Request $request)
     {
         date_default_timezone_set('Asia/Jakarta');
@@ -1230,7 +1230,7 @@ class VendorHeldStocksController extends Controller
                     ]);
                 }
                 $data['result'] = NULL;
-                $data['message'] = 'Requests released successfully.';
+                $data['message'] = 'Requests status changed to BA Receipt successfully.';
             } else {
                 $data['result'] = NULL;
                 $data['message'] = 'Token verification failed!';
