@@ -659,7 +659,7 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     ]);
 
     $router->post('/mtc/mtc-technicals/create-backdates', [
-        'middleware' => 'access:MTC TECHNICAL BACK DATE ALLOWANCE - INDEX', 
+        'middleware' => 'access:MTC TECHNICAL BACK DATE ALLOWANCE - CREATE', 
         'uses' => 'mtc\MtcTechnicalBackdatesController@createBackdate',
     ]);
  

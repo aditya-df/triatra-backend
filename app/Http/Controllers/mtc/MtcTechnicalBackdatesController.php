@@ -258,7 +258,7 @@ class MtcTechnicalBackdatesController extends BaseController
     {
         $userId = $request->attributes->get('userAuth');
         // $userId = 6;    
-        return $userId;
+        
         try{
         $this->validate($request, [
             'work_location_id' => 'required|integer',
