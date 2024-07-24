@@ -10,6 +10,7 @@ use App\Http\Models\MtcTechnicalBackdate;
 use Illuminate\Support\Str;
 use App\Http\Controllers\GlobalController;
 use App\Http\Middleware\VerifyTokenMiddleware;
+use Ramsey\Uuid\Uuid;
 
 class MtcTechnicalBackdatesController extends BaseController
 {
@@ -54,16 +55,13 @@ class MtcTechnicalBackdatesController extends BaseController
 
     private function generateToken()
     {
-        $randomString = strtoupper(Str::random(16));
-
-        $randomString = preg_replace('/[0-9]/', '', $randomString);
-
-        $length = 16; 
-        if (strlen($randomString) < $length) {
-            $randomString = str_pad($randomString, $length, 'A'); 
-        }
-
-        return implode('-', str_split($randomString, 4));
+        $uuid = Uuid::uuid4()->toString(); 
+        $uuid = strtoupper(str_replace('-', '', $uuid)); 
+    
+       
+        $shortUuid = substr($uuid, 0, 16);
+    
+        return implode('-', str_split($shortUuid, 4));
     }
 
     public function createBackdate(Request $request)
@@ -99,51 +97,6 @@ class MtcTechnicalBackdatesController extends BaseController
             'message' => 'Something went wrong!',
         ], 500);
     }
-    }
-    
-    public function updateBackdate(Request $request, $id)
-    {
-        $record = MtcTechnicalBackdate::find($id);
-        if (!$record) {
-            return response()->json([
-                'status' => 404,
-                'message' => 'Data not found'
-            ], 404);
-        }
-
-        $this->validate($request, [
-            'work_location_id' => 'sometimes|integer',
-            'start_date' => 'sometimes|date',
-            'finish_date' => 'sometimes|date',
-            'status' => 'sometimes|in:active,non-active',
-        ]);
-
-        $record->fill($request->all());
-        $record->save();
-
-        return response()->json([
-            'status' => 200,
-            'values' => $record,
-            'message' => 'Data updated successfully'
-        ], 200);
-    }
-
-    public function deleteBackdate($id)
-    {
-        $record = MtcTechnicalBackdate::find($id);
-        if (!$record) {
-            return response()->json([
-                'status' => 404,
-                'message' => 'Data not found'
-            ], 404);
-        }
-
-        $record->delete();
-
-        return response()->json([
-            'status' => 200,
-            'message' => 'Data deleted successfully'
-        ], 200);
     }
 
 }
