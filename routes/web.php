@@ -197,6 +197,16 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
         'middleware' => 'access:APPROVAL MONITORING - INDEX', 
         'uses' => 'ApprovalsController@showRecentTable',
     ]);
+
+    $router->post('/approval/mtc-technical-approval', [
+        'middleware' => 'access:APPROVAL MONITORING - INDEX', 
+        'uses' => 'ApprovalsController@showAllTableMtcTechical',
+    ]);
+
+    $router->get('/approval/latest-approval', [
+        'middleware' => 'access:APPROVAL MONITORING - INDEX', 
+        'uses' => 'ApprovalsController@latestApproval',
+    ]);
     
     // $router->post('/approval/recent-approval', 'ApprovalsController@showRecentTable');
     // End approval
@@ -605,6 +615,31 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     $router->post('/mtc/mtc-technicals/get-work-hour', [
         'middleware' => 'access:EMPLOYEE TIME CARDS - INDEX', 
         'uses' => 'mtc\MtcTechnicalsController@getWorkHour',
+    ]);
+
+    $router->post('/mtc/mtc-technicals/get-detail-mtc', [
+        'middleware' => 'access:EMPLOYEE TIME CARDS - INDEX', 
+        'uses' => 'mtc\MtcTechnicalsController@getDetailMtc',
+    ]);
+
+    $router->get('/mtc/mtc-technicals/delete-mtc/{id}', [
+        'middleware' => 'access:EMPLOYEE TIME CARDS - INDEX', 
+        'uses' => 'mtc\MtcTechnicalsController@deleteMtc',
+    ]);
+
+    $router->post('/mtc/mtc-technicals/submit-mtc-tech', [
+        'middleware' => 'access:EMPLOYEE TIME CARDS - INDEX', 
+        'uses' => 'mtc\MtcTechnicalsController@submitMtcTech',
+    ]);
+
+    $router->post('/mtc/mtc-technicals/request-cancel-mtc-tech', [
+        'middleware' => 'access:EMPLOYEE TIME CARDS - INDEX', 
+        'uses' => 'mtc\MtcTechnicalsController@cancelMtcTech',
+    ]);
+
+    $router->get('/mtc/mtc-technicals/count-pending-mtc_tech', [
+        'middleware' => 'access:EMPLOYEE TIME CARDS - INDEX', 
+        'uses' => 'mtc\MtcTechnicalsController@countPendingMtcTech',
     ]);
 
     $router->post('/mtc/mtc-technicals/get-sro-list', 'mtc\MtcTechnicalsController@getSroList');

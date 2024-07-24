@@ -181,8 +181,8 @@ class MtcTechnicalsController extends BaseController
 
     public function getWorkHour(Request $request) {
         $data = $request->all();
-        $userId = $request->attributes->get('userAuth');
-        // $userId = 6;
+        // $userId = $request->attributes->get('userAuth');
+        $userId = 434;
         
         /*------------------------------------------------------------------*/
         /* get info user login in Global 
@@ -219,11 +219,57 @@ class MtcTechnicalsController extends BaseController
                                  ->orderBy('trx_work_hour_details.time_start', 'asc')
                                  ->get()->toArray();
 
+        // foreach ($get_work_hour as $key => $value) {
+        //     $get_work_hour[$key]['date'] = $data['date'];
+        // }
+
+        $return_value = array();
+        $check_time = '';
         foreach ($get_work_hour as $key => $value) {
-            $get_work_hour[$key]['date'] = $data['date'];
+            $return_data = array();
+            if ($check_time == '') {
+                $return_data['id'] = $value['id'];
+                $return_data['time_start'] = $value['time_start'];
+                $return_data['time_stop'] = $value['time_stop'];
+                $return_data['date'] = $data['date'];
+                $return_value[] = $return_data;
+                $check_time = $value['time_stop'];
+            } else {
+                if ($value['time_start'] == $check_time) {
+                    $return_data['id'] = $value['id'];
+                    $return_data['time_start'] = $value['time_start'];
+                    $return_data['time_stop'] = $value['time_stop'];
+                    $return_data['date'] = $data['date'];
+                    $return_value[] = $return_data;
+                    $check_time = $value['time_stop'];
+                } else {
+                    $get_last_hour = WorkHour::select('trx_work_hour_details.id', 'trx_work_hour_details.time_start','trx_work_hour_details.time_stop')
+                                            ->join('trx_work_hour_details', 'ms_work_hours.id', '=', 'trx_work_hour_details.work_hour_id')
+                                            ->where('ms_work_hours.type', '=', 'mtc')
+                                            ->where('work_location_id', '=', $data_user['findOra']->work_location_id)
+                                            ->where('time_start', '=', $check_time)
+                                            ->first();
+
+                    $return_data['id'] = $get_last_hour->id;
+                    $return_data['time_start'] = $get_last_hour->time_start;
+                    $return_data['time_stop'] = $get_last_hour->time_stop;
+                    $return_data['date'] = $data['date'];
+                    $return_value[] = $return_data;
+                    $return_data = array();
+
+                    $return_data['id'] = $value['id'];
+                    $return_data['time_start'] = $value['time_start'];
+                    $return_data['time_stop'] = $value['time_stop'];
+                    $return_data['date'] = $data['date'];
+                    $return_value[] = $return_data;
+                    $check_time = '';
+                }
+                
+            }
+            
         }
-        
-        return response()->json(['status' => 200, 'values' => $get_work_hour, 'message' => 'Successfully processed!']);
+
+        return response()->json(['status' => 200, 'values' => $return_value, 'message' => 'Successfully processed!']);
     }
 
     public function getDetailMtc(Request $request) {
@@ -232,7 +278,7 @@ class MtcTechnicalsController extends BaseController
         $value_return = array();
 
         $userId = $request->attributes->get('userAuth');
-        // $userId = 6;
+        // $userId = 434;
         
         /*------------------------------------------------------------------*/
         /* get info user login in Global 
@@ -262,7 +308,9 @@ class MtcTechnicalsController extends BaseController
                     
                     switch ($key) {
                         case 'multiple_status':
-                            $get_detail_mtc = $get_detail_mtc->whereIn('trx_mtc_technical_details.status', explode(',', $value));
+                            if ($value != 'All') {
+                                $get_detail_mtc = $get_detail_mtc->whereIn('trx_mtc_technical_details.status', explode(',', $value));
+                            }
                             break;
                         case 'year_month':
                             $date_start = date('Y-m-d', strtotime($value.'-01'));
@@ -300,7 +348,23 @@ class MtcTechnicalsController extends BaseController
 
     public function deleteMtc(Request $request, $id) {
         try {
-            MtcTechnical::find($id)->delete();
+            $mtc_detail = MtcTechnicalDetail::find($id);
+
+            if ($mtc_detail) {
+                $mtc_technical_id = $mtc_detail->mtc_technical_id;
+                $mtc_detail->delete();
+
+                $check_mtc_detail = MtcTechnicalDetail::where('mtc_technical_id', '=', $mtc_technical_id)->first();
+
+                if (!$check_mtc_detail) {
+                    $mtc_tech = MtcTechnical::find($mtc_technical_id);
+                    if ($mtc_tech) {
+                        $mtc_tech->delete();
+                    }
+                }
+            } else {
+                return response()->json(['status' => 200, 'values' => 'Detail not found.', 'message' => 'Somethings Error!']);
+            }
             
             return response()->json(['status' => 200, 'values' => 'Success Delete Record!', 'message' => 'Successfully processed!']);
         } catch (\Exception $error) {
@@ -440,26 +504,23 @@ class MtcTechnicalsController extends BaseController
             $new_detail_mtc_tech->actual_cost = 0;
             $new_detail_mtc_tech->save();
 
-
-
             $bodyMail = "
-                        <div " . 'style="margin: 20px"' . ">
-                        Dengan hormat,
-                        <br>
-                        <br>
-                        <b>  ".$data_user['findEmp']->full_name."  </b> telah mengajukan permintaan persetujuan MTC Technical dengan Order Number : <b>$get_data_order_number->order_number</b>,
-                        Mohon segera melakukan proses pengecekkan.
-                        <br>
-                        <br> 
-                        Terima kasih dan Salam Hormat,
-                        <br>
-                        </div>
-                    ";
+                    <div " . 'style="margin: 20px"' . ">
+                    Dengan hormat,
+                    <br>
+                    <br>
+                    <strong>".$data_user['findEmp']->full_name." </strong> telah mengajukan permintaan persetujuan MTC Technical <strong>".$get_data_order_number->order_number." | ".$data['activity']."</strong> untuk tanggal <strong>".date('d F Y', strtotime($data['work_date']))."</strong>
+                    </p>
+                    <br>
+                    <br> 
+                    Terima kasih dan Salam Hormat,
+                    <br>
+                    </div>
+                ";
 
             $san = $this->addnewApproval('MTC TECHNICAL', $userId, $data_user['findOra']->id,  $data_user['findEmp']->id, $data_user['findOra']->work_location_id, date('Y-m-d'), $new_detail_mtc_tech->id, 1, $bodyMail);
             
             if (!$san['status']) {
-                $deleteRecord = SpbHeader::where('id', $new_detail_mtc_tech->id)->delete();
                 return response()->json(['status' => 500, 'values' => $san]);
             }
 
@@ -483,4 +544,243 @@ class MtcTechnicalsController extends BaseController
         }
     }
 
+    public function cancelMtcTech(Request $request) {
+        $data = $request->all();
+        $userId = $request->attributes->get('userAuth');
+        // $userId = 6;
+        
+        /*------------------------------------------------------------------*/
+        /* get info user login in Global 
+            findNrp -> data from table user
+            findEmp -> data from table Employee
+            findOra -> data from table OrganizationAssignment
+            findEwt -> data from table EmployeeWorktime
+            to call data : $data_user['findEmp']->id
+        */
+        $data_user = $this->globalController->get_info_user($userId);
+
+        if ($data_user['status'] == 500) {
+            return response()->json(['status' => 500, 'values' => $data_user['values']]);
+        }
+        /*------------------------------------------------------------------*/
+        $update_mtc_tech_detail = MtcTechnicalDetail::findOrFail($data['mtc_detail_id']);
+        $update_mtc_tech_detail->status = 'Request Cancel';
+        $update_mtc_tech_detail->cancellation_reason = $data['cancellation_reason'];
+        $update_mtc_tech_detail->updated_by = $userId;
+        $update_mtc_tech_detail->save();
+        
+        $update_mtc_tech = MtcTechnical::findOrFail($update_mtc_tech_detail->mtc_technical_id);
+        $update_mtc_tech->latest_status = 'On Process';
+        $update_mtc_tech->updated_by = $userId;
+        $update_mtc_tech->save();
+        // print_r($check_mtc_tech_header->toArray()); exit();
+
+        $get_order_no = OrderNumber::where('id', '=', $update_mtc_tech->order_number_id)->first();
+
+        $bodyMail = "
+                <div " . 'style="margin: 20px"' . ">
+                Dengan hormat,
+                <br>
+                <br>
+                <strong>".$data_user['findEmp']->full_name." </strong> telah mengajukan permintaan pembatalan MTC Technical <strong>".$get_order_no->order_number." | ".$update_mtc_tech_detail->activity."</strong> untuk tanggal <strong>".date('d F Y', strtotime($update_mtc_tech_detail->work_date))."</strong>
+                </p>
+                <br>
+                <br> 
+                Terima kasih dan Salam Hormat,
+                <br>
+                </div>
+            ";
+
+        $san = $this->addnewApproval('MTC TECHNICAL', $userId, $data_user['findOra']->id,  $data_user['findEmp']->id, $data_user['findOra']->work_location_id, date('Y-m-d'), $update_mtc_tech_detail->id, 1, $bodyMail);
+        
+        if (!$san['status']) {
+            return response()->json(['status' => 500, 'values' => $san]);
+        }
+
+        $existingData = MtcTechnicalDetail::findOrFail($update_mtc_tech_detail->id);
+        $existingData->approval_id = $san['values']->id;
+        $existingData->save();
+
+        return response()->json(['status' => 200, 'values' => 'Success Updated!']);
+        
+    }
+
+    public function countPendingMtcTech(Request $request) {
+        $userId = $request->attributes->get('userAuth');
+        // $data = $request->all();
+
+        /*------------------------------------------------------------------*/
+        /* get info user login in Global 
+            findNrp -> data from table user
+            findEmp -> data from table Employee
+            findOra -> data from table OrganizationAssignment
+            findEwt -> data from table EmployeeWorktime
+            to call data : $data_user['findEmp']->id
+        */
+        $data_user = $this->globalController->get_info_user($userId);
+
+        if ($data_user['status'] == 500) {
+            return response()->json(['status' => 500, 'values' => $data_user['values']]);
+        }
+        /*------------------------------------------------------------------*/
+
+        $ora_id = $data_user['findOra']->id;
+        $count_posting = DB::connection('main')->select("
+                                SELECT count(*) as count_posting 
+                                FROM `main-db`.`trx_approvals` as apv
+                                JOIN `mtc-db`.`trx_mtc_technical_details` as mtc_det on apv.id = mtc_det.approval_id
+                                WHERE mtc_det.status = 'Submitted' 
+                                AND `apv`.ora_id = $ora_id 
+                                AND `apv`.flow_name = 'MTC TECHNICAL'
+                            ");
+        
+        $sum_hour_posting = 0;
+        $count_ord_no_posting = 0;
+        $count_emp_posting = 0;
+        $date_range_posting = '';
+        $data_posting = array();
+
+        if ($count_posting[0]->count_posting > 0) {
+            $query_data_posting = "
+                                select
+                                    apv.id as approval_id,
+                                    mtc_det.id as mtc_tech_detail_id,
+                                    ord_no.order_number,
+                                    mtc_det.activity,
+                                    mtc_det.work_date,
+                                    mtc_det.hours_duration,
+                                    emp.nrp,
+                                    emp.full_name,
+                                    apv.processed as approval_status,
+                                    mtc_det.status as mtc_tech_detail_status
+                                FROM `main-db`.`trx_approvals` as apv
+                                join `mtc-db`.`trx_mtc_technical_details` as mtc_det on apv.id = mtc_det.approval_id
+                                join `mtc-db`.`trx_mtc_technicals` as mtc_tech on mtc_det.mtc_technical_id = mtc_tech.id
+                                join `mtc-db`.`trx_order_numbers` as ord_no on mtc_tech.order_number_id = ord_no.id
+                                join `main-db`.`ms_employees` as emp on mtc_tech.employee_id = emp.id
+                                where mtc_det.status = 'Submitted' and `apv`.ora_id = ".$ora_id." and `apv`.flow_name = 'MTC TECHNICAL'
+                            ";
+
+            $data_posting = DB::connection('main')->select($query_data_posting);
+            
+            foreach ($data_posting as $key) {
+                $sum_hour_posting = $sum_hour_posting+$key->hours_duration;
+            }
+            
+            $query_ord_no_posting = DB::connection('main')->select($query_data_posting."Order By order_number asc");
+            $temp_ord_no = '';
+            foreach ($query_ord_no_posting as $key) {
+                if ($key->order_number != $temp_ord_no) {
+                    $count_ord_no_posting++;
+                }
+                $temp_ord_no = $key->order_number;
+            }
+
+            $query_emp_posting = DB::connection('main')->select($query_data_posting."Order By nrp asc");
+            $temp_emp = '';
+            foreach ($query_emp_posting as $key) {
+                if ($key->nrp != $temp_emp) {
+                    $count_emp_posting++;
+                }
+                $temp_emp = $key->nrp;
+            }
+            
+            $query_date_start_posting = DB::connection('main')->select($query_data_posting."Order By work_date asc LIMIT 1");
+            $query_date_stop_posting = DB::connection('main')->select($query_data_posting."Order By work_date desc LIMIT 1");
+
+            $date_range_posting = date('d F Y', strtotime($query_date_start_posting[0]->work_date)).' - '.date('d F Y', strtotime($query_date_stop_posting[0]->work_date));
+        }
+
+        $count_cancel = DB::connection('main')->select("
+                            SELECT count(*) as count_cancel 
+                            FROM `main-db`.`trx_approvals` as apv
+                            JOIN `mtc-db`.`trx_mtc_technical_details` as mtc_det on apv.id = mtc_det.approval_id
+                            WHERE mtc_det.status = 'Request Cancel' 
+                            AND `apv`.ora_id = $ora_id 
+                            AND `apv`.flow_name = 'MTC TECHNICAL'
+                        ");
+
+        $sum_hour_cancel = 0;
+        $count_ord_no_cancel = 0;
+        $count_emp_cancel = 0;
+        $date_range_cancel = '';
+        $data_cancel = array();
+
+        if ($count_cancel[0]->count_cancel > 0) {
+            $query_data_cancel = "
+                            select
+                                apv.id as approval_id,
+                                mtc_det.id as mtc_tech_detail_id,
+                                ord_no.order_number,
+                                mtc_det.activity,
+                                mtc_det.work_date,
+                                mtc_det.hours_duration,
+                                emp.nrp,
+                                emp.full_name,
+                                apv.processed as approval_status,
+                                mtc_det.status as mtc_tech_detail_status
+                            FROM `main-db`.`trx_approvals` as apv
+                            join `mtc-db`.`trx_mtc_technical_details` as mtc_det on apv.id = mtc_det.approval_id
+                            join `mtc-db`.`trx_mtc_technicals` as mtc_tech on mtc_det.mtc_technical_id = mtc_tech.id
+                            join `mtc-db`.`trx_order_numbers` as ord_no on mtc_tech.order_number_id = ord_no.id
+                            join `main-db`.`ms_employees` as emp on mtc_tech.employee_id = emp.id
+                            where mtc_det.status = 'Request Cancel' and `apv`.ora_id = $ora_id and `apv`.flow_name = 'MTC TECHNICAL'
+                        ";
+
+            $data_cancel = DB::connection('main')->select($query_data_cancel);
+
+            foreach ($data_cancel as $key) {
+                $sum_hour_cancel = $sum_hour_cancel+$key->hours_duration;
+            }
+            
+            $query_ord_no_cancel = DB::connection('main')->select($query_data_cancel."Order By order_number asc");
+            $temp_ord_no = '';
+            foreach ($query_ord_no_cancel as $key) {
+                if ($key->order_number != $temp_ord_no) {
+                    $count_ord_no_cancel++;
+                }
+                $temp_ord_no = $key->order_number;
+            }
+
+            $query_emp_cancel = DB::connection('main')->select($query_data_cancel."Order By nrp asc");
+            $temp_emp = '';
+            foreach ($query_emp_cancel as $key) {
+                if ($key->nrp != $temp_emp) {
+                    $count_emp_cancel++;
+                }
+                $temp_emp = $key->nrp;
+            }
+            
+            $query_date_start_cancel = DB::connection('main')->select($query_data_cancel."Order By work_date asc LIMIT 1");
+            $query_date_stop_cancel = DB::connection('main')->select($query_data_cancel."Order By work_date desc LIMIT 1");
+
+            $date_range_cancel = date('d F Y', strtotime($query_date_start_cancel[0]->work_date)).' - '.date('d F Y', strtotime($query_date_stop_cancel[0]->work_date));
+        }
+
+        $value_return = array(
+            'count_posting' => $count_posting[0]->count_posting,
+            'summary_posting' => array(
+                'sum_hour_posting' => $sum_hour_posting,
+                'count_ord_no_posting' => $count_ord_no_posting,
+                'count_emp_posting' => $count_emp_posting,
+                'date_range_posting' => $date_range_posting
+            ),
+            'data_posting' => $data_posting,
+            'count_cancel' => $count_cancel[0]->count_cancel,
+            'summary_cancel' => array(
+                'sum_hour_cancel' => $sum_hour_cancel,
+                'count_ord_no_cancel' => $count_ord_no_cancel,
+                'count_emp_cancel' => $count_emp_cancel,
+                'date_range_cancel' => $date_range_cancel
+            ),
+            'data_cancel' => $data_cancel
+        );
+
+        // print_r($count_posting[0]->count_posting);
+        // exit();
+        
+        return response()->json(['status' => 200, 'values' => $value_return, 'message' => 'Successfully processed!']);
+    }
+
+    
 }
