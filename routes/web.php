@@ -202,11 +202,6 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
         'middleware' => 'access:APPROVAL MONITORING - INDEX', 
         'uses' => 'ApprovalsController@showAllTableMtcTechical',
     ]);
-
-    $router->get('/approval/latest-approval', [
-        'middleware' => 'access:APPROVAL MONITORING - INDEX', 
-        'uses' => 'ApprovalsController@latestApproval',
-    ]);
     
     // $router->post('/approval/recent-approval', 'ApprovalsController@showRecentTable');
     // End approval
@@ -651,13 +646,10 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
 
     // Start Back Date MTC Technical
 
-    $router->get('/mtc/mtc-technicals/getAll-back-date', 'mtc\MtcTechnicalBackdatesController@getAll');
-    $router->get('/mtc/mtc-technicals/show-backdates/{id}', 'mtc\MtcTechnicalBackdatesController@showBackdate');
+    $router->get('/mtc/mtc-technicals/getAll-backdates', 'mtc\MtcTechnicalBackdatesController@getAll');
+    $router->post('/mtc/mtc-technicals/getAll-pagination-backdates','mtc\MtcTechnicalBackdatesController@getAll');
     $router->post('/mtc/mtc-technicals/create-backdates', 'mtc\MtcTechnicalBackdatesController@createBackdate');
-    $router->put('/mtc/mtc-technicals/update-backdates/{id}', 'mtc\MtcTechnicalBackdatesController@updateBackdate');
-    $router->delete('/mtc/mtc-technicals/delete-backdates/{id}', 'mtc\MtcTechnicalBackdatesController@deleteBackdate');
-
-
+    
     // End Back Date MTC Technical 
 
 });

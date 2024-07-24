@@ -20,37 +20,98 @@ class MtcTechnicalBackdatesController extends BaseController
         $this->globalController = $globalController;
     }
 
-    public function getAll()
+    public function getAll(Request $request)
     {
-        $records = MtcTechnicalBackdate::select('*');
-        $records = $records->get()->toArray();
-
-        if (!$records) {
-            return response()->json([
-                'status' => 404,
-                'message' => 'Data not found'
-            ], 404);
+        $userId = $request->attributes->get('userAuth');
+        $requestData = $request->all();
+        $page = $requestData['page'] ?? 1;
+        $pageSize = $requestData['pageSize'] ?? 10;
+        $sortCol = $requestData['sortCol'] ?? 'id';
+        $sortVal = $requestData['sortVal'] ?? 'asc';
+        $filters = $requestData['filters'] ?? null;
+    
+        $offset = ($page - 1) * $pageSize;
+    
+        $paginationEmpty = [
+            'currentPage' => (int)$page,
+            'pageSize' => (int)$pageSize,
+            'totalPages' => 1,
+            'totalRecord' => 0,
+        ];
+    
+        $dataNull = [
+            'id' => null,
+            'work_location_id' => null,
+            'start_date' => null,
+            'finish_date' => null,
+            'created_at' => null,
+            'created_by' => null,
+            'updated_at' => null,
+            'updated_by' => null,
+            '_token' => null,
+            'status' => null,
+        ];
+    
+        $related = [
+            [
+                'model' => 'users',
+                'fields' => ['user_create', 'user_update'],
+            ],
+        ];
+    
+        $whereCondition = '';
+        if ($filters) {
+            $filterObj = json_decode($filters, true);
+            $whereCondition = $this->buildCustomWhereClause($filterObj);
         }
-
-        return response()->json(['status' => 200, 'values' => $records, 'message' => 'Successfully processed!']);
-
-    }
-
-    public function showBackdate($id)
-    {
-        $record = MtcTechnicalBackdate::find($id);
-        if (!$record) {
-            return response()->json([
-                'status' => 404,
-                'message' => 'Data not found'
-            ], 404);
+        // Build the custom SQL query for count
+        $countQuery = "
+            SELECT COUNT(*) AS total
+            FROM trx_mtc_technical_bd_allowances
+            LEFT JOIN `main-db`.ms_users AS codeCreate ON trx_mtc_technical_bd_allowances.created_by = codeCreate.id
+            LEFT JOIN `main-db`.ms_users AS codeupdate ON trx_mtc_technical_bd_allowances.updated_by = codeupdate.id
+        ";
+    
+        if ($whereCondition) {
+            $countQuery .= " WHERE $whereCondition";
         }
-        return response()->json([
-            'status' => 200,
-            'values' => $record,
-            'message' => 'Successfully processed!'
-        ], 200);
+    
+        $totalCount = DB::connection('mtc')->select($countQuery)[0]->total;
+    
+        // Build the custom SQL query for data retrieval
+        $dataQuery = "
+            SELECT trx_mtc_technical_bd_allowances.*, 
+                   codeCreate.sname AS user_create, 
+                   codeupdate.sname AS user_update
+            FROM trx_mtc_technical_bd_allowances
+            LEFT JOIN `main-db`.ms_users AS codeCreate ON trx_mtc_technical_bd_allowances.created_by = codeCreate.id
+            LEFT JOIN `main-db`.ms_users AS codeupdate ON trx_mtc_technical_bd_allowances.updated_by = codeupdate.id
+        ";
+    
+        if ($whereCondition) {
+            $dataQuery .= " WHERE $whereCondition";
+        }
+    
+        $dataQuery .= " ORDER BY $sortCol $sortVal LIMIT $pageSize OFFSET $offset;";
+    
+        $data = DB::connection('mtc')->select($dataQuery);
+    
+        $pagination = [
+            'currentPage' => $page,
+            'pageSize' => $pageSize,
+            'totalPages' => ceil(($totalCount ? $totalCount : 1) / $pageSize),
+            'totalRecord' => $totalCount,
+        ];
+    
+        if (count($data) > 0) {
+            $connectionRespond = ['data' => $data, 'pagination' => $pagination, 'related' => $related];
+            return response()->json(['status' => 200, 'values' => $connectionRespond]);
+        } else {
+            $connectionRespond = ['data' => [$dataNull], 'pagination' => $paginationEmpty, 'related' => $related];
+            return response()->json(['status' => 200, 'values' => $connectionRespond]);
+        }
     }
+    
 
 
     private function generateToken()
