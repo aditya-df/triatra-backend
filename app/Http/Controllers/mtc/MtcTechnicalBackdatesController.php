@@ -20,6 +20,135 @@ class MtcTechnicalBackdatesController extends BaseController
         $this->globalController = $globalController;
     }
 
+    private function buildCustomWhereClause($filterObj)
+    {
+        $rules = $filterObj['rules'];
+        $combinator = $filterObj['combinator'];
+
+        $conditions = collect($rules)->map(function ($rule) {
+            if (isset($rule['rules'])) {
+                // Handle nested rules
+                $nestedConditions = $this->buildCustomWhereClause($rule);
+                return "($nestedConditions)";
+            } else {
+                $field = $rule['field'];
+                $value = $rule['value'];
+                $operator = $rule['operator'];
+                $condition = '';
+
+                switch ($operator) {
+                    case '=':
+                        $operatorValue = '=';
+                        break;
+                    case '!=':
+                        $operatorValue = '!=';
+                        break;
+                    case '>':
+                        $operatorValue = '>';
+                        break;
+                    case '<':
+                        $operatorValue = '<';
+                        break;
+                    case '>=':
+                        $operatorValue = '>=';
+                        break;
+                    case '<=':
+                        $operatorValue = '<=';
+                        break;
+                    case 'contains':
+                        $operatorValue = 'LIKE';
+                        if ($field == 'user_create') {
+                            $condition = "codeCreate.sname LIKE '%$value%'";
+                        } elseif ($field == 'user_update') {
+                            $condition = "codeupdate.sname LIKE '%$value%'";
+                        } elseif ($field == 'nrp') {
+                            $condition = "empbackdate.nrp LIKE '%$value%'";
+                        } elseif ($field == 'employee_name') {
+                            $condition = "empbackdate.full_name LIKE '%$value%'";
+                        } else { 
+                            $condition = "trx_mtc_technical_bd_allowances.$field LIKE '%$value%'";
+                        }
+                        break;
+                    case 'beginsWith':
+                        $operatorValue = 'ILIKE';
+                        if ($field == 'user_create') {
+                            $condition = "codeCreate.sname ILIKE '$value%'";
+                        } elseif ($field == 'user_update') {
+                            $condition = "codeupdate.sname ILIKE '$value%'";
+                        } elseif ($field == 'nrp') {
+                            $condition = "empbackdate.nrp ILIKE '$value%'";
+                        } elseif ($field == 'employee_name') {
+                            $condition = "empbackdate.full_name ILIKE '$value%'";
+                        } else {
+                            $condition = "trx_mtc_technical_bd_allowances.$field ILIKE '$value%'";
+                        }
+                        break;
+                    case 'endsWith':
+                        $operatorValue = 'ILIKE';
+                        if ($field == 'user_create') {
+                            $condition = "codeCreate.sname ILIKE '%$value'";
+                        } elseif ($field == 'user_update') {
+                            $condition = "codeupdate.sname ILIKE '%$value'";
+                        } elseif ($field == 'nrp') {
+                            $condition = "empbackdate.nrp ILIKE '%$value'";
+                        } elseif ($field == 'employee_name') {
+                            $condition = "empbackdate.full_name ILIKE '%$value'";
+                        } else {
+                            $condition = "trx_mtc_technical_bd_allowances.$field ILIKE '%$value'";
+                        }
+                        break;
+                    case 'null':
+                        $operatorValue = 'IS';
+                        if ($field == 'user_create') {
+                            $condition = "codeCreate.sname IS NULL";
+                        } elseif ($field == 'user_update') {
+                            $condition = "codeupdate.sname IS NULL";
+                        } elseif ($field == 'nrp') {
+                            $condition = "empbackdate.nrp IS NULL";
+                        } elseif ($field == 'employee_name') {
+                            $condition = "empbackdate.full_name IS NULL";
+                        } else {
+                            $condition = "trx_mtc_technical_bd_allowances.$field IS NULL";
+                        }
+                        break;
+                    case 'notNull':
+                        $operatorValue = 'IS NOT';
+                        if ($field == 'user_create') {
+                            $condition = "codeCreate.sname IS NOT NULL";
+                        } elseif ($field == 'user_update') {
+                            $condition = "codeupdate.sname IS NOT NULL";
+                        } elseif ($field == 'nrp') {
+                            $condition = "empbackdate.nrp IS NOT NULL";
+                        } elseif ($field == 'employee_name') {
+                            $condition = "empbackdate.full_name  NOT NULL";
+                        } else {
+                            $condition = "trx_mtc_technical_bd_allowances.$field IS NOT NULL";
+                        }
+                        break;
+                    // Add more cases for other operators as needed
+                }
+
+                if ($condition) {
+                    return $condition;
+                } else {
+                    if ($field == 'user_create') {
+                        return "codeCreate.sname $operatorValue '$value'";
+                    } elseif ($field == 'user_update') {
+                        return "codeupdate.sname $operatorValue '$value'";
+                    } elseif ($field == 'nrp') {
+                        return "empbackdate.nrp $operatorValue '$value'";
+                    } elseif ($field == 'employee_name') {
+                        return "empbackdate.full_name $operatorValue '$value'";
+                    } else {
+                        return "trx_mtc_technical_bd_allowances.$field $operatorValue '$value'";
+                    }
+                }
+            }
+        });
+
+        return $conditions->implode(" $combinator ");
+    }
+
     public function getAll(Request $request)
     {
         $userId = $request->attributes->get('userAuth');
