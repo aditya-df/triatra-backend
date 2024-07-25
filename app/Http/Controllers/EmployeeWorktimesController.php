@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
+use Carbon\CarbonPeriod;
 use Laravel\Lumen\Routing\Controller as BaseController;
 use Illuminate\Http\Request;
 use App\Http\Middleware\VerifyTokenMiddleware;
@@ -14,12 +15,20 @@ use App\Http\Models\OrganizationAssignment;
 use App\Http\Models\SystemConfig;
 use App\Http\Models\User;
 use App\Http\Models\Presence;
+use App\Http\Models\Holiday;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use PhpOffice\PhpSpreadsheet\IOFactory;
+use App\Http\Controllers\GlobalController;
 
 class EmployeeWorktimesController extends BaseController
 {
+    public $globalController;
+
+    public function __construct(GlobalController $globalController) {
+        $this->globalController = $globalController;
+    }
+
     public function index(){    
         return "Welcome to API 2 Presence TRIATRA by SandiSinbi";
     }
@@ -867,4 +876,93 @@ class EmployeeWorktimesController extends BaseController
         }
     }
 
+    public function dataEmpWrtMonth(Request $request) {
+        $data = $request->all();
+        $userId = $request->attributes->get('userAuth');
+        // $userId = 6;
+        
+        /*------------------------------------------------------------------*/
+        /* get info user login in Global 
+            findNrp -> data from table user
+            findEmp -> data from table Employee
+            findOra -> data from table OrganizationAssignment
+            findEwt -> data from table EmployeeWorktime
+            to call data : $data_user['findEmp']->id
+        */
+        $data_user = $this->globalController->get_info_user($userId);
+
+        if ($data_user['status'] == 500) {
+            return response()->json(['status' => 500, 'values' => $data_user['values']]);
+        }
+        /*------------------------------------------------------------------*/
+
+        $year = $data['year'];
+        $month = $data['month'];
+
+        // Membuat objek Carbon untuk awal bulan
+        $startOfMonth = Carbon::createFromDate($year, $month, 1);
+        // Mendapatkan akhir bulan dari objek Carbon
+        $endOfMonth = $startOfMonth->copy()->endOfMonth();
+
+        // Membuat periode dari awal bulan ke akhir bulan
+        $period = CarbonPeriod::create($startOfMonth, $endOfMonth);
+
+        // Mengambil tanggal-tanggal dalam periode tersebut
+        $dates = [];
+        foreach ($period as $date) {
+            $date = $date->toDateString();
+            $get_holiday = Holiday::where('holiday_date', '=', $date)->where('work_location_id', '=', $data_user['findOra']->work_location_id)->first();
+            if ($get_holiday) {
+                $dates[] = array(
+                    'date' => $date,
+                    'worktime' => null,
+                    'type' => 'holiday',
+                    'detail' => $get_holiday->description
+                );
+            } else {
+                $get_emp_worktime = EmployeeWorktime::where('employee_id', '=', $data_user['findEmp']->id)
+                                                    ->where('valid_from', '<=', $date)
+                                                    ->where('valid_to', '>=', $date)
+                                                    ->first();
+                if ($get_emp_worktime) {
+                    // Buat instance Carbon dari tanggal tersebut
+                    $carbonDate = Carbon::parse($date);
+
+                    // Ambil hari dalam seminggu sebagai angka
+                    $dayOfWeek = $carbonDate->dayOfWeek;
+
+                    $get_worktime = Worktime::join('trx_worktime_details', 'ms_worktimes.id', '=', 'trx_worktime_details.worktime_id')
+                                            ->where('ms_worktimes.id', '=', $get_emp_worktime->worktime_id)
+                                            ->where('trx_worktime_details.day_of_week', '=', $dayOfWeek)
+                                            ->first();
+                    if ($get_worktime) {
+                        $dates[] = array(
+                            'date' => $date,
+                            'worktime' => $get_worktime->time_in.' - '.$get_worktime->time_out,
+                            'type' => $get_worktime->day_type,
+                            'detail' => $get_worktime->worktime_name
+                        );
+                    } else {
+                        $dates[] = array(
+                            'date' => $date,
+                            'worktime' => null,
+                            'type' => 'off day',
+                            'detail' => null
+                        );
+                    }
+                    
+                    
+                } else {
+                    $dates[] = array(
+                        'date' => null,
+                        'worktime' => null,
+                        'type' => 'not maintenance',
+                        'detail' => null
+                    );
+                }
+            }
+        }
+
+        return response()->json(['status' => 200, 'values' => $dates, 'message' => 'Successfully processed!']);
+    }
 }

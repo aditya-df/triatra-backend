@@ -25,9 +25,14 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     $router->post('/vhs/detail-wr', 'VendorHeldStocksController@getWRDetailByRequestReference');
 
     // VHS - desktop
-    $router->post('/vhs/get-submitted-wr', 'VendorHeldStocksController@getSubmittedWR');
-    $router->put('/vhs/detail/edit/{id}', 'VendorHeldStocksController@editVHSDetail');
-    $router->put('/vhs/detail/delete/{id}', 'VendorHeldStocksController@deleteVHSDetail');
+    $router->post('/vhs/billing-management/index', 'VendorHeldStocksController@getAllWRByStatus');
+    $router->put('/vhs/outstanding-release/detail/edit/{id}', 'VendorHeldStocksController@editWRDetail');
+    $router->delete('/vhs/outstanding-release/detail/delete/{id}', 'VendorHeldStocksController@deleteWRDetail');
+    $router->post('/vhs/outstanding-release/release/{id}', 'VendorHeldStocksController@release');
+    $router->post('/vhs/outstanding-release/bulk-release', 'VendorHeldStocksController@bulkRelease');
+    $router->post('/vhs/outstanding-release/upload-attachment/{id}', 'VendorHeldStocksController@uploadAttachment');
+    $router->post('/vhs/outstanding-release/refresh/{id}', 'VendorHeldStocksController@refreshAvailableStatus');
+    $router->get('/vhs/unbilled/attachment/{id}', 'VendorHeldStocksController@getAttachment');
 
     //not yet used
     $router->post('/operationsuggestions', 'OperationSuggestionsController@index');
@@ -164,6 +169,13 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
         'middleware' => 'access:EMPLOYEE WORK TIME - UPLOAD', 
         'uses' => 'EmployeeWorktimesController@uploadFile',
     ]);
+    
+    $router->post('/employee-worktime/data-month', [
+        'middleware' => 'access:EMPLOYEE TIME CARDS - INDEX', 
+        'uses' => 'EmployeeWorktimesController@dataEmpWrtMonth',
+    ]);
+
+    // $router->post('/employee-worktime/data-month', 'EmployeeWorktimesController@dataEmpWrtMonth');
     // End employee worktime
 
     // Start approval
@@ -201,6 +213,11 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     $router->post('/approval/recent-approval', [
         'middleware' => 'access:APPROVAL MONITORING - INDEX', 
         'uses' => 'ApprovalsController@showRecentTable',
+    ]);
+
+    $router->post('/approval/mtc-technical-approval', [
+        'middleware' => 'access:APPROVAL MONITORING - INDEX', 
+        'uses' => 'ApprovalsController@showAllTableMtcTechical',
     ]);
     
     // $router->post('/approval/recent-approval', 'ApprovalsController@showRecentTable');
@@ -603,8 +620,59 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
 
     // Start MTC TECHNICAL
 
+    $router->post('/mtc/mtc-technicals/get-mtc-data', [
+        'middleware' => 'access:EMPLOYEE TIME CARDS - INDEX', 
+        'uses' => 'mtc\MtcTechnicalsController@getMtcData',
+    ]);
+
+    $router->post('/mtc/mtc-technicals/get-work-hour', [
+        'middleware' => 'access:EMPLOYEE TIME CARDS - INDEX', 
+        'uses' => 'mtc\MtcTechnicalsController@getWorkHour',
+    ]);
+
+    $router->post('/mtc/mtc-technicals/get-detail-mtc', [
+        'middleware' => 'access:EMPLOYEE TIME CARDS - INDEX', 
+        'uses' => 'mtc\MtcTechnicalsController@getDetailMtc',
+    ]);
+
+    $router->get('/mtc/mtc-technicals/delete-mtc/{id}', [
+        'middleware' => 'access:EMPLOYEE TIME CARDS - INDEX', 
+        'uses' => 'mtc\MtcTechnicalsController@deleteMtc',
+    ]);
+
+    $router->post('/mtc/mtc-technicals/submit-mtc-tech', [
+        'middleware' => 'access:EMPLOYEE TIME CARDS - INDEX', 
+        'uses' => 'mtc\MtcTechnicalsController@submitMtcTech',
+    ]);
+
+    $router->post('/mtc/mtc-technicals/request-cancel-mtc-tech', [
+        'middleware' => 'access:EMPLOYEE TIME CARDS - INDEX', 
+        'uses' => 'mtc\MtcTechnicalsController@cancelMtcTech',
+    ]);
+
     $router->post('/mtc/mtc-technicals/get-sro-list', 'mtc\MtcTechnicalsController@getSroList');
-    $router->post('/mtc/mtc-technicals/get-mtc-data', 'mtc\MtcTechnicalsController@getMtcData');
+    $router->post('/mtc/mtc-technicals/get-activity-list', 'mtc\MtcTechnicalsController@getActivityMtc');
+    $router->get('/mtc/mtc-technicals/count-pending-mtc_tech', 'mtc\MtcTechnicalsController@countPendingMtcTech');
+    $router->get('/mtc/mtc-technicals/latest-approval-mtc_tech', 'mtc\MtcTechnicalsController@latestApprovalMtcTech');
+
+
+    // $router->get('/mtc/mtc-technicals/delete-mtc/{id}', 'mtc\MtcTechnicalsController@deleteMtc');
+    // $router->post('/mtc/mtc-technicals/submit-mtc-tech', 'mtc\MtcTechnicalsController@submitMtcTech');
+    // $router->post('/mtc/mtc-technicals/get-detail-mtc', 'mtc\MtcTechnicalsController@getDetailMtc');
+    // $router->post('/mtc/mtc-technicals/get-mtc-data', 'mtc\MtcTechnicalsController@getMtcData');
+    // $router->post('/mtc/mtc-technicals/get-work-hour', 'mtc\MtcTechnicalsController@getWorkHour');
 
     // End MTC TECHNICAL
+
+    // Start Back Date MTC Technical
+
+    $router->get('/mtc/mtc-technicals/getAll-back-date', 'mtc\MtcTechnicalBackdatesController@getAll');
+    $router->get('/mtc/mtc-technicals/show-backdates/{id}', 'mtc\MtcTechnicalBackdatesController@showBackdate');
+    $router->post('/mtc/mtc-technicals/create-backdates', 'mtc\MtcTechnicalBackdatesController@createBackdate');
+    $router->put('/mtc/mtc-technicals/update-backdates/{id}', 'mtc\MtcTechnicalBackdatesController@updateBackdate');
+    $router->delete('/mtc/mtc-technicals/delete-backdates/{id}', 'mtc\MtcTechnicalBackdatesController@deleteBackdate');
+
+
+    // End Back Date MTC Technical 
+
 });
