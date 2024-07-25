@@ -29,6 +29,7 @@ use App\Http\Models\Approval;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use PhpOffice\PhpSpreadsheet\IOFactory;
+use Dompdf\Dompdf;
 
 class MtcTechnicalsController extends BaseController
 {
@@ -782,5 +783,237 @@ class MtcTechnicalsController extends BaseController
         return response()->json(['status' => 200, 'values' => $value_return, 'message' => 'Successfully processed!']);
     }
 
+    public function downloadMtcTechnical(Request $request) {
+        $userId = $request->attributes->get('userAuth');
+        $data = $request->all();
+
+        /*------------------------------------------------------------------*/
+        /* get info user login in Global 
+            findNrp -> data from table user
+            findEmp -> data from table Employee
+            findOra -> data from table OrganizationAssignment
+            findEwt -> data from table EmployeeWorktime
+            to call data : $data_user['findEmp']->id
+        */
+        $data_user = $this->globalController->get_info_user($userId);
+
+        if ($data_user['status'] == 500) {
+            return response()->json(['status' => 500, 'values' => $data_user['values']]);
+        }
+        /*------------------------------------------------------------------*/
+
+        $get_work_location = WorkLocation::find($data_user['findOra']->work_location_id);
+
+        $data_mtc_tech = MtcTechnical::select(
+                                                'trx_order_numbers.order_number',
+                                                'trx_order_numbers.description',
+                                                'trx_mtc_technical_details.id',
+                                                'trx_mtc_technical_details.activity',
+                                                'trx_mtc_technical_details.created_at',
+                                                'trx_mtc_technical_details.updated_at',
+                                                'trx_mtc_technical_details.hours_duration',
+                                            )
+                                     ->join('trx_order_numbers', 'trx_mtc_technicals.order_number_id', '=', 'trx_order_numbers.id')
+                                     ->join('trx_mtc_technical_details', 'trx_mtc_technicals.id', '=', 'trx_mtc_technical_details.mtc_technical_id')
+                                     ->where('trx_mtc_technical_details.work_date', '>=', $data['start_date'])
+                                     ->where('trx_mtc_technical_details.work_date', '<=', $data['end_date'])
+                                     ->where('trx_mtc_technicals.employee_id', '<=', $data_user['findEmp']->id)
+                                     ->get();
+
+        // return $data_mtc_tech;
+
+        $dompdf = new Dompdf();
+        
+        // Mengambil HTML yang akan diubah menjadi PDF
+        $html = '<head>
+							<style type="text/css">
+							html{
+								font-size:12px;
+							}
+
+							table {
+							  border-collapse: collapse;
+							  table-layout: auto;
+  							  width: 700px !important;
+  							  line-height: 1.5;
+							}
+
+							.bordered {
+							  border: 1px dashed #d0d0d0;
+							}
+
+							.bottom_border{
+								border: 1px dashed #d0d0d0;
+								border-top-style: none;
+								border-right-style: none;
+								border-left-style: none;
+							}
+
+							.border_default tr td{
+								border: 1px solid #d0d0d0;
+							}
+
+							.center{
+								text-align: center !important;
+							}
+
+							.left{
+								text-align: left !important;
+							}
+
+							.right{
+								text-align: right !important;
+							}
+
+							img {
+							  position: absolute;
+							  width: 700px;
+							  height: auto;
+							  left: 0px;
+							  top: 0px;
+							  z-index: 99;
+							  opacity : 0.4;
+							}
+							</style>
+						</head>
+						<table border="0" cellpadding="3" style="font-family:arial; font-size:11px; width:450px">
+                            <tbody>
+                                <tr>
+                                    <td><strong>NRP</strong></td>
+                                    <td>:</td>
+                                    <td>'.$data_user['findEmp']->nrp.'</td>
+                                </tr>
+                                <tr>
+                                    <td><strong>Technician</strong></td>
+                                    <td>:</td>
+                                    <td>'.$data_user['findEmp']->full_name.'</td>
+                                </tr>
+                                <tr>
+                                    <td><strong>Site</strong></td>
+                                    <td>:</td>
+                                    <td>'.$get_work_location->sname.'</td>
+                                </tr>
+                                <tr>
+                                    <td><strong>Date Range</strong></td>
+                                    <td>:</td>
+                                    <td>'.$data['start_date'].' - '.$data['end_date'].'</td>
+                                </tr>
+                            </tbody>
+                        </table>
+
+                        <p>&nbsp;</p>
+
+                        <table cellpadding="5" cellspacing="0" style="border-collapse:collapse; font-family:arial; font-size:11px;">
+                            <tbody>
+                                <tr>
+                                    <td><strong>No</strong></td>
+                                    <td><strong>Order Number</strong></td>
+                                    <td><strong>Description</strong></td>
+                                    <td><strong>Activity</strong></td>
+                                    <td><strong>Created at</strong></td>
+                                    <td><strong>Approved at</strong></td>
+                                    <td><strong>Start at</strong></td>
+                                    <td><strong>End at</strong></td>
+                                    <td><strong>Duration (H)</strong></td>
+                                </tr>
+                            ';
+        $no = 1;
+        foreach ($data_mtc_tech as $key) {
+            $get_time_start = DB::connection('mtc')->select('SELECT `trx_work_hour_details`.`time_start`, `trx_mtc_technical_work_hours`.`actual_date`
+                                                            FROM `mtc-db`.`trx_mtc_technical_work_hours`
+                                                            JOIN `main-db`.`trx_work_hour_details` on `trx_mtc_technical_work_hours`.`work_hour_detail_id` = `trx_work_hour_details`.`id`
+                                                            WHERE `mtc_technical_detail_id` = '. $key->id.'
+                                                            ORDER BY `actual_date`, `time_start` asc
+                                                            limit 1'
+                                                        );
+
+            $get_time_stop = DB::connection('mtc')->select('SELECT `trx_work_hour_details`.`time_stop`, `trx_mtc_technical_work_hours`.`actual_date`
+                                                            FROM `mtc-db`.`trx_mtc_technical_work_hours`
+                                                            JOIN `main-db`.`trx_work_hour_details` on `trx_mtc_technical_work_hours`.`work_hour_detail_id` = `trx_work_hour_details`.`id`
+                                                            WHERE `mtc_technical_detail_id` = '. $key->id.'
+                                                            ORDER BY `actual_date`, `time_start` desc
+                                                            limit 1'
+                                                        );
+
+            $html .= '<tr>';
+            $html .= '<td>'.$no++.'</td>';
+            $html .= '<td>'.$key->order_number.'</td>';
+            $html .= '<td>'.$key->description.'</td>';
+            $html .= '<td>'.$key->activity.'</td>';
+            $html .= '<td>'.date('d F Y', strtotime($key->created_at)).'</td>';
+            $html .= '<td>'.date('d F Y', strtotime($key->updated_at)).'</td>';
+            $html .= '<td>'.$get_time_start[0]->time_start.'</td>';
+            $html .= '<td>'.$get_time_stop[0]->time_stop.'</td>';
+            $html .= '<td>'.$key->hours_duration.'</td>';
+            $html .= '</tr>';
+        }
+
+        $html .= '      </tbody>
+                    </table>
+                    </br></br></br></br>
+                    <table border="0" cellpadding="3" style="font-family:arial; font-size:11px; width:450px">
+                    <tbody>
+                        <tr>
+                            <td>Mengetahui,</td>
+                            <td>&nbsp;</td>
+                            <td>&nbsp;</td>
+                        </tr>
+                        <tr>
+                            <td>&nbsp;</td>
+                            <td>&nbsp;</td>
+                            <td>&nbsp;</td>
+                        </tr>
+                        <tr>
+                            <td>&nbsp;</td>
+                            <td>&nbsp;</td>
+                            <td>&nbsp;</td>
+                        </tr>
+                        <tr>
+                            <td>&nbsp;</td>
+                            <td>&nbsp;</td>
+                            <td>&nbsp;</td>
+                        </tr>
+                        <tr>
+                            <td>&nbsp;</td>
+                            <td>&nbsp;</td>
+                            <td>&nbsp;</td>
+                        </tr>
+                        <tr>
+                            <td>&nbsp;</td>
+                            <td>&nbsp;</td>
+                            <td>&nbsp;</td>
+                        </tr>
+                        <tr>
+                            <td>&nbsp;</td>
+                            <td>&nbsp;</td>
+                            <td>&nbsp;</td>
+                        </tr>
+                        <tr>
+                            <td>&nbsp;</td>
+                            <td>&nbsp;</td>
+                            <td>&nbsp;</td>
+                        </tr>
+                        <tr>
+                            <td>______________________</td>
+                            <td>&nbsp;</td>
+                            <td>&nbsp;</td>
+                        </tr>
+                        <tr>
+                            <td>SPV/PH</td>
+                        </tr>
+                    </tbody>
+                </table>
+            ';
+
+        
+        // Memuat HTML ke Dompdf
+        $dompdf->loadHtml($html);
     
+        // Render PDF
+        $dompdf->render();
+    
+        // Mengirim file PDF sebagai respons
+        return $dompdf->stream('generated-pdf.pdf');
+        
+    }
 }
