@@ -431,9 +431,11 @@ class VendorHeldStocksController extends Controller
             $auth = $this->globalController->auth($bearerToken);
             if (!isset($auth->original['error'])) {
                 $requestReference = $parameter['requestReference'];
+                $requestBy = $parameter['requestBy'];
 
                 $vhsRequests = VHSRequest::with('details')
                     ->where('request_reference', $requestReference)
+                    ->where('request_by', $requestBy)
                     ->get();
 
                 if ($vhsRequests->isEmpty()) {
@@ -498,7 +500,7 @@ class VendorHeldStocksController extends Controller
                     }
                 ])
                     ->where('latest_status', $status)
-                    ->select('id', 'request_reference', 'latest_status', 'request_by', 'vhs_number', 'request_date')
+                    ->select('id', 'request_reference', 'available_status', 'latest_status', 'request_by', 'vhs_number', 'request_date', 'amount')
                     ->orderByRaw("CASE WHEN available_status = 'Yes' THEN 0 ELSE 1 END");
 
                 if ($requestReference) {
@@ -565,28 +567,9 @@ class VendorHeldStocksController extends Controller
                 $customerStorage = CustomerStorage::where('customer_id', $request->customer_id)
                     ->with('workLocation')
                     ->first();
-                $site = '';
+                $site = $customerStorage->workLocation->code;
                 $sname = strtolower($customerStorage->workLocation->sname);
                 $plant = preg_match('/^\d+/', $sname, $matches) ? $matches[0] : 0;
-
-                if (strpos($sname, 'tanjung redeb') !== false) {
-                    $site = 'TJR';
-                } else if (strpos($sname, 'melak') !== false) {
-                    $site = 'MLK';
-                } else if (strpos($sname, 'tanjung') !== false) {
-                    $site = 'TJG';
-                } else if (strpos($sname, 'tabang') !== false) {
-                    $site = 'TBG';
-                } else if (strpos($sname, 'sangatta') !== false) {
-                    $site = 'SGT';
-                    // } else {
-                    //     $data['result'] = NULL;
-                    //     $data['message'] = 'Invalid site!';
-                    //     return response()->json(['data' => $data], 200);
-                    // }
-                } else {
-                    $site = 'TES';
-                }
 
                 $error_log = "error:import resource SAP config";
                 $config = [
@@ -721,10 +704,13 @@ class VendorHeldStocksController extends Controller
 
                     if ($remainingDetails == 0) {
                         VHSRequest::where('id', $requestId)->delete();
-                    }
 
-                    $data['result'] = NULL;
-                    $data['message'] = 'Detail deleted successfully!';
+                        $data['result'] = NULL;
+                        $data['message'] = 'Detail deleted successfully with request deleted!';
+                    } else {
+                        $data['result'] = NULL;
+                        $data['message'] = 'Detail deleted successfully!';
+                    }
                 } else {
                     $data['result'] = NULL;
                     $data['message'] = 'Detail not found!';
@@ -1210,6 +1196,7 @@ class VendorHeldStocksController extends Controller
             $auth = $this->globalController->auth($bearerToken);
 
             if (!isset($auth->original['error'])) {
+                $userId = $auth->userId;
                 $parameter = $request->all();
                 $requestIds = $parameter['ids'];
                 $BANumber = $parameter['BANumber'];
@@ -1226,7 +1213,8 @@ class VendorHeldStocksController extends Controller
 
                     $vhsRequest->update([
                         'ba_number' => $BANumber,
-                        'latest_status' => 'BA Receipt'
+                        'latest_status' => 'BA Receipt',
+                        'updated_by' => $userId
                     ]);
                 }
                 $data['result'] = NULL;
