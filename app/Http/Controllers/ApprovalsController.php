@@ -26,8 +26,13 @@ use App\Http\Models\PoGrHistory;
 use App\Http\Models\SpbHeader;
 use App\Http\Models\SpbDetail;
 use App\Http\Models\SpbLog;
+use App\Http\Models\OrderNumber;
+use App\Http\Models\MtcTechnical;
+use App\Http\Models\MtcTechnicalDetail;
+use App\Http\Models\MtcTechnicalWorkHour;
 use App\Http\Controllers\TransactionApprovalTrait;
 use App\Http\Models\EmailQueue;
+use App\Http\Controllers\GlobalController;
 
 class ApprovalsController extends BaseController
 {
@@ -35,6 +40,12 @@ class ApprovalsController extends BaseController
     
     public function index(){    
         return "Welcome to API 2 Presence TRIATRA by SandiSinbi";
+    }
+
+    public $globalController;
+
+    public function __construct(GlobalController $globalController) {
+        $this->globalController = $globalController;
     }
 
     private function buildCustomWhereClause($filterObj) {
@@ -552,6 +563,14 @@ class ApprovalsController extends BaseController
                         return response()->json(['status' => 500, 'values' => 'No transaction found!']);
                     }
                     break;
+                case 'MTC TECHNICAL':
+                    $trxData = MtcTechnicalDetail::where('id', $approvalData->trx_id)->first();
+        
+                    if (!$trxData) {
+                        return response()->json(['status' => 500, 'values' => 'No transaction found!']);
+                    }
+                    break;
+
             }
             
 
@@ -654,10 +673,72 @@ class ApprovalsController extends BaseController
                     
                     $newMail->save();
                     break;
-                case 'Overtimes':
-                    // Code for type B
-                    return response()->json(['status' => 500, 'values' => 'Not maintain yet!']);
+                case 'MTC TECHNICAL':
+                    $existingDataMtcTech = MtcTechnicalDetail::findOrFail($approvalData->trx_id);
+                    $status_approve = '';
+                    if ($existingDataMtcTech->status == "Submitted"){
+                        $existingDataMtcTech->status = "Approved";
+                        $status_approve = 'Persetujuan';
+                    } else {
+                        $existingDataMtcTech->status = "Cancelled";
+                        $status_approve = 'Pembatalan';
+                    }
+                    
+                    $existingDataMtcTech->updated_by = $userId;
+                    $existingDataMtcTech->save();
+                    DB::commit();
+                    
+                    $check_mtc_tech = MtcTechnicalDetail::where('mtc_technical_id', '=', $existingDataMtcTech->mtc_technical_id)
+                                                        ->whereIn('status', array('Submitted', 'Request Cancel'))
+                                                        ->first();
+                    
+                    if (!$check_mtc_tech) {
+                        $update_mtch_tech_header = MtcTechnical::findOrFail($existingDataMtcTech->mtc_technical_id);
+                        $update_mtch_tech_header->latest_status = 'Fully Approved';
+                        $update_mtch_tech_header->updated_by = $userId;
+                        $update_mtch_tech_header->latest_status->save();
+
+                        $get_order_no = OrderNumber::where('id', '=', $update_mtch_tech_header->order_number_id)->first();
+                    }
+
+
+                    $findEmployee = Employee::where('user_id', $existingDataMtcTech->created_by)->first();
+                    if (!$findEmployee) {
+                        return response()->json(['status' => 500, 'values' => 'No employee found!']);
+                    }
+                    
+
+                    $bodyMail = "
+                        <div " . 'style="margin: 20px"' . ">
+                        Dengan hormat,
+                        <br>
+                        <br>
+                        Pengajuan $status_approve MTC Technical anda $get_order_no->order_number : $existingDataMtcTech->activity telah di setujui 
+                        <br>
+                        <br> 
+                        Terima kasih dan Salam Hormat,
+                        <br>
+                        </div>
+                    ";
+                    
+                    $currentDateTime = date('Y-m-d H:i:s');
+                    $newMail = new EmailQueue;
+                    $newMail->recipient_email = $findEmployee->office_email;
+                    $newMail->subject = 'Form E-SPB ('.$status_approve.')';
+                    $newMail->user_id_target = $findEmployee->user_id;
+                    $newMail->email_body_custom = $bodyMail;
+                    $newMail->action_from = 'approval';
+                    $newMail->status_send = false;
+                    $newMail->created_by = $userId;
+                    $newMail->created_at = $currentDateTime;
+                    $newMail->updated_at = $currentDateTime;
+                    
+                    $newMail->save();
                     break;
+                case 'Overtimes':
+                // Code for type B
+                return response()->json(['status' => 500, 'values' => 'Not maintain yet!']);
+                break;
             }
         }
         
@@ -1139,5 +1220,215 @@ class ApprovalsController extends BaseController
 
         return response()->json(['status' => 200, 'values' => $values]);
     }
+
+    public function showAllTableMtcTechical(Request $request) {
+        $userId = $request->attributes->get('userAuth');
+        // $userId = 2965;
+        
+        /*------------------------------------------------------------------*/
+        /* get info user login in Global 
+            findNrp -> data from table user
+            findEmp -> data from table Employee
+            findOra -> data from table OrganizationAssignment
+            findEwt -> data from table EmployeeWorktime
+            to call data : $data_user['findEmp']->id
+        */
+        $data_user = $this->globalController->get_info_user($userId);
+
+        if ($data_user['status'] == 500) {
+            return response()->json(['status' => 500, 'values' => $data_user['values']]);
+        }
+        /*------------------------------------------------------------------*/
+
+        // Extract request data
+        $requestData = $request->all();
+        $page = $requestData['page'] ? $requestData['page'] : 1;
+        $pageSize = $requestData['pageSize'] ??  10;
+        $sortCol = $requestData['sortCol'] ?? 'id';
+        $sortVal = $requestData['sortVal'] ?? 'asc';
+        $filters = $requestData['filters'] ?? null;
+
+        $offset = ($page - 1) * $pageSize;
+
+        $paginationEmpty = [
+            'currentPage' => (int)$page,
+            'pageSize' => (int)$pageSize,
+            'totalPages' => 1,
+            'totalRecord' => 0,
+        ];
+
+        $dataNull = [
+            'id' => null,
+            'flow_name' => null,
+            'created_at' => null,
+            'order_number'=> null,
+            'activity' => null,
+            'mtc_id' => null,
+            'status' => null,
+        ];
+
+        $related = [];
+
+        $whereCondition = '';
+        if ($filters) {
+            $filterObj = json_decode($filters, true);
+            $whereCondition = $this->buildCustomWhereClause($filterObj);
+        }
+
+        $month = $requestData['month'];
+        $year = $requestData['year'];
+
+        if($month == 0 && $year == 0){
+            // Build the custom SQL query for count
+            $countQuery = "
+                SELECT
+                    COUNT(*) AS total
+                FROM
+                    trx_approvals
+                LEFT JOIN
+                    ms_workflow_details AS statusApproval ON trx_approvals.workflow_detail_id = statusApproval.id
+                LEFT JOIN
+                    `mtc-db`.trx_mtc_technical_details AS mtc_tech_detail ON trx_approvals.trx_id = mtc_tech_detail.id
+                WHERE 
+                    trx_approvals.flow_name = 'MTC TECHNICAL' AND trx_approvals.processed = 'waiting' AND statusApproval.ora_id = " . $findOra->id . " " . ($whereCondition ? 'AND ' . $whereCondition : '') .";
+            ";
+            
+            // Build the custom SQL query for data retrieval
+            $dataQuery = "
+                SELECT
+                    trx_approvals.id, trx_approvals.flow_name, trx_approvals.created_at, mtc_tech_detail.status, mtc_tech_detail.id as mtc_id, ord_no.order_number, mtc_tech_detail.activity
+                FROM
+                    trx_approvals
+                LEFT JOIN
+                    ms_workflow_details AS statusApproval ON trx_approvals.workflow_detail_id = statusApproval.id
+                LEFT JOIN
+                    `mtc-db`.trx_mtc_technical_details AS mtc_tech_detail ON trx_approvals.trx_id = mtc_tech_detail.id
+                LEFT JOIN
+                    `mtc-db`.trx_mtc_technicals AS mtc_tech ON mtc_tech_detail.mtc_technical_id = mtc_tech.id
+                LEFT JOIN
+                    `mtc-db`.trx_order_numbers AS ord_no ON mtc_tech.order_number_id = ord_no.id
+                WHERE 
+                    trx_approvals.flow_name = 'MTC TECHNICAL' AND trx_approvals.processed = 'waiting' AND trx_approvals.ora_id = " . $findOra->id . " " . ($whereCondition ? 'AND ' . $whereCondition : '') ."
+                ORDER BY
+                    $sortCol $sortVal
+                LIMIT
+                    $pageSize
+                OFFSET
+                    $offset;
+            ";
+
+        }else{
+            // Build the custom SQL query for count
+            $countQuery = "
+                SELECT
+                    COUNT(*) AS total
+                FROM
+                    trx_approvals
+                LEFT JOIN
+                    ms_workflow_details AS statusApproval ON trx_approvals.workflow_detail_id = statusApproval.id
+                LEFT JOIN
+                    `mtc-db`.trx_mtc_technical_details AS mtc_tech_detail ON trx_approvals.trx_id = mtc_tech_detail.id
+                WHERE 
+                    trx_approvals.flow_name = 'MTC TECHNICAL' AND trx_approvals.processed = 'waiting' AND trx_approvals.ora_id = " . $findOra->id . " AND MONTH(trx_approvals.created_at) = ".$month." AND YEAR(trx_approvals.created_at) = ".$year."  " . ($whereCondition ? 'AND ' . $whereCondition : '') .";
+            ";
+            
+            // Build the custom SQL query for data retrieval
+            $dataQuery = "
+                SELECT
+                    trx_approvals.id, trx_approvals.flow_name, trx_approvals.created_at, mtc_tech_detail.status, mtc_tech_detail.id as mtc_id, ord_no.order_number, mtc_tech_detail.activity
+                FROM
+                    trx_approvals
+                LEFT JOIN
+                    ms_workflow_details AS statusApproval ON trx_approvals.workflow_detail_id = statusApproval.id
+                LEFT JOIN
+                    `mtc-db`.trx_mtc_technical_details AS mtc_tech_detail ON trx_approvals.trx_id = mtc_tech_detail.id
+                LEFT JOIN
+                    `mtc-db`.trx_mtc_technicals AS mtc_tech ON mtc_tech_detail.mtc_technical_id = mtc_tech.id
+                LEFT JOIN
+                    `mtc-db`.trx_order_numbers AS ord_no ON mtc_tech.order_number_id = ord_no.id
+                WHERE 
+                    trx_approvals.flow_name = 'MTC TECHNICAL' AND trx_approvals.processed = 'waiting' AND trx_approvals.ora_id = " . $findOra->id . " AND MONTH(trx_approvals.created_at) = ".$month." AND YEAR(trx_approvals.created_at) = ".$year."  " . ($whereCondition ? 'AND ' . $whereCondition : '') ."
+                ORDER BY
+                    $sortCol $sortVal
+                LIMIT
+                    $pageSize
+                OFFSET
+                    $offset;
+            ";
+        }
+        
+
+        // Get the total count of records that match the filter criteria
+        $totalCount = DB::connection('main')->select($countQuery)[0]->total;
+
+        // echo $findOra->id; exit();
+
+        $data = DB::connection('main')->select($dataQuery);
+
+        $pagination = [
+            'currentPage' => $page,
+            'pageSize' => $pageSize,
+            'totalPages' => ceil(($totalCount ? $totalCount : 1) / $pageSize),
+            'totalRecord' => $totalCount,
+        ];
+
+        if (count($data) > 0) {
+            $connectionRespond = ['data' => $data, 'pagination' => $pagination, 'related' => $related];
+            return response()->json(['status' => 200, 'values' => $connectionRespond]);
+        } else {
+            $connectionRespond = ['data' => [$dataNull], 'pagination' => $paginationEmpty, 'related' => $related];
+            return response()->json(['status' => 200, 'values' => $connectionRespond]);
+        }
+    }
     
+    public function latestApproval(Request $request) {
+        $userId = $request->attributes->get('userAuth');
+        // $data = $request->all();
+
+        /*------------------------------------------------------------------*/
+        /* get info user login in Global 
+            findNrp -> data from table user
+            findEmp -> data from table Employee
+            findOra -> data from table OrganizationAssignment
+            findEwt -> data from table EmployeeWorktime
+            to call data : $data_user['findEmp']->id
+        */
+        $data_user = $this->globalController->get_info_user($userId);
+
+        if ($data_user['status'] == 500) {
+            return response()->json(['status' => 500, 'values' => $data_user['values']]);
+        }
+        /*------------------------------------------------------------------*/
+
+        $ora_id = $data_user['findOra']->id;
+
+        $data_approval = Approval::select(
+                                            'trx_approvals.id',
+                                            'trx_approvals.created_at',
+                                            'trx_approvals.flow_name',
+                                            'trx_approvals.processed',
+                                            'ms_users.username',
+                                            'ms_users.sname'
+                                        )
+                                 ->join('ms_users', 'trx_approvals.created_by', '=', 'ms_users.id')
+                                 ->where('trx_approvals.ora_id', '=', $ora_id)
+                                 ->where('trx_approvals.processed', '=', 'waiting')
+                                 ->orderBy('trx_approvals.created_at', 'desc')
+                                 ->limit(5)
+                                 ->get();
+
+        $return_values = array();
+
+        foreach ($data_approval as $key) {
+            $return_values[] = array(
+                'id' => $key->id,
+                'flow_name' => $key->flow_name,
+                'status' => $key->processed,
+                'submitter' => $key->username.' - '.$key->sname,
+                'created_at' => date('d M Y - H.i', strtotime($key->created_at)).' WIB'
+            );
+        }
+
+        return response()->json(['status' => 200, 'values' => $return_values, 'message' => 'Successfully processed!']);
+    }
 }
