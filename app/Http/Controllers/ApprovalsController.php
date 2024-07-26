@@ -131,25 +131,25 @@ class ApprovalsController extends BaseController
                         }
                         break;
                     case 'beginsWith':
-                        $operatorValue = 'ILIKE';
+                        $operatorValue = 'LIKE';
                         if ($field == 'id') {
-                            $condition = "trx_approvals.id  ILIKE '$value%'";
+                            $condition = "trx_approvals.id  LIKE '$value%'";
                         } else if ($field == 'flow_name') {
-                            $condition = "trx_approvals.flow_name  ILIKE '$value%'";
+                            $condition = "trx_approvals.flow_name  LIKE '$value%'";
                         } else if ($field == 'create_at') {
-                            $condition = "trx_approvals.create_at  ILIKE '$value%'";
+                            $condition = "trx_approvals.create_at  LIKE '$value%'";
                         } else if ($field == 'requester_name') {
-                            $condition = "submitterApproval.full_name  ILIKE '$value%'";
+                            $condition = "submitterApproval.full_name  LIKE '$value%'";
                         } else if ($field == 'requester_nrp') {
-                            $condition = "submitterApproval.nrp  ILIKE '$value%'";
+                            $condition = "submitterApproval.nrp  LIKE '$value%'";
                         } else if ($field == 'status') {
-                            $condition = "presenceApproval.status ILIKE '$value%'";
+                            $condition = "presenceApproval.status LIKE '$value%'";
                         } else {
-                            $condition = "trx_approvals.$field ILIKE '$value%'";
+                            $condition = "trx_approvals.$field LIKE '$value%'";
                         }
                         break;
                     case 'endsWith':
-                        $operatorValue = 'ILIKE';
+                        $operatorValue = 'LIKE';
                         if ($field == 'id') {
                             $condition = "trx_approvals.id  LIKE '%$value'";
                         } else if ($field == 'flow_name') {
@@ -1221,7 +1221,266 @@ class ApprovalsController extends BaseController
         return response()->json(['status' => 200, 'values' => $values]);
     }
 
+    public function filterListMtcTech(Request $request) {
+        $data = $request->all();
+        $return_value = array();
+
+        if ($data['type'] == 'header') {
+            $return_value = array(
+                [
+                    'label' => 'ORDER NUMBER',
+                    'value' => 'ord_no.order_number'
+                ],
+                [
+                    'label' => 'DESCRIPTION',
+                    'value' => 'ord_no.description'
+                ],
+                [
+                    'label' => 'ORDER TYPE',
+                    'value' => 'ord_no.order_type'
+                ]
+            );
+        } else {
+            $return_value = array(
+                [
+                    'label' => 'ORDER NUMBER',
+                    'value' => 'ord_no.order_number'
+                ],
+                [
+                    'label' => 'DESCRIPTION',
+                    'value' => 'ord_no.description'
+                ],
+                [
+                    'label' => 'ACTIVITY',
+                    'value' => 'mtc_det.activity'
+                ],
+                [
+                    'label' => 'REQUESTER NRP',
+                    'value' => 'emp.nrp'
+                ],
+                [
+                    'label' => 'REQUESTER NAME',
+                    'value' => 'emp.full_name'
+                ],
+                [
+                    'label' => 'SUBMITTED TYPE',
+                    'value' => 'mtc_det.tagging_process'
+                ],
+            );
+        }
+        
+        return response()->json(['status' => 200, 'values' => $return_value]);
+    }
+
+    private function customWhereClauseMtcTech($filterObj) {
+        $rules = $filterObj['rules'];
+        $combinator = $filterObj['combinator'];
+
+        $conditions = collect($rules)->map(function ($rule) {
+            if (isset($rule['rules'])) {
+                // Handle nested rules
+                $nestedConditions = $this->buildCustomWhereClause($rule);
+                return "($nestedConditions)";
+            } else {
+                $field = $rule['field'];
+                $value = $rule['value'];
+                $operator = $rule['operator'];
+                $condition = '';
+
+                switch ($operator) {
+                    case '=':
+                        $operatorValue = '=';
+                        $condition = $field.' = '."'$value' ";
+                        
+                        break;
+                    case '!=':
+                        $operatorValue = '!=';
+                        $condition = $field.' != '."'$value' ";
+
+                        break;
+                    case '>':
+                        $operatorValue = '>';
+                        break;
+                    case '<':
+                        $operatorValue = '<';
+                        break;
+                    case '>=':
+                        $operatorValue = '>=';
+                        break;
+                    case '<=':
+                        $operatorValue = '<=';
+                        break;
+                    case 'contains':
+                        $operatorValue = 'LIKE';
+                        $condition = $field." LIKE '%".$value."%' ";
+                        
+                        break;
+                    case 'beginsWith':
+                        $operatorValue = 'LIKE';
+                        $condition = $field." LIKE '".$value."%' ";
+                        
+                        break;
+                    case 'endsWith':
+                        $operatorValue = 'LIKE';
+                        $condition = $field." LIKE '%".$value."' ";
+                        
+                        break;
+                    case 'null':
+                        $operatorValue = 'IS';
+                        $condition = $field." IS NULL ";
+                        
+                        break;
+                    case 'notNull':
+                        $operatorValue = 'IS NOT';
+                        $condition = $field." IS NOT NULL ";
+                        
+                        break;
+                    // Add more cases for other operators as needed
+                }
+
+                if ($condition) {
+                    return $condition;
+                } else {
+                    if ($field == 'id') {
+                        $condition = "trx_approvals.id  $operatorValue '$value'";
+                    } else if ($field == 'flow_name') {
+                        $condition = "trx_approvals.flow_name $operatorValue '$value'";
+                    } else if ($field == 'create_at') {
+                        $condition = "trx_approvals.create_at  $operatorValue '$value'";
+                    } else if ($field == 'requester_name') {
+                        $condition = "submitterApproval.full_name  $operatorValue '$value'";
+                    } else if ($field == 'requester_nrp') {
+                        $condition = "submitterApproval.nrp  $operatorValue '$value'";
+                    } else if ($field == 'status') {
+                        $condition = "presenceApproval.status $operatorValue '$value'";
+                    } else {
+                        $condition = "trx_approvals.$field  $operatorValue '$value'";
+                    }
+                }
+            }
+        });
+
+        return $conditions->implode(" $combinator ");
+    }
+
     public function showAllTableMtcTechical(Request $request) {
+        $userId = $request->attributes->get('userAuth');
+        // $userId = 2965;
+        
+        /*------------------------------------------------------------------*/
+        /* get info user login in Global 
+            findNrp -> data from table user
+            findEmp -> data from table Employee
+            findOra -> data from table OrganizationAssignment
+            findEwt -> data from table EmployeeWorktime
+            to call data : $data_user['findEmp']->id
+        */
+        $data_user = $this->globalController->get_info_user($userId);
+
+        if ($data_user['status'] == 500) {
+            return response()->json(['status' => 500, 'values' => $data_user['values']]);
+        }
+        /*------------------------------------------------------------------*/
+
+        // Extract request data
+        $requestData = $request->all();
+        $page = $requestData['page'] ? $requestData['page'] : 1;
+        $pageSize = $requestData['pageSize'] ??  10;
+        $sortCol = $requestData['sortCol'] ?? 'order_number';
+        $sortVal = $requestData['sortVal'] ?? 'desc';
+        $filters = $requestData['filters'] ?? null;
+
+        $offset = ($page - 1) * $pageSize;
+
+        $paginationEmpty = [
+            'currentPage' => (int)$page,
+            'pageSize' => (int)$pageSize,
+            'totalPages' => 1,
+            'totalRecord' => 0,
+        ];
+
+        $dataNull = [
+            'id' => null,
+            'flow_name' => null,
+            'created_at' => null,
+            'order_number'=> null,
+            'activity' => null,
+            'mtc_id' => null,
+            'status' => null,
+        ];
+
+        $related = [];
+
+        $whereCondition = '';
+        if ($filters) {
+            $filterObj = json_decode($filters, true);
+            $whereCondition = $this->customWhereClauseMtcTech($filterObj);
+        }
+
+        
+        $countQuery = "
+            SELECT
+                COUNT(*) AS total
+            FROM
+                trx_approvals
+            JOIN
+                `mtc-db`.trx_mtc_technical_details AS mtc_det ON trx_approvals.id = mtc_det.approval_id
+            JOIN
+                `mtc-db`.trx_mtc_technicals AS mtc_tech ON mtc_det.mtc_technical_id = mtc_tech.id
+            JOIN
+                `mtc-db`.trx_order_numbers AS ord_no ON mtc_tech.order_number_id = ord_no.id
+            WHERE 
+                trx_approvals.flow_name = 'MTC TECHNICAL' AND trx_approvals.processed = 'waiting' AND trx_approvals.ora_id = " . $data_user['findOra']->id . ($whereCondition ? 'AND ' . $whereCondition : '') .";
+        ";
+        
+        // Build the custom SQL query for data retrieval
+        $dataQuery = "
+            SELECT
+                ord_no.order_number, ord_no.description
+            FROM
+                trx_approvals
+            JOIN
+                `mtc-db`.trx_mtc_technical_details AS mtc_det ON trx_approvals.id = mtc_det.approval_id
+            JOIN
+                `mtc-db`.trx_mtc_technicals AS mtc_tech ON mtc_det.mtc_technical_id = mtc_tech.id
+            JOIN
+                `mtc-db`.trx_order_numbers AS ord_no ON mtc_tech.order_number_id = ord_no.id
+            WHERE 
+                trx_approvals.flow_name = 'MTC TECHNICAL' AND trx_approvals.processed = 'waiting' AND trx_approvals.ora_id = " . $data_user['findOra']->id . ($whereCondition ? 'AND ' . $whereCondition : '') ."
+            ORDER BY
+                $sortCol $sortVal
+            LIMIT
+                $pageSize
+            OFFSET
+                $offset;
+        ";
+        
+        // return $dataQuery;
+
+        // Get the total count of records that match the filter criteria
+        $totalCount = DB::connection('main')->select($countQuery)[0]->total;
+
+        // echo $findOra->id; exit();
+
+        $data = DB::connection('main')->select($dataQuery);
+        // $data harus dipecah dan disisipkan Work Start dan Work Stop
+        $pagination = [
+            'currentPage' => $page,
+            'pageSize' => $pageSize,
+            'totalPages' => ceil(($totalCount ? $totalCount : 1) / $pageSize),
+            'totalRecord' => $totalCount,
+        ];
+
+        if (count($data) > 0) {
+            $connectionRespond = ['data' => $data, 'pagination' => $pagination, 'related' => $related];
+            return response()->json(['status' => 200, 'values' => $connectionRespond]);
+        } else {
+            $connectionRespond = ['data' => [$dataNull], 'pagination' => $paginationEmpty, 'related' => $related];
+            return response()->json(['status' => 200, 'values' => $connectionRespond]);
+        }
+    }
+
+    public function showDetailMtcTechical(Request $request) {
         $userId = $request->attributes->get('userAuth');
         // $userId = 2965;
         
@@ -1296,7 +1555,18 @@ class ApprovalsController extends BaseController
             // Build the custom SQL query for data retrieval
             $dataQuery = "
                 SELECT
-                    trx_approvals.id, trx_approvals.flow_name, trx_approvals.created_at, mtc_tech_detail.status, mtc_tech_detail.id as mtc_id, ord_no.order_number, mtc_tech_detail.activity
+                    trx_approvals.id,
+                    trx_approvals.flow_name, 
+                    trx_approvals.created_at, 
+                    mtc_tech_detail.id as mtc_detail_id, 
+                    mtc_tech_detail.status, 
+                    mtc_tech_detail.created_at, 
+                    mtc_tech_detail.tagging_process, 
+                    ord_no.order_number, 
+                    ord_no.description, 
+                    mtc_tech_detail.activity,
+                    ms_employees.full_name
+                    ms_employees.id as emp_id
                 FROM
                     trx_approvals
                 LEFT JOIN
@@ -1307,6 +1577,8 @@ class ApprovalsController extends BaseController
                     `mtc-db`.trx_mtc_technicals AS mtc_tech ON mtc_tech_detail.mtc_technical_id = mtc_tech.id
                 LEFT JOIN
                     `mtc-db`.trx_order_numbers AS ord_no ON mtc_tech.order_number_id = ord_no.id
+                LEFT JOIN
+                    `main-db`.ms_employees AS emp ON mtc_tech.employee_id = emp.id
                 WHERE 
                     trx_approvals.flow_name = 'MTC TECHNICAL' AND trx_approvals.processed = 'waiting' AND trx_approvals.ora_id = " . $findOra->id . " " . ($whereCondition ? 'AND ' . $whereCondition : '') ."
                 ORDER BY
@@ -1364,7 +1636,7 @@ class ApprovalsController extends BaseController
         // echo $findOra->id; exit();
 
         $data = DB::connection('main')->select($dataQuery);
-
+        // $data harus dipecah dan disisipkan Work Start dan Work Stop
         $pagination = [
             'currentPage' => $page,
             'pageSize' => $pageSize,
