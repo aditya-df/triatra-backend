@@ -140,6 +140,9 @@
             $data = $request->all();
             $userId = $request->attributes->get('userAuth');
             $find_user = User::where('id', $userId)->first();
+
+            // echo $data['items'][0]['uom']; exit();
+            // echo $data['no_po']; exit();
             
             $error_log = "error:import resource SAP config";
             $config = [
@@ -157,100 +160,38 @@
                     'use_function_desc_cache' => false,
                 ];
                 $c = new SapConnection($config, $options);
-                $f = $c->getFunction('BBP_INB_DELIVERY_CREATE');
-
-                $good_item = array();
-                $good_item_gr = array();
-                $deliv_item = 0;
-
-                for ($i=0; $i < count($data['items']); $i++) { 
-                    $conv_data = array
-                        (
-                            'uom' => $data['items'][$i]['uom']
-                        );
-                    $uom_send = $this->globalController->conversion($conv_data);
-                    
-                    if (intval($data['items'][$i]['qty_gr']) > 0 ) {
-                        $deliv_item = $deliv_item + 10;
-                        $good_item[] = array(
-                            "MATERIAL" => $data['items'][$i]['material_no'],
-                            "MATL_DESC" => $data['items'][$i]['material_desc'],
-                            "PO_NUMBER" => $data['items'][$i]['no_po'],
-                            "PO_ITEM" => $data['items'][$i]['po_item'],
-                            "DELIV_QTY" => $data['items'][$i]['qty_gr'],
-                            "UNIT" => $uom_send['uom']
-                        );
-                        $good_item_gr[] = array(
-                            "plant" => $data['items'][$i]["plant"],
-                            "storage_location" => $data['items'][$i]["storage_location"],
-                            "move_type" => $data['items'][$i]["move_type"],
-                            "no_po" => $data['items'][$i]["no_po"],
-                            "po_item" => $data['items'][$i]["po_item"],
-                            "qty_gr" => $data['items'][$i]["qty_gr"],
-                            "qty_po" => $data['items'][$i]["qty_po"],
-                            "qty_on_hand" => $data['items'][$i]["qty_on_hand"],
-                            "uom" => $uom_send['uom'],
-                            "material_no" => $data['items'][$i]["material_no"],
-                            "material_desc" => $data['items'][$i]["material_desc"],
-                            "queue" => $data['items'][$i]["queue"],
-                            "deliv_item_to_search" => $deliv_item
-                        );
-                    }
-                }
-
-                $date = date("Ymd");
-                $time = date("His");
-
-                if (count($good_item) > 0) {
-                    $result_query = $f->invoke([
-                        'IS_INB_DELIVERY_HEADER' => ["DELIV_DATE" => $date,
-                                                     "DELIV_TIME" => $time
-                                                    ],
-
-                        'IT_INB_DELIVERY_DETAIL' => $good_item
-                    ]);
-                }
-
-                $f_commit = $c->getFunction('BAPI_TRANSACTION_COMMIT');
-                $f_commit->invoke();
-
-                if ($result_query['EF_DELIVERY'] != '' && $result_query['EF_DELIVERY'] != null) {
-                    $deliv_numb_to_search = $result_query['EF_DELIVERY'];
-                } else {
-                    $result['data'] = 'Error Create Inbound Doc!';
-                    $result['message'] = 'error';
-                    return response()->json(['status' => 200, 'values' => $result]);
-                }
-                
-
-
                 $f = $c->getFunction('BAPI_GOODSMVT_CREATE');
 
-                $good_item_commit_gr = array();
                 $good_header = array();
                 $good_code = array();
+                $good_item = array();
                 $list_ekbe = array();
 
-                for ($i=0; $i < count($good_item_gr); $i++) { 
+                for ($i=0; $i < count($data['items']); $i++) { 
+                    if ($data['items'][$i]['uom'] == "PC") {
+                        $uom_send = "ST";
+                    } else {
+                        $uom_send = $data['items'][$i]['uom'];
+                    }
                     if (intval($data['items'][$i]['qty_gr']) > 0 ) {
-                        $good_item_commit_gr[] = array(
-                            "PLANT" => $good_item_gr[$i]['plant'],
-                            "MOVE_TYPE" => $good_item_gr[$i]['move_type'],
-                            "DELIV_NUMB_TO_SEARCH" => $deliv_numb_to_search, // nomor inbound
-                            "DELIV_ITEM_TO_SEARCH" => strval($good_item_gr[$i]['deliv_item_to_search']), // nomot item di inbound
-                            "ENTRY_QNT" => $good_item_gr[$i]['qty_gr'],
-                            "ENTRY_UOM" => $good_item_gr[$i]['uom'],
+                        $good_item[] = array(
+                            "PLANT" => $data['items'][$i]['plant'],
+                            "MOVE_TYPE" => $data['items'][$i]['move_type'],
+                            "PO_NUMBER" => $data['items'][$i]['no_po'],
+                            "PO_ITEM" => $data['items'][$i]['po_item'],
+                            "ENTRY_QNT" => $data['items'][$i]['qty_gr'],
+                            "ENTRY_UOM" => $uom_send,
                             "MVT_IND" => "B"
                         );
                     }
                 }
 
-                
+                $date = date("Ymd");
                 $no_po = $data['no_po'];
                 $invoice_no = $data['invoice_number'];
                 $username = substr($find_user->sname,0,25);
 
-                if (count($good_item_commit_gr) > 0) {
+                if (count($good_item) > 0) {
                     
                     $result_query = $f->invoke([
                                     'GOODSMVT_HEADER' => ["PSTNG_DATE" => $date,
@@ -260,7 +201,7 @@
                                                         ],
     
                                     'GOODSMVT_CODE' => ["GM_CODE" => "01"],
-                                    'GOODSMVT_ITEM' => $good_item_commit_gr
+                                    'GOODSMVT_ITEM' => $good_item
                                 ]);
     
                     $materialDoc = trim($result_query['MATERIALDOCUMENT']);
@@ -274,34 +215,32 @@
                         try {
                             sleep(1);
                             $data_ekbe = $this->getDataEkbe($no_po, $materialDoc);
-                            for ($i=0; $i < count($good_item_gr); $i++) { 
-                                if (intval($good_item_gr[$i]['qty_gr']) > 0 ) {
+                            for ($i=0; $i < count($data['items']); $i++) { 
+                                if (intval($data['items'][$i]['qty_gr']) > 0 ) {
                                         
-                                    $po_item = intval($good_item_gr[$i]['po_item']);
+                                    $po_item = intval($data['items'][$i]['po_item']);
                                     // return $data_ekbe[$po_item]['batch'];
     
                                     $new_gr_history = new PoGrHistory;
-                                    $new_gr_history->po_no = $good_item_gr[$i]['no_po'];
+                                    $new_gr_history->po_no = $data['items'][$i]['no_po'];
                                     
-                                    $get_work_location = WorkLocation::select('id')->where('sname', 'LIKE', trim($good_item_gr[$i]['plant']).'%')->first();
+                                    $get_work_location = WorkLocation::select('id')->where('sname', 'LIKE', trim($data['items'][$i]['plant']).'%')->first();
                                     $new_gr_history->work_location_id = $get_work_location->id;
                                     
-                                    $new_gr_history->storage_location = $good_item_gr[$i]['storage_location'];
+                                    $new_gr_history->storage_location = $data['items'][$i]['storage_location'];
                                     $new_gr_history->po_item = $po_item;
-                                    $new_gr_history->material_no = $good_item_gr[$i]['material_no'];
-                                    $new_gr_history->material_desc = $good_item_gr[$i]['material_desc'];
+                                    $new_gr_history->material_no = $data['items'][$i]['material_no'];
+                                    $new_gr_history->material_desc = $data['items'][$i]['material_desc'];
                                     $new_gr_history->material_doc_item = $data_ekbe[$po_item]['gr_item'];
                                     $new_gr_history->batch = $data_ekbe[$po_item]['batch'];
-                                    $new_gr_history->qty_po = $good_item_gr[$i]['qty_po'];
-                                    $new_gr_history->qty_gr = $good_item_gr[$i]['qty_gr'];
-                                    $new_gr_history->qty_on_hand = intval($good_item_gr[$i]['qty_on_hand']) + intval($good_item_gr[$i]['qty_gr']);
-                                    $new_gr_history->uom = $good_item_gr[$i]['uom'];
+                                    $new_gr_history->qty_po = $data['items'][$i]['qty_po'];
+                                    $new_gr_history->qty_gr = $data['items'][$i]['qty_gr'];
+                                    $new_gr_history->qty_on_hand = intval($data['items'][$i]['qty_on_hand']) + intval($data['items'][$i]['qty_gr']);
+                                    $new_gr_history->uom = $data['items'][$i]['uom'];
                                     $new_gr_history->material_doc_no = $materialDoc;
                                     $new_gr_history->material_doc_year = $matDocYear;
-                                    $new_gr_history->movement_type = $good_item_gr[$i]['move_type'];
-                                    $new_gr_history->delivery_inbound = $deliv_numb_to_search;
-                                    $new_gr_history->delivery_inbound_item = $good_item_gr[$i]['deliv_item_to_search'];
-                                    $new_gr_history->queue = intval($good_item_gr[$i]['queue'])+1;
+                                    $new_gr_history->movement_type = $data['items'][$i]['move_type'];
+                                    $new_gr_history->queue = intval($data['items'][$i]['queue'])+1;
                                     $new_gr_history->created_by = $userId;
                                     $new_gr_history->save();
                                 }

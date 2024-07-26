@@ -279,19 +279,6 @@ class OpportunitiesController extends BaseController
                                     $result[$queue]['business_segment'] = $business_segment;
                                     $result[$queue]['estimatedclosedate'] = $value->estimatedclosedate;
                                     $result[$queue]['actualclosedate'] = $value->actualclosedate;
-                                    $result[$queue]['estimatedrevenue'] = $value->estimatedvalue;
-
-                                    switch ($value->kre_unittype) {
-                                        case '1':
-                                            $result[$queue]['unittype'] = 'Standard Product';
-                                            break;
-                                        case '2':
-                                            $result[$queue]['unittype'] = 'Custom Product';
-                                            break;
-                                        default:
-                                            $result[$queue]['unittype'] = '';
-                                            break;
-                                    }
                                     $queue++;
                                 }
 

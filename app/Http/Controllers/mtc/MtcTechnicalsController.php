@@ -98,16 +98,11 @@ class MtcTechnicalsController extends BaseController
                                             'trx_mtc_technical_details.hours_duration',
                                             'trx_mtc_technical_details.cancellation_reason',
                                             'trx_mtc_technical_details.activity',
-                                            'trx_mtc_technical_details.actual_cost',
-                                            'trx_order_numbers.order_number',
-                                            'trx_order_numbers.description',
-                                            'trx_order_numbers.order_type'
+                                            'trx_mtc_technical_details.actual_cost'
                                             )
                                      ->join('trx_mtc_technical_details', 'trx_mtc_technicals.id', '=', 'trx_mtc_technical_details.mtc_technical_id')
-                                     ->join('trx_order_numbers', 'trx_mtc_technicals.order_number_id', '=', 'trx_order_numbers.id')
                                      ->where('trx_mtc_technical_details.work_date', '=', $mtc_date)
                                      ->where('trx_mtc_technicals.employee_id', '=', $data_user['findEmp']->id)
-                                     ->orderBy('trx_mtc_technical_details.id', 'desc')
                                      ->get()->toArray();
 
         $values = array(
@@ -337,44 +332,11 @@ class MtcTechnicalsController extends BaseController
             $get_detail_mtc = $get_detail_mtc->get()->toArray();
             
             for ($i=0; $i < count($get_detail_mtc); $i++) { 
-                $get_header_mtc = MtcTechnical::select(
-                                                    'trx_mtc_technicals.id',
-                                                    'trx_mtc_technicals.created_by',
-                                                    'trx_mtc_technicals.latest_status',
-                                                    'trx_order_numbers.order_number',
-                                                    'trx_order_numbers.description',
-                                                    'trx_order_numbers.order_type'
+                $get_header_mtc = MtcTechnical::where('id', '=', $get_detail_mtc[$i]['mtc_technical_id'])->first()->toArray();
 
-                                                )
-                                              ->join('trx_order_numbers', 'trx_mtc_technicals.order_number_id', '=', 'trx_order_numbers.id')
-                                              ->where('trx_mtc_technicals.id', '=', $get_detail_mtc[$i]['mtc_technical_id'])
-                                              ->first();
-
-                $get_submitter = User::select('username', 'sname')->where('id', '=', $get_header_mtc->created_by)->first()->toArray();
-                $get_header_mtc = $get_header_mtc->toArray();
-
-                $get_time_start = DB::connection('mtc')->select('SELECT `trx_work_hour_details`.`time_start`, `trx_mtc_technical_work_hours`.`actual_date`
-                                                                FROM `mtc-db`.`trx_mtc_technical_work_hours`
-                                                                JOIN `main-db`.`trx_work_hour_details` on `trx_mtc_technical_work_hours`.`work_hour_detail_id` = `trx_work_hour_details`.`id`
-                                                                WHERE `mtc_technical_detail_id` = '. $get_detail_mtc[$i]['id'].'
-                                                                ORDER BY `actual_date`, `time_start` asc
-                                                                limit 1'
-                                                            );
-
-                $get_time_stop = DB::connection('mtc')->select('SELECT `trx_work_hour_details`.`time_stop`, `trx_mtc_technical_work_hours`.`actual_date`
-                                                                FROM `mtc-db`.`trx_mtc_technical_work_hours`
-                                                                JOIN `main-db`.`trx_work_hour_details` on `trx_mtc_technical_work_hours`.`work_hour_detail_id` = `trx_work_hour_details`.`id`
-                                                                WHERE `mtc_technical_detail_id` = '. $get_detail_mtc[$i]['id'].'
-                                                                ORDER BY `actual_date`, `time_start` desc
-                                                                limit 1'
-                                                            );
-                                                      
                 $value_return[] = array(
                     'mtc_tech_header' => $get_header_mtc,
-                    'mtc_tech_detail' => $get_detail_mtc[$i],
-                    'submitter' => $get_submitter,
-                    'get_time_start' => $get_time_start,
-                    'get_time_stop' => $get_time_stop
+                    'mtc_tech_detail' => $get_detail_mtc[$i]
                 );
             }
 
