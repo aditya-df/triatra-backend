@@ -33,6 +33,16 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     $router->post('/vhs/outstanding-release/upload-attachment/{id}', 'VendorHeldStocksController@uploadAttachment');
     $router->post('/vhs/outstanding-release/refresh/{id}', 'VendorHeldStocksController@refreshAvailableStatus');
     $router->get('/vhs/unbilled/attachment/{id}', 'VendorHeldStocksController@getAttachment');
+    $router->post('/vhs/unbilled/reconsile', 'VendorHeldStocksController@reconsile');
+    $router->post('/vhs/reconsilled/ba-receipt', 'VendorHeldStocksController@BAReceipt');
+
+    // Customer storage
+    $router->post('/customer-storage/index', 'CustomerStoragesController@index');
+    $router->post('/customer-storage/customer', 'CustomerStoragesController@getCustomerByCode');
+    $router->post('/customer-storage/site', 'CustomerStoragesController@getSiteByName');
+    $router->post('/customer-storage/create', 'CustomerStoragesController@create');
+    $router->put('/customer-storage/update/{id}', 'CustomerStoragesController@update');
+    $router->delete('/customer-storage/delete/{id}', 'CustomerStoragesController@delete');
 
     //not yet used
     $router->post('/operationsuggestions', 'OperationSuggestionsController@index');

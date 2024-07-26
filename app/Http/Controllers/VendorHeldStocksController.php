@@ -336,6 +336,13 @@ class VendorHeldStocksController extends Controller
                                             "qty_request" => $item["qty"]
                                         ]);
                                     }
+
+                                    VHSRequestLog::create([
+                                        "created_by" => $userId,
+                                        "updated_by" => $userId,
+                                        "vhs_request_id" => $request->id,
+                                        "status" => "Submitted"
+                                    ]);
                                 }
 
                                 if (!empty($unavailableItems)) {
@@ -362,6 +369,13 @@ class VendorHeldStocksController extends Controller
                                             "qty_request" => $item["qty"]
                                         ]);
                                     }
+
+                                    VHSRequestLog::create([
+                                        "created_by" => $userId,
+                                        "updated_by" => $userId,
+                                        "vhs_request_id" => $request->id,
+                                        "status" => "Submitted"
+                                    ]);
                                 }
 
                                 DB::commit();
@@ -726,197 +740,379 @@ class VendorHeldStocksController extends Controller
         return response()->json(['data' => $data], 200);
     }
 
-    public function release(Request $request, $id)
-    {
-        date_default_timezone_set('Asia/Jakarta');
-        $bearerToken = $request->bearerToken();
+    // public function release(Request $request, $id)
+    // {
+    //     date_default_timezone_set('Asia/Jakarta');
+    //     $bearerToken = $request->bearerToken();
 
-        if ($bearerToken != '' && $bearerToken != null) {
-            $auth = $this->globalController->auth($bearerToken);
+    //     if ($bearerToken != '' && $bearerToken != null) {
+    //         $auth = $this->globalController->auth($bearerToken);
 
-            if (!isset($auth->original['error'])) {
-                $parameter = $request->all();
+    //         if (!isset($auth->original['error'])) {
+    // $userId = $auth->userId;
+    //             $parameter = $request->all();
 
-                DB::beginTransaction();
+    //             DB::beginTransaction();
 
-                // Dapatkan request berdasarkan ID
-                $vhsRequest = VHSRequest::with('details')->where('id', $id)
-                    ->where('available_status', 'Yes')
-                    ->where('latest_status', 'Submitted')
-                    ->first();
+    //             // Dapatkan request berdasarkan ID
+    //             $vhsRequest = VHSRequest::with('details')->where('id', $id)
+    //                 ->where('available_status', 'Yes')
+    //                 ->where('latest_status', 'Submitted')
+    //                 ->first();
 
-                if (!$vhsRequest) {
-                    $data['result'] = NULL;
-                    $data['message'] = 'Request not found or not in the correct status.';
-                    return response()->json(['data' => $data], 200);
-                }
+    //             if (!$vhsRequest) {
+    //                 $data['result'] = NULL;
+    //                 $data['message'] = 'Request not found or not in the correct status.';
+    //                 return response()->json(['data' => $data], 200);
+    //             }
 
-                $customerStorage = CustomerStorage::where('customer_id', $vhsRequest->customer_id)->first();
+    //             $customerStorage = CustomerStorage::where('customer_id', $vhsRequest->customer_id)->first();
 
-                $sname = strtolower($customerStorage->workLocation->sname);
-                $plant = preg_match('/^\d+/', $sname, $matches) ? $matches[0] : 0;
+    //             $sname = strtolower($customerStorage->workLocation->sname);
+    //             $plant = preg_match('/^\d+/', $sname, $matches) ? $matches[0] : 0;
 
-                // Buat koneksi ke SAP
-                $error_log = "error:import resource SAP config";
-                $config = [
-                    'ashost' => env('SAP_AHOST'),
-                    'sysnr' => env('SAP_SYSNR'),
-                    'client' => env('SAP_CLIENT'),
-                    'user' => env('SAP_USER'),
-                    'passwd' => env('SAP_PASSWORD'),
-                    'trace' => SapConnection::TRACE_LEVEL_OFF,
-                ];
+    //             // Buat koneksi ke SAP
+    //             $error_log = "error:import resource SAP config";
+    //             $config = [
+    //                 'ashost' => env('SAP_AHOST'),
+    //                 'sysnr' => env('SAP_SYSNR'),
+    //                 'client' => env('SAP_CLIENT'),
+    //                 'user' => env('SAP_USER'),
+    //                 'passwd' => env('SAP_PASSWORD'),
+    //                 'trace' => SapConnection::TRACE_LEVEL_OFF,
+    //             ];
 
-                $error_log = "error:create connection SAP";
-                try {
-                    $options = ['use_function_desc_cache' => false];
-                    $c = new SapConnection($config, $options);
+    //             $error_log = "error:create connection SAP";
+    //             try {
+    //                 $options = ['use_function_desc_cache' => false];
+    //                 $c = new SapConnection($config, $options);
 
-                    $error_log = "error:access function SAP";
-                    $f = $c->getFunction('ZFMMM018');
+    //                 $error_log = "error:access function SAP";
+    //                 $f = $c->getFunction('ZFMMM018');
 
-                    // Cek stok barang di SAP
-                    $isStockAvailable = true;
-                    foreach ($vhsRequest->details as $item) {
-                        $result = $f->invoke([
-                            'MATNR' => strval($item->part_number),
-                            'WERKS' => strval($plant),
-                            'LGORT' => strval($customerStorage->storage_location)
-                        ]);
+    //                 // Cek stok barang di SAP
+    //                 $isStockAvailable = true;
+    //                 foreach ($vhsRequest->details as $item) {
+    //                     $result = $f->invoke([
+    //                         'MATNR' => strval($item->part_number),
+    //                         'WERKS' => strval($plant),
+    //                         'LGORT' => strval($customerStorage->storage_location)
+    //                     ]);
 
-                        if ($result['WMARD']['LABST'] < $item->qty_request) {
-                            $isStockAvailable = false;
-                            break;
-                        }
-                    }
+    //                     if ($result['WMARD']['LABST'] < $item->qty_request) {
+    //                         $isStockAvailable = false;
+    //                         break;
+    //                     }
+    //                 }
 
-                    if ($isStockAvailable) {
-                        // Update status menjadi Released
+    //                 if ($isStockAvailable == false) {
+    //                     $vhsRequest->update(['available_status' => 'No', 'updated_by' => $userId]);
+    //                     $data['result'] = NULL;
+    //                     $data['message'] = 'Stock is not sufficient in SAP.';
+    //                     return response()->json(['data' => $data], 200);
+    //                 }
 
-                        $vhsRequest->update([
-                            'latest_status' => 'Released'
-                        ]);
-                    } else {
-                        $vhsRequest->update(['available_status' => 'No']);
-                        $data['result'] = NULL;
-                        $data['message'] = 'Stock is not sufficient in SAP.';
-                        return response()->json(['data' => $data], 200);
-                    }
+    //                 // Update status menjadi Released
+    //                 $vhsRequest->update([
+    //                     'latest_status' => 'Released',
+    // 'updated_by' => $userId
+    //                 ]);
 
-                    DB::commit();
-                    $data['result'] = NULL;
-                    $data['message'] = 'Request released successfully.';
-                } catch (SapException $ex) {
-                    DB::rollback();
-                    $data['result'] = $error_log;
-                    $data['message'] = $ex->getMessage();
-                }
-            } else {
-                $data['result'] = NULL;
-                $data['message'] = 'Token verification failed!';
-            }
-        } else {
-            $data['result'] = NULL;
-            $data['message'] = 'Authorization Required!';
-        }
-        return response()->json(['data' => $data], 200);
-    }
+    //                 // BAPI Create Sales Order
+    //                 $order_headers_in = array();
+    //                 $order_headers_inx = array();
+    //                 $order_items_in = array();
+    //                 $order_items_inx = array();
+    //                 $order_partners = array();
+    //                 $order_schedules_in = array();
+    //                 $order_schedules_inx = array();
+    //                 $order_conditions_in = array();
+    //                 $order_conditions_inx = array();
 
-    public function bulkRelease(Request $request)
-    {
-        date_default_timezone_set('Asia/Jakarta');
-        $bearerToken = $request->bearerToken();
+    //                 $error_log = "error_05";
+    //                 $f = $c->getFunction('BAPI_SALESORDER_CREATEFROMDAT2');
 
-        if ($bearerToken != '' && $bearerToken != null) {
-            $auth = $this->globalController->auth($bearerToken);
+    //                 // ORDER_HEADER_IN
+    //                 $order_headers_in[] = array(
+    //                     "DOC_TYPE" => "",
+    //                     "SALES_ORG" => "",
+    //                     "DISTR_CHAN" => "",
+    //                     "DIVISION" => "",
+    //                     "SALES_GRP" => "",
+    //                     "SALES_OFF" => "",
+    //                     "REQ_DATE_H" => "",
+    //                     "PURCH_DATE" => "",
+    //                     "PRICE_GRP" => "",
+    //                     "CUST_GROUP" => "",
+    //                     "PRICE_LIST" => "",
+    //                     "INCOTERMS1" => "",
+    //                     "INCOTERMS2" => "",
+    //                     "PMNTTRMS" => "",
+    //                     "PRICE_DATE" => "",
+    //                     "CUST_GRP1" => "",
+    //                     "PURCH_NO_C" => "",
+    //                     "CURRENCY" => ""
+    //                 );
 
-            if (!isset($auth->original['error'])) {
-                $parameter = $request->all();
-                $requestIds = $parameter['ids'];
+    //                 // ORDER_PARTNERS
+    //                 // Sold to Party
+    //                 $order_partners[] = array(
+    //                     "PARTN_ROLE" => "SP",
+    //                     "PARTN_NUMB" => $response['sold_to_party']
+    //                 );
 
-                DB::beginTransaction();
+    //                 // Ship to Party
+    //                 $order_partners[] = array(
+    //                     "PARTN_ROLE" => "SH",
+    //                     "PARTN_NUMB" => $response['ship_to_party']
+    //                 );
 
-                $error_log = "error:import resource SAP config";
-                $config = [
-                    'ashost' => env('SAP_AHOST'),
-                    'sysnr' => env('SAP_SYSNR'),
-                    'client' => env('SAP_CLIENT'),
-                    'user' => env('SAP_USER'),
-                    'passwd' => env('SAP_PASSWORD'),
-                    'trace' => SapConnection::TRACE_LEVEL_OFF,
-                ];
+    //                 // Bill to Party
+    //                 $order_partners[] = array(
+    //                     "PARTN_ROLE" => "BP",
+    //                     "PARTN_NUMB" => $response['bill_to_party']
+    //                 );
 
-                $error_log = "error:create connection SAP";
-                try {
-                    // Buat koneksi ke SAP
+    //                 // Payer
+    //                 $order_partners[] = array(
+    //                     "PARTN_ROLE" => "PY",
+    //                     "PARTN_NUMB" => $response['payer']
+    //                 );
 
-                    $options = ['use_function_desc_cache' => false];
-                    $c = new SapConnection($config, $options);
+    //                 // End Customer
+    //                 $order_partners[] = array(
+    //                     "PARTN_ROLE" => "ZC",
+    //                     "PARTN_NUMB" => $response['end_customer']
+    //                 );
 
-                    $error_log = "error:access function SAP";
-                    $f = $c->getFunction('ZFMMM018');
+    //                 // Customer Group
+    //                 $order_partners[] = array(
+    //                     "PARTN_ROLE" => "ZG",
+    //                     "PARTN_NUMB" => $response['customer_group']
+    //                 );
 
-                    foreach ($requestIds as $id) {
-                        // Dapatkan request berdasarkan ID
-                        $vhsRequest = VHSRequest::with('details')->where('id', $id)
-                            ->where('available_status', 'Yes')
-                            ->where('latest_status', 'Submitted')
-                            ->first();
+    //                 // Sales Employee
+    //                 $order_partners[] = array(
+    //                     "PARTN_ROLE" => "SE",
+    //                     "PARTN_NUMB" => $response['sales_employee']
+    //                 );
 
-                        if (!$vhsRequest) {
-                            continue; // Skip jika request tidak ditemukan atau tidak dalam status yang benar
-                        }
+    //                 $list_item = $response['items'];
+    //                 for ($i = 0; $i < count($list_item); $i++) {
+    //                     $item_no_pad = str_pad($item_no, 6, "0", STR_PAD_LEFT);
 
-                        $customerStorage = CustomerStorage::where('customer_id', $vhsRequest->customer_id)->first();
+    //                     $conv_data = array
+    //                     (
+    //                         'uom' => $list_item[$i]['target_qu']
+    //                     );
 
-                        $sname = strtolower($customerStorage->workLocation->sname);
-                        $plant = preg_match('/^\d+/', $sname, $matches) ? $matches[0] : 0;
+    //                     $conv_result = $this->globalController->conversion($conv_data);
 
-                        // Cek stok barang di SAP
-                        $isStockAvailable = true;
-                        foreach ($vhsRequest->details as $item) {
-                            $result = $f->invoke([
-                                'MATNR' => strval($item->part_number),
-                                'WERKS' => strval($plant),
-                                'LGORT' => strval($customerStorage->storage_location)
-                            ]);
+    //                     $order_items_in[] = array(
+    //                         "POSNR_VA" => $item_no_pad,
+    //                         "MATNR" => $list_item[$i]['material'],
+    //                         "WERKS_D" => $list_item[$i]['plant'],
+    //                         "LGORT" => $list_item[$i]['store_loc'],
+    //                         "ZMENG" => $list_item[$i]['qty'],
+    //                         "ZIEME" => $conv_result['uom'],
+    //                         "BRGEW" => $list_item[$i]['gross_qty'],
+    //                         "NTGEW" => $list_item[$i]['net_qty'],
+    //                         "GEWEI" => $conv_result['qty_uom'],
+    //                         "ROUTE" => $list_item[$i]['route'],
+    //                         "VSART" => $list_item[$i]['ship_type'],
+    //                     );
 
-                            if ($result['WMARD']['LABST'] < $item->qty_request) {
-                                $isStockAvailable = false;
-                                break;
-                            }
-                        }
+    //                     $order_items_inx[] = array(
+    //                         "POSNR_VA" => $item_no_pad,
+    //                         "MATNR" => "X",
+    //                         "WERKS_D" => "X",
+    //                         "LGORT" => "X",
+    //                         "ZMENG" => "X",
+    //                         "ZIEME" => "X",
+    //                         "BRGEW" => "X",
+    //                         "NTGEW" => "X",
+    //                         "GEWEI" => "X",
+    //                         "ROUTE" => "X",
+    //                         "VSART" => "X"
+    //                     );
 
-                        if ($isStockAvailable) {
-                            // Update status menjadi Released
+    //                     $order_schedules_in[] = array(
+    //                         "POSNR_VA" => $item_no_pad,
+    //                         "WMENG" => $list_item[$i]['req_qty']
+    //                     );
 
-                            $vhsRequest->update([
-                                'latest_status' => 'Released'
-                            ]);
-                        } else {
-                            $vhsRequest->update(['available_status' => 'No']);
-                        }
-                    }
+    //                     $order_schedules_inx[] = array(
+    //                         "POSNR_VA" => $item_no_pad,
+    //                         "WMENG" => "X"
+    //                     );
 
-                    DB::commit();
-                    $data['result'] = NULL;
-                    $data['message'] = 'Requests released successfully.';
-                } catch (SapException $ex) {
-                    DB::rollback();
-                    $data['result'] = $error_log;
-                    $data['message'] = $ex->getMessage();
-                }
-            } else {
-                $data['result'] = NULL;
-                $data['message'] = 'Token verification failed!';
-            }
-        } else {
-            $data['result'] = NULL;
-            $data['message'] = 'Authorization Required!';
-        }
+    //                     // if (substr($list_item[$i]['material'], 0, 2) == "RC") {
+    //                     //     $item_no_to_condition = str_pad($item_no, 6, "0", STR_PAD_LEFT);
+    //                     //     $cond_type_1 = $list_item[$i]['cond_type_1'];
+    //                     //     $cond_value = $list_item[$i]['cond_value'];
+    //                     //     $cond_type_2 = $list_item[$i]['cond_type_2'];
+    //                     //     $cond_type_3 = $list_item[$i]['cond_type_3'];
+    //                     //     $amount = floatval($list_item[$i]['amount']) / 1000;
+    //                     // }
 
-        return response()->json(['data' => $data], 200);
-    }
+
+    //                     $item_no = $item_no + 10;
+    //                 }
+
+    //                 // $order_conditions_in[] = array(
+    //                 //     "ITM_NUMBER" => $item_no_to_condition,
+    //                 //     "COND_TYPE" => $cond_type_1, // "ZPWR", // isian
+    //                 //     "COND_VALUE" => $cond_value // 3 // isian
+    //                 // );
+
+    //                 // $order_conditions_inx[] = array(
+    //                 //     "ITM_NUMBER" => $item_no_to_condition,
+    //                 //     "COND_TYPE" => $cond_type_1, // isian
+    //                 //     "COND_VALUE" => "X",
+    //                 //     "CURRENCY" => "X"
+    //                 // );
+
+    //                 // $order_conditions_inx[] = array(
+    //                 //     "ITM_NUMBER" => $item_no_to_condition,
+    //                 //     "COND_TYPE" => $cond_type_2, // isian
+    //                 //     "COND_VALUE" => "X",
+    //                 //     "CURRENCY" => "X"
+    //                 // );
+
+    //                 // if ($amount != '0') {
+    //                 //     $order_conditions_in[] = array(
+    //                 //         "ITM_NUMBER" => $item_no_to_condition,
+    //                 //         "COND_TYPE" => $cond_type_3, // "ZPAM/ZIDM", // isian
+    //                 //         "COND_VALUE" => $amount // 3 // isian
+    //                 //     );
+
+    //                 //     $order_conditions_inx[] = array(
+    //                 //         "ITM_NUMBER" => $item_no_to_condition,
+    //                 //         "COND_TYPE" => $cond_type_3, // isian
+    //                 //         "COND_VALUE" => "X",
+    //                 //         "CURRENCY" => "X"
+    //                 //     );
+    //                 // }
+
+    //                 DB::commit();
+    //                 $data['result'] = NULL;
+    //                 $data['message'] = 'Request released successfully.';
+    //             } catch (SapException $ex) {
+    //                 DB::rollback();
+    //                 $data['result'] = $error_log;
+    //                 $data['message'] = $ex->getMessage();
+    //             }
+    //         } else {
+    //             $data['result'] = NULL;
+    //             $data['message'] = 'Token verification failed!';
+    //         }
+    //     } else {
+    //         $data['result'] = NULL;
+    //         $data['message'] = 'Authorization Required!';
+    //     }
+    //     return response()->json(['data' => $data], 200);
+    // }
+
+    // public function bulkRelease(Request $request)
+    // {
+    //     date_default_timezone_set('Asia/Jakarta');
+    //     $bearerToken = $request->bearerToken();
+
+    //     if ($bearerToken != '' && $bearerToken != null) {
+    //         $auth = $this->globalController->auth($bearerToken);
+
+    //         if (!isset($auth->original['error'])) {
+    //             $userId = $auth->userId;
+    //             $parameter = $request->all();
+    //             $requestIds = $parameter['ids'];
+
+    //             DB::beginTransaction();
+
+    //             $error_log = "error:import resource SAP config";
+    //             $config = [
+    //                 'ashost' => env('SAP_AHOST'),
+    //                 'sysnr' => env('SAP_SYSNR'),
+    //                 'client' => env('SAP_CLIENT'),
+    //                 'user' => env('SAP_USER'),
+    //                 'passwd' => env('SAP_PASSWORD'),
+    //                 'trace' => SapConnection::TRACE_LEVEL_OFF,
+    //             ];
+
+    //             $error_log = "error:create connection SAP";
+    //             try {
+    //                 // Buat koneksi ke SAP
+
+    //                 $options = ['use_function_desc_cache' => false];
+    //                 $c = new SapConnection($config, $options);
+
+    //                 $error_log = "error:access function SAP";
+    //                 $f = $c->getFunction('ZFMMM018');
+
+    //                 foreach ($requestIds as $id) {
+    //                     // Dapatkan request berdasarkan ID
+    //                     $vhsRequest = VHSRequest::with('details')->where('id', $id)
+    //                         ->where('available_status', 'Yes')
+    //                         ->where('latest_status', 'Submitted')
+    //                         ->first();
+
+    //                     if (!$vhsRequest) {
+    //                         continue; // Skip jika request tidak ditemukan atau tidak dalam status yang benar
+    //                     }
+
+    //                     $customerStorage = CustomerStorage::where('customer_id', $vhsRequest->customer_id)->first();
+
+    //                     $sname = strtolower($customerStorage->workLocation->sname);
+    //                     $plant = preg_match('/^\d+/', $sname, $matches) ? $matches[0] : 0;
+
+    //                     // Cek stok barang di SAP
+    //                     $isStockAvailable = true;
+    //                     foreach ($vhsRequest->details as $item) {
+    //                         $result = $f->invoke([
+    //                             'MATNR' => strval($item->part_number),
+    //                             'WERKS' => strval($plant),
+    //                             'LGORT' => strval($customerStorage->storage_location)
+    //                         ]);
+
+    //                         if ($result['WMARD']['LABST'] < $item->qty_request) {
+    //                             $isStockAvailable = false;
+    //                             break;
+    //                         }
+    //                     }
+
+    //                     if ($isStockAvailable) {
+    //                         // Update status menjadi Released
+
+    //                         $vhsRequest->update([
+    //                             'latest_status' => 'Released',
+    //                             'updated_by' => $userId
+    //                         ]);
+    //                     } else {
+    //                         $vhsRequest->update([
+    //                             'available_status' => 'No',
+    //                             'updated_by' => $userId
+    //                         ]);
+    //                     }
+    //                 }
+
+    //                 DB::commit();
+    //                 $data['result'] = NULL;
+    //                 $data['message'] = 'Requests released successfully.';
+    //             } catch (SapException $ex) {
+    //                 DB::rollback();
+    //                 $data['result'] = $error_log;
+    //                 $data['message'] = $ex->getMessage();
+    //             }
+    //         } else {
+    //             $data['result'] = NULL;
+    //             $data['message'] = 'Token verification failed!';
+    //         }
+    //     } else {
+    //         $data['result'] = NULL;
+    //         $data['message'] = 'Authorization Required!';
+    //     }
+
+    //     return response()->json(['data' => $data], 200);
+    // }
 
     public function uploadAttachment(Request $request, $id)
     {
@@ -1080,6 +1276,7 @@ class VendorHeldStocksController extends Controller
                         if ($isAllAvailable) {
                             // Jika semua stok mencukupi, ubah available_status menjadi 'Yes'
                             $requestNo->available_status = 'Yes';
+                            $requestNo->updated_by = $userId;
                             $requestNo->save();
                         }
 
@@ -1116,6 +1313,7 @@ class VendorHeldStocksController extends Controller
             $auth = $this->globalController->auth($bearerToken);
 
             if (!isset($auth->original['error'])) {
+                $userId = $auth->userId;
                 $parameter = $request->all();
                 $requestIds = $parameter['ids'];
 
@@ -1130,8 +1328,15 @@ class VendorHeldStocksController extends Controller
                     }
 
                     $vhsRequest->update([
-                        'billing_date' => date('Y-m-d'),
-                        'latest_status' => 'Reconsilled'
+                        'latest_status' => 'Reconsilled',
+                        'updated_by' => $userId
+                    ]);
+
+                    VHSRequestLog::create([
+                        "created_by" => $userId,
+                        "updated_by" => $userId,
+                        "vhs_request_id" => $id,
+                        "status" => "Reconsilled"
                     ]);
                 }
                 $data['result'] = NULL;
@@ -1215,6 +1420,13 @@ class VendorHeldStocksController extends Controller
                         'ba_number' => $BANumber,
                         'latest_status' => 'BA Receipt',
                         'updated_by' => $userId
+                    ]);
+
+                    VHSRequestLog::create([
+                        "created_by" => $userId,
+                        "updated_by" => $userId,
+                        "vhs_request_id" => $id,
+                        "status" => "BA Receipt"
                     ]);
                 }
                 $data['result'] = NULL;
