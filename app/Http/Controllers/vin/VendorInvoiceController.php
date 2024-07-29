@@ -94,7 +94,10 @@ class VendorInvoiceController extends BaseController
             trx_vin_header.updated_at,
             trx_vin_header.updated_by,
             vendor.vendor_name AS vendor_name,
-            trx_vin_header.status
+            trx_vin_header.status,
+            trx_vin_header.bus_area,
+            invoices.total_price,
+            invoices.invoice_no
         FROM
             trx_vin_header
         LEFT JOIN 
