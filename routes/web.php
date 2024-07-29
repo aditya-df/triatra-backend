@@ -485,10 +485,12 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
 
     // Start PO GR History
     
-    $router->post('/pogrhistories/search_po', [
-        'middleware' => 'access:PURCHASE ORDER RECEIPT - INDEX', 
-        'uses' => 'PoGrHistorisController@search_po',
-    ]);
+    // $router->post('/pogrhistories/search_po', [
+    //     'middleware' => 'access:PURCHASE ORDER RECEIPT - INDEX', 
+    //     'uses' => 'PoGrHistorisController@search_po',
+    // ]);
+    $router->post('/pogrhistories/search_po', 'PoGrHistorisController@search_po');
+
     
     $router->post('/pogrhistories/gr_po', [
         'middleware' => 'access:PURCHASE ORDER RECEIPT - CREATE', 
@@ -613,4 +615,24 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     // $router->post('/mtc/mtc-technicals/get-work-hour', 'mtc\MtcTechnicalsController@getWorkHour');
 
     // End MTC TECHNICAL
+
+
+    // Start Integrated Good Receipt
+    //TODO: Middleware access
+    $router->post('/igr/good-receipts/table-all', 'igr\GoodReceiptsController@showAllTable');
+    $router->post('/igr/good-receipts/get-all', 'igr\GoodReceiptsController@search_gr');
+    $router->post('/igr/good-receipts/incoming-new-data', 'igr\GoodReceiptsController@incomingNewData');
+    $router->post('/igr/good-receipts/edit-po-number', 'igr\GoodReceiptsController@editPoNumber');
+    $router->post('/igr/good-receipts/get-gr-data', 'igr\GoodReceiptsController@getGRData');
+    $router->post('/igr/good-receipts/get-gr-data-histories', 'igr\GoodReceiptsController@getGRHistories');
+    $router->post('/igr/good-receipts/delete-gr-data', 'igr\GoodReceiptsController@deleteGR');
+    $router->post('/igr/good-receipts/export-data', 'igr\GoodReceiptsController@exportData');
+    // End Integrated Good Receipt
+
+
+    // Start Vendor Invoice 
+    //TODO: Middleware access
+    $router->post('/vin/vendor-invoice/get-vendorinvoice-data', 'vin\VendorInvoiceController@showAllTable');
+
+    // End Vendor Invoice
 });
