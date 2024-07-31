@@ -211,6 +211,10 @@ class GoodReceiptsController extends BaseController
             [
                 'model' => 'vendor',
                 'fields' => ['vendor_name'],
+            ],
+            [
+                'model' => 'invoice',
+                'fields' => ['consignment_no'],
             ]
         ];
 
@@ -229,6 +233,8 @@ class GoodReceiptsController extends BaseController
                 trx_po_header
             LEFT JOIN 
                 ms_vendor AS vendor ON trx_po_header.vendor_id = vendor.id
+            LEFT JOIN 
+                trx_po_invoice AS invoice ON trx_po_header.id = invoice.trx_po_header_id
             " . ($whereCondition ? 'WHERE ' . $whereCondition : '') . " AND movement_type = '107';";
 
         // Get the total count of records that match the filter criteria
@@ -499,7 +505,7 @@ class GoodReceiptsController extends BaseController
         }
     }
 
-    private function buildCustomWhereClause($filterObj)
+        private function buildCustomWhereClause($filterObj)
     {
         $rules = $filterObj['rules'];
         $combinator = $filterObj['combinator'];
@@ -540,6 +546,8 @@ class GoodReceiptsController extends BaseController
                             $condition = "vendor.vendor_name LIKE '%$value%'";
                         } elseif ($field == 'total_po_item') {
                             $condition = "(SELECT COUNT(id) FROM trx_po_gr_histories WHERE trx_po_header_id = trx_po_header.id) LIKE '%$value%'";
+                        } elseif ($field == 'consignment_no') {
+                            $condition = "invoice.consignment_no LIKE '%$value%'";
                         } else {
                             $condition = "trx_po_header.$field LIKE '%$value%'";
                         }
@@ -550,6 +558,8 @@ class GoodReceiptsController extends BaseController
                             $condition = "vendor.vendor_name ILIKE '$value%'";
                         } elseif ($field == 'total_po_item') {
                             $condition = "(SELECT COUNT(id) FROM trx_po_gr_histories WHERE trx_po_header_id = trx_po_header.id) ILIKE '$value%'";
+                        } elseif ($field == 'consignment_no') {
+                            $condition = "invoice.consignment_no ILIKE '$value%'";
                         } else {
                             $condition = "trx_po_header.$field ILIKE '$value%'";
                         }
@@ -560,6 +570,8 @@ class GoodReceiptsController extends BaseController
                             $condition = "vendor.vendor_name ILIKE '%$value'";
                         } elseif ($field == 'total_po_item') {
                             $condition = "(SELECT COUNT(id) FROM trx_po_gr_histories WHERE trx_po_header_id = trx_po_header.id) ILIKE '%$value'";
+                        } elseif ($field == 'consignment_no') {
+                            $condition = "invoice.consignment_no ILIKE '%$value'";
                         } else {
                             $condition = "trx_po_header.$field ILIKE '%$value'";
                         }
@@ -570,6 +582,8 @@ class GoodReceiptsController extends BaseController
                             $condition = "vendor.vendor_name IS NULL";
                         } elseif ($field == 'total_po_item') {
                             $condition = "(SELECT COUNT(id) FROM trx_po_gr_histories WHERE trx_po_header_id = trx_po_header.id) IS NULL";
+                        } elseif ($field == 'consignment_no') {
+                            $condition = "invoice.consignment_no IS NULL";
                         } else {
                             $condition = "trx_po_header.$field IS NULL";
                         }
@@ -580,6 +594,8 @@ class GoodReceiptsController extends BaseController
                             $condition = "vendor.vendor_name IS NOT NULL";
                         } elseif ($field == 'total_po_item') {
                             $condition = "(SELECT COUNT(id) FROM trx_po_gr_histories WHERE trx_po_header_id = trx_po_header.id) IS NOT NULL";
+                        } elseif ($field == 'consignment_no') {
+                            $condition = "invoice.consignment_no IS NOT NULL";
                         } else {
                             $condition = "trx_po_header.$field IS NOT NULL";
                         }
@@ -592,7 +608,9 @@ class GoodReceiptsController extends BaseController
                 } else {
                     if ($field == 'vendor_name') {
                         return "vendor.vendor_name $operatorValue '$value'";
-                    } elseif ($field == 'total_po_item') {
+                    } elseif ($field == 'consignment_no') {
+                        return "invoice.consignment_no $operatorValue '$value'";
+                    }elseif ($field == 'total_po_item') {
                         return "(SELECT COUNT(id) FROM trx_po_gr_histories WHERE trx_po_header_id = trx_po_header.id) IS NOT NULL $operatorValue '$value'";
                     } else {
                         return "trx_po_header.$field $operatorValue '$value'";
@@ -607,7 +625,7 @@ class GoodReceiptsController extends BaseController
     private function handleNewInvoice($jsonOcrData, $vendor_name, $result_get_po_sap, $sharepointLink)
     {
         if (empty($result_get_po_sap['PO_ITEMS'])) {
-            $headerStatus = 'pending';
+            $headerStatus = 'invalid';
         } else {
             $headerStatus = 'open';
         }
@@ -620,7 +638,7 @@ class GoodReceiptsController extends BaseController
             foreach ($result_get_po_sap['PO_ITEMS'] as $po_item) {
                 $this->insertPOLinesData($po_item, $header['id'], $jsonOcrData);
             }
-        } else if ($header['create'] == true && $headerStatus == 'pending') {
+        } else if ($header['create'] == true && $headerStatus == 'invalid') {
             foreach ($jsonOcrData as $item) {
                 $invoice = Invoice::where('po_no', $item['CUSTOMER ORDER NO'])
                     ->where('invoice_no', $item['INVOICE NUMBER'])
@@ -643,7 +661,7 @@ class GoodReceiptsController extends BaseController
             }
         }
 
-        if ($headerStatus == 'pending') {
+        if ($headerStatus == 'invalid') {
             return response()->json(['status' => 500, 'values' => 'SAP', 'message' => 'PO Items not found']);
         }
         return response()->json(['status' => 200, 'values' => 'Data inserted successfully', 'message' => 'Data PO Header and PO Lines inserted successfully']);
@@ -683,7 +701,7 @@ class GoodReceiptsController extends BaseController
             ]);
             return ['create' => false, 'id' => $header_data->id];
         } else {
-            if ($headerStatus == 'pending') {
+            if ($headerStatus == 'invalid') {
                 $new_header = Header::create([
                     'created_by' => '1',
                     'no_po' => $jsonOcrData['CUSTOMER ORDER NO'],
@@ -692,7 +710,7 @@ class GoodReceiptsController extends BaseController
                     'invoice_date' => DateTime::createFromFormat('d/m/y', $jsonOcrData['INVOICED']),
                     'received_date' => date("Y-m-d"),
                     'movement_type' => '107',
-                    'status' => Status::pending,
+                    'status' => Status::invalid,
                     'tagging_process' => 'InvoiceIntegrated',
                 ]);
             } else {
@@ -746,6 +764,7 @@ class GoodReceiptsController extends BaseController
         $new_igr_lines->material_doc_year = "";
         $new_igr_lines->material_doc_no = "";
         $new_igr_lines->movement_type = "107";
+        $new_igr_lines->storage_location = $po_item['STORE_LOC'];
         $new_igr_lines->queue = $check_queue;
         foreach($jsonOcrDatas as $jsonOcrData) {
             if ($jsonOcrData['PART NUMBER'] == trim($po_item['MATERIAL'])) {
