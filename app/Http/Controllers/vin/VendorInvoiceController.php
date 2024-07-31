@@ -2,12 +2,17 @@
 
 namespace App\Http\Controllers\vin;
 
+// use App\Http\Models\Igr\Lines;
 use SAPNWRFC\Connection as SapConnection;
 use SAPNWRFC\Exception as SapException;
 use App\Http\Controllers\GlobalController;
 use Laravel\Lumen\Routing\Controller as BaseController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use DateTime;
+
+use App\Http\Models\Igr\{Header, Lines, Invoice, Vendor};
+use App\Http\Models\Vin\{VinHeader,VinLines};   
 
 class VendorInvoiceController extends BaseController
 {
@@ -128,6 +133,82 @@ class VendorInvoiceController extends BaseController
             return response()->json(['status' => 200, 'values' => $connectionRespond]);
         }
         
+    }
+
+    public function getVinLines(Request $request)
+    {
+        $requestData = $request->all();
+        $header_Id = $requestData['id'];
+
+        $header_Data = VinHeader::where('id', $header_Id)
+        ->first(['trx_vin_header.bus_area as bus_area', 'trx_vin_header.currency as currency', 
+        'trx_vin_header.id as id', 'trx_vin_header.invoice_date as invoice_date', 'trx_vin_header.no_invoice as no_invoice', 
+        'no_po as no_po', 'trx_vin_header.trx_po_header_id as po_header_id', 'trx_vin_header.received_date as received_date', 
+        'trx_vin_header.status as status_vin', 'trx_vin_header.tax as tax', 'trx_vin_header.po_date as po_date', 
+        'trx_vin_header.vendor_id as vendor_id']);
+        
+        $vendor_name = Vendor::where('id', $header_Data['vendor_id'])->first()->vendor_name;
+        $total_amount = VinLines::where('trx_vin_header_id', $header_Data['id'])->sum('amount');
+
+        if (!$header_Data) {
+            return response()->json(['status'=> 404,'values'=> 'Data Lines Tidak Ditemukan ']);
+        }
+
+        $lines = DB::connection('vicon')->table('trx_vin_lines')
+        ->leftJoin('trx_vin_header', 'trx_vin_header.id', '=', 'trx_vin_lines.trx_vin_header_id')
+        ->leftJoin('trx_po_header', 'trx_po_header.id', '=', 'trx_vin_header.trx_po_header_id')
+        ->leftJoin('trx_po_invoice', function($join) {
+            $join->on('trx_po_invoice.material_number', '=', 'trx_vin_lines.material_no')
+                 ->on('trx_po_invoice.invoice_no', '=', 'trx_vin_header.no_invoice');
+        })
+        ->leftJoin('trx_po_gr_histories', function($join) {
+            $join->on('trx_po_gr_histories.trx_po_header_id', '=','trx_vin_header.trx_po_header_id')
+            ->on('trx_po_gr_histories.material_no', '=', 'trx_vin_lines.material_no');
+        })
+        ->where('trx_vin_lines.trx_vin_header_id', $header_Data['id'])
+        ->get(['trx_vin_lines.amount as amount', 'trx_vin_lines.id as id', 
+        'trx_po_invoice.description as po_text', 'trx_vin_lines.material_no as material_no', 'trx_po_gr_histories.material_desc as material_desc',
+        'trx_vin_lines.uom as uom', 'trx_vin_lines.reference as reference', 
+        'trx_po_gr_histories.po_item as po_item', 'trx_po_gr_histories.qty_gr as qty_open', 'trx_po_gr_histories.qty_po as qty_po', 'trx_po_gr_histories.qty_on_hand as qty_on_hand', 'trx_vin_header.tax as tax']);
+
+        $lineData = [];
+        foreach($lines as $lines )
+        {
+            $lineData[] = [
+                'amount' => $lines->amount,
+                'id'=> $lines->id,
+                'material_desc'=> $lines->material_desc,
+                'material_number'=> $lines->material_no,
+                'po_item'=> $lines->po_item,
+                'po_text' => $lines->po_text,
+                'qty_on_hand'=>$lines->qty_on_hand,
+                'qty_open'=>$lines->qty_open,
+                'qty_po'=> $lines->qty_po,
+                'uom'=> $lines->uom,
+                'reference'=> $lines->reference,
+                'tax'=> $lines->tax
+            ];
+        }
+ 
+        return response()->json([
+            'bus_area'=> $header_Data->bus_area,
+            'currency'=> $header_Data->currency,
+            'id'=> $header_Data->id,
+            'invoice_date'=>DateTime::createFromFormat('Y-m-d H:i:s',  $header_Data->invoice_date)->format('Y-m-d'),
+            'lines'=>$lineData,
+            'nama_vendor'=> $vendor_name,
+            'no_invoice'=> $header_Data->no_invoice,
+            'no_po'=> $header_Data->no_po,
+            'po_date' => DateTime::createFromFormat('Y-m-d H:i:s',  $header_Data->po_date)->format('Y-m-d'),
+            'po_header_id'=> $header_Data->po_header_id,
+            'received_date'=>DateTime::createFromFormat('Y-m-d H:i:s',  $header_Data->received_date)->format('Y-m-d'),
+            'status'=> 200,
+            'status_vin'=> $header_Data->status_vin,
+            'tax'=> $header_Data->tax,
+            'total_amount'=> $total_amount,
+        ]);
+
+
     }
 
     private function buildCustomWhereClause($filterObj)

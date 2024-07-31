@@ -26,7 +26,9 @@ class VinHeader extends Model
         'status',
         'tax',
         'no_document',
-        'vendor_id'
+        'vendor_id',
+        'trx_po_header_id',
+        'currency'
     ];
 
 
