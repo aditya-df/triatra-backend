@@ -489,8 +489,8 @@ class VendorHeldStocksController extends Controller
         return response()->json(['data' => $data], 200);
     }
 
-    // Outstanding release
-    public function getAllWRByStatus(Request $request)
+    // Billing management index
+    public function billingManagementIndex(Request $request)
     {
         date_default_timezone_set('Asia/Jakarta');
         $bearerToken = $request->bearerToken();
@@ -508,6 +508,12 @@ class VendorHeldStocksController extends Controller
             $requestDate = $parameter['requestDate'] ?? null;
 
             if (!isset($auth->original['error'])) {
+                if ($status != "Submitted" && $status != "Released" && $status != "Reconsilled") {
+                    $data['result'] = NULL;
+                    $data['message'] = 'Invalid status!';
+                    return response()->json(['data' => $data], 200);
+                }
+
                 $query = VHSRequest::with([
                     'details' => function ($query) {
                         $query->select('id', 'vhs_request_id', 'part_number', 'part_description', 'qty_request');
@@ -527,7 +533,7 @@ class VendorHeldStocksController extends Controller
                     $query->where('request_by', 'like', "%$requestBy%");
                 }
                 if ($vhsNumber) {
-                    $query->where('vhs_number', $vhsNumber);
+                    $query->where('vhs_number', 'like', "%$vhsNumber%");
                 }
                 if ($requestDate) {
                     $query->whereDate('request_date', $requestDate);
@@ -551,6 +557,7 @@ class VendorHeldStocksController extends Controller
         return response()->json(['data' => $data], 200);
     }
 
+    // Outstanding release
     public function editWRDetail(Request $request, $id)
     {
         date_default_timezone_set('Asia/Jakarta');
@@ -1114,6 +1121,7 @@ class VendorHeldStocksController extends Controller
     //     return response()->json(['data' => $data], 200);
     // }
 
+
     public function uploadAttachment(Request $request, $id)
     {
         date_default_timezone_set('Asia/Jakarta');
@@ -1170,6 +1178,60 @@ class VendorHeldStocksController extends Controller
                 } else {
                     $data['result'] = NULL;
                     $data['message'] = 'No file uploaded!';
+                }
+            } else {
+                $data['result'] = NULL;
+                $data['message'] = 'Token verification failed!';
+            }
+        } else {
+            $data['result'] = NULL;
+            $data['message'] = 'Authorization Required!';
+        }
+        return response()->json(['data' => $data], 200);
+    }
+
+    public function deleteAttachment(Request $request, $id)
+    {
+        date_default_timezone_set('Asia/Jakarta');
+        $bearerToken = $request->bearerToken();
+
+        if ($bearerToken != '' && $bearerToken != null) {
+            $auth = $this->globalController->auth($bearerToken);
+
+            if (!isset($auth->original['error'])) {
+                $parameter = $request->all();
+
+                $vhsRequests = VHSRequest::where('id', $id)->first();
+
+                if ($vhsRequests) {
+                    $attachment = $vhsRequests->attachment;
+
+                    if (!$attachment) {
+                        $data['result'] = NULL;
+                        $data['message'] = 'No attachment uploaded!';
+                        return response()->json(['data' => $data], 200);
+                    }
+
+                    $filePath = app()->basePath("public/uploads/vhs/$attachment");
+
+                    if (file_exists($filePath)) {
+                        if (unlink($filePath)) {
+                            $vhsRequests->attachment = null;
+                            $vhsRequests->save();
+
+                            $data['result'] = NULL;
+                            $data['message'] = 'Attachment file successfully deleted!';
+                        } else {
+                            $data['result'] = NULL;
+                            $data['message'] = 'Failed to delete the attachment file!';
+                        }
+                    } else {
+                        $data['result'] = NULL;
+                        $data['message'] = 'No attachment in storage found!';
+                    }
+                } else {
+                    $data['result'] = NULL;
+                    $data['message'] = 'No request found!';
                 }
             } else {
                 $data['result'] = NULL;
@@ -1363,11 +1425,17 @@ class VendorHeldStocksController extends Controller
             $auth = $this->globalController->auth($bearerToken);
             if (!isset($auth->original['error'])) {
 
-                $vhsRequests = VHSRequest::where('id', $id)
-                    ->first();
+                $vhsRequests = VHSRequest::where('id', $id)->first();
 
                 if ($vhsRequests) {
                     $attachment = $vhsRequests->attachment;
+
+                    if (!$attachment) {
+                        $data['result'] = NULL;
+                        $data['message'] = 'No attachment uploaded!';
+                        return response()->json(['data' => $data], 200);
+                    }
+
                     $filePath = app()->basePath("public/uploads/vhs/$attachment");
 
                     if (file_exists($filePath)) {
@@ -1440,6 +1508,251 @@ class VendorHeldStocksController extends Controller
             $data['message'] = 'Authorization Required!';
         }
 
+        return response()->json(['data' => $data], 200);
+    }
+
+    // Billing monitoring index
+    public function billingMonitoringIndex(Request $request)
+    {
+        date_default_timezone_set('Asia/Jakarta');
+        $bearerToken = $request->bearerToken();
+        $parameter = $request->all();
+
+        if ($bearerToken != '' && $bearerToken != null) {
+            $auth = $this->globalController->auth($bearerToken);
+            $perPage = $parameter['perPage'] ?? 5;
+            $page = $parameter['page'] ?? 1;
+            $status = $parameter['status'];
+            $requestReference = $parameter['requestReference'] ?? null;
+            $requestBy = $parameter['requestBy'] ?? null;
+            $vhsNumber = $parameter['vhsNumber'] ?? null;
+            $requestDate = $parameter['requestDate'] ?? null;
+            $BAReceipt = $parameter['BAReceipt'] ?? null;
+            $month = $parameter['month'] ?? date('m');
+            $year = $parameter['year'] ?? date('Y');
+
+            if (!isset($auth->original['error'])) {
+                if ($status != "BA Receipt" && $status != "Ready to Billed" && $status != "Billed") {
+                    $data['result'] = NULL;
+                    $data['message'] = 'Invalid status!';
+                    return response()->json(['data' => $data], 200);
+                }
+
+                if ($month && $requestDate) {
+                    $requestDateCarbon = \Carbon\Carbon::parse($requestDate);
+                    if ($requestDateCarbon->month != $month) {
+                        $data['result'] = NULL;
+                        $data['message'] = 'The month does not match the request date!';
+                        return response()->json(['data' => $data], 200);
+                    }
+                }
+
+                $query = VHSRequest::with([
+                    'details' => function ($query) {
+                        $query->select('id', 'vhs_request_id', 'part_number', 'part_description', 'qty_request');
+                    }
+                ])
+                    ->where('latest_status', $status)
+                    ->select('id', 'request_reference', 'ba_number', 'latest_status', 'request_by', 'vhs_number', 'request_date', 'amount')
+                    ->whereMonth('request_date', $month)
+                    ->whereYear('request_date', $year);
+
+                if ($requestReference) {
+                    $query->where('request_reference', 'like', "%$requestReference%");
+                }
+                if ($BAReceipt) {
+                    $query->where('ba_number', 'like', "%$BAReceipt%");
+                }
+                if ($requestBy) {
+                    $query->where('request_by', 'like', "%$requestBy%");
+                }
+                if ($vhsNumber) {
+                    $query->where('vhs_number', 'like', "%$vhsNumber%");
+                }
+                if ($requestDate) {
+                    $query->whereDate('request_date', $requestDate);
+                }
+
+                $data = $query->paginate($perPage, ['*'], 'page', $page);
+
+                if (count($data) == 0) {
+                    $data['result'] = NULL;
+                    $data['message'] = 'No requests found!';
+                    return response()->json(['data' => $data], 200);
+                }
+            } else {
+                $data['result'] = NULL;
+                $data['message'] = 'Token verification failed!';
+            }
+        } else {
+            $data['result'] = NULL;
+            $data['message'] = 'Authorization Required!';
+        }
+        return response()->json(['data' => $data], 200);
+    }
+
+    public function billingMonitoringSummary(Request $request)
+    {
+        date_default_timezone_set('Asia/Jakarta');
+        $bearerToken = $request->bearerToken();
+        $parameter = $request->all();
+
+        if ($bearerToken != '' && $bearerToken != null) {
+            $auth = $this->globalController->auth($bearerToken);
+            $month = $parameter['month'] ?? null;
+            $year = $parameter['year'] ?? null;
+
+            if (!isset($auth->original['error'])) {
+                $data['BAReceived']['total'] = VHSRequest::where('latest_status', 'BA Receipt')
+                    ->whereMonth('request_date', $month)
+                    ->whereYear('request_date', $year)
+                    ->count();
+                $data['readytoBilled']['total'] = VHSRequest::where('latest_status', 'Ready to Billed')
+                    ->whereMonth('request_date', $month)
+                    ->whereYear('request_date', $year)
+                    ->count();
+                $data['billed']['total'] = VHSRequest::where('latest_status', 'Billed')
+                    ->whereMonth('request_date', $month)
+                    ->whereYear('request_date', $year)
+                    ->count();
+                $data['all']['total'] = VHSRequest::whereIn('latest_status', ['BA Receipt', 'Ready to Billed', 'Billed'])
+                    ->whereMonth('request_date', $month)
+                    ->whereYear('request_date', $year)
+                    ->count();
+
+                $totalPreviousBAReceived = VHSRequest::where('latest_status', 'BA Receipt')
+                    ->whereMonth('request_date', $month - 1)
+                    ->whereYear('request_date', $year)
+                    ->count();
+                $totalPreviousReadytoBilled = VHSRequest::where('latest_status', 'Ready to Billed')
+                    ->whereMonth('request_date', $month - 1)
+                    ->whereYear('request_date', $year)
+                    ->count();
+                $totalPreviousBilled = VHSRequest::where('latest_status', 'Billed')
+                    ->whereMonth('request_date', $month - 1)
+                    ->whereYear('request_date', $year)
+                    ->count();
+                $totalPreviousAll = VHSRequest::whereIn('latest_status', ['BA Receipt', 'Ready to Billed', 'Billed'])
+                    ->whereMonth('request_date', $month - 1)
+                    ->whereYear('request_date', $year)
+                    ->count();
+
+                $data['BAReceived']['percentage'] = $totalPreviousBAReceived != 0 ?
+                    round((($data['BAReceived']['total'] - $totalPreviousBAReceived) / $totalPreviousBAReceived) * 100) :
+                    $data['BAReceived']['total'] * 100;
+                $data['readytoBilled']['percentage'] = $totalPreviousReadytoBilled != 0 ?
+                    round((($data['readytoBilled']['total'] - $totalPreviousReadytoBilled) / $totalPreviousReadytoBilled) * 100) :
+                    $data['readytoBilled']['total'] * 100;
+                $data['billed']['percentage'] = $totalPreviousBilled != 0 ?
+                    round((($data['billed']['total'] - $totalPreviousBilled) / $totalPreviousBilled) * 100) :
+                    $data['billed']['total'] * 100;
+                $data['all']['percentage'] = $totalPreviousAll != 0 ?
+                    round((($data['all']['total'] - $totalPreviousAll) / $totalPreviousAll) * 100) :
+                    $data['all']['total'] * 100;
+            } else {
+                $data['result'] = NULL;
+                $data['message'] = 'Token verification failed!';
+            }
+        } else {
+            $data['result'] = NULL;
+            $data['message'] = 'Authorization Required!';
+        }
+        return response()->json(['data' => $data], 200);
+    }
+
+    public function refreshStatus(Request $request)
+    {
+        date_default_timezone_set('Asia/Jakarta');
+        $bearerToken = $request->bearerToken();
+        $parameter = $request->all();
+
+        if ($bearerToken != '' && $bearerToken != null) {
+            $auth = $this->globalController->auth($bearerToken);
+
+            if (!isset($auth->original['error'])) {
+                $userId = $auth->userId;
+                $status = $parameter['status'];
+                $month = $parameter['month'];
+                $year = $parameter['year'];
+
+                $dateFrom = $year . '-' . $month . '-01';
+                $dateTo = date('Y-m-t', strtotime($dateFrom));
+
+                if (!$status) {
+                    $data['result'] = NULL;
+                    $data['message'] = 'Please input status!';
+                    return response()->json(['data' => $data], 200);
+                }
+
+                $SAPFunction = '';
+
+                if ($status == "Ready to Billed") {
+                    $SAPFunction = 'ZTSPFM_SD003';
+                } else if ($status == "Billed") {
+                    $SAPFunction = 'ZTSPFM_SD004';
+                } else {
+                    $data['result'] = NULL;
+                    $data['message'] = 'Invalid status!';
+                    return response()->json(['data' => $data], 200);
+                }
+
+                $error_log = "error:import resource SAP config";
+                $config = [
+                    'ashost' => env('SAP_AHOST'),
+                    'sysnr' => env('SAP_SYSNR'),
+                    'client' => env('SAP_CLIENT'),
+                    'user' => env('SAP_USER'),
+                    'passwd' => env('SAP_PASSWORD'),
+                    'trace' => SapConnection::TRACE_LEVEL_OFF,
+                ];
+
+                $error_log = "error:create connection SAP";
+                try {
+                    $options = ['use_function_desc_cache' => false];
+                    $c = new SapConnection($config, $options);
+
+                    $error_log = "error:access function SAP";
+                    $f = $c->getFunction($SAPFunction);
+
+                    $result_status = $f->invoke([
+                        'BILLINGDATEFROM' => date('Ymd', strtotime($dateFrom)),
+                        'BILLINGDATETO' => date('Ymd', strtotime($dateTo))
+                    ]);
+
+                    $c->close();
+
+                    foreach ($result_status['BILLINGDOCLIST'] as $result) {
+                        $request = VHSRequest::where('delivery_order', $result['DO_NUMBER'])->first();
+
+                        if ($request) {
+                            $request->update([
+                                'updated_by' => $userId,
+                                'latest_status' => $status
+                            ]);
+
+                            VHSRequestLog::create([
+                                "created_by" => $userId,
+                                "updated_by" => $userId,
+                                "vhs_request_id" => $request->id,
+                                "status" => $status
+                            ]);
+                        }
+                    }
+
+                    $data['result'] = NULL;
+                    $data['message'] = 'Status refreshed successfully!';
+                } catch (SapException $ex) {
+                    $data['result'] = $error_log;
+                    $data['message'] = $ex->getMessage();
+                }
+            } else {
+                $data['result'] = NULL;
+                $data['message'] = 'Token verification failed!';
+            }
+        } else {
+            $data['result'] = NULL;
+            $data['message'] = 'Authorization Required!';
+        }
         return response()->json(['data' => $data], 200);
     }
 }
