@@ -1757,7 +1757,7 @@ class ApprovalsController extends BaseController
         /*------------------------------------------------------------------*/
         $ora_id = $data_user['findOra']->id;
         
-        $ora_id = 120;
+        // $ora_id = 120;
 
         if ($data['type'] == 'posting') {
             $query = "SELECT DISTINCT ord_no.id as ord_no_id, ord_no.order_number, ord_no.description
@@ -1802,7 +1802,7 @@ class ApprovalsController extends BaseController
         /*------------------------------------------------------------------*/
         $ora_id = $data_user['findOra']->id;
         
-        $ora_id = 120;
+        // $ora_id = 120;
 
         $status_approval = strtolower($data['status_approval']);
         $order_number_id = $data['order_number_id'];
@@ -1892,17 +1892,45 @@ class ApprovalsController extends BaseController
                     WHERE apv.id IN (".$data['approval_id'].")
                     ORDER BY mtc_work_hour.actual_date ASC";
 
-        $data_approvals = DB::connection('main')->select($query);
+        $query_approvals = DB::connection('main')->select($query);
 
-        $description = '';
+        $data_approvals = array();
+        $total_hours = 0;
+        foreach ($query_approvals as $key) {
+            $data_approvals[] = array(
+                'description' => $key->description,
+                'approval_id' => $key->approval_id,
+                'created_at' => $key->created_at,
+                'hours_duration' => $key->hours_duration,
+                'time_start' => $key->time_start,
+                'time_stop' => $key->time_stop,
+                'actual_date' => $key->actual_date
+            );
 
-        print_r($data_approvals); exit();
-
-        foreach ($data_approvals as $key) {
-            
+            $total_hours = $total_hours + floatval($key->hours_duration);
         }
 
+        $count_approval = count($data_approvals);
 
-        return response()->json(['status' => 200, 'values' => $data_approvals]);
+        usort($data_approvals, function($a, $b) {
+            $datetimeA = $a['actual_date'] . ' ' . $a['time_start'];
+            $datetimeB = $b['actual_date'] . ' ' . $b['time_start'];
+            return strtotime($datetimeA) - strtotime($datetimeB);
+        });
+        
+        $earliest = $data_approvals[0];
+        $latest = $data_approvals[$count_approval-1];
+
+        $return_values = array(
+            'description' => $earliest['description'],
+            'start' => $earliest['actual_date'].' - '.$earliest['time_start'],
+            'stop' => $latest['actual_date'].' - '.$latest['time_start'],
+            'mtc_count' => $count_approval,
+            'duration' => $total_hours
+
+        );
+
+
+        return response()->json(['status' => 200, 'values' => $return_values]);
     }
 }
