@@ -1890,47 +1890,113 @@ class ApprovalsController extends BaseController
                     JOIN `mtc-db`.trx_mtc_technical_work_hours as mtc_work_hour ON mtc_det.id = mtc_work_hour.mtc_technical_detail_id
                     JOIN `main-db`.trx_work_hour_details as work_hour_det ON mtc_work_hour.work_hour_detail_id = work_hour_det.id
                     WHERE apv.id IN (".$data['approval_id'].")
-                    ORDER BY mtc_work_hour.actual_date ASC";
+                    ORDER BY approval_id ASC";
+
+        $query_approvals = DB::connection('main')->select($query);
+        $count_query_approval = count($query_approvals);
+
+        if ($count_query_approval > 0) {
+            
+            $data_approvals = array();
+            $total_hours = 0;
+            $count_data_approval = 0;
+            $temp_aproval_id = '';
+            foreach ($query_approvals as $key) {
+                $data_approvals[] = array(
+                    'description' => $key->description,
+                    'approval_id' => $key->approval_id,
+                    'created_at' => $key->created_at,
+                    'hours_duration' => $key->hours_duration,
+                    'time_start' => $key->time_start,
+                    'time_stop' => $key->time_stop,
+                    'actual_date' => $key->actual_date
+                );
+
+                if ($temp_aproval_id == '' || $temp_aproval_id != $key->approval_id) {
+                    $total_hours = $total_hours + floatval($key->hours_duration);
+                    $count_data_approval++;
+                } 
+                
+                $temp_aproval_id = $key->approval_id;
+            }
+
+
+            usort($data_approvals, function($a, $b) {
+                $datetimeA = $a['actual_date'] . ' ' . $a['time_start'];
+                $datetimeB = $b['actual_date'] . ' ' . $b['time_start'];
+                return strtotime($datetimeA) - strtotime($datetimeB);
+            });
+            
+            $earliest = $data_approvals[0];
+            $latest = $data_approvals[$count_query_approval-1];
+
+            $return_values = array(
+                'approval_id' => $data['approval_id'],
+                'description' => $earliest['description'],
+                'start' => $earliest['actual_date'].' - '.$earliest['time_start'],
+                'stop' => $latest['actual_date'].' - '.$latest['time_start'],
+                'mtc_count' => $count_data_approval,
+                'duration' => $total_hours
+
+            );
+
+            return response()->json(['status' => 200, 'values' => $return_values]);
+        } else {
+            return response()->json(['status' => 200, 'values' => 'No Data Found!']);
+
+        }
+    }
+
+    public function listSummaryActivityMtc(Request $request){
+        $data = $request->all();
+        $userId = $request->attributes->get('userAuth');
+        // $userId = 2965;
+        
+        /*------------------------------------------------------------------*/
+        /* get info user login in Global 
+            findNrp -> data from table user
+            findEmp -> data from table Employee
+            findOra -> data from table OrganizationAssignment
+            findEwt -> data from table EmployeeWorktime
+            to call data : $data_user['findEmp']->id
+        */
+        $data_user = $this->globalController->get_info_user($userId);
+
+        if ($data_user['status'] == 500) {
+            return response()->json(['status' => 500, 'values' => $data_user['values']]);
+        }
+        /*------------------------------------------------------------------*/
+        
+        $query = "SELECT apv.id as approval_id, apv.created_at, mtc_det.hours_duration, mtc_det.activity
+                    FROM `main-db`.trx_approvals as apv
+                    JOIN `mtc-db`.trx_mtc_technical_details as mtc_det ON apv.trx_id = mtc_det.id
+                    WHERE apv.id IN (".$data['approval_id'].")
+                    ORDER BY mtc_det.activity ASC";
 
         $query_approvals = DB::connection('main')->select($query);
 
-        $data_approvals = array();
-        $total_hours = 0;
-        foreach ($query_approvals as $key) {
-            $data_approvals[] = array(
-                'description' => $key->description,
-                'approval_id' => $key->approval_id,
-                'created_at' => $key->created_at,
-                'hours_duration' => $key->hours_duration,
-                'time_start' => $key->time_start,
-                'time_stop' => $key->time_stop,
-                'actual_date' => $key->actual_date
-            );
+        $data_array = array();
+        $temp_activity = '';
+        
+        $result = [];
 
-            $total_hours = $total_hours + floatval($key->hours_duration);
+        foreach ($query_approvals as $entry) {
+            $key = $entry->activity;
+            
+            if (!isset($result[$key])) {
+                $result[$key] = [
+                    'approval_id' => $entry->approval_id,
+                    'created_at' => $entry->created_at,
+                    'hours_duration' => $entry->hours_duration,
+                    'activity' => $entry->activity,
+                ];
+            } else {
+                $result[$key]['approval_id'] .= ',' . $entry->approval_id;
+            }
         }
 
-        $count_approval = count($data_approvals);
+        $result_value = array_values($result);
 
-        usort($data_approvals, function($a, $b) {
-            $datetimeA = $a['actual_date'] . ' ' . $a['time_start'];
-            $datetimeB = $b['actual_date'] . ' ' . $b['time_start'];
-            return strtotime($datetimeA) - strtotime($datetimeB);
-        });
-        
-        $earliest = $data_approvals[0];
-        $latest = $data_approvals[$count_approval-1];
-
-        $return_values = array(
-            'description' => $earliest['description'],
-            'start' => $earliest['actual_date'].' - '.$earliest['time_start'],
-            'stop' => $latest['actual_date'].' - '.$latest['time_start'],
-            'mtc_count' => $count_approval,
-            'duration' => $total_hours
-
-        );
-
-
-        return response()->json(['status' => 200, 'values' => $return_values]);
+        return response()->json(['status' => 200, 'values' => $result_value]);
     }
 }
