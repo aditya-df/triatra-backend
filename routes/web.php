@@ -225,13 +225,34 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
         'uses' => 'ApprovalsController@showAllTableMtcTechical',
     ]);
 
+    $router->post('/approval/mtc-technical-approval-detail', [
+        'middleware' => 'access:APPROVAL MONITORING - INDEX', 
+        'uses' => 'ApprovalsController@showDetailMtcTechical',
+    ]);
+
     $router->get('/approval/latest-approval', [
         'middleware' => 'access:APPROVAL MONITORING - INDEX', 
         'uses' => 'ApprovalsController@latestApproval',
     ]);
 
+    $router->get('/approval/list-pending-ordno', [
+        'middleware' => 'access:APPROVAL MONITORING - INDEX', 
+        'uses' => 'ApprovalsController@listPendingOrderNumber',
+    ]);
+
+    $router->post('/approval/list-pending-approval-mtc', [
+        'middleware' => 'access:APPROVAL MONITORING - INDEX', 
+        'uses' => 'ApprovalsController@listPendingApvMtc',
+    ]);
+
+    $router->post('/approval/list-summary-approval-mtc', [
+        'middleware' => 'access:APPROVAL MONITORING - INDEX', 
+        'uses' => 'ApprovalsController@listSummaryApprovalMtc',
+    ]);
+
     $router->get('/approval/filter-list-mtc_tech', 'ApprovalsController@filterListMtcTech');
-    
+
+
     // $router->post('/approval/recent-approval', 'ApprovalsController@showRecentTable');
     // End approval
 
