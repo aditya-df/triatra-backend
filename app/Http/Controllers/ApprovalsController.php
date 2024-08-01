@@ -680,7 +680,7 @@ class ApprovalsController extends BaseController
                         $existingDataMtcTech->status = "Approved";
                         $status_approve = 'Persetujuan';
                     } else {
-                        $existingDataMtcTech->status = "Cancelled";
+                        $existingDataMtcTech->status = "Canceled";
                         $status_approve = 'Pembatalan';
                     }
                     
@@ -1381,6 +1381,7 @@ class ApprovalsController extends BaseController
             return response()->json(['status' => 500, 'values' => $data_user['values']]);
         }
         /*------------------------------------------------------------------*/
+        $ora_id = $data_user['findOra']->id;
 
         // Extract request data
         $requestData = $request->all();
@@ -1400,13 +1401,17 @@ class ApprovalsController extends BaseController
         ];
 
         $dataNull = [
-            'id' => null,
-            'flow_name' => null,
-            'created_at' => null,
-            'order_number'=> null,
-            'activity' => null,
-            'mtc_id' => null,
-            'status' => null,
+            'order_number' => null,
+            'description' => null,
+            'mtc_tech_id' => null,
+            'count_pending' => null,
+            'sum_pending' => null,
+            'count_posted' => null,
+            'sum_posted' => null,
+            'count_rejected' => null,
+            'sum_rejected' => null,
+            'count_canceled' => null,
+            'sum_canceled' => null,
         ];
 
         $related = [];
@@ -1430,13 +1435,13 @@ class ApprovalsController extends BaseController
             JOIN
                 `mtc-db`.trx_order_numbers AS ord_no ON mtc_tech.order_number_id = ord_no.id
             WHERE 
-                trx_approvals.flow_name = 'MTC TECHNICAL' AND trx_approvals.processed = 'waiting' AND trx_approvals.ora_id = " . $data_user['findOra']->id . ($whereCondition ? 'AND ' . $whereCondition : '') .";
+                mtc_det.status = 'Submitted' AND trx_approvals.flow_name = 'MTC TECHNICAL' AND trx_approvals.processed = 'waiting' AND trx_approvals.ora_id = " . $ora_id . ($whereCondition ? 'AND ' . $whereCondition : '') .";
         ";
         
         // Build the custom SQL query for data retrieval
         $dataQuery = "
             SELECT
-                ord_no.order_number, ord_no.description
+                ord_no.order_number, ord_no.description, mtc_tech.id as mtc_tech_id
             FROM
                 trx_approvals
             JOIN
@@ -1446,7 +1451,7 @@ class ApprovalsController extends BaseController
             JOIN
                 `mtc-db`.trx_order_numbers AS ord_no ON mtc_tech.order_number_id = ord_no.id
             WHERE 
-                trx_approvals.flow_name = 'MTC TECHNICAL' AND trx_approvals.processed = 'waiting' AND trx_approvals.ora_id = " . $data_user['findOra']->id . ($whereCondition ? 'AND ' . $whereCondition : '') ."
+                mtc_det.status = 'Submitted' AND trx_approvals.flow_name = 'MTC TECHNICAL' AND trx_approvals.processed = 'waiting' AND trx_approvals.ora_id = " . $ora_id . ($whereCondition ? 'AND ' . $whereCondition : '') ."
             ORDER BY
                 $sortCol $sortVal
             LIMIT
@@ -1463,6 +1468,50 @@ class ApprovalsController extends BaseController
         // echo $findOra->id; exit();
 
         $data = DB::connection('main')->select($dataQuery);
+        $return_values = array();
+        foreach ($data as $key) {
+            $get_data_pending = MtcTechnicalDetail::select('hours_duration')->where('mtc_technical_id', '=', $key->mtc_tech_id)->where('status', '=', 'Submitted')->get();
+            $get_data_posted = MtcTechnicalDetail::select('hours_duration')->where('mtc_technical_id', '=', $key->mtc_tech_id)->where('status', '=', 'Approved')->get();
+            $get_data_rejected = MtcTechnicalDetail::select('hours_duration')->where('mtc_technical_id', '=', $key->mtc_tech_id)->where('status', '=', 'Rejected')->get();
+            $get_data_canceled = MtcTechnicalDetail::select('hours_duration')->where('mtc_technical_id', '=', $key->mtc_tech_id)->where('status', '=', 'Canceled')->get();
+            
+            
+            $get_sum_pending = 0;
+            foreach ($get_data_pending as $time) {
+                $get_sum_pending = $get_sum_pending + $time->hours_duration;
+            }
+
+            $get_sum_posted = 0;
+            foreach ($get_data_posted as $time) {
+                $get_sum_posted = $get_sum_posted + $time->hours_duration;
+            }
+
+            $get_sum_rejected = 0;
+            foreach ($get_data_rejected as $time) {
+                $get_sum_rejected = $get_sum_rejected + $time->hours_duration;
+            }
+
+            $get_sum_canceled = 0;
+            foreach ($get_data_canceled as $time) {
+                $get_sum_canceled = $get_sum_canceled + $time->hours_duration;
+            }
+
+
+            $return_values[] = array(
+                'order_number' => $key->order_number,
+                'description' => $key->description,
+                'mtc_tech_id' => $key->mtc_tech_id,
+                'count_pending' => count($get_data_pending),
+                'sum_pending' => $get_sum_pending,
+                'count_posted' => count($get_data_posted),
+                'sum_posted' => $get_sum_posted,
+                'count_rejected' => count($get_data_rejected),
+                'sum_rejected' => $get_sum_rejected,
+                'count_canceled' => count($get_data_canceled),
+                'sum_canceled' => $get_sum_canceled
+            );
+        }
+
         // $data harus dipecah dan disisipkan Work Start dan Work Stop
         $pagination = [
             'currentPage' => $page,
@@ -1472,7 +1521,7 @@ class ApprovalsController extends BaseController
         ];
 
         if (count($data) > 0) {
-            $connectionRespond = ['data' => $data, 'pagination' => $pagination, 'related' => $related];
+            $connectionRespond = ['data' => $return_values, 'pagination' => $pagination, 'related' => $related];
             return response()->json(['status' => 200, 'values' => $connectionRespond]);
         } else {
             $connectionRespond = ['data' => [$dataNull], 'pagination' => $paginationEmpty, 'related' => $related];
@@ -1498,6 +1547,8 @@ class ApprovalsController extends BaseController
             return response()->json(['status' => 500, 'values' => $data_user['values']]);
         }
         /*------------------------------------------------------------------*/
+        // $ora_id = $data_user['findOra']->id;
+        $ora_id = 120;
 
         // Extract request data
         $requestData = $request->all();
@@ -1531,111 +1582,92 @@ class ApprovalsController extends BaseController
         $whereCondition = '';
         if ($filters) {
             $filterObj = json_decode($filters, true);
-            $whereCondition = $this->buildCustomWhereClause($filterObj);
+            $whereCondition = $this->customWhereClauseMtcTech($filterObj);
         }
 
-        $month = $requestData['month'];
-        $year = $requestData['year'];
 
-        if($month == 0 && $year == 0){
-            // Build the custom SQL query for count
-            $countQuery = "
-                SELECT
-                    COUNT(*) AS total
-                FROM
-                    trx_approvals
-                LEFT JOIN
-                    ms_workflow_details AS statusApproval ON trx_approvals.workflow_detail_id = statusApproval.id
-                LEFT JOIN
-                    `mtc-db`.trx_mtc_technical_details AS mtc_tech_detail ON trx_approvals.trx_id = mtc_tech_detail.id
-                WHERE 
-                    trx_approvals.flow_name = 'MTC TECHNICAL' AND trx_approvals.processed = 'waiting' AND statusApproval.ora_id = " . $findOra->id . " " . ($whereCondition ? 'AND ' . $whereCondition : '') .";
-            ";
-            
-            // Build the custom SQL query for data retrieval
-            $dataQuery = "
-                SELECT
-                    trx_approvals.id,
-                    trx_approvals.flow_name, 
-                    trx_approvals.created_at, 
-                    mtc_tech_detail.id as mtc_detail_id, 
-                    mtc_tech_detail.status, 
-                    mtc_tech_detail.created_at, 
-                    mtc_tech_detail.tagging_process, 
-                    ord_no.order_number, 
-                    ord_no.description, 
-                    mtc_tech_detail.activity,
-                    ms_employees.full_name
-                    ms_employees.id as emp_id
-                FROM
-                    trx_approvals
-                LEFT JOIN
-                    ms_workflow_details AS statusApproval ON trx_approvals.workflow_detail_id = statusApproval.id
-                LEFT JOIN
-                    `mtc-db`.trx_mtc_technical_details AS mtc_tech_detail ON trx_approvals.trx_id = mtc_tech_detail.id
-                LEFT JOIN
-                    `mtc-db`.trx_mtc_technicals AS mtc_tech ON mtc_tech_detail.mtc_technical_id = mtc_tech.id
-                LEFT JOIN
-                    `mtc-db`.trx_order_numbers AS ord_no ON mtc_tech.order_number_id = ord_no.id
-                LEFT JOIN
-                    `main-db`.ms_employees AS emp ON mtc_tech.employee_id = emp.id
-                WHERE 
-                    trx_approvals.flow_name = 'MTC TECHNICAL' AND trx_approvals.processed = 'waiting' AND trx_approvals.ora_id = " . $findOra->id . " " . ($whereCondition ? 'AND ' . $whereCondition : '') ."
-                ORDER BY
-                    $sortCol $sortVal
-                LIMIT
-                    $pageSize
-                OFFSET
-                    $offset;
-            ";
-
-        }else{
-            // Build the custom SQL query for count
-            $countQuery = "
-                SELECT
-                    COUNT(*) AS total
-                FROM
-                    trx_approvals
-                LEFT JOIN
-                    ms_workflow_details AS statusApproval ON trx_approvals.workflow_detail_id = statusApproval.id
-                LEFT JOIN
-                    `mtc-db`.trx_mtc_technical_details AS mtc_tech_detail ON trx_approvals.trx_id = mtc_tech_detail.id
-                WHERE 
-                    trx_approvals.flow_name = 'MTC TECHNICAL' AND trx_approvals.processed = 'waiting' AND trx_approvals.ora_id = " . $findOra->id . " AND MONTH(trx_approvals.created_at) = ".$month." AND YEAR(trx_approvals.created_at) = ".$year."  " . ($whereCondition ? 'AND ' . $whereCondition : '') .";
-            ";
-            
-            // Build the custom SQL query for data retrieval
-            $dataQuery = "
-                SELECT
-                    trx_approvals.id, trx_approvals.flow_name, trx_approvals.created_at, mtc_tech_detail.status, mtc_tech_detail.id as mtc_id, ord_no.order_number, mtc_tech_detail.activity
-                FROM
-                    trx_approvals
-                LEFT JOIN
-                    ms_workflow_details AS statusApproval ON trx_approvals.workflow_detail_id = statusApproval.id
-                LEFT JOIN
-                    `mtc-db`.trx_mtc_technical_details AS mtc_tech_detail ON trx_approvals.trx_id = mtc_tech_detail.id
-                LEFT JOIN
-                    `mtc-db`.trx_mtc_technicals AS mtc_tech ON mtc_tech_detail.mtc_technical_id = mtc_tech.id
-                LEFT JOIN
-                    `mtc-db`.trx_order_numbers AS ord_no ON mtc_tech.order_number_id = ord_no.id
-                WHERE 
-                    trx_approvals.flow_name = 'MTC TECHNICAL' AND trx_approvals.processed = 'waiting' AND trx_approvals.ora_id = " . $findOra->id . " AND MONTH(trx_approvals.created_at) = ".$month." AND YEAR(trx_approvals.created_at) = ".$year."  " . ($whereCondition ? 'AND ' . $whereCondition : '') ."
-                ORDER BY
-                    $sortCol $sortVal
-                LIMIT
-                    $pageSize
-                OFFSET
-                    $offset;
-            ";
-        }
+        // Build the custom SQL query for count
+        $countQuery = "
+            SELECT
+                COUNT(*) AS total
+            FROM
+                trx_approvals
+            JOIN
+                `mtc-db`.trx_mtc_technical_details AS mtc_det ON trx_approvals.id = mtc_det.approval_id
+            JOIN
+                `mtc-db`.trx_mtc_technicals AS mtc_tech ON mtc_det.mtc_technical_id = mtc_tech.id
+            JOIN
+                `mtc-db`.trx_order_numbers AS ord_no ON mtc_tech.order_number_id = ord_no.id
+            WHERE 
+                mtc_det.status = 'Submitted' AND mtc_tech.id = ". $requestData['mtc_technical_id'] ." AND trx_approvals.flow_name = 'MTC TECHNICAL' AND trx_approvals.processed = 'waiting' AND trx_approvals.ora_id = " . $ora_id . ($whereCondition ? 'AND ' . $whereCondition : '') .";
+        ";
         
-
+        // Build the custom SQL query for data retrieval
+        $dataQuery = "
+            SELECT
+                apv.id as apv_id, apv.created_at, ord_no.order_number, ord_no.description, mtc_det.activity, emp.full_name, emp.nrp, mtc_det.tagging_process, mtc_det.status, mtc_det.id as mtc_detail_id
+            FROM
+                trx_approvals as apv
+            JOIN
+                `mtc-db`.trx_mtc_technical_details AS mtc_det ON apv.id = mtc_det.approval_id
+            JOIN
+                `mtc-db`.trx_mtc_technicals AS mtc_tech ON mtc_det.mtc_technical_id = mtc_tech.id
+            JOIN
+                `mtc-db`.trx_order_numbers AS ord_no ON mtc_tech.order_number_id = ord_no.id
+            JOIN
+                `main-db`.ms_employees as emp on mtc_tech.employee_id = emp.id
+            JOIN
+                `mtc-db`.trx_mtc_technical_work_hours as mtc_tech_hour on mtc_det.id = mtc_tech_hour.mtc_technical_detail_id
+            WHERE 
+                mtc_det.status = 'Submitted' AND mtc_tech.id = ". $requestData['mtc_technical_id'] ." AND apv.flow_name = 'MTC TECHNICAL' AND apv.processed = 'waiting' AND apv.ora_id = " . $ora_id . ($whereCondition ? 'AND ' . $whereCondition : '') ."
+            ORDER BY
+                $sortCol $sortVal
+            LIMIT
+                $pageSize
+            OFFSET
+                $offset;
+        ";
+        
+        // return $dataQuery;
         // Get the total count of records that match the filter criteria
         $totalCount = DB::connection('main')->select($countQuery)[0]->total;
-
+        
         // echo $findOra->id; exit();
 
         $data = DB::connection('main')->select($dataQuery);
+        $return_values = array();
+        foreach ($data as $key) {
+            $get_time_start = DB::connection('mtc')->select('SELECT `trx_work_hour_details`.`time_start`, `trx_mtc_technical_work_hours`.`actual_date`
+                                                            FROM `mtc-db`.`trx_mtc_technical_work_hours`
+                                                            JOIN `main-db`.`trx_work_hour_details` on `trx_mtc_technical_work_hours`.`work_hour_detail_id` = `trx_work_hour_details`.`id`
+                                                            WHERE `mtc_technical_detail_id` = '. $key->mtc_detail_id .'
+                                                            ORDER BY `actual_date`, `time_start` asc
+                                                            limit 1'
+                                                        );
+            
+            $get_time_stop = DB::connection('mtc')->select('SELECT `trx_work_hour_details`.`time_stop`, `trx_mtc_technical_work_hours`.`actual_date`
+                                                            FROM `mtc-db`.`trx_mtc_technical_work_hours`
+                                                            JOIN `main-db`.`trx_work_hour_details` on `trx_mtc_technical_work_hours`.`work_hour_detail_id` = `trx_work_hour_details`.`id`
+                                                            WHERE `mtc_technical_detail_id` = '. $key->mtc_detail_id .'
+                                                            ORDER BY `actual_date`, `time_start` desc
+                                                            limit 1'
+                                                        );
+
+            $return_values[] = array(
+                'apv_id' => $key->apv_id,
+                'created_at' => $key->created_at,
+                'order_number' => $key->order_number,
+                'description' => $key->description,
+                'activity' => $key->activity,
+                'full_name' => $key->full_name,
+                'nrp' => $key->nrp,
+                'tagging_process' => $key->tagging_process,
+                'status' => $key->status,
+                'mtc_detail_id' => $key->mtc_detail_id,
+                'get_time_start' => $get_time_start,
+                'get_time_stop' => $get_time_stop
+            );
+        }
         // $data harus dipecah dan disisipkan Work Start dan Work Stop
         $pagination = [
             'currentPage' => $page,
@@ -1645,7 +1677,7 @@ class ApprovalsController extends BaseController
         ];
 
         if (count($data) > 0) {
-            $connectionRespond = ['data' => $data, 'pagination' => $pagination, 'related' => $related];
+            $connectionRespond = ['data' => $return_values, 'pagination' => $pagination, 'related' => $related];
             return response()->json(['status' => 200, 'values' => $connectionRespond]);
         } else {
             $connectionRespond = ['data' => [$dataNull], 'pagination' => $paginationEmpty, 'related' => $related];
@@ -1702,5 +1734,175 @@ class ApprovalsController extends BaseController
         }
 
         return response()->json(['status' => 200, 'values' => $return_values, 'message' => 'Successfully processed!']);
+    }
+
+    public function listPendingOrderNumber(Request $request) {
+        $data = $request->all();
+        $userId = $request->attributes->get('userAuth');
+        // $userId = 2965;
+        
+        /*------------------------------------------------------------------*/
+        /* get info user login in Global 
+            findNrp -> data from table user
+            findEmp -> data from table Employee
+            findOra -> data from table OrganizationAssignment
+            findEwt -> data from table EmployeeWorktime
+            to call data : $data_user['findEmp']->id
+        */
+        $data_user = $this->globalController->get_info_user($userId);
+
+        if ($data_user['status'] == 500) {
+            return response()->json(['status' => 500, 'values' => $data_user['values']]);
+        }
+        /*------------------------------------------------------------------*/
+        $ora_id = $data_user['findOra']->id;
+        
+        $ora_id = 120;
+
+        if ($data['type'] == 'posting') {
+            $query = "SELECT DISTINCT ord_no.id as ord_no_id, ord_no.order_number, ord_no.description
+                        FROM `main-db`.trx_approvals as apv
+                        JOIN `mtc-db`.trx_mtc_technical_details as mtc_det ON apv.trx_id = mtc_det.id
+                        JOIN `mtc-db`.trx_mtc_technicals as mtc_tech ON mtc_det.mtc_technical_id = mtc_tech.id
+                        JOIN `mtc-db`.trx_order_numbers as ord_no ON mtc_tech.order_number_id = ord_no.id
+                        WHERE flow_name = 'MTC TECHNICAL' AND processed = 'waiting' AND mtc_det.status = 'Submitted' AND apv.ora_id = ".$ora_id;
+        } else {
+            $query = "SELECT DISTINCT ord_no.id as ord_no_id, ord_no.order_number, ord_no.description
+                        FROM `main-db`.trx_approvals as apv
+                        JOIN `mtc-db`.trx_mtc_technical_details as mtc_det ON apv.trx_id = mtc_det.id
+                        JOIN `mtc-db`.trx_mtc_technicals as mtc_tech ON mtc_det.mtc_technical_id = mtc_tech.id
+                        JOIN `mtc-db`.trx_order_numbers as ord_no ON mtc_tech.order_number_id = ord_no.id
+                        WHERE flow_name = 'MTC TECHNICAL' AND processed = 'waiting' AND mtc_det.status = 'Request Cancel' AND apv.ora_id = ".$ora_id;
+        }
+
+        $data_approvals = DB::connection('main')->select($query);
+         
+
+        return response()->json(['status' => 200, 'values' => $data_approvals]);
+    }
+
+    public function listPendingApvMtc(Request $request) {
+        $data = $request->all();
+        $userId = $request->attributes->get('userAuth');
+        // $userId = 2965;
+        
+        /*------------------------------------------------------------------*/
+        /* get info user login in Global 
+            findNrp -> data from table user
+            findEmp -> data from table Employee
+            findOra -> data from table OrganizationAssignment
+            findEwt -> data from table EmployeeWorktime
+            to call data : $data_user['findEmp']->id
+        */
+        $data_user = $this->globalController->get_info_user($userId);
+
+        if ($data_user['status'] == 500) {
+            return response()->json(['status' => 500, 'values' => $data_user['values']]);
+        }
+        /*------------------------------------------------------------------*/
+        $ora_id = $data_user['findOra']->id;
+        
+        $ora_id = 120;
+
+        $status_approval = strtolower($data['status_approval']);
+        $order_number_id = $data['order_number_id'];
+        $date_from = $data['year_date'].'-01 00:00:00';
+        $date_to = date('Y-m-t 23:59:59', strtotime($date_from));
+
+        
+        if ($data['type'] == 'posting') {
+            switch ($status_approval) {
+                case 'waiting':
+                    $status_mtc = 'Submitted';
+                    break;
+                case 'approved':
+                    $status_mtc = 'Approved';
+                    break;
+                default:
+                    $status_mtc = 'Rejected';
+                    break;
+            }
+
+            $query = "SELECT apv.id as approval_id, ord_no.order_number, ord_no.description, mtc_det.activity, emp.full_name, apv.created_at, mtc_det.hours_duration
+                        FROM `main-db`.trx_approvals as apv
+                        JOIN `mtc-db`.trx_mtc_technical_details as mtc_det ON apv.trx_id = mtc_det.id
+                        JOIN `mtc-db`.trx_mtc_technicals as mtc_tech ON mtc_det.mtc_technical_id = mtc_tech.id
+                        JOIN `mtc-db`.trx_order_numbers as ord_no ON mtc_tech.order_number_id = ord_no.id
+                        JOIN `main-db`.ms_employees as emp ON mtc_tech.employee_id = emp.id
+                        WHERE flow_name = 'MTC TECHNICAL' AND processed = '".$status_approval."' AND mtc_det.status = '".$status_mtc."' AND apv.ora_id = ".$ora_id." AND mtc_tech.order_number_id = ".$order_number_id."
+                        AND apv.created_at >= '".$date_from."' AND apv.created_at <= '".$date_to."'
+                        ORDER BY apv.id DESC";
+        } else {
+            switch ($status_approval) {
+                case 'waiting':
+                    $status_mtc = 'Request Cancel';
+                    break;
+                case 'approved':
+                    $status_mtc = 'Canceled';
+                    break;
+                default:
+                    $status_mtc = 'Approved';
+                    break;
+            }
+            
+            $query = "SELECT apv.id as approval_id, ord_no.order_number, ord_no.description, mtc_det.activity, emp.full_name, apv.created_at, mtc_det.hours_duration
+                        FROM `main-db`.trx_approvals as apv
+                        JOIN `mtc-db`.trx_mtc_technical_details as mtc_det ON apv.trx_id = mtc_det.id
+                        JOIN `mtc-db`.trx_mtc_technicals as mtc_tech ON mtc_det.mtc_technical_id = mtc_tech.id
+                        JOIN `mtc-db`.trx_order_numbers as ord_no ON mtc_tech.order_number_id = ord_no.id
+                        JOIN `main-db`.ms_employees as emp ON mtc_tech.employee_id = emp.id
+                        WHERE flow_name = 'MTC TECHNICAL' AND processed = '".$status_approval."' AND mtc_det.status = '".$status_mtc."' AND apv.ora_id = ".$ora_id." AND mtc_tech.order_number_id = ".$order_number_id."
+                        AND apv.created_at >= '".$date_from."' AND apv.created_at <= '".$date_to."'
+                        ORDER BY apv.id DESC";
+        }
+
+        $data_approvals = DB::connection('main')->select($query);
+         
+
+        return response()->json(['status' => 200, 'values' => $data_approvals]);
+    }
+
+    public function listSummaryApprovalMtc(Request $request) {
+        $data = $request->all();
+        $userId = $request->attributes->get('userAuth');
+        // $userId = 2965;
+        
+        /*------------------------------------------------------------------*/
+        /* get info user login in Global 
+            findNrp -> data from table user
+            findEmp -> data from table Employee
+            findOra -> data from table OrganizationAssignment
+            findEwt -> data from table EmployeeWorktime
+            to call data : $data_user['findEmp']->id
+        */
+        $data_user = $this->globalController->get_info_user($userId);
+
+        if ($data_user['status'] == 500) {
+            return response()->json(['status' => 500, 'values' => $data_user['values']]);
+        }
+        /*------------------------------------------------------------------*/
+        
+        $query = "SELECT ord_no.description, apv.id as approval_id, apv.created_at, mtc_det.hours_duration, work_hour_det.time_start, work_hour_det.time_stop, mtc_work_hour.actual_date
+                    FROM `main-db`.trx_approvals as apv
+                    JOIN `mtc-db`.trx_mtc_technical_details as mtc_det ON apv.trx_id = mtc_det.id
+                    JOIN `mtc-db`.trx_mtc_technicals as mtc_tech ON mtc_det.mtc_technical_id = mtc_tech.id
+                    JOIN `mtc-db`.trx_order_numbers as ord_no ON mtc_tech.order_number_id = ord_no.id
+                    JOIN `mtc-db`.trx_mtc_technical_work_hours as mtc_work_hour ON mtc_det.id = mtc_work_hour.mtc_technical_detail_id
+                    JOIN `main-db`.trx_work_hour_details as work_hour_det ON mtc_work_hour.work_hour_detail_id = work_hour_det.id
+                    WHERE apv.id IN (".$data['approval_id'].")
+                    ORDER BY mtc_work_hour.actual_date ASC";
+
+        $data_approvals = DB::connection('main')->select($query);
+
+        $description = '';
+
+        print_r($data_approvals); exit();
+
+        foreach ($data_approvals as $key) {
+            
+        }
+
+
+        return response()->json(['status' => 200, 'values' => $data_approvals]);
     }
 }

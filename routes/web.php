@@ -17,6 +17,23 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
         return $router->app->version();
     });
 
+    // VHS - mobile
+    $router->post('/vhs/index-mobile', 'VendorHeldStocksController@getTotalTransaction');
+    $router->post('/vhs/get-recent-wr', 'VendorHeldStocksController@getRecentWR');
+    $router->post('/vhs/customer', 'VendorHeldStocksController@getCustomer');
+    $router->post('/vhs/create-wr', 'VendorHeldStocksController@createWR');
+    $router->post('/vhs/detail-wr', 'VendorHeldStocksController@getWRDetailByRequestReference');
+
+    // VHS - desktop
+    $router->post('/vhs/billing-management/index', 'VendorHeldStocksController@getAllWRByStatus');
+    $router->put('/vhs/outstanding-release/detail/edit/{id}', 'VendorHeldStocksController@editWRDetail');
+    $router->delete('/vhs/outstanding-release/detail/delete/{id}', 'VendorHeldStocksController@deleteWRDetail');
+    $router->post('/vhs/outstanding-release/release/{id}', 'VendorHeldStocksController@release');
+    $router->post('/vhs/outstanding-release/bulk-release', 'VendorHeldStocksController@bulkRelease');
+    $router->post('/vhs/outstanding-release/upload-attachment/{id}', 'VendorHeldStocksController@uploadAttachment');
+    $router->post('/vhs/outstanding-release/refresh/{id}', 'VendorHeldStocksController@refreshAvailableStatus');
+    $router->get('/vhs/unbilled/attachment/{id}', 'VendorHeldStocksController@getAttachment');
+
     //not yet used
     $router->post('/operationsuggestions', 'OperationSuggestionsController@index');
     $router->get('/billinglists', 'BillingListsController@index');
@@ -208,13 +225,34 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
         'uses' => 'ApprovalsController@showAllTableMtcTechical',
     ]);
 
+    $router->post('/approval/mtc-technical-approval-detail', [
+        'middleware' => 'access:APPROVAL MONITORING - INDEX', 
+        'uses' => 'ApprovalsController@showDetailMtcTechical',
+    ]);
+
     $router->get('/approval/latest-approval', [
         'middleware' => 'access:APPROVAL MONITORING - INDEX', 
         'uses' => 'ApprovalsController@latestApproval',
     ]);
 
+    $router->get('/approval/list-pending-ordno', [
+        'middleware' => 'access:APPROVAL MONITORING - INDEX', 
+        'uses' => 'ApprovalsController@listPendingOrderNumber',
+    ]);
+
+    $router->post('/approval/list-pending-approval-mtc', [
+        'middleware' => 'access:APPROVAL MONITORING - INDEX', 
+        'uses' => 'ApprovalsController@listPendingApvMtc',
+    ]);
+
+    $router->post('/approval/list-summary-approval-mtc', [
+        'middleware' => 'access:APPROVAL MONITORING - INDEX', 
+        'uses' => 'ApprovalsController@listSummaryApprovalMtc',
+    ]);
+
     $router->get('/approval/filter-list-mtc_tech', 'ApprovalsController@filterListMtcTech');
-    
+
+
     // $router->post('/approval/recent-approval', 'ApprovalsController@showRecentTable');
     // End approval
 
@@ -502,10 +540,11 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
 
     // Start PO GR History
     
-    $router->post('/pogrhistories/search_po', [
-        'middleware' => 'access:PURCHASE ORDER RECEIPT - INDEX', 
-        'uses' => 'PoGrHistorisController@search_po',
-    ]);
+    // $router->post('/pogrhistories/search_po', [
+    //     'middleware' => 'access:PURCHASE ORDER RECEIPT - INDEX', 
+    //     'uses' => 'PoGrHistorisController@search_po',
+    // ]);
+    $router->post('/pogrhistories/search_po', 'PoGrHistorisController@search_po');
     
     $router->post('/pogrhistories/gr_po', [
         'middleware' => 'access:PURCHASE ORDER RECEIPT - CREATE', 
