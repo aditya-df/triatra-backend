@@ -1,0 +1,30 @@
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration
+{
+    /**
+     * Run the migrations.
+     */
+    public $connection = "vicon";
+    public function up(): void
+    {
+        Schema::connection($this->connection)->table('trx_vin_header', function (Blueprint $table) {
+            //
+            $table->timestamp('posting_date')->nullable();
+        });
+    }
+
+    /**
+     * Reverse the migrations.
+     */
+    public function down(): void
+    {
+        Schema::connection($this->connection)->table('trx_vin_header', function (Blueprint $table) {
+            //
+        });
+    }
+};
