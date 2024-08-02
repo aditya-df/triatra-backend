@@ -495,11 +495,11 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
 
     // Start PO GR History
     
-    // $router->post('/pogrhistories/search_po', [
-    //     'middleware' => 'access:PURCHASE ORDER RECEIPT - INDEX', 
-    //     'uses' => 'PoGrHistorisController@search_po',
-    // ]);
-    $router->post('/pogrhistories/search_po', 'PoGrHistorisController@search_po');
+    $router->post('/pogrhistories/search_po', [
+        'middleware' => 'access:PURCHASE ORDER RECEIPT - INDEX', 
+        'uses' => 'PoGrHistorisController@search_po',
+    ]);
+    // $router->post('/pogrhistories/search_po', 'PoGrHistorisController@search_po');
 
     
     $router->post('/pogrhistories/gr_po', [
@@ -667,6 +667,7 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     $router->post('/igr/good-receipts/get-gr-data-histories', 'igr\GoodReceiptsController@getGRHistories');
     $router->post('/igr/good-receipts/delete-gr-data', 'igr\GoodReceiptsController@deleteGR');
     $router->post('/igr/good-receipts/export-data', 'igr\GoodReceiptsController@exportData');
+    $router->post('/igr/good-receipts/submit-gr', 'igr\GoodReceiptsController@submitGR');
     // End Integrated Good Receipt
 
 
