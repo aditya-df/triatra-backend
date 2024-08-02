@@ -673,6 +673,8 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     // Start Vendor Invoice 
     //TODO: Middleware access
     $router->post('/vin/vendor-invoice/get-vendorinvoice-data', 'vin\VendorInvoiceController@showAllTable');
+    $router->post('/vin/vendor-invoice/get-vendorinvoice-lines', 'vin\VendorInvoiceController@getVinLines');
+    $router->post('/vin/vendor-invoice/get-count-invoicedata', 'vin\VendorInvoiceController@countVendorInvoice');
 
     // End Vendor Invoice
     // Start Back Date MTC Technical
