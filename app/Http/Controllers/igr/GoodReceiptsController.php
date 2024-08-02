@@ -69,12 +69,12 @@ class GoodReceiptsController extends BaseController
         $no_po = $requestData['no_po'];
         $lines = $requestData['lines'];
 
-        if (empty($header_id) || empty($invoice_date) || empty($no_po) || empty($lines)) {
+        if (empty($header_id) || empty($invoice_date) || empty($no_po)) {
             return response()->json(['message' => 'Check data'], 400);
         }
 
         $headerData = Header::where('id', $header_id)->first();
-        Invoice::where('po_no', $headerData->no_po)->update(['po_no' => $no_po, 'invoiced'=> $invoice_date]);
+        Invoice::where('po_no', $headerData->no_po)->update(['po_no' => $no_po, 'invoiced' => $invoice_date]);
         if ($headerData->no_po != $no_po) {
             try {
                 $result_get_po_sap = $this->getSapPoData($no_po);
@@ -84,7 +84,7 @@ class GoodReceiptsController extends BaseController
             if (empty($result_get_po_sap['PO_ITEMS'])) {
                 return response()->json(['status' => 400, 'values' => 'PO invalid!', 'message' => 'PO invalid!']);
             }
-            
+
             $headerData->update(['no_po' => $no_po, 'invoice_date' => $invoice_date, 'status' => Status::open]);
             $lines_data_old = Lines::where('trx_po_header_id', $header_id)->get();
             foreach ($lines_data_old as $line) {
@@ -97,15 +97,15 @@ class GoodReceiptsController extends BaseController
                 ];
                 $this->insertPOLinesData($po_item, $headerData->id, [$jsonOcrData]);
             }
-            
+
 
             return response()->json(['status' => 200, 'values' => 'Data po updated', 'message' => "data po header dan lines telah berhasil diupdate"]);
         }
 
         foreach ($lines as $line) {
             $lineData = Lines::where('id', $line['id'])->first();
-            if($lineData != null){
-                if($line['qty_gr'] > $lineData->qty_po){
+            if ($lineData != null) {
+                if ($line['qty_gr'] > $lineData->qty_po) {
                     return response()->json(['status' => 400, 'values' => 'Qty GR melebihi qty PO', 'message' => 'Qty GR melebihi qty PO!']);
                 }
                 $lineData->update(['qty_gr' => $line['qty_gr']]);
@@ -205,6 +205,8 @@ class GoodReceiptsController extends BaseController
             'vendor_name' => null,
             'po_date' => null,
             'total_po_item' => null,
+            "consignment_no" => null,
+            "status" => null
         ];
 
         $related = [
@@ -241,7 +243,7 @@ class GoodReceiptsController extends BaseController
         $totalCount = DB::connection('vicon')->select($countQuery)[0]->total;
 
         // Build the custom SQL query for data retrieval
-        // "id, no_po, vendor_name, po_date, total_po_item, consignment_no"
+        // "id, no_po, vendor_name, po_date, total_po_item, consignment_no, status"
         $dataQuery = "
             SELECT
                 trx_po_header.id,
@@ -291,68 +293,76 @@ class GoodReceiptsController extends BaseController
     {
         $requestData = $request->json()->all();
         $lineId = $requestData['id'];
-        $status= Status::submit;
-      
+        $status = Status::submit;
+
         $lineData = Lines::leftJoin('trx_po_header', 'trx_po_header.id', '=', 'trx_po_gr_histories.trx_po_header_id')
-                    ->where('trx_po_gr_histories.id', $lineId)
-                    ->select('trx_po_gr_histories.material_no as material_no', 'trx_po_gr_histories.po_no as po_no',
-                    'trx_po_gr_histories.po_item as po_item', 'trx_po_gr_histories.work_location_id as work_location_id',
-                    'trx_po_gr_histories.material_doc_no as material_doc_no', 
-                    'trx_po_gr_histories.qty_po as qty_po', 'trx_po_gr_histories.qty_gr as qty_gr', 
-                    'trx_po_gr_histories.qty_on_hand as qty_on_hand','trx_po_gr_histories.material_desc as material_desc',
-                    'trx_po_gr_histories.uom as uom')
-                    ->first();
+            ->where('trx_po_gr_histories.id', $lineId)
+            ->select(
+                'trx_po_gr_histories.material_no as material_no',
+                'trx_po_gr_histories.po_no as po_no',
+                'trx_po_gr_histories.po_item as po_item',
+                'trx_po_gr_histories.work_location_id as work_location_id',
+                'trx_po_gr_histories.material_doc_no as material_doc_no',
+                'trx_po_gr_histories.qty_po as qty_po',
+                'trx_po_gr_histories.qty_gr as qty_gr',
+                'trx_po_gr_histories.qty_on_hand as qty_on_hand',
+                'trx_po_gr_histories.material_desc as material_desc',
+                'trx_po_gr_histories.uom as uom'
+            )
+            ->first();
 
         $materialno = $lineData->material_no;
-        $pono= $lineData->po_no;
-        $poitem=$lineData->po_item;
+        $pono = $lineData->po_no;
+        $poitem = $lineData->po_item;
 
-        $work_location = WorkLocation::where('id',$lineData->work_location_id)->first()->description;        
+        $work_location = WorkLocation::where('id', $lineData->work_location_id)->first()->description;
 
-        $no_gr=$lineData->material_doc_no;
-                    
+        $no_gr = $lineData->material_doc_no;
+
         if ($lineData == null) {
             return response()->json(['status' => 400, 'values' => 'Data tidak ditemukan', 'message' => 'ID Invalid!']);
         }
 
         $lines_history = [];
-        $invoices = Lines::leftJoin('trx_po_header as header', function($join){
+        $invoices = Lines::leftJoin('trx_po_header as header', function ($join) {
             $join->on('header.id', '=', 'trx_po_gr_histories.trx_po_header_id');
         })
-        ->leftJoin('trx_po_invoice as invoice',function($join){
-            $join->on('header.id', '=', 'invoice.trx_po_header_id');
-        }) 
-        ->where('trx_po_gr_histories.material_no', $materialno)
-        ->where('trx_po_gr_histories.po_no', $pono)
-        ->where('trx_po_gr_histories.po_item', $poitem)
-        ->where('header.status', $status)
-        ->orderBy('id_lines', 'asc')
-        ->get(['trx_po_gr_histories.id as id_lines', 'trx_po_gr_histories.qty_gr', 'trx_po_gr_histories.created_at', 'header.id',
-                'invoice.sharepoint_url']);
+            ->leftJoin('trx_po_invoice as invoice', function ($join) {
+                $join->on('header.id', '=', 'invoice.trx_po_header_id');
+            })
+            ->where('trx_po_gr_histories.material_no', $materialno)
+            ->where('trx_po_gr_histories.po_no', $pono)
+            ->where('trx_po_gr_histories.po_item', $poitem)
+            ->where('header.status', $status)
+            ->orderBy('id_lines', 'asc')
+            ->get([
+                'trx_po_gr_histories.id as id_lines', 'trx_po_gr_histories.qty_gr', 'trx_po_gr_histories.created_at', 'header.id',
+                'invoice.sharepoint_url'
+            ]);
 
 
         $lines_history = [];
         foreach ($invoices as $invoice) {
             $lines_history[] = [
-                'id' => $invoice->id_lines, 
-                'no_gr' => $no_gr, 
-                'qty_gr' => $invoice->qty_gr, 
+                'id' => $invoice->id_lines,
+                'no_gr' => $no_gr,
+                'qty_gr' => $invoice->qty_gr,
                 'date' => $invoice->created_at->format('d-m-Y'),
                 'sharepoint_url' => $invoice->sharepoint_url
             ];
         }
-        
+
         $historyAttachments = [];
         $attachments = Invoice::leftJoin('trx_po_header', 'trx_po_header.id', '=', 'trx_po_invoice.trx_po_header_id')
-        ->where('trx_po_invoice.material_number', $lineData->material_no)
-        ->where('trx_po_header.status', '!=', $status)
-        ->get();
-        
+            ->where('trx_po_invoice.material_number', $lineData->material_no)
+            ->where('trx_po_header.status', '!=', $status)
+            ->get();
+
         foreach ($attachments as $attachment) {
             $historyAttachments[] = [
-                'sharepoint_url' =>$attachment->sharepoint_url,
-                'invoice_no'=> $attachment->invoice_no,
-                'received_date'=> $attachment->created_at->format('d-m-Y'),
+                'sharepoint_url' => $attachment->sharepoint_url,
+                'invoice_no' => $attachment->invoice_no,
+                'received_date' => $attachment->created_at->format('d-m-Y'),
             ];
         }
         return response()->json([
@@ -365,10 +375,10 @@ class GoodReceiptsController extends BaseController
             'qty_open' => $lineData->qty_gr,
             'qty_on_hand' => $lineData->qty_on_hand,
             'qty_uom' => $lineData->uom,
-            'plant'=> $work_location,
-            'material_no'=>$lineData->material_no,
-            'lines'=> $lines_history,
-            'attachments'=> $historyAttachments
+            'plant' => $work_location,
+            'material_no' => $lineData->material_no,
+            'lines' => $lines_history,
+            'attachments' => $historyAttachments
         ]);
     }
 
@@ -398,15 +408,16 @@ class GoodReceiptsController extends BaseController
         }
     }
 
-    public function exportData(Request $request){
+    public function exportData(Request $request)
+    {
         try {
             $userId = $request->attributes->get('userAuth');
             $pagination = $request->input('pagination');
             $columns = $pagination['columns'];
             $sortCol = $pagination['sortCol'] ?? 'id';
-            $sortVal = $pagination['sortVal'] ??'asc';
+            $sortVal = $pagination['sortVal'] ?? 'asc';
             $filters = $pagination['filters'] ?? null;
-    
+
             $specialWhere = null;
 
             // Build your where condition based on filters
@@ -505,7 +516,316 @@ class GoodReceiptsController extends BaseController
         }
     }
 
-        private function buildCustomWhereClause($filterObj)
+    public function submitGR(Request $request)
+    {
+        $requestData = $request->json()->all();
+        $userId = 1;
+        // $userId = $request->attributes->get('userAuth');
+        // $find_user = User::where('id', $userId)->first();
+
+        $allHeaderId = $requestData['id'];
+        $allHeaderData = [];
+        $allConsignmentNote = [];
+        foreach ($allHeaderId as $headerId) {
+            $header = Header::join("trx_po_invoice", "trx_po_header.id", "=", "trx_po_invoice.trx_po_header_id")
+                ->where('trx_po_header.id', $headerId)
+                ->first();
+            $allHeaderData[] = $header;
+            $allConsignmentNote[] = $header->consignment_no;
+        }
+
+
+        if ($this->checkArrayElementsSame($allConsignmentNote)) {
+
+            foreach ($allHeaderData as $headerData) {
+                $error_log = "error:create connection SAP";
+                $lines = Lines::where('trx_po_header_id', $headerId)->get();
+                try {
+
+                    // Start Create Inbound Delivery
+                    $options = [
+                        'use_function_desc_cache' => false,
+                    ];
+                    $c = new SapConnection($this->sapConfig, $options);
+                    $f = $c->getFunction('BBP_INB_DELIVERY_CREATE');
+
+                    $good_item = array();
+                    $good_item_gr = array();
+                    $good_item_gr_header_id = array();
+                    $deliv_item = 0;
+                    foreach ($lines as $line) {
+                        // $conv_data = array
+                        //     (
+                        //         'uom' => $line['uom']
+                        //     );
+                        // $uom_send = $this->globalController->conversion($conv_data);
+
+                        if (intval($line['qty_gr']) > 0) {
+                            $deliv_item = $deliv_item + 10;
+                            $good_item[] = array(
+                                "MATERIAL" => $line['material_no'],
+                                "MATL_DESC" => $line['material_desc'],
+                                "PO_NUMBER" => $line['po_no'],
+                                "PO_ITEM" => $line['po_item'],
+                                "DELIV_QTY" => $line['qty_gr'],
+                                "UNIT" => $line['uom']
+                            );
+                            $get_work_location = WorkLocation::select('sname')->where('id', '=', $line->work_location_id)->first();
+                            $good_item_gr[] = array(
+                                "plant" => substr($get_work_location->sname, 0, 4),
+                                "storage_location" => $line["storage_location"],
+                                "move_type" => $line["movement_type"],
+                                "no_po" => $line["po_no"],
+                                "po_item" => $line["po_item"],
+                                "qty_gr" => $line["qty_gr"],
+                                "qty_po" => $line["qty_po"],
+                                "qty_on_hand" => $line["qty_on_hand"],
+                                "uom" => $line['uom'],
+                                "material_no" => $line["material_no"],
+                                "material_desc" => $line["material_desc"],
+                                "queue" => $line["queue"],
+                                "deliv_item_to_search" => $deliv_item
+                            );
+                            $good_item_gr_header_id[] = $line->id;
+                        }
+                    }
+                    $date = date("Ymd");
+                    $time = date("His");
+
+                    if (count($good_item) > 0) {
+                        $result_query = $f->invoke([
+                            'IS_INB_DELIVERY_HEADER' => [
+                                "DELIV_DATE" => $date,
+                                "DELIV_TIME" => $time
+                            ],
+
+                            'IT_INB_DELIVERY_DETAIL' => $good_item
+                        ]);
+                        
+                    }
+                    
+
+                    $f_commit = $c->getFunction('BAPI_TRANSACTION_COMMIT');
+                    $f_commit->invoke();
+
+                    if ($result_query['EF_DELIVERY'] != '' && $result_query['EF_DELIVERY'] != null) {
+                        $deliv_numb_to_search = $result_query['EF_DELIVERY'];
+                    } else {
+                        $result['data'] = 'Error Create Inbound Doc!';
+                        $result['message'] = 'error';
+                        return response()->json(['status' => 200, 'values' => $result]);
+                    }
+                    // End Create Inbound Delivery
+
+                    // Start Submit GR
+                    $f = $c->getFunction('BAPI_GOODSMVT_CREATE');
+
+                    $good_item_commit_gr = array();
+                    $good_header = array();
+                    $good_code = array();
+                    $list_ekbe = array();
+
+                    foreach ($good_item_gr as $item_gr) {
+                        if (intval($item_gr['qty_gr']) > 0) {
+                            $good_item_commit_gr[] = array(
+                                "PLANT" => $item_gr['plant'],
+                                "MOVE_TYPE" => $item_gr['move_type'],
+                                "DELIV_NUMB_TO_SEARCH" => $deliv_numb_to_search, // nomor inbound
+                                "DELIV_ITEM_TO_SEARCH" => strval($item_gr['deliv_item_to_search']), // nomot item di inbound
+                                "ENTRY_QNT" => $item_gr['qty_gr'],
+                                "ENTRY_UOM" => $item_gr['uom'],
+                                "MVT_IND" => "B"
+                            );
+                        }
+                    }
+
+                    $no_po = $headerData['no_po'];
+                    $invoice_no = $headerData['invoice_no'];
+                    // $username = substr($find_user->sname, 0, 25);
+                    $username = "testing";
+                    if (count($good_item_commit_gr) > 0) {
+
+                        $result_query = $f->invoke([
+                            'GOODSMVT_HEADER' => [
+                                "PSTNG_DATE" => $date,
+                                "DOC_DATE" => $date,
+                                "REF_DOC_NO" => $invoice_no, //untuk  invoice
+                                "HEADER_TXT" => $username //untuk save nama user
+                            ],
+
+                            'GOODSMVT_CODE' => ["GM_CODE" => "01"],
+                            'GOODSMVT_ITEM' => $good_item_commit_gr
+                        ]);
+
+                        $materialDoc = trim($result_query['MATERIALDOCUMENT']);
+                        $matDocYear = $result_query['MATDOCUMENTYEAR'];
+
+
+                        if ($materialDoc != '' && $matDocYear != '0000') {
+                            $f_commit = $c->getFunction('BAPI_TRANSACTION_COMMIT');
+                            $f_commit->invoke();
+
+                            try {
+                                sleep(1);
+                                $data_ekbe = $this->getDataEkbe($no_po, $materialDoc);
+                                for ($i = 0; $i < count($good_item_gr); $i++) {
+                                    if (intval($good_item_gr[$i]['qty_gr']) > 0) {
+
+                                        $po_item = intval($good_item_gr[$i]['po_item']);
+                                        // return $data_ekbe[$po_item]['batch'];
+
+                                        $gr_history = Lines::where('id', $good_item_gr_header_id[$i])->first();
+                                        $gr_history->update([
+                                            'updated_by' =>  $userId,
+                                            'material_doc_item' => $data_ekbe[$po_item]['gr_item'],
+                                            'batch' => $data_ekbe[$po_item]['batch'],
+                                            'material_doc_no' => $materialDoc,
+                                            'material_doc_year' => $matDocYear,
+                                            'qty_on_hand' => intval($good_item_gr[$i]['qty_on_hand']) + intval($good_item_gr[$i]['qty_gr']),
+                                            'queue' => intval($good_item_gr[$i]['queue']) + 1,
+                                            'delivery_inbound' => $deliv_numb_to_search,
+                                            'delivery_inbound_item' => $good_item_gr[$i]['deliv_item_to_search'],
+                                        ]);
+
+                                        //TODO: put to vin
+                                        
+                                    }
+                                }
+                            } catch (\Throwable $th) {
+                                return $th;
+                            }
+
+
+                            $result['data'] = $materialDoc . '|' . $matDocYear;
+                            $result['message'] = 'Successfully Processed';
+                        } else {
+                            $error_message = array();
+
+                            foreach ($result_query['RETURN'] as $item) {
+                                $error_message[] = $item['MESSAGE'];
+                            }
+
+                            $result['data'] = $error_message;
+                            $result['message'] = 'Exception 2';
+                        }
+                    } else {
+                        $result['data'] = 'No item selected or Qty GR 0';
+                        $result['message'] = 'error';
+                    }
+                } catch (SapException $ex) {
+                    $result['result'] = $error_log;
+                    $result['message'] = $ex->getMessage();
+                    return response()->json(['status' => 200, 'values' => $result]);
+                }
+            }
+
+            return response()->json(['status' => 200, 'values' => 'Data Berhasil', 'message' => 'Data Berhasil']);
+        } else {
+            return response()->json(['status' => 400, 'values' => 'Consignment Note Harus Sama', 'message' => 'Data Tidak Dapat Disubmit!']);
+        }
+    }
+
+    private function checkArrayElementsSame($array)
+    {
+        if (empty($array)) {
+            return false;
+        }
+        $firstElement = $array[0];
+        foreach ($array as $element) {
+            if ($element !== $firstElement) {
+                return false;
+            }
+        }
+        return true;
+    }
+    private function getDataEkbe($no_po, $gr_no)
+    {
+        // $no_po = '8120000337';
+        // $gr_no = '5000010255';
+
+        $config = [
+            'ashost' => env('SAP_AHOST'),
+            'sysnr'  => env('SAP_SYSNR'),
+            'client' => env('SAP_CLIENT'),
+            'user'   => env('SAP_USER'),
+            'passwd' => env('SAP_PASSWORD'),
+            'trace'  => SapConnection::TRACE_LEVEL_OFF,
+            // 'saprouter' => env('SAP_SAPROUTER'),
+        ];
+        $options = [
+            'use_function_desc_cache' => false,
+        ];
+
+        try {
+            $c = new SapConnection($config, $options);
+            $final_result = array();
+            $f_ekbe = $c->getFunction('RFC_READ_TABLE');
+            $result_ekbe = $f_ekbe->invoke([
+                'QUERY_TABLE' => 'EKBE',
+                'DELIMITER' => '|',
+                'OPTIONS' => [
+                    [
+                        "TEXT" => "BELNR = '$gr_no'"
+                    ]
+                ],
+                'FIELDS' => [
+                    [
+                        "FIELDNAME" => "EBELP",
+                        "OFFSET" => "000000",
+                        "LENGTH" => "000005",
+                        "TYPE" => "N",
+                        "FIELDTEXT" => "Item Number of Purchasing Document"
+                    ],
+                    [
+                        "FIELDNAME" => "EBELN",
+                        "OFFSET" => "000027",
+                        "LENGTH" => "000010",
+                        "TYPE" => "C",
+                        "FIELDTEXT" => "Purchasing Document Number"
+                    ],
+                    [
+                        "FIELDNAME" => "BELNR",
+                        "OFFSET" => "000016",
+                        "LENGTH" => "000010",
+                        "TYPE" => "C",
+                        "FIELDTEXT" => "Number of Material Document"
+                    ],
+                    [
+                        "FIELDNAME" => "CHARG",
+                        "OFFSET" => "000005",
+                        "LENGTH" => "000010",
+                        "TYPE" => "C",
+                        "FIELDTEXT" => "Batch Number"
+                    ],
+                    [
+                        "FIELDNAME" => "BUZEI",
+                        "OFFSET" => "000000",
+                        "LENGTH" => "000004",
+                        "TYPE" => "N",
+                        "FIELDTEXT" => "Item in Material Document"
+                    ]
+                ]
+            ]);
+            // print_r($result_ekbe['DATA']);exit();
+            $data = array();
+
+            for ($i = 0; $i < count($result_ekbe['DATA']); $i++) {
+                $exp = explode('|', trim($result_ekbe['DATA'][$i]['WA']));
+                $data[intval($exp[0])] = ([
+                    'no_po' => $exp[1],
+                    'gr_po' => $exp[2],
+                    'batch' => $exp[3],
+                    'gr_item' => intval($exp[4]),
+                ]);
+            }
+
+            return $data;
+        } catch (\Throwable $th) {
+            return 'error';
+        }
+    }
+
+    private function buildCustomWhereClause($filterObj)
     {
         $rules = $filterObj['rules'];
         $combinator = $filterObj['combinator'];
@@ -610,7 +930,7 @@ class GoodReceiptsController extends BaseController
                         return "vendor.vendor_name $operatorValue '$value'";
                     } elseif ($field == 'consignment_no') {
                         return "invoice.consignment_no $operatorValue '$value'";
-                    }elseif ($field == 'total_po_item') {
+                    } elseif ($field == 'total_po_item') {
                         return "(SELECT COUNT(id) FROM trx_po_gr_histories WHERE trx_po_header_id = trx_po_header.id) IS NOT NULL $operatorValue '$value'";
                     } else {
                         return "trx_po_header.$field $operatorValue '$value'";
@@ -766,10 +1086,10 @@ class GoodReceiptsController extends BaseController
         $new_igr_lines->movement_type = "107";
         $new_igr_lines->storage_location = $po_item['STORE_LOC'];
         $new_igr_lines->queue = $check_queue;
-        foreach($jsonOcrDatas as $jsonOcrData) {
+        foreach ($jsonOcrDatas as $jsonOcrData) {
             if ($jsonOcrData['PART NUMBER'] == trim($po_item['MATERIAL'])) {
                 $new_igr_lines->qty_gr = $jsonOcrData['QTY SUP'];
-            }    
+            }
         }
         $conv_data = ['uom' => trim($po_item['UNIT'])];
         $conv_result = $this->globalController->conversion($conv_data);
