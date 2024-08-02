@@ -31,6 +31,8 @@ class Lines extends Model
         'batch',
         'queue',
         'trx_po_header_id',
+        'delivery_inbound',
+        'delivery_inbound_item'
     ];
 
     protected $connection = 'vicon';
