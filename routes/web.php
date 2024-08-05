@@ -677,6 +677,7 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     $router->post('/vin/vendor-invoice/get-count-invoicedata', 'vin\VendorInvoiceController@countVendorInvoice');
     $router->post('/vin/vendor-invoice/submit-vendorinvoice', 'vin\VendorInvoiceController@submitVin');
     $router->get('/vin/vendor-invoice/get-tabledatavin', 'vin\VendorInvoiceController@tableDataVin');
+    $router->post('/vin/vendor-invoice/update-vendorinvoice-lines', 'vin\VendorInvoiceController@updateVendorInvoice');
     
 
     // End Vendor Invoice

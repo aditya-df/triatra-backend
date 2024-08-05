@@ -349,7 +349,7 @@ class VendorInvoiceController extends BaseController
                         "created_at" => "2024-02-09T01:35:00.000Z",
                         "created_by" => 57,
                         "custom_column" => "no_invoice, invoice_date, vendor_name, no_po, received_date, total_amount",
-                        "custom_filter" => "status",
+                        "custom_filter" => "-",
                         "default" => true,
                         "description" => "",
                         "id" => 121,
@@ -371,7 +371,7 @@ class VendorInvoiceController extends BaseController
                         "created_at" => "2024-02-09T01:35:00.000Z",
                         "created_by" => 57,
                         "custom_column" => "no_document, no_invoice, no_po, vendor_name, received_date, invoice_date, posting_date, total_amount",
-                        "custom_filter" => "status",
+                        "custom_filter" => "-",
                         "default" => true,
                         "description" => "",
                         "id" => 121,
@@ -393,6 +393,46 @@ class VendorInvoiceController extends BaseController
         }
     }
 
+    public function updateVendorInvoice(Request $request)
+    {
+        $requestData = $request->all();
+        $header_Id = $requestData["id"];
+        $currency = $requestData["currency"];
+        $tax_Code = $requestData["tax_code"];
+        $bus_Code = $requestData["bus_area"];
+        $lines = $requestData["lines"];
+
+        $table_Header = VinHeader::where('id', $header_Id)->first();
+
+        if(!empty($table_Header))
+        {
+            $table_Header->currency = $currency;
+            $table_Header->bus_area = $bus_Code;
+            $table_Header->tax =$tax_Code;
+            $table_Header->save();
+        }
+        else
+        {
+            response('Data Header Tidak Ditemukan',404);
+        }
+
+        foreach ($lines as $line) {
+            $line_Id = $line["id"];
+            $table_Line = VinLines::where('id', $line_Id)->first();
+    
+            if ($table_Line) {
+                $table_Line->amount = $line["amount"];
+                $table_Line->updated_by = $line["updated_by"];
+                $table_Line->updated_at = $line["updated_at"];
+                $table_Line->tax = $line["tax_code"];
+                $table_Line->save();
+            }
+            else {
+                return response()->json(['message' => 'Data Line Tidak Ditemukan: ' . $line_Id], 404);
+            }
+        }
+        return response()->json(['message'=> 'data vin header dan lines telah berhasil di update'],200);
+    }
     private function buildCustomWhereClause($filterObj)
     {
         $rules = $filterObj['rules'];
