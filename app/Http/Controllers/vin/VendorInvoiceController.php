@@ -109,28 +109,46 @@ class VendorInvoiceController extends BaseController
             vendor.vendor_name AS vendor_name,
             trx_vin_header.status,
             trx_vin_header.bus_area,
-            invoices.total_price as total_amount,
-            invoices.invoice_no as no_invoice, 
+            trx_vin_header.no_invoice as no_invoice, 
             DATE_FORMAT(trx_vin_header.posting_date, '%Y-%m-%d') as posting_date,
             trx_vin_header.no_document,
             DATE_FORMAT(trx_vin_header.invoice_date, '%Y-%m-%d') as invoice_date,
-            DATE_FORMAT(trx_vin_header.received_date, '%Y-%m-%d') as received_date
+            DATE_FORMAT(trx_vin_header.received_date, '%Y-%m-%d') as received_date,
+            SUM(trx_vin_lines.amount) as total_amount
         FROM
             trx_vin_header
+        LEFT JOIN
+            trx_vin_lines ON trx_vin_header.id = trx_vin_lines.trx_vin_header_id         
         LEFT JOIN 
             ms_vendor AS vendor ON trx_vin_header.vendor_id = vendor.id
         LEFT JOIN 
-                trx_po_invoice AS invoices ON trx_vin_header.no_po = invoices.po_no
-                and trx_vin_header.no_invoice = invoices.invoice_no
+            trx_po_invoice AS invoices ON trx_vin_header.no_po = invoices.po_no
+            AND trx_vin_header.no_invoice = invoices.invoice_no
         " . ($whereCondition ? 'WHERE ' . $whereCondition : '') ."
+        GROUP BY
+            trx_vin_header.id,
+            trx_vin_header.no_po,
+            trx_vin_header.created_at,
+            trx_vin_header.created_by,
+            trx_vin_header.updated_at,
+            trx_vin_header.updated_by,
+            vendor.vendor_name,
+            trx_vin_header.status,
+            trx_vin_header.bus_area,
+            trx_vin_header.no_invoice, 
+            trx_vin_header.posting_date,
+            trx_vin_header.no_document,
+            trx_vin_header.invoice_date,
+            trx_vin_header.received_date
         ORDER BY
             $sortCol $sortVal
         LIMIT
             $pageSize
         OFFSET
-            $offset;";
-            $data = DB::connection('vicon')->select($dataQuery);
-
+            $offset;
+        ";
+        $data = DB::connection('vicon')->select($dataQuery);
+    
         $pagination = [
             'currentPage' => $page,
             'pageSize' => $pageSize,
