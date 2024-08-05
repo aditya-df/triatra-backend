@@ -101,7 +101,7 @@ class VendorInvoiceController extends BaseController
         $dataQuery = "
         SELECT
             trx_vin_header.id,
-            trx_vin_header.no_po,
+            trx_vin_header.no_po as no_po,
             DATE_FORMAT(trx_vin_header.created_at, '%Y-%m-%d') as created_at,
             trx_vin_header.created_by,
             DATE_FORMAT(trx_vin_header.updated_at, '%Y-%m-%d') as updated_at,
@@ -109,10 +109,12 @@ class VendorInvoiceController extends BaseController
             vendor.vendor_name AS vendor_name,
             trx_vin_header.status,
             trx_vin_header.bus_area,
-            invoices.total_price,
-            invoices.invoice_no, 
+            invoices.total_price as total_amount,
+            invoices.invoice_no as no_invoice, 
             DATE_FORMAT(trx_vin_header.posting_date, '%Y-%m-%d') as posting_date,
-            trx_vin_header.no_document
+            trx_vin_header.no_document,
+            DATE_FORMAT(trx_vin_header.invoice_date, '%Y-%m-%d') as invoice_date,
+            DATE_FORMAT(trx_vin_header.received_date, '%Y-%m-%d') as received_date
         FROM
             trx_vin_header
         LEFT JOIN 
@@ -218,10 +220,7 @@ class VendorInvoiceController extends BaseController
             'tax'=> $header_Data->tax,
             'total_amount'=> $total_amount,
         ]);
-
-
     }
-
     public function countVendorInvoice()
     {
         // Raw query to count invoices based on status and total count
@@ -247,6 +246,133 @@ class VendorInvoiceController extends BaseController
             'open_count' => $counts->open_count,
             'total_count' => $counts->total_count,
         ]);
+    }
+
+    public function submitVin(Request $request)
+    {
+        $requestData = $request->all();
+        $header_Id = $requestData['id'];
+
+        $headerData = DB::connection('vicon')->table('trx_vin_header')
+        ->where('id', $header_Id)
+        ->first();
+        
+        $total_amount = DB::connection('vicon')->table('trx_vin_lines')
+        ->where('trx_vin_header_id', $header_Id)
+        ->sum('amount');
+    
+    // Retrieve line data
+         $lineData = DB::connection('vicon')->table('trx_vin_lines')
+        ->where('trx_vin_header_id', $header_Id)
+        ->get();
+        
+        // Retrieve line data
+        $lineData = DB::connection('vicon')->table('trx_vin_lines')
+        ->where('trx_vin_header_id', $header_Id)
+        ->get();
+        
+       
+
+        if (!$headerData) {
+            return response()->json(['status' => 'error', 'message' => 'Header data not found'], 404);
+        }
+        
+        if ($lineData->isEmpty()) {
+            return response()->json(['status' => 'error', 'message' => 'Line data not found'], 404);
+        }
+
+        $sapHeaderData = [
+            'INVOICE_IND' => 'X', // Default
+            'DOC_DATE' => date('d.m.Y', strtotime($headerData->posting_date)),
+            'PSTNG_DATE' => date('d.m.Y', strtotime($headerData->posting_date)),
+            'REF_DOC_NO' => $headerData->no_invoice,
+            'COMP_CODE' => '2000', // Default
+            'CURRENCY' => 'USD',
+            'GROSS_AMOUNT' => $total_amount,
+            'CALC_TAX_IND' => 'X', // Default
+            'BUS_AREA' => $headerData->bus_area, // Example field
+            'ITEM_TEXT' => $headerData->no_po // NO PO
+        ];  
+        dd($sapHeaderData);
+
+
+        // dd($sapHeaderData);
+        
+        $dataQuery = "
+
+        Select * from trx_vin_header
+        where id = $header_Id";
+
+        $result = DB::connection('vicon')->select($dataQuery);
+        // dd($result);
+        // return response()->json([
+        //     'status' => 200,
+        //     'submit_count' => $result->bus_area,
+        //     'open_count' => $result->no_document
+        // ]);        
+    }
+
+    public function tableDataVin(Request $request)
+    {
+        $status = $request->query('status');
+
+        if (!$status) {
+            return response()->json([
+                "status" => 400,
+                "message" => "Status is required"
+            ], 400);
+        }
+
+        if ($status == 'open') {
+            return response()->json([
+                "status" => 200,
+                "values" => [
+                    [
+                        "created_at" => "2024-02-09T01:35:00.000Z",
+                        "created_by" => 57,
+                        "custom_column" => "no_invoice, invoice_date, vendor_name, no_po, received_date, total_amount",
+                        "custom_filter" => "status",
+                        "default" => true,
+                        "description" => "",
+                        "id" => 121,
+                        "is_system" => true,
+                        "menu_id" => 228,
+                        "name" => "default view",
+                        "type" => "Private",
+                        "updated_at" => "2024-05-17T02:20:00.000Z",
+                        "updated_by" => 56,
+                        "user_id" => null
+                    ]
+                ]
+            ]);
+        } elseif ($status == 'submit') {
+            return response()->json([
+                "status" => 200,
+                "values" => [
+                    [
+                        "created_at" => "2024-02-09T01:35:00.000Z",
+                        "created_by" => 57,
+                        "custom_column" => "no_document, no_invoice, no_po, vendor_name, received_date, invoice_date, posting_date, total_amount",
+                        "custom_filter" => "status",
+                        "default" => true,
+                        "description" => "",
+                        "id" => 121,
+                        "is_system" => true,
+                        "menu_id" => 228,
+                        "name" => "default view",
+                        "type" => "Private",
+                        "updated_at" => "2024-05-17T02:20:00.000Z",
+                        "updated_by" => 56,
+                        "user_id" => null
+                    ]
+                ]
+            ]);
+        } else {
+            return response()->json([
+                "status" => 400,
+                "message" => "Invalid status value"
+            ], 400);
+        }
     }
 
     private function buildCustomWhereClause($filterObj)
