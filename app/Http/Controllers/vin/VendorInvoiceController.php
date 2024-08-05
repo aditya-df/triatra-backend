@@ -422,8 +422,6 @@ class VendorInvoiceController extends BaseController
     
             if ($table_Line) {
                 $table_Line->amount = $line["amount"];
-                $table_Line->updated_by = $line["updated_by"];
-                $table_Line->updated_at = $line["updated_at"];
                 $table_Line->tax = $line["tax_code"];
                 $table_Line->save();
             }
