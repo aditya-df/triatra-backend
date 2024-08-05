@@ -15,6 +15,7 @@ use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 
 use App\Http\Models\Igr\{Header, Lines, Invoice, Vendor};
+use App\Http\Models\Vin\{VinHeader,VinLines};
 use App\Http\Models\WorkLocation;
 
 class GoodReceiptsController extends BaseController
@@ -551,14 +552,14 @@ class GoodReceiptsController extends BaseController
 
                     $good_item = array();
                     $good_item_gr = array();
-                    $good_item_gr_header_id = array();
+                    $good_item_gr_id = array();
                     $deliv_item = 0;
                     foreach ($lines as $line) {
-                        // $conv_data = array
-                        //     (
-                        //         'uom' => $line['uom']
-                        //     );
-                        // $uom_send = $this->globalController->conversion($conv_data);
+                        $conv_data = array
+                            (
+                                'uom' => $line['uom']
+                            );
+                        $uom_send = $this->globalController->conversion($conv_data);
 
                         if (intval($line['qty_gr']) > 0) {
                             $deliv_item = $deliv_item + 10;
@@ -566,9 +567,9 @@ class GoodReceiptsController extends BaseController
                                 "MATERIAL" => $line['material_no'],
                                 "MATL_DESC" => $line['material_desc'],
                                 "PO_NUMBER" => $line['po_no'],
-                                "PO_ITEM" => $line['po_item'],
+                                "PO_ITEM" => "00010",
                                 "DELIV_QTY" => $line['qty_gr'],
-                                "UNIT" => $line['uom']
+                                "UNIT" => $uom_send["uom"]
                             );
                             $get_work_location = WorkLocation::select('sname')->where('id', '=', $line->work_location_id)->first();
                             $good_item_gr[] = array(
@@ -586,7 +587,7 @@ class GoodReceiptsController extends BaseController
                                 "queue" => $line["queue"],
                                 "deliv_item_to_search" => $deliv_item
                             );
-                            $good_item_gr_header_id[] = $line->id;
+                            $good_item_gr_id[] = $line->id;
                         }
                     }
                     $date = date("Ymd");
@@ -601,7 +602,6 @@ class GoodReceiptsController extends BaseController
 
                             'IT_INB_DELIVERY_DETAIL' => $good_item
                         ]);
-                        
                     }
                     
 
@@ -674,7 +674,7 @@ class GoodReceiptsController extends BaseController
                                         $po_item = intval($good_item_gr[$i]['po_item']);
                                         // return $data_ekbe[$po_item]['batch'];
 
-                                        $gr_history = Lines::where('id', $good_item_gr_header_id[$i])->first();
+                                        $gr_history = Lines::where('id', $good_item_gr_id[$i])->first();
                                         $gr_history->update([
                                             'updated_by' =>  $userId,
                                             'material_doc_item' => $data_ekbe[$po_item]['gr_item'],
@@ -688,6 +688,31 @@ class GoodReceiptsController extends BaseController
                                         ]);
 
                                         //TODO: put to vin
+
+                                        $vinHeaderData = VinHeader::firstOrCreate([
+                                            'created_by' => $userId,
+                                            'no_po' => $no_po,
+                                            'po_date' => $headerData['po_date'],
+                                            'invoice_date' => $headerData['invoice_date'],
+                                            'received_data' => $headerData['received_date'],
+                                            'no_invoice' => $headerData['invoice_no'],
+                                            'bus_area' => '0001',
+                                            'status' => Status::open,
+                                            'tax' => 'M0',
+                                            'vendor_id' => $headerData['vendor_id'],
+                                            'currency' => "USD",
+                                            'trx_po_header_id' => $headerData['id'],
+                                        ]);
+                                        
+                                        $invoice = Invoice::where('trx_po_header_id', $headerData['id'])->first();
+                                        VinLines::create([
+                                            'created_by' => $userId,
+                                            'trx_vin_header_id' => $vinHeaderData->id,
+                                            'qty' => $gr_history->qty_gr,
+                                            'uom' => $gr_history->uom,
+                                            'amount' => $invoice->total_price,
+                                            'material_no' => $gr_history->material_no,
+                                        ]);
                                         
                                     }
                                 }
@@ -714,6 +739,7 @@ class GoodReceiptsController extends BaseController
                     }
                 } catch (SapException $ex) {
                     $result['result'] = $error_log;
+                    dd($ex);
                     $result['message'] = $ex->getMessage();
                     return response()->json(['status' => 200, 'values' => $result]);
                 }
@@ -1084,7 +1110,7 @@ class GoodReceiptsController extends BaseController
         $new_igr_lines->material_doc_year = "";
         $new_igr_lines->material_doc_no = "";
         $new_igr_lines->movement_type = "107";
-        $new_igr_lines->storage_location = $po_item['STORE_LOC'];
+        $new_igr_lines->storage_location = trim($po_item['STORE_LOC']);
         $new_igr_lines->queue = $check_queue;
         foreach ($jsonOcrDatas as $jsonOcrData) {
             if ($jsonOcrData['PART NUMBER'] == trim($po_item['MATERIAL'])) {
