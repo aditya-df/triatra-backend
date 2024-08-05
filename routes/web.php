@@ -675,6 +675,9 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     $router->post('/vin/vendor-invoice/get-vendorinvoice-data', 'vin\VendorInvoiceController@showAllTable');
     $router->post('/vin/vendor-invoice/get-vendorinvoice-lines', 'vin\VendorInvoiceController@getVinLines');
     $router->post('/vin/vendor-invoice/get-count-invoicedata', 'vin\VendorInvoiceController@countVendorInvoice');
+    $router->post('/vin/vendor-invoice/submit-vendorinvoice', 'vin\VendorInvoiceController@submitVin');
+    $router->get('/vin/vendor-invoice/get-tabledatavin', 'vin\VendorInvoiceController@tableDataVin');
+    
 
     // End Vendor Invoice
     // Start Back Date MTC Technical
