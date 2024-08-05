@@ -103,13 +103,17 @@ class GoodReceiptsController extends BaseController
             return response()->json(['status' => 200, 'values' => 'Data po updated', 'message' => "data po header dan lines telah berhasil diupdate"]);
         }
 
+
+        $headerData->update(['invoice_date' => $invoice_date]);
         foreach ($lines as $line) {
             $lineData = Lines::where('id', $line['id'])->first();
             if ($lineData != null) {
                 if ($line['qty_gr'] > $lineData->qty_po) {
                     return response()->json(['status' => 400, 'values' => 'Qty GR melebihi qty PO', 'message' => 'Qty GR melebihi qty PO!']);
                 }
-                $lineData->update(['qty_gr' => $line['qty_gr']]);
+                $lineData->update([
+                    'qty_gr' => $line['qty_gr']
+                ]);
             }
         }
 
@@ -254,7 +258,7 @@ class GoodReceiptsController extends BaseController
                 trx_po_header.updated_at,
                 trx_po_header.updated_by,
                 vendor.vendor_name AS vendor_name,
-                po_date,
+                DATE(po_date) as po_date,
                 (SELECT COUNT(id) FROM trx_po_gr_histories WHERE trx_po_header_id = trx_po_header.id) AS total_po_item,
                 invoice.consignment_no,
                 trx_po_header.status
@@ -538,6 +542,7 @@ class GoodReceiptsController extends BaseController
 
         if ($this->checkArrayElementsSame($allConsignmentNote)) {
 
+            $hasil_results = [];
             foreach ($allHeaderData as $headerData) {
                 $error_log = "error:create connection SAP";
                 $lines = Lines::where('trx_po_header_id', $headerId)->get();
@@ -664,6 +669,7 @@ class GoodReceiptsController extends BaseController
                         if ($materialDoc != '' && $matDocYear != '0000') {
                             $f_commit = $c->getFunction('BAPI_TRANSACTION_COMMIT');
                             $f_commit->invoke();
+                            $data_berhasil = [];
 
                             try {
                                 sleep(1);
@@ -716,12 +722,13 @@ class GoodReceiptsController extends BaseController
                                         
                                     }
                                 }
+                                $data_berhasil[] = $materialDoc . '|' . $matDocYear; 
                             } catch (\Throwable $th) {
                                 return $th;
                             }
 
 
-                            $result['data'] = $materialDoc . '|' . $matDocYear;
+                            $result['data'] = $data_berhasil;
                             $result['message'] = 'Successfully Processed';
                         } else {
                             $error_message = array();
@@ -737,15 +744,24 @@ class GoodReceiptsController extends BaseController
                         $result['data'] = 'No item selected or Qty GR 0';
                         $result['message'] = 'error';
                     }
+                    // return response()->json(['status' => 200, 'values' => $result]);
+                    $hasil_results[] = [
+                        "headerId" => $headerData['id'],
+                        "result" => $result
+                    ];
                 } catch (SapException $ex) {
                     $result['result'] = $error_log;
-                    dd($ex);
+                    // dd($ex);
                     $result['message'] = $ex->getMessage();
-                    return response()->json(['status' => 200, 'values' => $result]);
+                    $hasil_results[] = [
+                        "headerId" => $headerData['id'],
+                        "result" => $result
+                    ];
+                    // return response()->json(['status' => 200, 'values' => $result]);
                 }
             }
 
-            return response()->json(['status' => 200, 'values' => 'Data Berhasil', 'message' => 'Data Berhasil']);
+            return response()->json(['status' => 200, 'values' => $hasil_results]);
         } else {
             return response()->json(['status' => 400, 'values' => 'Consignment Note Harus Sama', 'message' => 'Data Tidak Dapat Disubmit!']);
         }
