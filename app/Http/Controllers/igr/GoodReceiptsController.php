@@ -250,6 +250,15 @@ class GoodReceiptsController extends BaseController
         // Build the custom SQL query for data retrieval
         // "id, no_po, vendor_name, po_date, total_po_item, consignment_no, status"
         $dataQuery = "
+            WITH max_id_per_po AS (
+                SELECT 
+                    no_po,
+                    MAX(id) AS max_id
+                FROM 
+                    trx_po_header
+                GROUP BY 
+                    no_po
+            )
             SELECT
                 trx_po_header.id,
                 trx_po_header.no_po,
@@ -258,12 +267,16 @@ class GoodReceiptsController extends BaseController
                 trx_po_header.updated_at,
                 trx_po_header.updated_by,
                 vendor.vendor_name AS vendor_name,
-                DATE(po_date) as po_date,
-                (SELECT COUNT(id) FROM trx_po_gr_histories WHERE trx_po_header_id = trx_po_header.id) AS total_po_item,
+                DATE(trx_po_header.po_date) as po_date,
+                (SELECT COUNT(id) 
+                FROM trx_po_gr_histories 
+                WHERE trx_po_header_id = trx_po_header.id) AS total_po_item,
                 invoice.consignment_no,
                 trx_po_header.status
             FROM
-                trx_po_header
+                max_id_per_po
+            JOIN
+                trx_po_header ON max_id_per_po.max_id = trx_po_header.id
             LEFT JOIN 
                 ms_vendor AS vendor ON trx_po_header.vendor_id = vendor.id
             LEFT JOIN 
@@ -543,6 +556,7 @@ class GoodReceiptsController extends BaseController
         if ($this->checkArrayElementsSame($allConsignmentNote)) {
 
             $hasil_results = [];
+            $data_siap_inbound = [];
             foreach ($allHeaderData as $headerData) {
                 $error_log = "error:create connection SAP";
                 $lines = Lines::where('trx_po_header_id', $headerId)->get();
@@ -602,7 +616,8 @@ class GoodReceiptsController extends BaseController
                         $result_query = $f->invoke([
                             'IS_INB_DELIVERY_HEADER' => [
                                 "DELIV_DATE" => $date,
-                                "DELIV_TIME" => $time
+                                "DELIV_TIME" => $time,
+                                "BILLOFLAD" => $headerData->consignment_no
                             ],
 
                             'IT_INB_DELIVERY_DETAIL' => $good_item
@@ -700,7 +715,7 @@ class GoodReceiptsController extends BaseController
                                             'no_po' => $no_po,
                                             'po_date' => $headerData['po_date'],
                                             'invoice_date' => $headerData['invoice_date'],
-                                            'received_data' => $headerData['received_date'],
+                                            'received_date' => $headerData['received_date'],
                                             'no_invoice' => $headerData['invoice_no'],
                                             'bus_area' => '0001',
                                             'status' => Status::open,
@@ -727,7 +742,10 @@ class GoodReceiptsController extends BaseController
                                 return $th;
                             }
 
-
+                            $headerData->update([
+                                'updated_by' => $userId,
+                                'status' => Status::submit,
+                            ]);
                             $result['data'] = $data_berhasil;
                             $result['message'] = 'Successfully Processed';
                         } else {
@@ -1093,9 +1111,6 @@ class GoodReceiptsController extends BaseController
             return ['create' => true, 'id' => $new_header->id, 'status' => $headerStatus];
         }
     }
-
-
-
     private function insertPOLinesData($po_item, $header_id, $jsonOcrDatas)
     {
         $no_po = $jsonOcrDatas[0]['CUSTOMER ORDER NO'];
