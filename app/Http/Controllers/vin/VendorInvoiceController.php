@@ -11,7 +11,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use DateTime;
 
-use App\Http\Models\Igr\{Header, Lines, Invoice, Vendor};
+use App\Http\Models\Igr\{Header, Lines, Invoice, Vendor, Status};
 use App\Http\Models\Vin\{VinHeader,VinLines};   
 
 class VendorInvoiceController extends BaseController
@@ -242,10 +242,13 @@ class VendorInvoiceController extends BaseController
     public function countVendorInvoice()
     {
         // Raw query to count invoices based on status and total count
+        $statusOpen = Status::open;
+        $statusSubmit = Status::submit;
+
         $dataQuery = "
             SELECT
-                COUNT(CASE WHEN status = 'submit' THEN 1 END) as submit_count,
-                COUNT(CASE WHEN status = 'open' THEN 1 END) as open_count,
+                COUNT(CASE WHEN status = '$statusSubmit' THEN 1 END) as submit_count,
+                COUNT(CASE WHEN status = '$statusOpen' THEN 1 END) as open_count,
                 COUNT(*) as total_count
             FROM
                 trx_vin_header";
@@ -279,30 +282,32 @@ class VendorInvoiceController extends BaseController
         ->where('trx_vin_header_id', $header_Id)
         ->sum('amount');
     
-    // Retrieve line data
-         $lineData = DB::connection('vicon')->table('trx_vin_lines')
-        ->where('trx_vin_header_id', $header_Id)
+        $submitData = DB::connection('vicon')->table('trx_vin_header')
+        ->join('trx_vin_lines', 'trx_vin_header.id', '=', 'trx_vin_lines.trx_vin_header_id')
+        ->join('trx_po_header', 'trx_po_header.id', '=', 'trx_vin_header.trx_po_header_id')
+        ->join('trx_po_gr_histories', 'trx_vin_lines.material_no', '=', 'trx_po_gr_histories.material_no')
+        ->where('trx_vin_header.id', $header_Id)
+        ->select(
+            'trx_po_gr_histories.material_doc_no as no_gr',
+            'trx_po_gr_histories.material_doc_year as gr_year',
+            'trx_po_gr_histories.po_item as po_item',
+            'trx_vin_header.no_po as no_po',
+            'trx_vin_lines.tax as tax',
+            'trx_vin_lines.uom as uom',
+            'trx_po_gr_histories.qty_po as item_quantity',
+            'trx_vin_lines.amount as amount'
+        )
         ->get();
-        
-        // Retrieve line data
-        $lineData = DB::connection('vicon')->table('trx_vin_lines')
-        ->where('trx_vin_header_id', $header_Id)
-        ->get();
-        
-       
-
         if (!$headerData) {
-            return response()->json(['status' => 'error', 'message' => 'Header data not found'], 404);
+            return response()->json(['status' => 'error', 'message' => 'Header data tidak ditemukan'], 404);
         }
-        
-        if ($lineData->isEmpty()) {
-            return response()->json(['status' => 'error', 'message' => 'Line data not found'], 404);
+        if ($submitData->isEmpty()) {
+            return response()->json(['status' => 'error', 'message' => 'Line data tidak ditemukan'], 404);
         }
-
         $sapHeaderData = [
             'INVOICE_IND' => 'X', // Default
-            'DOC_DATE' => date('d.m.Y', strtotime($headerData->posting_date)),
-            'PSTNG_DATE' => date('d.m.Y', strtotime($headerData->posting_date)),
+            'DOC_DATE' => date('Ymd', strtotime($headerData->posting_date)),
+            'PSTNG_DATE' => date('Ymd', strtotime($headerData->posting_date)),
             'REF_DOC_NO' => $headerData->no_invoice,
             'COMP_CODE' => '2000', // Default
             'CURRENCY' => 'USD',
@@ -311,23 +316,57 @@ class VendorInvoiceController extends BaseController
             'BUS_AREA' => $headerData->bus_area, // Example field
             'ITEM_TEXT' => $headerData->no_po // NO PO
         ];  
-        dd($sapHeaderData);
 
+        $sapHeaderDataLine = [];
 
-        // dd($sapHeaderData);
+        foreach($submitData as $submitDatas)
+        {
+            $sapHeaderDataLine[]= [
+                'INVOICE_DOC_ITEM' => '0001',
+                'PO_NUMBER' => $submitDatas->no_po,
+                'PO_ITEM' => $submitDatas->po_item,
+                'REF_DOC_NO'=> $submitDatas->no_gr,
+                'REF_DOC_YEAR' => $submitDatas->gr_year,
+                'REF_DOC_IT' => '0001',
+                'TAX_CODE' => $submitDatas->tax,
+                'ITEM_AMOUNT' => $submitDatas->amount,
+                'PO_UNIT' => $submitDatas->uom,
+                'QUANTITY' => $submitDatas->item_quantity                
+            ];
+
+        }
+
         
-        $dataQuery = "
+        // dd($sapHeaderDataLine);
 
-        Select * from trx_vin_header
-        where id = $header_Id";
+        //TODO SAP
+        try{
 
-        $result = DB::connection('vicon')->select($dataQuery);
-        // dd($result);
-        // return response()->json([
-        //     'status' => 200,
-        //     'submit_count' => $result->bus_area,
-        //     'open_count' => $result->no_document
-        // ]);        
+            $options = ['use_function_desc_cache' => false];
+            $config = [
+                    'ashost' => env('SAP_AHOST'),
+                    'sysnr'  => env('SAP_SYSNR'),
+                    'client' => env('SAP_CLIENT'),
+                    'user'   => env('SAP_USER'),
+                    'passwd' => env('SAP_PASSWORD'),
+                    'trace'  => SapConnection::TRACE_LEVEL_OFF,
+                ];
+                
+            $sap_connection = new SapConnection($config, $options);
+    
+            $sap_function = $sap_connection->getFunction('BAPI_INCOMINGINVOICE_CREATE');
+            $result_query = $sap_function->invoke(
+                [
+                    'HEADERDATA' => $sapHeaderData,
+    
+                    'ITEMDATA' => $sapHeaderDataLine
+                ]
+            );
+            $f_commit = $sap_connection->getFunction('BAPI_TRANSACTION_COMMIT');
+            $f_commit->invoke();
+        }catch(SapException $ex){
+            return response()->json(['status' => 200, 'values' => $ex->getMessage()]);
+        }
     }
 
     public function tableDataVin(Request $request)
@@ -341,7 +380,7 @@ class VendorInvoiceController extends BaseController
             ], 400);
         }
 
-        if ($status == 'open') {
+        if ($status == Status::open) {
             return response()->json([
                 "status" => 200,
                 "values" => [
@@ -363,7 +402,7 @@ class VendorInvoiceController extends BaseController
                     ]
                 ]
             ]);
-        } elseif ($status == 'submit') {
+        } elseif ($status == Status::submit) {
             return response()->json([
                 "status" => 200,
                 "values" => [
