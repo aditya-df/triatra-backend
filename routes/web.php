@@ -34,6 +34,7 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     $router->delete('/vhs/outstanding-release/delete-attachment/{id}', 'VendorHeldStocksController@deleteAttachment');
     $router->get('/vhs/outstanding-release/refresh/{id}', 'VendorHeldStocksController@refreshAvailableStatus');
     $router->get('/vhs/unbilled/attachment/{id}', 'VendorHeldStocksController@getAttachment');
+    $router->get('/vhs/unbilled/attachment', 'VendorHeldStocksController@getAttachmentByName');
     $router->post('/vhs/unbilled/reconsile', 'VendorHeldStocksController@reconsile');
     $router->post('/vhs/reconsilled/ba-receipt', 'VendorHeldStocksController@BAReceipt');
 

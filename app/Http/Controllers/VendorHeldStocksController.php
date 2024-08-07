@@ -520,8 +520,10 @@ class VendorHeldStocksController extends Controller
                     }
                 ])
                     ->where('latest_status', $status)
-                    ->select('id', 'request_reference', 'available_status', 'latest_status', 'request_by', 'vhs_number', 'request_date', 'amount')
-                    ->orderByRaw("CASE WHEN available_status = 'Yes' THEN 0 ELSE 1 END");
+                    ->select('id', 'request_reference', 'available_status', 'latest_status', 'request_by', 'vhs_number', 'request_date', 'amount', 'attachment')
+                    ->orderBy("request_date")
+                    ->orderBy("request_reference")
+                    ->orderBy("available_status", "desc");
 
                 if ($requestReference) {
                     $query->where('request_reference', 'like', "%$requestReference%");
@@ -539,7 +541,7 @@ class VendorHeldStocksController extends Controller
                     $query->whereDate('request_date', $requestDate);
                 }
 
-                $data = $query->paginate($perPage, ['*'], 'page', $page);
+                $data = $query->simplePaginate($perPage, ['*'], 'page', $page);
 
                 if (count($data) == 0) {
                     $data['result'] = NULL;
@@ -1458,6 +1460,34 @@ class VendorHeldStocksController extends Controller
         }
         return response()->json(['data' => $data], 200);
     }
+    public function getAttachmentByName(Request $request)
+    {
+        date_default_timezone_set('Asia/Jakarta');
+        $parameter = $request->all();
+        $bearerToken = $request->bearerToken();
+
+        if ($bearerToken != '' && $bearerToken != null) {
+            $auth = $this->globalController->auth($bearerToken);
+            if (!isset($auth->original['error'])) {
+                $name = $parameter['name'];
+                $filePath = app()->basePath("public/uploads/vhs/$name");
+
+                if (file_exists($filePath)) {
+                    return response(file_get_contents($filePath), 200)->header('Content-Type', mime_content_type($filePath));
+                } else {
+                    $data['result'] = NULL;
+                    $data['message'] = 'No attachment in storage found!';
+                }
+            } else {
+                $data['result'] = NULL;
+                $data['message'] = 'Token verification failed!';
+            }
+        } else {
+            $data['result'] = NULL;
+            $data['message'] = 'Authorization Required!';
+        }
+        return response()->json(['data' => $data], 200);
+    }
 
     // BA Receipt
     public function BAReceipt(Request $request)
@@ -1474,31 +1504,36 @@ class VendorHeldStocksController extends Controller
                 $requestIds = $parameter['ids'];
                 $BANumber = $parameter['BANumber'];
 
-                foreach ($requestIds as $id) {
-                    // Dapatkan request berdasarkan ID
-                    $vhsRequest = VHSRequest::with('details')->where('id', $id)
-                        ->where('latest_status', 'Reconsilled')
-                        ->first();
+                if ($BANumber) {
+                    foreach ($requestIds as $id) {
+                        // Dapatkan request berdasarkan ID
+                        $vhsRequest = VHSRequest::with('details')->where('id', $id)
+                            ->where('latest_status', 'Reconsilled')
+                            ->first();
 
-                    if (!$vhsRequest) {
-                        continue; // Skip jika request tidak ditemukan atau tidak dalam status yang benar
+                        if (!$vhsRequest) {
+                            continue; // Skip jika request tidak ditemukan atau tidak dalam status yang benar
+                        }
+
+                        $vhsRequest->update([
+                            'ba_number' => $BANumber,
+                            'latest_status' => 'BA Receipt',
+                            'updated_by' => $userId
+                        ]);
+
+                        VHSRequestLog::create([
+                            "created_by" => $userId,
+                            "updated_by" => $userId,
+                            "vhs_request_id" => $id,
+                            "status" => "BA Receipt"
+                        ]);
                     }
-
-                    $vhsRequest->update([
-                        'ba_number' => $BANumber,
-                        'latest_status' => 'BA Receipt',
-                        'updated_by' => $userId
-                    ]);
-
-                    VHSRequestLog::create([
-                        "created_by" => $userId,
-                        "updated_by" => $userId,
-                        "vhs_request_id" => $id,
-                        "status" => "BA Receipt"
-                    ]);
+                    $data['result'] = NULL;
+                    $data['message'] = 'Requests status changed to BA Receipt successfully.';
+                } else {
+                    $data['result'] = NULL;
+                    $data['message'] = 'Please input BA Number!';
                 }
-                $data['result'] = NULL;
-                $data['message'] = 'Requests status changed to BA Receipt successfully.';
             } else {
                 $data['result'] = NULL;
                 $data['message'] = 'Token verification failed!';
@@ -1553,7 +1588,7 @@ class VendorHeldStocksController extends Controller
                     }
                 ])
                     ->where('latest_status', $status)
-                    ->select('id', 'request_reference', 'ba_number', 'latest_status', 'request_by', 'vhs_number', 'request_date', 'amount')
+                    ->select('id', 'request_reference', 'ba_number', 'latest_status', 'request_by', 'vhs_number', 'request_date', 'amount', 'attachment')
                     ->whereMonth('request_date', $month)
                     ->whereYear('request_date', $year);
 
@@ -1573,7 +1608,7 @@ class VendorHeldStocksController extends Controller
                     $query->whereDate('request_date', $requestDate);
                 }
 
-                $data = $query->paginate($perPage, ['*'], 'page', $page);
+                $data = $query->simplePaginate($perPage, ['*'], 'page', $page);
 
                 if (count($data) == 0) {
                     $data['result'] = NULL;

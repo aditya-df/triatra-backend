@@ -26,6 +26,123 @@ class CustomerStoragesController extends Controller
         $this->globalController = $globalController;
     }
 
+    private function buildCustomWhereClause($filterObj)
+    {
+        $rules = $filterObj['rules'];
+        $combinator = $filterObj['combinator'];
+
+        $conditions = collect($rules)->map(function ($rule) {
+            if (isset($rule['rules'])) {
+                // Handle nested rules
+                $nestedConditions = $this->buildCustomWhereClause($rule);
+                return "($nestedConditions)";
+            } else {
+                $field = $rule['field'];
+                $value = $rule['value'];
+                $operator = $rule['operator'];
+                $condition = '';
+
+                switch ($operator) {
+                    case '=':
+                        $operatorValue = '=';
+                        break;
+                    case '!=':
+                        $operatorValue = '<>';
+                        break;
+                    case '>':
+                        $operatorValue = '>';
+                        break;
+                    case '<':
+                        $operatorValue = '<';
+                        break;
+                    case '>=':
+                        $operatorValue = '>=';
+                        break;
+                    case '<=':
+                        $operatorValue = '<=';
+                        break;
+                    case 'contains':
+                        $operatorValue = 'LIKE';
+                        if ($field == 'code') {
+                            $condition = "customers.sname LIKE '%$value%'";
+                        }
+                        if ($field == 'sname') {
+                            $condition = "work_locations.sname LIKE '%$value%'";
+                        }
+                        if ($field == 'storage_location') {
+                            $condition = "ms_customer_storages.storage_location LIKE '%$value%'";
+                        }
+                        break;
+                    case 'beginsWith':
+                        $operatorValue = 'LIKE';
+                        if ($field == 'code') {
+                            $condition = "customers.code LIKE '$value%'";
+                        }
+                        if ($field == 'sname') {
+                            $condition = "work_locations.sname LIKE '$value%'";
+                        }
+                        if ($field == 'storage_location') {
+                            $condition = "ms_customer_storages.storage_location LIKE '$value%'";
+                        }
+                        break;
+                    case 'endsWith':
+                        $operatorValue = 'LIKE';
+                        if ($field == 'code') {
+                            $condition = "customers.code LIKE '%$value'";
+                        }
+                        if ($field == 'sname') {
+                            $condition = "work_locations.sname LIKE '%$value'";
+                        }
+                        if ($field == 'storage_location') {
+                            $condition = "ms_customer_storages.storage_location LIKE '%$value'";
+                        }
+                        break;
+                    case 'null':
+                        $operatorValue = 'IS';
+                        if ($field == 'code') {
+                            $condition = "customers.code IS NULL";
+                        }
+                        if ($field == 'sname') {
+                            $condition = "work_locations.sname IS NULL";
+                        }
+                        if ($field == 'storage_location') {
+                            $condition = "ms_customer_storages.storage_location IS NULL";
+                        }
+                        break;
+                    case 'notNull':
+                        $operatorValue = 'IS NOT';
+                        if ($field == 'code') {
+                            $condition = "customers.code IS NOT NULL";
+                        }
+                        if ($field == 'sname') {
+                            $condition = "work_locations.sname IS NOT NULL";
+                        }
+                        if ($field == 'storage_location') {
+                            $condition = "ms_customer_storages.storage_location IS NOT NULL";
+                        }
+                        break;
+                    // Add more cases for other operators as needed
+                }
+
+                if ($condition) {
+                    return $condition;
+                } else {
+                    if ($field == 'code') {
+                        return "customers.code $operatorValue '$value'";
+                    } elseif ($field == 'sname') {
+                        return "work_locations.sname $operatorValue '$value'";
+                    } elseif ($field == 'storage_location') {
+                        return "ms_customer_storages.storage_location $operatorValue '$value'";
+                    } else {
+                        return "ms_customer_storages.$field $operatorValue '$value'";
+                    }
+                }
+            }
+        });
+
+        return $conditions->implode(" $combinator ");
+    }
+
     public function index(Request $request)
     {
         date_default_timezone_set('Asia/Jakarta');
@@ -37,6 +154,30 @@ class CustomerStoragesController extends Controller
             if (!isset($auth->original['error'])) {
                 $perPage = $parameter['perPage'] ?? 5;
                 $page = $parameter['page'] ?? 1;
+                $filters = $parameter['filters'] ?? null;
+
+                $specialWhere = null;
+
+                $offset = ($page - 1) * $perPage;
+
+                $paginationEmpty = [
+                    'currentPage' => (int) $page,
+                    'pageSize' => (int) $perPage,
+                    'totalPages' => 1,
+                    'totalRecord' => 0,
+                ];
+
+                $related = [
+                    [
+                        'model' => 'customers',
+                        'fields' => ['code'],
+                    ],
+                    [
+                        'model' => 'work_locations',
+                        'fields' => ['sname', 'description'],
+                    ],
+                    // Add more related models and fields as needed
+                ];
 
                 // Default sorting
                 $sortBy = $parameter['sortBy'] ?? 'id';
@@ -45,16 +186,85 @@ class CustomerStoragesController extends Controller
                 // Validate sortOrder
                 $sortOrder = in_array(strtolower($sortOrder), ['asc', 'desc']) ? $sortOrder : 'asc';
 
-                $data = CustomerStorage::join(DB::connection('customer')->getDatabaseName() . '.ms_customers as customers', 'ms_customer_storages.customer_id', '=', 'customers.id')
-                    ->join(DB::connection('main')->getDatabaseName() . '.ms_work_locations as work_locations', 'ms_customer_storages.work_locations_id', '=', 'work_locations.id')
-                    ->select('ms_customer_storages.id', 'customers.code as code', 'work_locations.sname', 'work_locations.description', 'ms_customer_storages.storage_location')
-                    ->orderBy($sortBy, $sortOrder)
-                    ->paginate($perPage, ['*'], 'page', $page);
+                $whereCondition = '';
+                if ($filters) {
+                    // $filterObj = json_decode($filters, true);
+                    $whereCondition = $this->buildCustomWhereClause($filters);
+                }
 
-                if (count($data) == 0) {
+                // Build the custom SQL query for count
+                $countQuery = "
+                    SELECT
+                        COUNT(*) AS total
+                    FROM
+                        ms_customer_storages
+                    LEFT JOIN
+                        `customer-db`.ms_customers AS customers ON ms_customer_storages.customer_id = customers.id
+                    LEFT JOIN
+                        `main-db`.ms_work_locations AS work_locations ON ms_customer_storages.work_locations_id = work_locations.id";
+
+                if ($whereCondition || $specialWhere) {
+                    $countQuery .= " WHERE ";
+                    $conditions = [];
+                    if ($whereCondition) {
+                        $conditions[] = $whereCondition;
+                    }
+                    if ($specialWhere) {
+                        $conditions[] = $specialWhere;
+                    }
+                    $countQuery .= implode(" AND ", $conditions);
+                }
+
+                $countQuery .= ";";
+                // Get the total count of records that match the filter criteria
+                $totalCount = DB::connection('vhs')->select($countQuery)[0]->total;
+
+                // Build the custom SQL query for data retrieval
+                $dataQuery = "
+                    SELECT
+                        ms_customer_storages.id, 
+                        customers.code AS code, 
+                        work_locations.sname,
+                        work_locations.description,
+                        ms_customer_storages.storage_location
+                    FROM
+                        ms_customer_storages
+                    LEFT JOIN
+                        `customer-db`.ms_customers AS customers ON ms_customer_storages.customer_id = customers.id
+                    LEFT JOIN
+                        `main-db`.ms_work_locations AS work_locations ON ms_customer_storages.work_locations_id = work_locations.id";
+
+                if ($whereCondition || $specialWhere) {
+                    $dataQuery .= " WHERE ";
+                    $conditions = [];
+                    if ($whereCondition) {
+                        $conditions[] = $whereCondition;
+                    }
+                    if ($specialWhere) {
+                        $conditions[] = $specialWhere;
+                    }
+                    $dataQuery .= implode(" AND ", $conditions);
+                }
+
+                $dataQuery .= " ORDER BY $sortBy $sortOrder LIMIT $perPage OFFSET $offset;";
+
+                $data = DB::connection('vhs')->select($dataQuery);
+
+                $pagination = [
+                    'currentPage' => $page,
+                    'pageSize' => $perPage,
+                    'totalPages' => ceil(($totalCount ? $totalCount : 1) / $perPage),
+                    'totalRecord' => $totalCount,
+                ];
+        
+                if (count($data) > 0) {
+                    $connectionRespond = ['data' => $data, 'pagination' => $pagination, 'related' => $related];
+                    return response()->json(['values' => $connectionRespond]);
+                } else {
                     $data['result'] = NULL;
                     $data['message'] = 'No requests found!';
-                    return response()->json(['data' => $data], 200);
+                    $connectionRespond = ['data' => $data, 'pagination' => $paginationEmpty, 'related' => $related];
+                    return response()->json(['values' => $connectionRespond]);
                 }
             } else {
                 $data['result'] = NULL;
@@ -129,38 +339,6 @@ class CustomerStoragesController extends Controller
 
         return response()->json(['data' => $data], 200);
     }
-
-    // getStorageLocation
-    // public function getStorageLocation(Request $request)
-    // {
-    //     date_default_timezone_set('Asia/Jakarta');
-    //     $parameter = $request->all();
-    //     $bearerToken = $request->bearerToken();
-
-    //     if ($bearerToken != '' && $bearerToken != null) {
-    //         $auth = $this->globalController->auth($bearerToken);
-    //         if (!isset($auth->original['error'])) {
-    //             $name = strtolower($parameter["name"]);
-    //             $data = WorkLocation::whereRaw('LOWER(sname) LIKE ?', ["%$name%"])
-    //                 ->select("id", "code", "sname", "description")
-    //                 ->get();
-
-    //             if (count($data) == 0) {
-    //                 $data['result'] = NULL;
-    //                 $data['message'] = 'No site found!';
-    //                 return response()->json(['data' => $data], 200);
-    //             }
-    //         } else {
-    //             $data['result'] = NULL;
-    //             $data['message'] = 'Token verification failed!';
-    //         }
-    //     } else {
-    //         $data['result'] = NULL;
-    //         $data['message'] = 'Authorization Required!';
-    //     }
-
-    //     return response()->json(['data' => $data], 200);
-    // }
 
     public function create(Request $request)
     {
