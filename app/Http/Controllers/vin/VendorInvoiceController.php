@@ -364,6 +364,11 @@ class VendorInvoiceController extends BaseController
             );
             $f_commit = $sap_connection->getFunction('BAPI_TRANSACTION_COMMIT');
             $f_commit->invoke();
+            if(!empty($headerData))
+            {
+                $headerData->status = Status::submit;
+                $headerData->save();
+            }
         }catch(SapException $ex){
             return response()->json(['status' => 200, 'values' => $ex->getMessage()]);
         }
