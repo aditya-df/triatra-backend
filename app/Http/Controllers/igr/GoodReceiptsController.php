@@ -579,7 +579,7 @@ class GoodReceiptsController extends BaseController
                             "MATERIAL" => $line['material_no'],
                             "MATL_DESC" => $line['material_desc'],
                             "PO_NUMBER" => $line['po_no'],
-                            "PO_ITEM" => "00010",
+                            "PO_ITEM" => $line['po_item'],
                             "DELIV_QTY" => $line['qty_gr'],
                             "UNIT" => $uom_send["uom"]
                         );
@@ -620,26 +620,23 @@ class GoodReceiptsController extends BaseController
                     return response()->json(['status' => 200, 'values' => $result]);
                 }
 
+                foreach($all_data_good_item_gr as $keys => $value){
+                    $options = [
+                        'use_function_desc_cache' => false,
+                    ];
+                    $c = new SapConnection($this->sapConfig, $options);
+                    $f = $c->getFunction('BAPI_GOODSMVT_CREATE');
 
-                foreach ($all_data_good_item_gr as $keys) {
-                    foreach ($keys as $headerId => $data_gr) {
-                        $options = [
-                            'use_function_desc_cache' => false,
-                        ];
-                        $c = new SapConnection($this->sapConfig, $options);
-                        $f = $c->getFunction('BAPI_GOODSMVT_CREATE');
-                        $good_item_commit_gr = array();
-                        $good_header = array();
-                        $good_code = array();
-                        $list_ekbe = array();
-
+                    $headerId = array_keys($value)[0];
+                    foreach($value as $data_gr){
+                        $good_item_commit_gr = [];
                         foreach ($data_gr["good_item_gr"] as $item_gr) {
                             if (intval($item_gr['qty_gr']) > 0) {
                                 $good_item_commit_gr[] = array(
                                     "PLANT" => $item_gr['plant'],
                                     "MOVE_TYPE" => $item_gr['move_type'],
                                     "DELIV_NUMB_TO_SEARCH" => $deliv_numb_to_search, // nomor inbound
-                                    "DELIV_ITEM_TO_SEARCH" => strval($item_gr['deliv_item_to_search']), // nomot item di inbound
+                                    "DELIV_ITEM_TO_SEARCH" => strval($item_gr['deliv_item_to_search']), // nomor item di inbound
                                     "ENTRY_QNT" => $item_gr['qty_gr'],
                                     "ENTRY_UOM" => $item_gr['uom'],
                                     "MVT_IND" => "B"
@@ -755,17 +752,18 @@ class GoodReceiptsController extends BaseController
                             $result['message'] = 'error';
                         }
                         $hasil_results[] = [
-                            "headerId" => $headerData['id'],
+                            "headerId" => $headerData['header_id'],
                             "result" => $result
                         ];
                     }
                 }
+                
             } catch (SapException $ex) {
                 $result['result'] = $error_log;
                 // dd($ex);
                 $result['message'] = $ex->getMessage();
                 $hasil_results[] = [
-                    "headerId" => $headerData['id'],
+                    "headerId" => $headerData['header_id'],
                     "result" => $result
                 ];
             }
@@ -779,6 +777,7 @@ class GoodReceiptsController extends BaseController
     {
         $options = ['use_function_desc_cache' => false];
         $sap_connection = new SapConnection($this->sapConfig, $options);
+        dd($good_item_array);
 
         $sap_function = $sap_connection->getFunction('BBP_INB_DELIVERY_CREATE');
         $date = date("Ymd");
@@ -788,7 +787,7 @@ class GoodReceiptsController extends BaseController
                 'IS_INB_DELIVERY_HEADER' => [
                     "DELIV_DATE" => $date,
                     "DELIV_TIME" => $time,
-                    "BILLOFLAD" => $consignment_no
+                    "BILLOFLAD" => "TEST"
                 ],
 
                 'IT_INB_DELIVERY_DETAIL' => $good_item_array
@@ -1129,13 +1128,15 @@ class GoodReceiptsController extends BaseController
     }
     private function insertPOLinesData($po_item, $header_id, $jsonOcrDatas)
     {
+        $work_location_id = WorkLocation::select('id')->where('sname', 'LIKE', trim($po_item['plant']).'%')->first();
         $no_po = $jsonOcrDatas[0]['CUSTOMER ORDER NO'];
         $new_igr_lines = new Lines();
         $new_igr_lines->created_by = '1';
         $new_igr_lines->trx_po_header_id = $header_id;
         $new_igr_lines->po_no = $no_po;
         $new_igr_lines->po_item = intval($po_item['PO_ITEM']);
-        $new_igr_lines->work_location_id = 15; // Timika
+        // $new_igr_lines->work_location_id = 15; // Timika
+        $new_igr_lines->work_location_id = $work_location_id; // Timika
         $new_igr_lines->material_desc = trim($po_item['SHORT_TEXT']);
         $new_igr_lines->material_no = trim($po_item['MATERIAL']);
         $new_igr_lines->qty_po = intval($po_item['DISP_QUAN']);
