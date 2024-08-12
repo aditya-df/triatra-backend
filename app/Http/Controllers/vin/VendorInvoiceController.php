@@ -188,6 +188,12 @@ class VendorInvoiceController extends BaseController
                 'trx_vin_header.vendor_id as vendor_id'
             ]);
 
+            $sharepoint_url = Invoice::leftJoin('trx_vin_header', function($join) {
+                $join->on('trx_vin_header.no_po', '=', 'trx_po_invoice.po_no')
+                     ->on('trx_vin_header.no_invoice', '=', 'trx_po_invoice.invoice_no');
+            })
+            ->first();
+        
         if (!$header_Data) {
             return response()->json(['status' => 404, 'values' => 'Data Lines Tidak Ditemukan ']);
         }
@@ -257,6 +263,7 @@ class VendorInvoiceController extends BaseController
             'status_vin' => $header_Data->status_vin,
             'tax' => $header_Data->tax,
             'total_amount' => $total_amount,
+            'sharepoint_url'=> $sharepoint_url->sharepoint_url
         ]);
     }
     public function countVendorInvoice()
@@ -312,6 +319,7 @@ class VendorInvoiceController extends BaseController
                 $join->on('trx_po_gr_histories.trx_po_header_id', '=', 'trx_vin_header.trx_po_header_id')
                     ->on('trx_po_gr_histories.material_no', '=', 'trx_vin_lines.material_no');
             })
+            ->whereNotNull('trx_po_gr_histories.material_doc_no')
             ->where('trx_vin_lines.trx_vin_header_id', $header_Id)
             ->get([
                 'trx_vin_lines.amount as amount',
@@ -321,7 +329,6 @@ class VendorInvoiceController extends BaseController
                 'trx_po_gr_histories.material_desc as material_desc',
                 'trx_vin_lines.uom as uom',
                 'trx_vin_lines.reference as reference',
-                'trx_po_gr_histories.po_item as po_item',
                 'trx_po_gr_histories.qty_gr as qty_open',
                 'trx_po_gr_histories.qty_po as qty_po',
                 'trx_po_gr_histories.qty_on_hand as qty_on_hand',
@@ -331,8 +338,7 @@ class VendorInvoiceController extends BaseController
                 'trx_po_gr_histories.po_item as po_item',
                 'trx_vin_header.no_po as no_po',
                 'trx_vin_lines.tax as tax',
-                'trx_vin_lines.uom as uom',
-                'trx_po_gr_histories.qty_po as item_quantity',
+                'trx_po_gr_histories.qty_gr as item_quantity',
             ]);
 
         if (!$headerData) {
@@ -357,19 +363,19 @@ class VendorInvoiceController extends BaseController
 
         foreach ($submitData as $submitDatas) {
             $conv_data = array(
-                'uom' => $submitDatas['uom']
+                'uom' => $submitDatas->uom
             );
             $uom_send = $this->globalController->conversion($conv_data);
             $sapHeaderDataLine[] = [
                 'INVOICE_DOC_ITEM' => '0001',
                 'PO_NUMBER' => $submitDatas->no_po,
                 'PO_ITEM' => $submitDatas->po_item,
-                'REF_DOC_NO' => $submitDatas->no_gr,
+                'REF_DOC' => $submitDatas->no_gr,
                 'REF_DOC_YEAR' => $submitDatas->gr_year,
                 'REF_DOC_IT' => '0001',
                 'TAX_CODE' => $submitDatas->tax,
                 'ITEM_AMOUNT' => $submitDatas->amount,
-                'PO_UNIT' => $uom_send,
+                'PO_UNIT' => $uom_send["uom"],
                 'QUANTITY' => $submitDatas->item_quantity
             ];
         }
@@ -396,15 +402,23 @@ class VendorInvoiceController extends BaseController
                     'ITEMDATA' => $sapHeaderDataLine
                 ]
             );
-            if ($result_query["INVOICEDOCNUMBER"] != null || $result_query["INVOICEDOCNUMBER"] != "") {
+
+            if (trim($result_query["INVOICEDOCNUMBER"]) != null || trim($result_query["INVOICEDOCNUMBER"]) != "") {
                 $no_document = $result_query["INVOICEDOCNUMBER"];
+                $f_commit = $sap_connection->getFunction('BAPI_TRANSACTION_COMMIT');
+                $f_commit->invoke();
+                $headerData->update([
+                    "status" => Status::submit,
+                    "no_document" => $no_document
+                ]);
+                return response()->json(['status' => 200, 'message' => 'Data successfully submitted', 'values' => $no_document]);
+            }else{
+                $error_message = array();
+                foreach ($result_query['RETURN'] as $item) {
+                    $error_message[] = $item['MESSAGE'];
+                }
+                return response()->json(['status' => 400, 'message' => 'Failed to submit', 'values' => $error_message]);
             }
-            $f_commit = $sap_connection->getFunction('BAPI_TRANSACTION_COMMIT');
-            $f_commit->invoke();
-            $headerData->update([
-                "status" => Status::submit,
-                "no_document" => $no_document
-            ]);
         } catch (SapException $ex) {
             return response()->json(['status' => 400, 'values' => $ex->getMessage()]);
         }
