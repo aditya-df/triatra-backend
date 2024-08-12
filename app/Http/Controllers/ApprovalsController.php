@@ -2240,7 +2240,12 @@ class ApprovalsController extends BaseController
         }
 
         if (count($data_for_error) > 0) {
-            $result_values['message'] = "Successfully processed with error data!";
+            if (count($data_for_error) == count($data_to_save)) {
+                $result_values['message'] = "Data can't to process";
+            } else {
+                $result_values['message'] = "Successfully processed with error data!";
+            }
+            
             return response()->json(['status' => 200, 'values' => $result_values, 'error_data' => $data_for_error]);
         } else {
             return response()->json(['status' => 200, 'values' => $result_values]);
