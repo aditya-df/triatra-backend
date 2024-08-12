@@ -786,7 +786,7 @@ class GoodReceiptsController extends BaseController
                 'IS_INB_DELIVERY_HEADER' => [
                     "DELIV_DATE" => $date,
                     "DELIV_TIME" => $time,
-                    "BILLOFLAD" => "TEST"
+                    "BILLOFLAD" => $consignment_no
                 ],
 
                 'IT_INB_DELIVERY_DETAIL' => $good_item_array
