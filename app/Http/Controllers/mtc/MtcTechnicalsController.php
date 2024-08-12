@@ -168,6 +168,13 @@ class MtcTechnicalsController extends BaseController
                         "LENGTH" => "000004",
                         "TYPE" => "C",
                         "FIELDTEXT" => "OPERATION"
+                    ],
+                    [
+                        "FIELDNAME" => "RUECK",
+                        "OFFSET" => "000437",
+                        "LENGTH" => "000010",
+                        "TYPE" => "N",
+                        "FIELDTEXT" => "Completion confirmation number for the operation"
                     ]
                 ]
             ]);
@@ -176,9 +183,41 @@ class MtcTechnicalsController extends BaseController
             $data = array();
             for ($i=0; $i < count($array_result); $i++) { 
                 $exp_result = explode('|', $array_result[$i]['WA']);
-                $data[] = array(
-                    'activity' => trim($exp_result[2]).' - '.trim($exp_result[0])
+                
+                $f = $c->getFunction('RFC_READ_TABLE');
+                $query_confirm = array(
+                    'QUERY_TABLE' => 'AFRU',
+                    'DELIMITER' => '|',
+                    'OPTIONS' => [
+                        [
+                            "TEXT" => "AUFNR = '$order_no' AND RUECK = '".trim($exp_result[3])."' AND AUERU = 'X'"
+                        ] 
+                    ],
+                    'FIELDS' => [
+                        [
+                            "FIELDNAME" => "LTXA1",
+                            "OFFSET" => "000263",
+                            "LENGTH" => "000040",
+                            "TYPE" => "C",
+                            "FIELDTEXT" => "OPERATION SHORT TEXT"
+                        ]
+                    ]
                 );
+
+                // print_r($query_confirm); exit();
+                $result_query_confirm = $f->invoke($query_confirm);
+                
+                $array_result_confirm = $result_query_confirm['DATA'];
+                
+                if (count($array_result_confirm) == 0) {
+                    $data[] = array(
+                        'activity' => trim($exp_result[2]).' - '.trim($exp_result[0])
+                    );
+                    
+                    usort($data, function ($a, $b) {
+                        return $a['activity'] <=> $b['activity'];
+                    });
+                }
             }
 
             return response()->json(['status' => 200, 'values' => $data, 'message' => 'Successfully processed!']);
@@ -533,9 +572,9 @@ class MtcTechnicalsController extends BaseController
             $new_detail_mtc_tech->mtc_technical_id = $mtc_tech_header_id;
             $new_detail_mtc_tech->activity = $data['activity'];
             $new_detail_mtc_tech->status = 'Submitted';
-            $new_detail_mtc_tech->final_confirmation = 'yes';
-            $new_detail_mtc_tech->confirmation_number = '0001';
-            $new_detail_mtc_tech->counter = '0001';
+            $new_detail_mtc_tech->final_confirmation = 'no';
+            $new_detail_mtc_tech->confirmation_number = '0';
+            $new_detail_mtc_tech->counter = '0';
             $new_detail_mtc_tech->work_date = date('Y-m-d', strtotime($data['work_date']));
             $new_detail_mtc_tech->tagging_process = 'self_service';
             $new_detail_mtc_tech->hours_duration = $total_hours;
