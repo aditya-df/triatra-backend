@@ -167,6 +167,20 @@ class CustomerStoragesController extends Controller
                     'totalRecord' => 0,
                 ];
 
+                $dataNull = [
+                    'id' => null,
+                    'created_at' => null,
+                    'created_by' => null,
+                    'updated_at' => null,
+                    'updated_by' => null,
+                    'customer_id' => null,
+                    'work_locations_id' => null,
+                    'storage_location' => null,
+                    'code' => null,
+                    'sname' => null,
+                    'description' => null
+                ];
+
                 $related = [
                     [
                         'model' => 'customers',
@@ -188,8 +202,8 @@ class CustomerStoragesController extends Controller
 
                 $whereCondition = '';
                 if ($filters) {
-                    // $filterObj = json_decode($filters, true);
-                    $whereCondition = $this->buildCustomWhereClause($filters);
+                    $filterObj = json_decode($filters, true);
+                    $whereCondition = $this->buildCustomWhereClause($filterObj);
                 }
 
                 // Build the custom SQL query for count
@@ -222,11 +236,10 @@ class CustomerStoragesController extends Controller
                 // Build the custom SQL query for data retrieval
                 $dataQuery = "
                     SELECT
-                        ms_customer_storages.id, 
+                        ms_customer_storages.*, 
                         customers.code AS code, 
                         work_locations.sname,
-                        work_locations.description,
-                        ms_customer_storages.storage_location
+                        work_locations.description
                     FROM
                         ms_customer_storages
                     LEFT JOIN
@@ -256,15 +269,13 @@ class CustomerStoragesController extends Controller
                     'totalPages' => ceil(($totalCount ? $totalCount : 1) / $perPage),
                     'totalRecord' => $totalCount,
                 ];
-        
+
                 if (count($data) > 0) {
                     $connectionRespond = ['data' => $data, 'pagination' => $pagination, 'related' => $related];
-                    return response()->json(['values' => $connectionRespond]);
+                    return response()->json(['status' => 200, 'values' => $connectionRespond]);
                 } else {
-                    $data['result'] = NULL;
-                    $data['message'] = 'No requests found!';
-                    $connectionRespond = ['data' => $data, 'pagination' => $paginationEmpty, 'related' => $related];
-                    return response()->json(['values' => $connectionRespond]);
+                    $connectionRespond = ['data' => [$dataNull], 'pagination' => $paginationEmpty, 'related' => $related];
+                    return response()->json(['status' => 200, 'values' => $connectionRespond]);
                 }
             } else {
                 $data['result'] = NULL;

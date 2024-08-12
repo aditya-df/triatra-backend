@@ -541,7 +541,7 @@ class VendorHeldStocksController extends Controller
                     $query->whereDate('request_date', $requestDate);
                 }
 
-                $data = $query->simplePaginate($perPage, ['*'], 'page', $page);
+                $data = $query->paginate($perPage, ['*'], 'page', $page);
 
                 if (count($data) == 0) {
                     $data['result'] = NULL;
@@ -1608,7 +1608,7 @@ class VendorHeldStocksController extends Controller
                     $query->whereDate('request_date', $requestDate);
                 }
 
-                $data = $query->simplePaginate($perPage, ['*'], 'page', $page);
+                $data = $query->paginate($perPage, ['*'], 'page', $page);
 
                 if (count($data) == 0) {
                     $data['result'] = NULL;
