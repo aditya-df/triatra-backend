@@ -711,6 +711,7 @@ class GoodReceiptsController extends BaseController
                                                 'vendor_id' => $headerData['vendor_id'],
                                                 'currency' => "USD",
                                                 'trx_po_header_id' => $headerData['header_id'],
+                                                'posting_date' => date("Y-m-d")
                                             ]);
 
                                             $invoice = Invoice::where('trx_po_header_id', $headerData['header_id'])->first();
@@ -781,6 +782,15 @@ class GoodReceiptsController extends BaseController
         $sap_function = $sap_connection->getFunction('BBP_INB_DELIVERY_CREATE');
         $date = date("Ymd");
         $time = date("His");
+        dd([
+            'IS_INB_DELIVERY_HEADER' => [
+                "DELIV_DATE" => $date,
+                "DELIV_TIME" => $time,
+                "BILLOFLAD" => $consignment_no
+            ],
+
+            'IT_INB_DELIVERY_DETAIL' => $good_item_array
+        ]);
         $result_query = $sap_function->invoke(
             [
                 'IS_INB_DELIVERY_HEADER' => [
@@ -1127,7 +1137,7 @@ class GoodReceiptsController extends BaseController
     }
     private function insertPOLinesData($po_item, $header_id, $jsonOcrDatas)
     {
-        $work_location_id = WorkLocation::select('id')->where('sname', 'LIKE', trim($po_item['plant']).'%')->first();
+        $work_location_id = WorkLocation::select('id')->where('sname', 'LIKE', trim($po_item['PLANT']).'%')->first()->id;
         $no_po = $jsonOcrDatas[0]['CUSTOMER ORDER NO'];
         $new_igr_lines = new Lines();
         $new_igr_lines->created_by = '1';
