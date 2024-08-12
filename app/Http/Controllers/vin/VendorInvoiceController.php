@@ -188,6 +188,12 @@ class VendorInvoiceController extends BaseController
                 'trx_vin_header.vendor_id as vendor_id'
             ]);
 
+            $sharepoint_url = Invoice::leftJoin('trx_vin_header', function($join) {
+                $join->on('trx_vin_header.no_po', '=', 'trx_po_invoice.po_no')
+                     ->on('trx_vin_header.no_invoice', '=', 'trx_po_invoice.invoice_no');
+            })
+            ->first();
+        
         if (!$header_Data) {
             return response()->json(['status' => 404, 'values' => 'Data Lines Tidak Ditemukan ']);
         }
@@ -257,6 +263,7 @@ class VendorInvoiceController extends BaseController
             'status_vin' => $header_Data->status_vin,
             'tax' => $header_Data->tax,
             'total_amount' => $total_amount,
+            'sharepoint_url'=> $sharepoint_url->sharepoint_url
         ]);
     }
     public function countVendorInvoice()
@@ -395,19 +402,26 @@ class VendorInvoiceController extends BaseController
                     'ITEMDATA' => $sapHeaderDataLine
                 ]
             );
-            if ($result_query["INVOICEDOCNUMBER"] != null || $result_query["INVOICEDOCNUMBER"] != "") {
+
+            if (trim($result_query["INVOICEDOCNUMBER"]) != null || trim($result_query["INVOICEDOCNUMBER"]) != "") {
                 $no_document = $result_query["INVOICEDOCNUMBER"];
+                $f_commit = $sap_connection->getFunction('BAPI_TRANSACTION_COMMIT');
+                $f_commit->invoke();
+                $headerData->update([
+                    "status" => Status::submit,
+                    "no_document" => $no_document
+                ]);
+                return response()->json(['status' => 200, 'message' => 'Data successfully submitted', 'values' => $no_document]);
+            }else{
+                $error_message = array();
+                foreach ($result_query['RETURN'] as $item) {
+                    $error_message[] = $item['MESSAGE'];
+                }
+                return response()->json(['status' => 400, 'message' => 'Failed to submit', 'values' => $error_message]);
             }
-            $f_commit = $sap_connection->getFunction('BAPI_TRANSACTION_COMMIT');
-            $f_commit->invoke();
-            $headerData->update([
-                "status" => Status::submit,
-                "no_document" => $no_document
-            ]);
         } catch (SapException $ex) {
             return response()->json(['status' => 400, 'values' => $ex->getMessage()]);
         }
-        return response()->json(['status' => 'success', 'message' => 'Invoice successfully submitted', 'document_number' => $no_document]);
     }
 
     public function tableDataVin(Request $request)
