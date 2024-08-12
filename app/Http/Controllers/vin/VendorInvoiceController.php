@@ -10,9 +10,11 @@ use Laravel\Lumen\Routing\Controller as BaseController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use DateTime;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 
-use App\Http\Models\Igr\{Header, Lines, Invoice, Vendor};
-use App\Http\Models\Vin\{VinHeader,VinLines};   
+use App\Http\Models\Igr\{Header, Lines, Invoice, Vendor, Status};
+use App\Http\Models\Vin\{VinHeader, VinLines};
 
 class VendorInvoiceController extends BaseController
 {
@@ -24,11 +26,11 @@ class VendorInvoiceController extends BaseController
         $this->globalController = $globalController;
         $this->sapConfig = [
             'ashost' => env('SAP_AHOST'),
-            'sysnr'  => env('SAP_SYSNR'),
+            'sysnr' => env('SAP_SYSNR'),
             'client' => env('SAP_CLIENT'),
-            'user'   => env('SAP_USER'),
+            'user' => env('SAP_USER'),
             'passwd' => env('SAP_PASSWORD'),
-            'trace'  => SapConnection::TRACE_LEVEL_OFF,
+            'trace' => SapConnection::TRACE_LEVEL_OFF,
         ];
     }
 
@@ -36,7 +38,7 @@ class VendorInvoiceController extends BaseController
     {
         $requestData = $request->all();
         $page = $requestData['page'] ? $requestData['page'] : 1;
-        $pageSize = $requestData['pageSize'] ??  10;
+        $pageSize = $requestData['pageSize'] ?? 10;
         $sortCol = $requestData['sortCol'] ?? 'id';
         $sortVal = $requestData['sortVal'] ?? 'asc';
         $filters = $requestData['filters'] ?? null;
@@ -45,8 +47,8 @@ class VendorInvoiceController extends BaseController
         $offset = ($page - 1) * $pageSize;
 
         $paginationEmpty = [
-            'currentPage' => (int)$page,
-            'pageSize' => (int)$pageSize,
+            'currentPage' => (int) $page,
+            'pageSize' => (int) $pageSize,
             'totalPages' => 1,
             'totalRecord' => 0,
         ];
@@ -85,7 +87,7 @@ class VendorInvoiceController extends BaseController
             $statusCondition = "trx_vin_header.status = '$status'";
             $whereCondition = $whereCondition ? $whereCondition . " AND " . $statusCondition : $statusCondition;
         }
-    
+
         // Build the custom SQL query for count
         $countQuery = "
             SELECT
@@ -96,7 +98,7 @@ class VendorInvoiceController extends BaseController
                 trx_po_invoice AS invoices ON trx_vin_header.no_po = invoices.po_no
                 and trx_vin_header.no_invoice = invoices.invoice_no
             " . ($whereCondition ? 'WHERE ' . $whereCondition : '') . "";
-            
+
         $totalCount = DB::connection('vicon')->select($countQuery)[0]->total;
         $dataQuery = "
         SELECT
@@ -124,7 +126,7 @@ class VendorInvoiceController extends BaseController
         LEFT JOIN 
             trx_po_invoice AS invoices ON trx_vin_header.no_po = invoices.po_no
             AND trx_vin_header.no_invoice = invoices.invoice_no
-        " . ($whereCondition ? 'WHERE ' . $whereCondition : '') ."
+        " . ($whereCondition ? 'WHERE ' . $whereCondition : '') . "
         GROUP BY
             trx_vin_header.id,
             trx_vin_header.no_po,
@@ -148,7 +150,7 @@ class VendorInvoiceController extends BaseController
             $offset;
         ";
         $data = DB::connection('vicon')->select($dataQuery);
-    
+
         $pagination = [
             'currentPage' => $page,
             'pageSize' => $pageSize,
@@ -162,7 +164,7 @@ class VendorInvoiceController extends BaseController
             $connectionRespond = ['data' => [$dataNull], 'pagination' => $paginationEmpty, 'related' => $related];
             return response()->json(['status' => 200, 'values' => $connectionRespond]);
         }
-        
+
     }
 
     public function getVinLines(Request $request)
@@ -171,81 +173,102 @@ class VendorInvoiceController extends BaseController
         $header_Id = $requestData['id'];
 
         $header_Data = VinHeader::where('id', $header_Id)
-        ->first(['trx_vin_header.bus_area as bus_area', 'trx_vin_header.currency as currency', 
-        'trx_vin_header.id as id', 'trx_vin_header.invoice_date as invoice_date', 'trx_vin_header.no_invoice as no_invoice', 
-        'no_po as no_po', 'trx_vin_header.trx_po_header_id as po_header_id', 'trx_vin_header.received_date as received_date', 
-        'trx_vin_header.status as status_vin', 'trx_vin_header.tax as tax', 'trx_vin_header.po_date as po_date', 
-        'trx_vin_header.vendor_id as vendor_id']);
+            ->first([
+                'trx_vin_header.bus_area as bus_area',
+                'trx_vin_header.currency as currency',
+                'trx_vin_header.id as id',
+                'trx_vin_header.invoice_date as invoice_date',
+                'trx_vin_header.no_invoice as no_invoice',
+                'no_po as no_po',
+                'trx_vin_header.trx_po_header_id as po_header_id',
+                'trx_vin_header.received_date as received_date',
+                'trx_vin_header.status as status_vin',
+                'trx_vin_header.tax as tax',
+                'trx_vin_header.po_date as po_date',
+                'trx_vin_header.vendor_id as vendor_id'
+            ]);
 
         if (!$header_Data) {
-            return response()->json(['status'=> 404,'values'=> 'Data Lines Tidak Ditemukan ']);
+            return response()->json(['status' => 404, 'values' => 'Data Lines Tidak Ditemukan ']);
         }
-        
+
         $vendor_name = Vendor::where('id', $header_Data['vendor_id'])->first()->vendor_name;
         $total_amount = VinLines::where('trx_vin_header_id', $header_Data['id'])->sum('amount');
 
         $lines = DB::connection('vicon')->table('trx_vin_lines')
-        ->leftJoin('trx_vin_header', 'trx_vin_header.id', '=', 'trx_vin_lines.trx_vin_header_id')
-        ->leftJoin('trx_po_header', 'trx_po_header.id', '=', 'trx_vin_header.trx_po_header_id')
-        ->leftJoin('trx_po_invoice', function($join) {
-            $join->on('trx_po_invoice.material_number', '=', 'trx_vin_lines.material_no')
-                 ->on('trx_po_invoice.invoice_no', '=', 'trx_vin_header.no_invoice')
-                 ->on('trx_po_invoice.po_no', '=', 'trx_vin_header.no_po');
-        })
-        ->leftJoin('trx_po_gr_histories', function($join) {
-            $join->on('trx_po_gr_histories.trx_po_header_id', '=','trx_vin_header.trx_po_header_id')
-            ->on('trx_po_gr_histories.material_no', '=', 'trx_vin_lines.material_no');
-        })
-        ->where('trx_vin_lines.trx_vin_header_id', $header_Data['id'])
-        ->get(['trx_vin_lines.amount as amount', 'trx_vin_lines.id as id', 
-        'trx_po_invoice.description as po_text', 'trx_vin_lines.material_no as material_no', 'trx_po_gr_histories.material_desc as material_desc',
-        'trx_vin_lines.uom as uom', 'trx_vin_lines.reference as reference', 
-        'trx_po_gr_histories.po_item as po_item', 'trx_po_gr_histories.qty_gr as qty_open', 'trx_po_gr_histories.qty_po as qty_po', 'trx_po_gr_histories.qty_on_hand as qty_on_hand', 'trx_vin_header.tax as tax']);
+            ->leftJoin('trx_vin_header', 'trx_vin_header.id', '=', 'trx_vin_lines.trx_vin_header_id')
+            ->leftJoin('trx_po_header', 'trx_po_header.id', '=', 'trx_vin_header.trx_po_header_id')
+            ->leftJoin('trx_po_invoice', function ($join) {
+                $join->on('trx_po_invoice.material_number', '=', 'trx_vin_lines.material_no')
+                    ->on('trx_po_invoice.invoice_no', '=', 'trx_vin_header.no_invoice')
+                    ->on('trx_po_invoice.po_no', '=', 'trx_vin_header.no_po');
+            })
+            ->leftJoin('trx_po_gr_histories', function ($join) {
+                $join->on('trx_po_gr_histories.trx_po_header_id', '=', 'trx_vin_header.trx_po_header_id')
+                    ->on('trx_po_gr_histories.material_no', '=', 'trx_vin_lines.material_no');
+            })
+            ->where('trx_vin_lines.trx_vin_header_id', $header_Data['id'])
+            ->get([
+                'trx_vin_lines.amount as amount',
+                'trx_vin_lines.id as id',
+                'trx_po_invoice.description as po_text',
+                'trx_vin_lines.material_no as material_no',
+                'trx_po_gr_histories.material_desc as material_desc',
+                'trx_vin_lines.uom as uom',
+                'trx_vin_lines.reference as reference',
+                'trx_po_gr_histories.po_item as po_item',
+                'trx_po_gr_histories.qty_gr as qty_open',
+                'trx_po_gr_histories.qty_po as qty_po',
+                'trx_po_gr_histories.qty_on_hand as qty_on_hand',
+                'trx_vin_header.tax as tax'
+            ]);
 
         $lineData = [];
-        foreach($lines as $lineDatas )
-        {
+        foreach ($lines as $lineDatas) {
             $lineData[] = [
                 'amount' => $lineDatas->amount,
-                'id'=> $lineDatas->id,
-                'material_desc'=> $lineDatas->material_desc,
-                'material_number'=> $lineDatas->material_no,
-                'po_item'=> $lineDatas->po_item,
+                'id' => $lineDatas->id,
+                'material_desc' => $lineDatas->material_desc,
+                'material_number' => $lineDatas->material_no,
+                'po_item' => $lineDatas->po_item,
                 'po_text' => $lineDatas->material_desc,
-                'qty_on_hand'=>$lineDatas->qty_on_hand,
-                'qty_open'=>$lineDatas->qty_open,
-                'qty_po'=> $lineDatas->qty_po,
-                'uom'=> $lineDatas->uom,
-                'reference'=> $lineDatas->reference,
-                'tax'=> $lineDatas->tax
+                'qty_on_hand' => $lineDatas->qty_on_hand,
+                'qty_open' => $lineDatas->qty_open,
+                'qty_po' => $lineDatas->qty_po,
+                'uom' => $lineDatas->uom,
+                'reference' => $lineDatas->reference,
+                'tax' => $lineDatas->tax
             ];
         }
- 
+
         return response()->json([
-            'bus_area'=> $header_Data->bus_area,
-            'currency'=> $header_Data->currency,
-            'id'=> $header_Data->id,
-            'invoice_date'=>DateTime::createFromFormat('Y-m-d H:i:s',  $header_Data->invoice_date)->format('Y-m-d'),
-            'lines'=>$lineData,
-            'nama_vendor'=> $vendor_name,
-            'no_invoice'=> $header_Data->no_invoice,
-            'no_po'=> $header_Data->no_po,
-            'po_date' => DateTime::createFromFormat('Y-m-d H:i:s',  $header_Data->po_date)->format('Y-m-d'),
-            'po_header_id'=> $header_Data->po_header_id,
-            'received_date'=>DateTime::createFromFormat('Y-m-d H:i:s',  $header_Data->received_date)->format('Y-m-d'),
-            'status'=> 200,
-            'status_vin'=> $header_Data->status_vin,
-            'tax'=> $header_Data->tax,
-            'total_amount'=> $total_amount,
+            'bus_area' => $header_Data->bus_area,
+            'currency' => $header_Data->currency,
+            'id' => $header_Data->id,
+            'invoice_date' => DateTime::createFromFormat('Y-m-d H:i:s', $header_Data->invoice_date)->format('Y-m-d'),
+            'lines' => $lineData,
+            'nama_vendor' => $vendor_name,
+            'no_invoice' => $header_Data->no_invoice,
+            'no_po' => $header_Data->no_po,
+            'po_date' => DateTime::createFromFormat('Y-m-d H:i:s', $header_Data->po_date)->format('Y-m-d'),
+            'po_header_id' => $header_Data->po_header_id,
+            'received_date' => DateTime::createFromFormat('Y-m-d H:i:s', $header_Data->received_date)->format('Y-m-d'),
+            'status' => 200,
+            'status_vin' => $header_Data->status_vin,
+            'tax' => $header_Data->tax,
+            'total_amount' => $total_amount,
         ]);
     }
     public function countVendorInvoice()
     {
         // Raw query to count invoices based on status and total count
+        $statusOpen = Status::open;
+        $statusSubmit = Status::submit;
+
         $dataQuery = "
             SELECT
-                COUNT(CASE WHEN status = 'submit' THEN 1 END) as submit_count,
-                COUNT(CASE WHEN status = 'open' THEN 1 END) as open_count,
+                COUNT(CASE WHEN status = '$statusSubmit' THEN 1 END) as submit_count,
+                COUNT(CASE WHEN status = '$statusOpen' THEN 1 END) as open_count,
                 COUNT(*) as total_count
             FROM
                 trx_vin_header";
@@ -271,63 +294,120 @@ class VendorInvoiceController extends BaseController
         $requestData = $request->all();
         $header_Id = $requestData['id'];
 
-        $headerData = DB::connection('vicon')->table('trx_vin_header')
-        ->where('id', $header_Id)
-        ->first();
-        
+        $headerData = VinHeader::where('id', $header_Id)->first();
+
         $total_amount = DB::connection('vicon')->table('trx_vin_lines')
-        ->where('trx_vin_header_id', $header_Id)
-        ->sum('amount');
-    
-    // Retrieve line data
-         $lineData = DB::connection('vicon')->table('trx_vin_lines')
-        ->where('trx_vin_header_id', $header_Id)
-        ->get();
-        
-        // Retrieve line data
-        $lineData = DB::connection('vicon')->table('trx_vin_lines')
-        ->where('trx_vin_header_id', $header_Id)
-        ->get();
-        
-       
+            ->where('trx_vin_header_id', $header_Id)
+            ->sum('amount');
+
+        $submitData = DB::connection('vicon')->table('trx_vin_lines')
+            ->leftJoin('trx_vin_header', 'trx_vin_header.id', '=', 'trx_vin_lines.trx_vin_header_id')
+            ->leftJoin('trx_po_header', 'trx_po_header.id', '=', 'trx_vin_header.trx_po_header_id')
+            ->leftJoin('trx_po_invoice', function ($join) {
+                $join->on('trx_po_invoice.material_number', '=', 'trx_vin_lines.material_no')
+                    ->on('trx_po_invoice.invoice_no', '=', 'trx_vin_header.no_invoice')
+                    ->on('trx_po_invoice.po_no', '=', 'trx_vin_header.no_po');
+            })
+            ->leftJoin('trx_po_gr_histories', function ($join) {
+                $join->on('trx_po_gr_histories.trx_po_header_id', '=', 'trx_vin_header.trx_po_header_id')
+                    ->on('trx_po_gr_histories.material_no', '=', 'trx_vin_lines.material_no');
+            })
+            ->where('trx_vin_lines.trx_vin_header_id', $header_Id)
+            ->get([
+                'trx_vin_lines.amount as amount',
+                'trx_vin_lines.id as id',
+                'trx_po_invoice.description as po_text',
+                'trx_vin_lines.material_no as material_no',
+                'trx_po_gr_histories.material_desc as material_desc',
+                'trx_vin_lines.uom as uom',
+                'trx_vin_lines.reference as reference',
+                'trx_po_gr_histories.po_item as po_item',
+                'trx_po_gr_histories.qty_gr as qty_open',
+                'trx_po_gr_histories.qty_po as qty_po',
+                'trx_po_gr_histories.qty_on_hand as qty_on_hand',
+                'trx_vin_header.tax as tax',
+                'trx_po_gr_histories.material_doc_no as no_gr',
+                'trx_po_gr_histories.material_doc_year as gr_year',
+                'trx_po_gr_histories.po_item as po_item',
+                'trx_vin_header.no_po as no_po',
+                'trx_vin_lines.tax as tax',
+                'trx_vin_lines.uom as uom',
+                'trx_po_gr_histories.qty_po as item_quantity',
+            ]);
 
         if (!$headerData) {
-            return response()->json(['status' => 'error', 'message' => 'Header data not found'], 404);
+            return response()->json(['status' => 'error', 'message' => 'Header data tidak ditemukan'], 404);
         }
-        
-        if ($lineData->isEmpty()) {
-            return response()->json(['status' => 'error', 'message' => 'Line data not found'], 404);
+        if ($submitData->isEmpty()) {
+            return response()->json(['status' => 'error', 'message' => 'Line data tidak ditemukan'], 404);
         }
-
         $sapHeaderData = [
-            'INVOICE_IND' => 'X', // Default
-            'DOC_DATE' => date('d.m.Y', strtotime($headerData->posting_date)),
-            'PSTNG_DATE' => date('d.m.Y', strtotime($headerData->posting_date)),
+            'INVOICE_IND' => 'X', 
+            'DOC_DATE' => date('Ymd', strtotime($headerData->posting_date)),
+            'PSTNG_DATE' => date('Ymd', strtotime($headerData->posting_date)),
             'REF_DOC_NO' => $headerData->no_invoice,
-            'COMP_CODE' => '2000', // Default
+            'COMP_CODE' => '2000', 
             'CURRENCY' => 'USD',
             'GROSS_AMOUNT' => $total_amount,
-            'CALC_TAX_IND' => 'X', // Default
-            'BUS_AREA' => $headerData->bus_area, // Example field
-            'ITEM_TEXT' => $headerData->no_po // NO PO
-        ];  
-        dd($sapHeaderData);
+            'CALC_TAX_IND' => 'X', 
+            'BUS_AREA' => $headerData->bus_area, 
+            'ITEM_TEXT' => $headerData->no_po
+        ];
+        $sapHeaderDataLine = [];
 
+        foreach ($submitData as $submitDatas) {
+            $conv_data = array(
+                'uom' => $submitDatas['uom']
+            );
+            $uom_send = $this->globalController->conversion($conv_data);
+            $sapHeaderDataLine[] = [
+                'INVOICE_DOC_ITEM' => '0001',
+                'PO_NUMBER' => $submitDatas->no_po,
+                'PO_ITEM' => $submitDatas->po_item,
+                'REF_DOC_NO' => $submitDatas->no_gr,
+                'REF_DOC_YEAR' => $submitDatas->gr_year,
+                'REF_DOC_IT' => '0001',
+                'TAX_CODE' => $submitDatas->tax,
+                'ITEM_AMOUNT' => $submitDatas->amount,
+                'PO_UNIT' => $uom_send,
+                'QUANTITY' => $submitDatas->item_quantity
+            ];
+        }
 
-        // dd($sapHeaderData);
-        
-        $dataQuery = "
+        try {
 
-        Select * from trx_vin_header
-        where id = $header_Id";
+            $options = ['use_function_desc_cache' => false];
+            $config = [
+                'ashost' => env('SAP_AHOST'),
+                'sysnr' => env('SAP_SYSNR'),
+                'client' => env('SAP_CLIENT'),
+                'user' => env('SAP_USER'),
+                'passwd' => env('SAP_PASSWORD'),
+                'trace' => SapConnection::TRACE_LEVEL_OFF,
+            ];
 
-        $result = DB::connection('vicon')->select($dataQuery);
-        // dd($result);
-        // return response()->json([
-        //     'status' => 200,
-        //     'submit_count' => $result->bus_area,
-        //     'open_count' => $result->no_document
-        // ]);        
+            $sap_connection = new SapConnection($config, $options);
+
+            $sap_function = $sap_connection->getFunction('BAPI_INCOMINGINVOICE_CREATE');
+            $result_query = $sap_function->invoke(
+                [
+                    'HEADERDATA' => $sapHeaderData,
+
+                    'ITEMDATA' => $sapHeaderDataLine
+                ]
+            );
+            if ($result_query["INVOICEDOCNUMBER"] != null || $result_query["INVOICEDOCNUMBER"] != "") {
+                $no_document = $result_query["INVOICEDOCNUMBER"];
+            }
+            $f_commit = $sap_connection->getFunction('BAPI_TRANSACTION_COMMIT');
+            $f_commit->invoke();
+            $headerData->update([
+                "status" => Status::submit,
+                "no_document" => $no_document
+            ]);
+        } catch (SapException $ex) {
+            return response()->json(['status' => 400, 'values' => $ex->getMessage()]);
+        }
     }
 
     public function tableDataVin(Request $request)
@@ -341,7 +421,7 @@ class VendorInvoiceController extends BaseController
             ], 400);
         }
 
-        if ($status == 'open') {
+        if ($status == Status::open) {
             return response()->json([
                 "status" => 200,
                 "values" => [
@@ -349,7 +429,7 @@ class VendorInvoiceController extends BaseController
                         "created_at" => "2024-02-09T01:35:00.000Z",
                         "created_by" => 57,
                         "custom_column" => "no_invoice, invoice_date, vendor_name, no_po, received_date, total_amount",
-                        "custom_filter" => "status",
+                        "custom_filter" => "-",
                         "default" => true,
                         "description" => "",
                         "id" => 121,
@@ -363,7 +443,7 @@ class VendorInvoiceController extends BaseController
                     ]
                 ]
             ]);
-        } elseif ($status == 'submit') {
+        } elseif ($status == Status::submit) {
             return response()->json([
                 "status" => 200,
                 "values" => [
@@ -371,7 +451,7 @@ class VendorInvoiceController extends BaseController
                         "created_at" => "2024-02-09T01:35:00.000Z",
                         "created_by" => 57,
                         "custom_column" => "no_document, no_invoice, no_po, vendor_name, received_date, invoice_date, posting_date, total_amount",
-                        "custom_filter" => "status",
+                        "custom_filter" => "-",
                         "default" => true,
                         "description" => "",
                         "id" => 121,
@@ -393,6 +473,134 @@ class VendorInvoiceController extends BaseController
         }
     }
 
+    public function updateVendorInvoice(Request $request)
+    {
+        $requestData = $request->all();
+        $header_Id = $requestData["id"];
+        $currency = $requestData["currency"];
+        $tax_Code = $requestData["tax_code"];
+        $bus_Code = $requestData["bus_area"];
+        $lines = $requestData["lines"];
+
+        $table_Header = VinHeader::where('id', $header_Id)->first();
+
+        if (!empty($table_Header)) {
+            $table_Header->currency = $currency;
+            $table_Header->bus_area = $bus_Code;
+            $table_Header->tax = $tax_Code;
+            $table_Header->save();
+        } else {
+            response('Data Header Tidak Ditemukan', 404);
+        }
+
+        foreach ($lines as $line) {
+            $line_Id = $line["id"];
+            $table_Line = VinLines::where('id', $line_Id)->first();
+
+            if ($table_Line) {
+                $table_Line->amount = $line["amount"];
+                $table_Line->tax = $line["tax_code"];
+                $table_Line->save();
+            } else {
+                return response()->json(['message' => 'Data Line Tidak Ditemukan: ' . $line_Id], 404);
+            }
+        }
+        return response()->json(['message' => 'Data has been successfully updated'], 200);
+    }
+
+    public function exportDatatoExcel(Request $request)
+    {
+        // $requestData = $request->all();
+        $pagination = $request->input('pagination');
+        $columns = $pagination['columns'];
+        $sortCol = $pagination['sortCol'] ?? 'id';
+        $sortVal = $pagination['sortVal'] ?? 'asc';
+        $filters = $pagination['filters'] ?? null;
+        $status = $pagination['status'] ?? null;
+
+        $whereCondition = '';
+        if ($filters) {
+            $filterObj = json_decode($filters, true);
+            $whereCondition = $this->buildCustomWhereClause($filterObj);
+        }
+
+        if ($status) {
+            $statusCondition = "trx_vin_header.status = '$status'";
+            $whereCondition = $whereCondition ? $whereCondition . " AND " . $statusCondition : $statusCondition;
+        }
+
+        $fieldValues = array_column($columns, 'field');
+
+        $dataQuery = "
+        SELECT
+            trx_vin_header.id,
+            trx_vin_header.no_po as no_po,
+            DATE_FORMAT(trx_vin_header.created_at, '%Y-%m-%d') as created_at,
+            trx_vin_header.created_by,
+            DATE_FORMAT(trx_vin_header.updated_at, '%Y-%m-%d') as updated_at,
+            trx_vin_header.updated_by,
+            vendor.vendor_name AS vendor_name,
+            trx_vin_header.status,
+            trx_vin_header.bus_area,
+            trx_vin_header.no_invoice as no_invoice, 
+            DATE_FORMAT(trx_vin_header.posting_date, '%Y-%m-%d') as posting_date,
+            trx_vin_header.no_document,
+            DATE_FORMAT(trx_vin_header.invoice_date, '%Y-%m-%d') as invoice_date,
+            DATE_FORMAT(trx_vin_header.received_date, '%Y-%m-%d') as received_date,
+            SUM(trx_vin_lines.amount) as total_amount
+        FROM
+            trx_vin_header
+        LEFT JOIN
+            trx_vin_lines ON trx_vin_header.id = trx_vin_lines.trx_vin_header_id         
+        LEFT JOIN 
+            ms_vendor AS vendor ON trx_vin_header.vendor_id = vendor.id
+        LEFT JOIN 
+            trx_po_invoice AS invoices ON trx_vin_header.no_po = invoices.po_no
+            AND trx_vin_header.no_invoice = invoices.invoice_no
+        " . ($whereCondition ? 'WHERE ' . $whereCondition : '') . "
+        GROUP BY
+            trx_vin_header.id,
+            trx_vin_header.no_po,
+            trx_vin_header.created_at,
+            trx_vin_header.created_by,
+            trx_vin_header.updated_at,
+            trx_vin_header.updated_by,
+            vendor.vendor_name,
+            trx_vin_header.status,
+            trx_vin_header.bus_area,
+            trx_vin_header.no_invoice, 
+            trx_vin_header.posting_date,
+            trx_vin_header.no_document,
+            trx_vin_header.invoice_date,
+            trx_vin_header.received_date
+        ORDER BY
+            $sortCol $sortVal
+        ";
+        $data = DB::connection('vicon')->select($dataQuery);
+
+        // $pagination = [
+        //     'currentPage' => $page,
+        //     'pageSize' => $pageSize,
+        //     'totalPages' => ceil(($totalCount ? $totalCount : 1) / $pageSize),
+        //     'totalRecord' => $totalCount,
+        // ];
+        // if (count($data) > 0) {
+        //     $connectionRespond = ['data' => $data, 'pagination' => $pagination, 'related' => $related];
+        //     return response()->json(['status' => 200, 'values' => $connectionRespond]);
+        // } else {
+        //     $connectionRespond = ['data' => [$dataNull], 'pagination' => $paginationEmpty, 'related' => $related];
+        //     return response()->json(['status' => 200, 'values' => $connectionRespond]);
+        // }
+
+        //Create an object new Spreadsheet
+        $spreadsheet = new Spreadsheet();
+        $sheet = $spreadsheet->getActiveSheet();
+
+
+
+
+
+    }
     private function buildCustomWhereClause($filterObj)
     {
         $rules = $filterObj['rules'];
@@ -436,7 +644,7 @@ class VendorInvoiceController extends BaseController
                             $condition = "(SELECT COUNT(id) FROM trx_vin_header WHERE id = trx_vin_header.id) LIKE '%$value%'";
                         } elseif ($field == 'status') {
                             $condition = "(SELECT COUNT(id) FROM trx_vin_header WHERE id = trx_vin_header.status) LIKE '%$value%'";
-                        }else {
+                        } else {
                             $condition = "trx_vin_header.$field LIKE '%$value%'";
                         }
                         break;
@@ -448,7 +656,7 @@ class VendorInvoiceController extends BaseController
                             $condition = "(SELECT COUNT(id) FROM trx_vin_header WHERE id = trx_vin_header.id) ILIKE '$value%'";
                         } elseif ($field == 'status') {
                             $condition = "(SELECT COUNT(id) FROM trx_vin_header WHERE id = trx_vin_header.status) LIKE '%$value%'";
-                        }else {
+                        } else {
                             $condition = "trx_vin_header.$field ILIKE '$value%'";
                         }
                         break;
@@ -460,7 +668,7 @@ class VendorInvoiceController extends BaseController
                             $condition = "(SELECT COUNT(id) FROM trx_vin_header WHERE id = trx_vin_header.id) ILIKE '%$value'";
                         } elseif ($field == 'status') {
                             $condition = "(SELECT COUNT(id) FROM trx_vin_header WHERE id = trx_vin_header.status) LIKE '%$value%'";
-                        }else {
+                        } else {
                             $condition = "trx_vin_header.$field ILIKE '%$value'";
                         }
                         break;
@@ -472,7 +680,7 @@ class VendorInvoiceController extends BaseController
                             $condition = "(SELECT COUNT(id) FROM trx_vin_header WHERE  id = trx_vin_header.id) IS NULL";
                         } elseif ($field == 'status') {
                             $condition = "(SELECT COUNT(id) FROM trx_vin_header WHERE id = trx_vin_header.status) LIKE '%$value%'";
-                        }else {
+                        } else {
                             $condition = "trx_vin_header.$field IS NULL";
                         }
                         break;
@@ -484,11 +692,11 @@ class VendorInvoiceController extends BaseController
                             $condition = "(SELECT COUNT(id) FROM trx_vin_header WHERE id = trx_vin_header.id) IS NOT NULL";
                         } elseif ($field == 'status') {
                             $condition = "(SELECT COUNT(id) FROM trx_vin_header WHERE id = trx_vin_header.status) LIKE '%$value%'";
-                        }else {
+                        } else {
                             $condition = "trx_vin_header.$field IS NOT NULL";
                         }
                         break;
-                        // Add more cases for other operators as needed
+                    // Add more cases for other operators as needed
                 }
 
                 if ($condition) {
@@ -500,7 +708,7 @@ class VendorInvoiceController extends BaseController
                         return "(SELECT COUNT(id) FROM trx_vin_header WHERE id = trx_vin_header.id) IS NOT NULL $operatorValue '$value'";
                     } elseif ($field == 'status') {
                         $condition = "(SELECT COUNT(id) FROM trx_vin_header WHERE id = trx_vin_header.status) LIKE '%$value%'";
-                    }else{
+                    } else {
                         return "trx_vin_header.$field $operatorValue '$value'";
                     }
                 }
