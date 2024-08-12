@@ -312,6 +312,7 @@ class VendorInvoiceController extends BaseController
                 $join->on('trx_po_gr_histories.trx_po_header_id', '=', 'trx_vin_header.trx_po_header_id')
                     ->on('trx_po_gr_histories.material_no', '=', 'trx_vin_lines.material_no');
             })
+            ->whereNotNull('trx_po_gr_histories.material_doc_no')
             ->where('trx_vin_lines.trx_vin_header_id', $header_Id)
             ->get([
                 'trx_vin_lines.amount as amount',
@@ -321,7 +322,6 @@ class VendorInvoiceController extends BaseController
                 'trx_po_gr_histories.material_desc as material_desc',
                 'trx_vin_lines.uom as uom',
                 'trx_vin_lines.reference as reference',
-                'trx_po_gr_histories.po_item as po_item',
                 'trx_po_gr_histories.qty_gr as qty_open',
                 'trx_po_gr_histories.qty_po as qty_po',
                 'trx_po_gr_histories.qty_on_hand as qty_on_hand',
@@ -331,8 +331,7 @@ class VendorInvoiceController extends BaseController
                 'trx_po_gr_histories.po_item as po_item',
                 'trx_vin_header.no_po as no_po',
                 'trx_vin_lines.tax as tax',
-                'trx_vin_lines.uom as uom',
-                'trx_po_gr_histories.qty_po as item_quantity',
+                'trx_po_gr_histories.qty_gr as item_quantity',
             ]);
 
         if (!$headerData) {
@@ -357,19 +356,19 @@ class VendorInvoiceController extends BaseController
 
         foreach ($submitData as $submitDatas) {
             $conv_data = array(
-                'uom' => $submitDatas['uom']
+                'uom' => $submitDatas->uom
             );
             $uom_send = $this->globalController->conversion($conv_data);
             $sapHeaderDataLine[] = [
                 'INVOICE_DOC_ITEM' => '0001',
                 'PO_NUMBER' => $submitDatas->no_po,
                 'PO_ITEM' => $submitDatas->po_item,
-                'REF_DOC_NO' => $submitDatas->no_gr,
+                'REF_DOC' => $submitDatas->no_gr,
                 'REF_DOC_YEAR' => $submitDatas->gr_year,
                 'REF_DOC_IT' => '0001',
                 'TAX_CODE' => $submitDatas->tax,
                 'ITEM_AMOUNT' => $submitDatas->amount,
-                'PO_UNIT' => $uom_send,
+                'PO_UNIT' => $uom_send["uom"],
                 'QUANTITY' => $submitDatas->item_quantity
             ];
         }
@@ -408,6 +407,7 @@ class VendorInvoiceController extends BaseController
         } catch (SapException $ex) {
             return response()->json(['status' => 400, 'values' => $ex->getMessage()]);
         }
+        return response()->json(['status' => 'success', 'message' => 'Invoice successfully submitted', 'document_number' => $no_document]);
     }
 
     public function tableDataVin(Request $request)
