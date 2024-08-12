@@ -777,7 +777,6 @@ class GoodReceiptsController extends BaseController
     {
         $options = ['use_function_desc_cache' => false];
         $sap_connection = new SapConnection($this->sapConfig, $options);
-        dd($good_item_array);
 
         $sap_function = $sap_connection->getFunction('BBP_INB_DELIVERY_CREATE');
         $date = date("Ymd");
