@@ -782,15 +782,6 @@ class GoodReceiptsController extends BaseController
         $sap_function = $sap_connection->getFunction('BBP_INB_DELIVERY_CREATE');
         $date = date("Ymd");
         $time = date("His");
-        dd([
-            'IS_INB_DELIVERY_HEADER' => [
-                "DELIV_DATE" => $date,
-                "DELIV_TIME" => $time,
-                "BILLOFLAD" => $consignment_no
-            ],
-
-            'IT_INB_DELIVERY_DETAIL' => $good_item_array
-        ]);
         $result_query = $sap_function->invoke(
             [
                 'IS_INB_DELIVERY_HEADER' => [
