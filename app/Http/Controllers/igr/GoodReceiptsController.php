@@ -711,6 +711,7 @@ class GoodReceiptsController extends BaseController
                                                 'vendor_id' => $headerData['vendor_id'],
                                                 'currency' => "USD",
                                                 'trx_po_header_id' => $headerData['header_id'],
+                                                'posting_date' => date("Y-m-d")
                                             ]);
 
                                             $invoice = Invoice::where('trx_po_header_id', $headerData['header_id'])->first();
@@ -1127,7 +1128,7 @@ class GoodReceiptsController extends BaseController
     }
     private function insertPOLinesData($po_item, $header_id, $jsonOcrDatas)
     {
-        $work_location_id = WorkLocation::select('id')->where('sname', 'LIKE', trim($po_item['plant']).'%')->first();
+        $work_location_id = WorkLocation::select('id')->where('sname', 'LIKE', trim($po_item['PLANT']).'%')->first()->id;
         $no_po = $jsonOcrDatas[0]['CUSTOMER ORDER NO'];
         $new_igr_lines = new Lines();
         $new_igr_lines->created_by = '1';
