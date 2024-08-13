@@ -141,8 +141,6 @@ class GoodReceiptsController extends BaseController
             return response()->json(['status' => 500, 'values' => 'SAP Exception', 'message' => $e->getMessage()]);
         }
 
-        // dd($result_get_po_sap['PO_ITEMS']);
-
         foreach ($result_get_po_sap['PO_ITEMS'] as $po_item) {
             foreach ($linesData as $line) {
                 if ($line->material_no == trim($po_item['MATERIAL'])) {
@@ -450,7 +448,6 @@ class GoodReceiptsController extends BaseController
 
             // Build your select statement dynamically based on fieldValues
             $fieldValues = array_column($columns, 'field');
-            // dd($fieldValues);
             // print_r($fieldValues);
             // return response()->json(['status' => 200, 'values' => $fieldValues]);
             $select = '';
@@ -543,6 +540,8 @@ class GoodReceiptsController extends BaseController
         $userId = 1;
         // $userId = $request->attributes->get('userAuth');
         // $find_user = User::where('id', $userId)->first();
+        // $username = substr($find_user->sname, 0, 25);
+        $username = "testing";
 
         $allHeaderId = $requestData['id'];
         $allHeaderData = [];
@@ -620,6 +619,7 @@ class GoodReceiptsController extends BaseController
                     return response()->json(['status' => 200, 'values' => $result]);
                 }
 
+
                 foreach($all_data_good_item_gr as $keys => $value){
                     $options = [
                         'use_function_desc_cache' => false,
@@ -647,10 +647,9 @@ class GoodReceiptsController extends BaseController
                             ->where('trx_po_header.id', $headerId)
                             ->select('trx_po_header.id as header_id', 'trx_po_invoice.id as invoice_id', 'trx_po_header.*', 'trx_po_invoice.*')
                             ->first();
+                            
                         $no_po = $headerData['no_po'];
                         $invoice_no = $headerData['invoice_no'];
-                        // $username = substr($find_user->sname, 0, 25);
-                        $username = "testing";
                         $date = date("Ymd");
 
                         if (count($good_item_commit_gr) > 0) {
@@ -679,11 +678,10 @@ class GoodReceiptsController extends BaseController
                                 try {
                                     sleep(1);
                                     $data_ekbe = $this->getDataEkbe($no_po, $materialDoc);
-                                    for ($i = 0; $i < count($good_item_gr); $i++) {
-                                        if (intval($good_item_gr[$i]['qty_gr']) > 0) {
+                                    for ($i = 0; $i < count($data_gr["good_item_gr"]); $i++) {
+                                        if (intval($data_gr["good_item_gr"][$i]['qty_gr']) > 0) {
 
-                                            $po_item = intval($good_item_gr[$i]['po_item']);
-                                            // return $data_ekbe[$po_item]['batch'];
+                                            $po_item = intval($data_gr["good_item_gr"][$i]['po_item']);
 
                                             $gr_history = Lines::where('id', $data_gr["good_item_gr_id"][$i])->first();
                                             $gr_history->update([
@@ -692,10 +690,11 @@ class GoodReceiptsController extends BaseController
                                                 'batch' => $data_ekbe[$po_item]['batch'],
                                                 'material_doc_no' => $materialDoc,
                                                 'material_doc_year' => $matDocYear,
-                                                'qty_on_hand' => intval($good_item_gr[$i]['qty_on_hand']) + intval($good_item_gr[$i]['qty_gr']),
-                                                'queue' => intval($good_item_gr[$i]['queue']) + 1,
+                                                'qty_gr' => 0,
+                                                'qty_on_hand' => intval($data_gr["good_item_gr"][$i]['qty_on_hand']) + intval($data_gr["good_item_gr"][$i]['qty_gr']),
+                                                'queue' => intval($data_gr["good_item_gr"][$i]['queue']) + 1,
                                                 'delivery_inbound' => $deliv_numb_to_search,
-                                                'delivery_inbound_item' => $good_item_gr[$i]['deliv_item_to_search'],
+                                                'delivery_inbound_item' => $data_gr["good_item_gr"][$i]['deliv_item_to_search'],
                                             ]);
 
                                             $vinHeaderData = VinHeader::firstOrCreate([
@@ -718,7 +717,8 @@ class GoodReceiptsController extends BaseController
                                             VinLines::create([
                                                 'created_by' => $userId,
                                                 'trx_vin_header_id' => $vinHeaderData->id,
-                                                'qty' => $gr_history->qty_gr,
+                                                'qty' => $gr_history->qty_on_hand,
+                                                'qty_on_hand' => 0,
                                                 'uom' => $gr_history->uom,
                                                 'amount' => $invoice->total_price,
                                                 'material_no' => $gr_history->material_no,
@@ -731,11 +731,10 @@ class GoodReceiptsController extends BaseController
                                 } catch (\Throwable $th) {
                                     return $th;
                                 }
-
-                                $headerData->update([
-                                    'updated_by' => $userId,
-                                    'status' => Status::submit,
-                                ]);
+                                Header::where('id', $headerId)->update([
+                                                                        'status' => Status::submit,
+                                                                        'updated_by' => $userId
+                                                                    ]);
                                 $result['data'] = $data_berhasil;
                                 $result['message'] = 'Successfully Processed';
                             } else {
@@ -761,7 +760,6 @@ class GoodReceiptsController extends BaseController
                 
             } catch (SapException $ex) {
                 $result['result'] = $error_log;
-                // dd($ex);
                 $result['message'] = $ex->getMessage();
                 $hasil_results[] = [
                     "headerId" => $headerData['header_id'],
