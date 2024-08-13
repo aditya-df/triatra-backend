@@ -619,8 +619,10 @@ class GoodReceiptsController extends BaseController
                     return response()->json(['status' => 200, 'values' => $result]);
                 }
 
+                $this->updateConsigmentInbound($deliv_numb_to_search, $allConsignmentNote[0]);
 
-                foreach($all_data_good_item_gr as $keys => $value){
+
+                foreach ($all_data_good_item_gr as $keys => $value) {
                     $options = [
                         'use_function_desc_cache' => false,
                     ];
@@ -628,7 +630,7 @@ class GoodReceiptsController extends BaseController
                     $f = $c->getFunction('BAPI_GOODSMVT_CREATE');
 
                     $headerId = array_keys($value)[0];
-                    foreach($value as $data_gr){
+                    foreach ($value as $data_gr) {
                         $good_item_commit_gr = [];
                         foreach ($data_gr["good_item_gr"] as $item_gr) {
                             if (intval($item_gr['qty_gr']) > 0) {
@@ -647,7 +649,7 @@ class GoodReceiptsController extends BaseController
                             ->where('trx_po_header.id', $headerId)
                             ->select('trx_po_header.id as header_id', 'trx_po_invoice.id as invoice_id', 'trx_po_header.*', 'trx_po_invoice.*')
                             ->first();
-                            
+
                         $no_po = $headerData['no_po'];
                         $invoice_no = $headerData['invoice_no'];
                         $date = date("Ymd");
@@ -732,9 +734,9 @@ class GoodReceiptsController extends BaseController
                                     return $th;
                                 }
                                 Header::where('id', $headerId)->update([
-                                                                        'status' => Status::submit,
-                                                                        'updated_by' => $userId
-                                                                    ]);
+                                    'status' => Status::submit,
+                                    'updated_by' => $userId
+                                ]);
                                 $result['data'] = $data_berhasil;
                                 $result['message'] = 'Successfully Processed';
                             } else {
@@ -757,7 +759,6 @@ class GoodReceiptsController extends BaseController
                         ];
                     }
                 }
-                
             } catch (SapException $ex) {
                 $result['result'] = $error_log;
                 $result['message'] = $ex->getMessage();
@@ -770,6 +771,29 @@ class GoodReceiptsController extends BaseController
         } else {
             return response()->json(['status' => 400, 'values' => 'Consignment Note Harus Sama', 'message' => 'Data Tidak Dapat Disubmit!']);
         }
+    }
+
+    private function updateConsigmentInbound($consigment_no, $inbound_no)
+    {
+        $options = ['use_function_desc_cache' => false];
+        $sap_connection = new SapConnection($this->sapConfig, $options);
+
+        $sap_function = $sap_connection->getFunction('WS_DELIVERY_UPDATE');
+        $result_query = $sap_function->invoke(
+            [
+                "VBKOK_WA" => [
+                    "VBELN_VL" => $inbound_no,
+                    "BOLNR" => $consigment_no
+                ],
+                "COMMIT" => "X",
+                "DELIVERY" => $inbound_no
+            ]
+        );
+        $f_commit = $sap_connection->getFunction('BAPI_TRANSACTION_COMMIT');
+        $f_commit->invoke();
+
+
+        return $result_query;
     }
 
     private function createInboundDelivery($consignment_no, $good_item_array)
@@ -1126,7 +1150,7 @@ class GoodReceiptsController extends BaseController
     }
     private function insertPOLinesData($po_item, $header_id, $jsonOcrDatas)
     {
-        $work_location_id = WorkLocation::select('id')->where('sname', 'LIKE', trim($po_item['PLANT']).'%')->first()->id;
+        $work_location_id = WorkLocation::select('id')->where('sname', 'LIKE', trim($po_item['PLANT']) . '%')->first()->id;
         $no_po = $jsonOcrDatas[0]['CUSTOMER ORDER NO'];
         $new_igr_lines = new Lines();
         $new_igr_lines->created_by = '1';
