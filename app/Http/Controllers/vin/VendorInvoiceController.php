@@ -416,33 +416,22 @@ class VendorInvoiceController extends BaseController
                     'ITEMDATA' => $sapHeaderDataLine
                 ]
             );
-            $headerData->update([
-                "status" => Status::submit,
-                // "no_document" => $no_document
-            ]);
-
-            foreach ($lineDatas as $line) {
-                VinLines::where('id', $line['id'])->update([
-                    'qty' => $line["qty"],
-                    'qty_on_hand' => $line["qty_on_hand"]
-                ]);
-            }
 
             if (trim($result_query["INVOICEDOCNUMBER"]) != null || trim($result_query["INVOICEDOCNUMBER"]) != "") {
                 $no_document = $result_query["INVOICEDOCNUMBER"];
-                // $f_commit = $sap_connection->getFunction('BAPI_TRANSACTION_COMMIT');
-                // $f_commit->invoke();
-                // $headerData->update([
-                //     "status" => Status::submit,
-                //     "no_document" => $no_document
-                // ]);
+                $f_commit = $sap_connection->getFunction('BAPI_TRANSACTION_COMMIT');
+                $f_commit->invoke();
+                $headerData->update([
+                    "status" => Status::submit,
+                    "no_document" => $no_document
+                ]);
     
-                // foreach ($lineDatas as $line) {
-                //     VinLines::where('id', $line['id'])->update([
-                //         'qty' => $line["qty"],
-                //         'qty_on_hand' => $line["qty_on_hand"]
-                //     ]);
-                // }
+                foreach ($lineDatas as $line) {
+                    VinLines::where('id', $line['id'])->update([
+                        'qty' => $line["qty"],
+                        'qty_on_hand' => $line["qty_on_hand"]
+                    ]);
+                }
                 return response()->json(['status' => 200, 'message' => 'Data successfully submitted', 'values' => $no_document]);
             }else{
                 $error_message = array();
