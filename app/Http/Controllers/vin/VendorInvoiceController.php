@@ -303,6 +303,18 @@ class VendorInvoiceController extends BaseController
 
         $headerData = VinHeader::where('id', $header_Id)->first();
 
+        $linesVin = VinLines::where('trx_vin_header_id', $header_Id)->get();    
+
+        $lineDatas= [];
+        
+        foreach($linesVin as $lineData){
+            $lineDatas[] = [ 
+                "qty" => 0,
+                "qty_on_hand" => $lineData->qty + $lineData->qty_on_hands,
+                "id" => $lineData-> id
+            ];
+        }
+
         $total_amount = DB::connection('vicon')->table('trx_vin_lines')
             ->where('trx_vin_header_id', $header_Id)
             ->sum('amount');
@@ -319,7 +331,10 @@ class VendorInvoiceController extends BaseController
                 $join->on('trx_po_gr_histories.trx_po_header_id', '=', 'trx_vin_header.trx_po_header_id')
                     ->on('trx_po_gr_histories.material_no', '=', 'trx_vin_lines.material_no');
             })
-            ->whereNotNull('trx_po_gr_histories.material_doc_no')
+            ->where(function($query) {
+                $query->where('trx_po_gr_histories.material_doc_no', '!=', '')
+                      ->orWhereNotNull('trx_po_gr_histories.material_doc_no');
+            })
             ->where('trx_vin_lines.trx_vin_header_id', $header_Id)
             ->get([
                 'trx_vin_lines.amount as amount',
@@ -338,9 +353,8 @@ class VendorInvoiceController extends BaseController
                 'trx_po_gr_histories.po_item as po_item',
                 'trx_vin_header.no_po as no_po',
                 'trx_vin_lines.tax as tax',
-                'trx_po_gr_histories.qty_gr as item_quantity',
+                'trx_vin_lines.qty as item_quantity',
             ]);
-
         if (!$headerData) {
             return response()->json(['status' => 'error', 'message' => 'Header data tidak ditemukan'], 404);
         }
@@ -411,6 +425,13 @@ class VendorInvoiceController extends BaseController
                     "status" => Status::submit,
                     "no_document" => $no_document
                 ]);
+    
+                foreach ($lineDatas as $line) {
+                    VinLines::where('id', $line['id'])->update([
+                        'qty' => $line["qty"],
+                        'qty_on_hand' => $line["qty_on_hand"]
+                    ]);
+                }
                 return response()->json(['status' => 200, 'message' => 'Data successfully submitted', 'values' => $no_document]);
             }else{
                 $error_message = array();
