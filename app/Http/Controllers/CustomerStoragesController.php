@@ -299,9 +299,7 @@ class CustomerStoragesController extends Controller
             $auth = $this->globalController->auth($bearerToken);
             if (!isset($auth->original['error'])) {
                 $code = strtolower($parameter["code"]);
-                $data = Customer::whereRaw('LOWER(code) LIKE ?', ["%$code%"])
-                    ->select("id", "code", "company_name")
-                    ->get();
+                $data = Customer::whereRaw('code LIKE ?', ["%$code%"])->get();
 
                 if (count($data) == 0) {
                     $data['result'] = NULL;

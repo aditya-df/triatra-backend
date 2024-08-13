@@ -20,7 +20,7 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     // VHS - mobile
     $router->post('/vhs/index-mobile', 'VendorHeldStocksController@getTotalTransaction');
     $router->post('/vhs/get-recent-wr', 'VendorHeldStocksController@getRecentWR');
-    $router->post('/vhs/customer', 'VendorHeldStocksController@getCustomer');
+    $router->post('/vhs/customer', 'VendorHeldStocksController@getCustomers');
     $router->post('/vhs/create-wr', 'VendorHeldStocksController@createWR');
     $router->post('/vhs/detail-wr', 'VendorHeldStocksController@getWRDetailByRequestReference');
 
@@ -28,6 +28,7 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     $router->post('/vhs/billing-management/index', 'VendorHeldStocksController@billingManagementIndex');
     $router->put('/vhs/outstanding-release/detail/edit/{id}', 'VendorHeldStocksController@editWRDetail');
     $router->delete('/vhs/outstanding-release/detail/delete/{id}', 'VendorHeldStocksController@deleteWRDetail');
+    $router->post('/vhs/outstanding-release/employees', 'VendorHeldStocksController@getEmployees');
     $router->post('/vhs/outstanding-release/release/{id}', 'VendorHeldStocksController@release');
     $router->post('/vhs/outstanding-release/bulk-release', 'VendorHeldStocksController@bulkRelease');
     $router->post('/vhs/outstanding-release/upload-attachment/{id}', 'VendorHeldStocksController@uploadAttachment');
