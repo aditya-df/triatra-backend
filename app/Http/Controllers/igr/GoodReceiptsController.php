@@ -141,8 +141,6 @@ class GoodReceiptsController extends BaseController
             return response()->json(['status' => 500, 'values' => 'SAP Exception', 'message' => $e->getMessage()]);
         }
 
-        // dd($result_get_po_sap['PO_ITEMS']);
-
         foreach ($result_get_po_sap['PO_ITEMS'] as $po_item) {
             foreach ($linesData as $line) {
                 if ($line->material_no == trim($po_item['MATERIAL'])) {
@@ -450,7 +448,6 @@ class GoodReceiptsController extends BaseController
 
             // Build your select statement dynamically based on fieldValues
             $fieldValues = array_column($columns, 'field');
-            // dd($fieldValues);
             // print_r($fieldValues);
             // return response()->json(['status' => 200, 'values' => $fieldValues]);
             $select = '';
@@ -685,7 +682,6 @@ class GoodReceiptsController extends BaseController
                                         if (intval($data_gr["good_item_gr"][$i]['qty_gr']) > 0) {
 
                                             $po_item = intval($data_gr["good_item_gr"][$i]['po_item']);
-                                            // return $data_ekbe[$po_item]['batch'];
 
                                             $gr_history = Lines::where('id', $data_gr["good_item_gr_id"][$i])->first();
                                             $gr_history->update([
@@ -764,7 +760,6 @@ class GoodReceiptsController extends BaseController
                 
             } catch (SapException $ex) {
                 $result['result'] = $error_log;
-                // dd($ex);
                 $result['message'] = $ex->getMessage();
                 $hasil_results[] = [
                     "headerId" => $headerData['header_id'],
