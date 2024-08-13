@@ -23,7 +23,7 @@ class VinLines extends Model
         'uom',
         'trx_vin_header_id',
         'tax',
-        'qty_onnhand'
+        'qty_on_hand'
     ];
 
 

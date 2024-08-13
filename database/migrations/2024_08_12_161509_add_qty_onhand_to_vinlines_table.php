@@ -14,7 +14,7 @@ return new class extends Migration
     {
         Schema::connection($this->connection)->table('trx_vin_lines', function (Blueprint $table) {
             //
-            $table->decimal('qty_onnhand')->nullable(false)->default(0);
+            $table->decimal('qty_on_hand')->nullable(false)->default(0);
         });
     }
 
