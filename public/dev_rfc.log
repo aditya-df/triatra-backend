@@ -91,3 +91,159 @@ NW RFC Library: SDK variant, Release 750 Patch Level 10, Compiled on Jun 11 2022
 2023-08-18 13:23:29.225846 [25260] >> Error entry
 	[Handle: 1425176723904	ConvID: 52889751	Target: utiprd.patria.co.id	SysID: UPI	SysNr: 00	User: CISHELP	Mandant: 010	Language: E	Codepage: 4103]
 	RfcSystemException: Key: SAPSQL_PARSE_ERROR, Code: RFC_ABAP_RUNTIME_FAILURE, Message: An error has occurred while parsing a dynamic entry.
+
+**** Log file opened at 2024-02-15 14:33:25.387591 UTC+07:00 (SE Asia Standard Time), Encoding UTF-8
+NW RFC Library: SDK variant, Release 750 Patch Level 10, Compiled on Jun 11 2022 06:51:55
+ CPIC library: 753.2021.05.10 version 3, NI library: 40, Kernel Release: 753 Patch Level 1021
+ Current working directory: C:\xampp\htdocs\be-lumen-master\public, Program: php-cgi
+ Hardware: PC with Windows NT 12x AMD64 Level 6 (Mod 154 Step 4), Operating_system: Windows NT 10.0
+ Hostname: TSP-WIBBYBERNAL, IP address: 10.202.20.27, IPv6 address: fe80::35ac:c643:da70:f09
+
+2024-02-15 14:33:25.389251 [19948] >> Error entry
+	Error in receive: 18, no SAP ErrInfo available, 301
+2024-02-15 14:33:25.397165 [19948] >> Error entry
+	[Handle: 1891100606512	ConvID: 87082540	Target: utiqas	SysID: UQI	SysNr: 02	User: IT-Support	Mandant: 120	Language: 	Codepage: 4103]
+	RfcABAPMessageException: Key: , Code: RFC_ABAP_MESSAGE, Message: Name or password is incorrect (repeat logon)
+
+**** Log file opened at 2024-03-19 09:42:02.525715 UTC+07:00 (SE Asia Standard Time), Encoding UTF-8
+NW RFC Library: SDK variant, Release 750 Patch Level 10, Compiled on Jun 11 2022 06:51:55
+ CPIC library: 753.2021.05.10 version 3, NI library: 40, Kernel Release: 753 Patch Level 1021
+ Current working directory: C:\xampp\htdocs\be-lumen-master\public, Program: php-cgi
+ Hardware: PC with Windows NT 12x AMD64 Level 6 (Mod 154 Step 4), Operating_system: Windows NT 10.0
+ Hostname: TSP-WIBBYBERNAL, IP address: 10.202.20.27, IPv6 address: fe80::35ac:c643:da70:f09
+
+2024-03-19 09:42:02.527864 [21052] >> Error entry
+	Error in receive: 18, no SAP ErrInfo available, 808
+2024-03-19 09:42:02.536448 [21052] >> Error entry
+	[Handle: 3010303196208	ConvID: 44436131	Target: utiqas.patria.co.id	SysID: UQI	SysNr: 02	User: IT_SUPPORT	Mandant: 120	Language: E	Codepage: 4103]
+	RfcSystemException: Key: SAPSQL_PARSE_ERROR, Code: RFC_ABAP_RUNTIME_FAILURE, Message: An error has occurred while parsing a dynamic entry.
+
+**** Log file opened at 2024-03-25 10:02:55.556162 UTC+07:00 (SE Asia Standard Time), Encoding UTF-8
+NW RFC Library: SDK variant, Release 750 Patch Level 10, Compiled on Jun 11 2022 06:51:55
+ CPIC library: 753.2021.05.10 version 3, NI library: 40, Kernel Release: 753 Patch Level 1021
+ Current working directory: C:\xampp\htdocs\be-lumen-master\public, Program: php-cgi
+ Hardware: PC with Windows NT 12x AMD64 Level 6 (Mod 154 Step 4), Operating_system: Windows NT 10.0
+ Hostname: TSP-WIBBYBERNAL, IP address: 10.202.101.205, IPv6 address: fe80::35ac:c643:da70:f09
+
+2024-03-25 10:02:55.557180 [34492] >> Error entry
+	[Handle: 2621864644304	ConvID: 	Target: 	SysID: 	SysNr: 	User: 	Codepage: 4103]
+	RfcCommunicationException: Return Value: 20, Code: RFC_COMMUNICATION_FAILURE, Message: 
+LOCATION    CPIC (TCP/IP) on local host TSP-WIBBYBERNALDI with Unicode
+ERROR       partner '10.48.156.5:3302' not reached
+TIME        Mon Mar 25 10:02:55 2024
+RELEASE     753
+COMPONENT   NI (network interface)
+VERSION     40
+RC          -10
+MODULE      D:/depot/bas/753_REL/src/base/ni/nixxi.cpp
+LINE        3454
+DETAIL      NiPConnect2: 10.48.156.5:3302
+SYSTEM CALL connect
+ERRNO       10060
+ERRNO TEXT  WSAETIMEDOUT: Connection timed out
+COUNTER     2
+
+
+**** Log file opened at 2024-03-25 10:03:21.422536 UTC+07:00 (SE Asia Standard Time), Encoding UTF-8
+NW RFC Library: SDK variant, Release 750 Patch Level 10, Compiled on Jun 11 2022 06:51:55
+ CPIC library: 753.2021.05.10 version 3, NI library: 40, Kernel Release: 753 Patch Level 1021
+ Current working directory: C:\xampp\htdocs\be-lumen-master\public, Program: php-cgi
+ Hardware: PC with Windows NT 12x AMD64 Level 6 (Mod 154 Step 4), Operating_system: Windows NT 10.0
+ Hostname: TSP-WIBBYBERNAL, IP address: 10.202.101.205, IPv6 address: fe80::35ac:c643:da70:f09
+
+2024-03-25 10:03:21.422718 [28544] >> Error entry
+	[Handle: 1349451225840	ConvID: 	Target: 	SysID: 	SysNr: 	User: 	Codepage: 4103]
+	RfcCommunicationException: Return Value: 20, Code: RFC_COMMUNICATION_FAILURE, Message: 
+LOCATION    CPIC (TCP/IP) on local host TSP-WIBBYBERNALDI with Unicode
+ERROR       partner '10.48.156.5:3302' not reached
+TIME        Mon Mar 25 10:03:21 2024
+RELEASE     753
+COMPONENT   NI (network interface)
+VERSION     40
+RC          -10
+MODULE      D:/depot/bas/753_REL/src/base/ni/nixxi.cpp
+LINE        3454
+DETAIL      NiPConnect2: 10.48.156.5:3302
+SYSTEM CALL connect
+ERRNO       10060
+ERRNO TEXT  WSAETIMEDOUT: Connection timed out
+COUNTER     2
+
+
+**** Log file opened at 2024-07-03 14:34:40.174458 UTC+07:00 (SE Asia Standard Time), Encoding UTF-8
+NW RFC Library: SDK variant, Release 750 Patch Level 10, Compiled on Jun 11 2022 06:51:55
+ CPIC library: 753.2021.05.10 version 3, NI library: 40, Kernel Release: 753 Patch Level 1021
+ Current working directory: C:\xampp\htdocs\be-lumen-master\public, Program: php-cgi
+ Hardware: PC with Windows NT 12x AMD64 Level 6 (Mod 154 Step 4), Operating_system: Windows NT 10.0
+ Hostname: TSP-WIBBYBERNAL, IP address: 10.202.101.128, IPv6 address: 
+
+2024-07-03 14:34:40.174660 [15808] >> Error entry
+	[Handle: 2512901961984	ConvID: 	Target: 	SysID: 	SysNr: 	User: 	Codepage: 4103]
+	RfcCommunicationException: Return Value: 20, Code: RFC_COMMUNICATION_FAILURE, Message: 
+LOCATION    CPIC (TCP/IP) on local host TSP-WIBBYBERNALDI with Unicode
+ERROR       partner '10.48.155.5:3300' not reached
+TIME        Wed Jul 03 14:34:40 2024
+RELEASE     753
+COMPONENT   NI (network interface)
+VERSION     40
+RC          -10
+MODULE      D:/depot/bas/753_REL/src/base/ni/nixxi.cpp
+LINE        3454
+DETAIL      NiPConnect2: 10.48.155.5:3300
+SYSTEM CALL connect
+ERRNO       10061
+ERRNO TEXT  WSAECONNREFUSED: Connection refused
+COUNTER     2
+
+
+**** Log file opened at 2024-08-07 09:51:15.217564 UTC+07:00 (SE Asia Standard Time), Encoding UTF-8
+NW RFC Library: SDK variant, Release 750 Patch Level 10, Compiled on Jun 11 2022 06:51:55
+ CPIC library: 753.2021.05.10 version 3, NI library: 40, Kernel Release: 753 Patch Level 1021
+ Current working directory: C:\xampp\htdocs\be-lumen-master\public, Program: php-cgi
+ Hardware: PC with Windows NT 12x AMD64 Level 6 (Mod 154 Step 4), Operating_system: Windows NT 10.0
+ Hostname: TSP-WIBBYBERNAL, IP address: 10.202.101.151, IPv6 address: 
+
+2024-08-07 09:51:15.218582 [25004] >> Error entry
+	Error in receive: 18, no SAP ErrInfo available, 808
+2024-08-07 09:51:15.221347 [25004] >> Error entry
+	[Handle: 2374613662016	ConvID: 27942257	Target: utiqas.patria.co.id	SysID: UQI	SysNr: 02	User: IT_SUPPORT	Mandant: 120	Language: E	Codepage: 4103]
+	RfcSystemException: Key: SAPSQL_PARSE_ERROR, Code: RFC_ABAP_RUNTIME_FAILURE, Message: An error has occurred while parsing a dynamic entry.
+
+**** Log file opened at 2024-08-07 09:51:40.225904 UTC+07:00 (SE Asia Standard Time), Encoding UTF-8
+NW RFC Library: SDK variant, Release 750 Patch Level 10, Compiled on Jun 11 2022 06:51:55
+ CPIC library: 753.2021.05.10 version 3, NI library: 40, Kernel Release: 753 Patch Level 1021
+ Current working directory: C:\xampp\htdocs\be-lumen-master\public, Program: php-cgi
+ Hardware: PC with Windows NT 12x AMD64 Level 6 (Mod 154 Step 4), Operating_system: Windows NT 10.0
+ Hostname: TSP-WIBBYBERNAL, IP address: 10.202.101.151, IPv6 address: 
+
+2024-08-07 09:51:40.226208 [13548] >> Error entry
+	Error in receive: 18, no SAP ErrInfo available, 808
+2024-08-07 09:51:40.226856 [13548] >> Error entry
+	[Handle: 2223979419952	ConvID: 27968290	Target: utiqas.patria.co.id	SysID: UQI	SysNr: 02	User: IT_SUPPORT	Mandant: 120	Language: E	Codepage: 4103]
+	RfcSystemException: Key: SAPSQL_PARSE_ERROR, Code: RFC_ABAP_RUNTIME_FAILURE, Message: An error has occurred while parsing a dynamic entry.
+
+**** Log file opened at 2024-08-07 09:51:45.001684 UTC+07:00 (SE Asia Standard Time), Encoding UTF-8
+NW RFC Library: SDK variant, Release 750 Patch Level 10, Compiled on Jun 11 2022 06:51:55
+ CPIC library: 753.2021.05.10 version 3, NI library: 40, Kernel Release: 753 Patch Level 1021
+ Current working directory: C:\xampp\htdocs\be-lumen-master\public, Program: php-cgi
+ Hardware: PC with Windows NT 12x AMD64 Level 6 (Mod 154 Step 4), Operating_system: Windows NT 10.0
+ Hostname: TSP-WIBBYBERNAL, IP address: 10.202.101.151, IPv6 address: 
+
+2024-08-07 09:51:45.001805 [23708] >> Error entry
+	Error in receive: 18, no SAP ErrInfo available, 808
+2024-08-07 09:51:45.001915 [23708] >> Error entry
+	[Handle: 2288746238720	ConvID: 27974073	Target: utiqas.patria.co.id	SysID: UQI	SysNr: 02	User: IT_SUPPORT	Mandant: 120	Language: E	Codepage: 4103]
+	RfcSystemException: Key: SAPSQL_PARSE_ERROR, Code: RFC_ABAP_RUNTIME_FAILURE, Message: An error has occurred while parsing a dynamic entry.
+
+**** Log file opened at 2024-08-07 09:53:22.112606 UTC+07:00 (SE Asia Standard Time), Encoding UTF-8
+NW RFC Library: SDK variant, Release 750 Patch Level 10, Compiled on Jun 11 2022 06:51:55
+ CPIC library: 753.2021.05.10 version 3, NI library: 40, Kernel Release: 753 Patch Level 1021
+ Current working directory: C:\xampp\htdocs\be-lumen-master\public, Program: php-cgi
+ Hardware: PC with Windows NT 12x AMD64 Level 6 (Mod 154 Step 4), Operating_system: Windows NT 10.0
+ Hostname: TSP-WIBBYBERNAL, IP address: 10.202.101.151, IPv6 address: 
+
+2024-08-07 09:53:22.112739 [00376] >> Error entry
+	Error in receive: 18, no SAP ErrInfo available, 808
+2024-08-07 09:53:22.112830 [00376] >> Error entry
+	[Handle: 3222903249200	ConvID: 28072256	Target: utiqas.patria.co.id	SysID: UQI	SysNr: 02	User: IT_SUPPORT	Mandant: 120	Language: E	Codepage: 4103]
+	RfcSystemException: Key: SAPSQL_PARSE_ERROR, Code: RFC_ABAP_RUNTIME_FAILURE, Message: An error has occurred while parsing a dynamic entry.

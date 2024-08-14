@@ -46,8 +46,8 @@ class MtcTechnicalsController extends BaseController
         $array_keys = array_keys($data);
         // print_r($array_keys); exit();
 
-        // $userId = $request->attributes->get('userAuth');
-        $userId = 434;
+        $userId = $request->attributes->get('userAuth');
+        // $userId = 434;
         
         /*------------------------------------------------------------------*/
         /* get info user login in Global 
@@ -247,8 +247,8 @@ class MtcTechnicalsController extends BaseController
 
     public function getWorkHour(Request $request) {
         $data = $request->all();
-        // $userId = $request->attributes->get('userAuth');
-        $userId = 434;
+        $userId = $request->attributes->get('userAuth');
+        // $userId = 434;
         
         /*------------------------------------------------------------------*/
         /* get info user login in Global 
