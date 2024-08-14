@@ -1031,27 +1031,85 @@ class VendorHeldStocksController extends Controller
                         // ORDER_PARTNERS
                         $cust_no_pad = str_pad($customerStorage->customer->code, 10, "0", STR_PAD_LEFT);
 
+                        // // Sold to Party
+                        // $order_partners[] = array(
+                        //     "PARTN_ROLE" => "SP",
+                        //     "PARTN_NUMB" => $cust_no_pad
+                        // );
+
+                        // // Ship to Party
+                        // $order_partners[] = array(
+                        //     "PARTN_ROLE" => "SH",
+                        //     "PARTN_NUMB" => $cust_no_pad
+                        // );
+
+                        // // Bill to Party
+                        // $order_partners[] = array(
+                        //     "PARTN_ROLE" => "BP",
+                        //     "PARTN_NUMB" => $cust_no_pad
+                        // );
+
+                        // // Payer
+                        // $order_partners[] = array(
+                        //     "PARTN_ROLE" => "PY",
+                        //     "PARTN_NUMB" => $cust_no_pad
+                        // );
+
+                        // // End Customer
+                        // $order_partners[] = array(
+                        //     "PARTN_ROLE" => "ZC",
+                        //     "PARTN_NUMB" => $cust_no_pad
+                        // );
+
+                        // // Customer Group
+                        // $order_partners[] = array(
+                        //     "PARTN_ROLE" => "ZG",
+                        //     "PARTN_NUMB" => $cust_no_pad
+                        // );
+
+                        // // Sales Employee
+                        // $order_partners[] = array(
+                        //     "PARTN_ROLE" => "SE",
+                        //     "PARTN_NUMB" => str_pad($parameter['salesEmployee'], 10, "0", STR_PAD_LEFT)
+                        // );
+
+                        // // Sales Employee 2
+                        // $order_partners[] = array(
+                        //     "PARTN_ROLE" => "S2",
+                        //     "PARTN_NUMB" => str_pad($parameter['salesEmployee2'], 10, "0", STR_PAD_LEFT)
+                        // );
+
+                        // // Marketing Representative
+                        // $order_partners[] = array(
+                        //     "PARTN_ROLE" => "ZM",
+                        //     "PARTN_NUMB" => str_pad($parameter['marketingRepresentative'], 10, "0", STR_PAD_LEFT)
+                        // );
+
                         // Sold to Party
                         $order_partners[] = array(
-                            "PARTN_ROLE" => "SP",
-                            "PARTN_NUMB" => $cust_no_pad
+                            // "PARTN_ROLE" => "SP",
+                            "PARTN_ROLE" => "AG",
+                            "PARTN_NUMB" => $cust_no_pad,
                         );
 
                         // Ship to Party
                         $order_partners[] = array(
-                            "PARTN_ROLE" => "SH",
+                            // "PARTN_ROLE" => "SH",
+                            "PARTN_ROLE" => "WE",
                             "PARTN_NUMB" => $cust_no_pad
                         );
 
                         // Bill to Party
                         $order_partners[] = array(
-                            "PARTN_ROLE" => "BP",
+                            // "PARTN_ROLE" => "BP",
+                            "PARTN_ROLE" => "RE",
                             "PARTN_NUMB" => $cust_no_pad
                         );
 
                         // Payer
                         $order_partners[] = array(
-                            "PARTN_ROLE" => "PY",
+                            // "PARTN_ROLE" => "PY",
+                            "PARTN_ROLE" => "RG",
                             "PARTN_NUMB" => $cust_no_pad
                         );
 
@@ -1094,7 +1152,7 @@ class VendorHeldStocksController extends Controller
 
                             $order_items_in[] = array(
                                 "ITM_NUMBER" => $item_no_pad,
-                                "MATERIAL" => str_pad($item['part_number'], 20, "0", STR_PAD_LEFT),
+                                "MATERIAL" => $item['part_number'],
                                 "PLANT" => $plant,
                                 "STORE_LOC" => $customerStorage->storage_location,
                                 "TARGET_QTY" => $item['qty_request'],
@@ -1278,8 +1336,8 @@ class VendorHeldStocksController extends Controller
                             'ORDER_SCHEDULES_INX' => $order_schedule_inx,
                         );
 
-                        print_r($query);
-                        exit();
+                        // print_r($query);
+                        // exit();
 
                         $result_query = $f->invoke($query);
 
@@ -1303,7 +1361,7 @@ class VendorHeldStocksController extends Controller
                             $data['result'] = $result_test;
                             $data['message'] = $error_log;
                         }
-                        print_r($result_query);
+                        print_r($result_query['RETURN']);
                         exit();
 
                         // BAPI Create Delivery Order
@@ -2184,44 +2242,60 @@ class VendorHeldStocksController extends Controller
 
             if (!isset($auth->original['error'])) {
                 $data['BAReceived']['total'] = VHSRequestLog::where('status', 'BA Receipt')
-                    ->whereMonth('created_at', $month)
-                    ->whereYear('created_at', $year)
+                    ->whereHas('vhsRequest', function ($query) use ($month, $year) {
+                        $query->whereMonth('request_date', $month)
+                            ->whereYear('request_date', $year);
+                    })
                     ->distinct('vhs_request_id')
                     ->count('vhs_request_id');
                 $data['readytoBilled']['total'] = VHSRequestLog::where('status', 'Ready to Billed')
-                    ->whereMonth('created_at', $month)
-                    ->whereYear('created_at', $year)
+                    ->whereHas('vhsRequest', function ($query) use ($month, $year) {
+                        $query->whereMonth('request_date', $month)
+                            ->whereYear('request_date', $year);
+                    })
                     ->distinct('vhs_request_id')
                     ->count('vhs_request_id');
                 $data['billed']['total'] = VHSRequestLog::where('status', 'Billed')
-                    ->whereMonth('created_at', $month)
-                    ->whereYear('created_at', $year)
+                    ->whereHas('vhsRequest', function ($query) use ($month, $year) {
+                        $query->whereMonth('request_date', $month)
+                            ->whereYear('request_date', $year);
+                    })
                     ->distinct('vhs_request_id')
                     ->count('vhs_request_id');
                 $data['all']['total'] = VHSRequestLog::whereIn('status', ['BA Receipt', 'Ready to Billed', 'Billed'])
-                    ->whereMonth('created_at', $month)
-                    ->whereYear('created_at', $year)
+                    ->whereHas('vhsRequest', function ($query) use ($month, $year) {
+                        $query->whereMonth('request_date', $month)
+                            ->whereYear('request_date', $year);
+                    })
                     ->distinct('vhs_request_id')
                     ->count('vhs_request_id');
 
                 $totalPreviousBAReceived = VHSRequestLog::where('status', 'BA Receipt')
-                    ->whereMonth('created_at', $month - 1)
-                    ->whereYear('created_at', $year)
+                    ->whereHas('vhsRequest', function ($query) use ($month, $year) {
+                        $query->whereMonth('request_date', $month - 1)
+                            ->whereYear('request_date', $year);
+                    })
                     ->distinct('vhs_request_id')
                     ->count('vhs_request_id');
                 $totalPreviousReadytoBilled = VHSRequestLog::where('status', 'Ready to Billed')
-                    ->whereMonth('created_at', $month - 1)
-                    ->whereYear('created_at', $year)
+                    ->whereHas('vhsRequest', function ($query) use ($month, $year) {
+                        $query->whereMonth('request_date', $month - 1)
+                            ->whereYear('request_date', $year);
+                    })
                     ->distinct('vhs_request_id')
                     ->count('vhs_request_id');
                 $totalPreviousBilled = VHSRequestLog::where('status', 'Billed')
-                    ->whereMonth('created_at', $month - 1)
-                    ->whereYear('created_at', $year)
+                    ->whereHas('vhsRequest', function ($query) use ($month, $year) {
+                        $query->whereMonth('request_date', $month - 1)
+                            ->whereYear('request_date', $year);
+                    })
                     ->distinct('vhs_request_id')
                     ->count('vhs_request_id');
                 $totalPreviousAll = VHSRequestLog::whereIn('status', ['BA Receipt', 'Ready to Billed', 'Billed'])
-                    ->whereMonth('created_at', $month - 1)
-                    ->whereYear('created_at', $year)
+                    ->whereHas('vhsRequest', function ($query) use ($month, $year) {
+                        $query->whereMonth('request_date', $month - 1)
+                            ->whereYear('request_date', $year);
+                    })
                     ->distinct('vhs_request_id')
                     ->count('vhs_request_id');
 
