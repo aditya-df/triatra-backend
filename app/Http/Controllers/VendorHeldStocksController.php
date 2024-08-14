@@ -2119,7 +2119,6 @@ class VendorHeldStocksController extends Controller
                     }
                 ])
                     ->where('latest_status', $status)
-                    ->select('id', 'request_reference', 'ba_number', 'latest_status', 'request_by', 'vhs_number', 'request_date', 'amount', 'attachment')
                     ->whereMonth('request_date', $month)
                     ->whereYear('request_date', $year);
 
