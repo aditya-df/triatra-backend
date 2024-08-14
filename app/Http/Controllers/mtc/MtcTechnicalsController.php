@@ -46,7 +46,28 @@ class MtcTechnicalsController extends BaseController
         $array_keys = array_keys($data);
         // print_r($array_keys); exit();
 
+        // $userId = $request->attributes->get('userAuth');
+        $userId = 434;
+        
+        /*------------------------------------------------------------------*/
+        /* get info user login in Global 
+            findNrp -> data from table user
+            findEmp -> data from table Employee
+            findOra -> data from table OrganizationAssignment
+            findEwt -> data from table EmployeeWorktime
+            to call data : $data_user['findEmp']->id
+        */
+        $data_user = $this->globalController->get_info_user($userId);
+
+        if ($data_user['status'] == 500) {
+            return response()->json(['status' => 500, 'values' => $data_user['values']]);
+        }
+        /*------------------------------------------------------------------*/
+
+
         $get_order_number = OrderNumber::select('*');
+        $get_order_number = $get_order_number->where('status', '=', 'REL');
+        $get_order_number = $get_order_number->where('work_location_id', '=', $data_user['findOra']->work_location_id);
 
         foreach ($data as $key => $value) {
             if ($value != null && $value != '') {
