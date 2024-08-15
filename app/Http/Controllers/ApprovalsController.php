@@ -1881,6 +1881,7 @@ class ApprovalsController extends BaseController
         $count_query_approval = count($query_approvals);
 
         $return_values = array();
+        $submitters = array();
 
         if ($count_query_approval > 0) {
             
@@ -1905,6 +1906,10 @@ class ApprovalsController extends BaseController
                 } 
                 
                 $temp_aproval_id = $key->approval_id;
+
+                if (!isset($submitters[$key->full_name])) {
+                    $submitters[$key->full_name] = $key->full_name;
+                }
             }
 
 
@@ -1916,6 +1921,8 @@ class ApprovalsController extends BaseController
             
             $earliest = $data_approvals[0];
             $latest = $data_approvals[$count_query_approval-1];
+            
+            $submitters = array_values($submitters);
 
             $return_values = array(
                 'approval_id' => $array_approval_id,
@@ -1923,8 +1930,8 @@ class ApprovalsController extends BaseController
                 'start' => $earliest['actual_date'].' - '.$earliest['time_start'],
                 'stop' => $latest['actual_date'].' - '.$latest['time_start'],
                 'mtc_count' => $count_data_approval,
-                'duration' => $total_hours
-
+                'duration' => $total_hours,
+                'submitters' => $submitters
             );
         }
 
