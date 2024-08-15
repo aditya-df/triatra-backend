@@ -20,19 +20,36 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     // VHS - mobile
     $router->post('/vhs/index-mobile', 'VendorHeldStocksController@getTotalTransaction');
     $router->post('/vhs/get-recent-wr', 'VendorHeldStocksController@getRecentWR');
-    $router->post('/vhs/customer', 'VendorHeldStocksController@getCustomer');
+    $router->post('/vhs/customer', 'VendorHeldStocksController@getCustomers');
     $router->post('/vhs/create-wr', 'VendorHeldStocksController@createWR');
     $router->post('/vhs/detail-wr', 'VendorHeldStocksController@getWRDetailByRequestReference');
 
     // VHS - desktop
-    $router->post('/vhs/billing-management/index', 'VendorHeldStocksController@getAllWRByStatus');
+    $router->post('/vhs/billing-management/index', 'VendorHeldStocksController@billingManagementIndex');
     $router->put('/vhs/outstanding-release/detail/edit/{id}', 'VendorHeldStocksController@editWRDetail');
     $router->delete('/vhs/outstanding-release/detail/delete/{id}', 'VendorHeldStocksController@deleteWRDetail');
+    $router->post('/vhs/outstanding-release/employees', 'VendorHeldStocksController@getEmployees');
     $router->post('/vhs/outstanding-release/release/{id}', 'VendorHeldStocksController@release');
     $router->post('/vhs/outstanding-release/bulk-release', 'VendorHeldStocksController@bulkRelease');
     $router->post('/vhs/outstanding-release/upload-attachment/{id}', 'VendorHeldStocksController@uploadAttachment');
-    $router->post('/vhs/outstanding-release/refresh/{id}', 'VendorHeldStocksController@refreshAvailableStatus');
+    $router->delete('/vhs/outstanding-release/delete-attachment/{id}', 'VendorHeldStocksController@deleteAttachment');
+    $router->get('/vhs/outstanding-release/refresh/{id}', 'VendorHeldStocksController@refreshAvailableStatus');
     $router->get('/vhs/unbilled/attachment/{id}', 'VendorHeldStocksController@getAttachment');
+    $router->get('/vhs/unbilled/attachment', 'VendorHeldStocksController@getAttachmentByName');
+    $router->post('/vhs/unbilled/reconsile', 'VendorHeldStocksController@reconsile');
+    $router->post('/vhs/reconsilled/ba-receipt', 'VendorHeldStocksController@BAReceipt');
+
+    $router->post('/vhs/billing-monitoring/index', 'VendorHeldStocksController@billingMonitoringIndex');
+    $router->post('/vhs/billing-monitoring/summary', 'VendorHeldStocksController@billingMonitoringSummary');
+    $router->post('/vhs/billing-monitoring/refresh-status', 'VendorHeldStocksController@refreshStatus');
+
+    // Customer storage
+    $router->post('/customer-storage/index', 'CustomerStoragesController@index');
+    $router->post('/customer-storage/customer', 'CustomerStoragesController@getCustomerByCode');
+    $router->post('/customer-storage/site', 'CustomerStoragesController@getSiteByName');
+    $router->post('/customer-storage/create', 'CustomerStoragesController@create');
+    $router->put('/customer-storage/update/{id}', 'CustomerStoragesController@update');
+    $router->delete('/customer-storage/delete/{id}', 'CustomerStoragesController@delete');
 
     //not yet used
     $router->post('/operationsuggestions', 'OperationSuggestionsController@index');
