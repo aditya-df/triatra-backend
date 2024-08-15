@@ -363,7 +363,7 @@ class VendorInvoiceController extends BaseController
         }
         $sapHeaderData = [
             'INVOICE_IND' => 'X', 
-            'DOC_DATE' => date('Ymd', strtotime($headerData->posting_date)),
+            'DOC_DATE' => date('Ymd', strtotime($headerData->invoice_date)),//ambil dari invoice date
             'PSTNG_DATE' => date('Ymd', strtotime($headerData->posting_date)),
             'REF_DOC_NO' => $headerData->no_invoice,
             'COMP_CODE' => '2000', 
