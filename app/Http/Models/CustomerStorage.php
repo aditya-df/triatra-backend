@@ -31,4 +31,9 @@ class CustomerStorage extends Model
     {
         return $this->belongsTo(WorkLocation::class, 'work_locations_id', 'id');
     }
+
+    public function customer()
+    {
+        return $this->belongsTo(Customer::class, 'customer_id', 'id');
+    }
 }
