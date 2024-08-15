@@ -9,6 +9,9 @@ use App\Http\Models\Employee;
 use App\Http\Models\OrganizationAssignment;
 use App\Http\Models\User;
 use App\Http\Models\EmployeeWorktime;
+use App\Http\Models\Flow;
+use App\Http\Models\Workflow;
+use App\Http\Models\WorkflowDetail;
 
 class GlobalController extends BaseController
 {
