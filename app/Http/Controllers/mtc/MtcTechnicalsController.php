@@ -620,6 +620,13 @@ class MtcTechnicalsController extends BaseController
             $san = $this->addnewApproval('MTC TECHNICAL', $userId, $data_user['findOra']->id,  $data_user['findEmp']->id, $data_user['findOra']->work_location_id, date('Y-m-d'), $new_detail_mtc_tech->id, 1, $bodyMail);
             
             if (!$san['status']) {
+                MtcTechnicalDetail::find($new_detail_mtc_tech->id)->delete();
+                $check_data_mtc_det = MtcTechnicalDetail::where('mtc_technical_id', '=', $mtc_tech_header_id)->get();
+
+                if (count($check_data_mtc_det) == 0 ) {
+                    MtcTechnical::find($mtc_tech_header_id)->delete();
+                }
+
                 return response()->json(['status' => 500, 'values' => $san]);
             }
 

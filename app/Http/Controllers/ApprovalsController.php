@@ -475,8 +475,7 @@ class ApprovalsController extends BaseController
         }
     }
 
-    public function detailApprovalPresence(Request $request, $id)
-    {
+    public function detailApprovalPresence(Request $request, $id) {
         $dataQuery = "
             SELECT
                 presenceApproval.*, submitterApproval.full_name as emloyee_name, submitterApproval.nrp
@@ -751,8 +750,7 @@ class ApprovalsController extends BaseController
         return response()->json(['status' => 200, 'values' => 'Success Approved!']);
     }
 
-    public function WorkflowProcess(Request $request)
-    {
+    public function WorkflowProcess(Request $request) {
         // data process
         $userId = $request->attributes->get('userAuth');
         $requestData = $request->all();
@@ -1868,7 +1866,7 @@ class ApprovalsController extends BaseController
     }
 
     function getSummaryMtc($array_approval_id) {
-        $query = "SELECT ord_no.description, apv.id as approval_id, apv.created_at, mtc_det.hours_duration, work_hour_det.time_start, work_hour_det.time_stop, mtc_work_hour.actual_date, 
+        $query = "SELECT ord_no.description, apv.id as approval_id, apv.created_at, mtc_det.hours_duration, work_hour_det.time_start, work_hour_det.time_stop, mtc_work_hour.actual_date, emp.full_name
                     FROM `main-db`.trx_approvals as apv
                     JOIN `mtc-db`.trx_mtc_technical_details as mtc_det ON apv.trx_id = mtc_det.id
                     JOIN `mtc-db`.trx_mtc_technicals as mtc_tech ON mtc_det.mtc_technical_id = mtc_tech.id
@@ -1881,6 +1879,8 @@ class ApprovalsController extends BaseController
 
         $query_approvals = DB::connection('main')->select($query);
         $count_query_approval = count($query_approvals);
+
+        $return_values = array();
 
         if ($count_query_approval > 0) {
             
