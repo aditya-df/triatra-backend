@@ -536,12 +536,15 @@ class GoodReceiptsController extends BaseController
 
     public function submitGR(Request $request)
     {
+        ini_set('max_execution_time', 300);
         $requestData = $request->json()->all();
-        $userId = 1;
+        $userId = 1; // hapus ini ketika sudah ada middlewarenya
+        $username = "testing"; // hapus ini ketika sudah ada middlewarenya
+
+        // Uncomment yang dibawah ini ketika ada middlewarenya
         // $userId = $request->attributes->get('userAuth');
         // $find_user = User::where('id', $userId)->first();
         // $username = substr($find_user->sname, 0, 25);
-        $username = "testing";
 
         $allHeaderId = $requestData['id'];
         $allHeaderData = [];
@@ -556,10 +559,9 @@ class GoodReceiptsController extends BaseController
         }
 
         if ($this->checkArrayElementsSame($allConsignmentNote)) {
-
-            $hasil_results = [];
             $all_data_good_item = [];
             $all_data_good_item_gr = [];
+            $all_good_item_commit_gr = [];
             $deliv_item = 0;
             foreach ($allHeaderData as $headerData) {
                 $error_log = "error:create connection SAP";
@@ -599,6 +601,14 @@ class GoodReceiptsController extends BaseController
                             "deliv_item_to_search" => $deliv_item
                         );
                         $good_item_gr_id[] = $line->id;
+                        $all_good_item_commit_gr[] = array(
+                            "PLANT" => substr($get_work_location->sname, 0, 4),
+                            "MOVE_TYPE" => $line["movement_type"],
+                            "DELIV_ITEM_TO_SEARCH" => strval($deliv_item), // nomor item di inbound
+                            "ENTRY_QNT" => $line["qty_gr"],
+                            "ENTRY_UOM" => $line['uom'],
+                            "MVT_IND" => "B"
+                        );
                     }
                 }
                 $all_data_good_item_gr[] = [
@@ -619,66 +629,49 @@ class GoodReceiptsController extends BaseController
                     return response()->json(['status' => 200, 'values' => $result]);
                 }
 
-                $this->updateConsigmentInbound($deliv_numb_to_search, $allConsignmentNote[0]);
+                $options = [
+                    'use_function_desc_cache' => false,
+                ];
+                $c = new SapConnection($this->sapConfig, $options);
+                $f = $c->getFunction('BAPI_GOODSMVT_CREATE');
+                $this->updateConsigmentInbound($allConsignmentNote[0], $deliv_numb_to_search);
+                
+                $nomor_inbound = ["DELIV_NUMB_TO_SEARCH" => $deliv_numb_to_search];
+                $all_good_item_commit_gr = array_map(function($item) use ($nomor_inbound) {
+                    return array_merge($item, $nomor_inbound);
+                }, $all_good_item_commit_gr);
+                
+                if (count($all_good_item_commit_gr) > 0) {
+                    $date = date("Ymd");
+                    $result_query = $f->invoke([
+                        'GOODSMVT_HEADER' => [
+                            "PSTNG_DATE" => $date,
+                            "DOC_DATE" => $date,
+                            "REF_DOC_NO" => ltrim($deliv_numb_to_search, '0'), //untuk inbound delivery
+                            "HEADER_TXT" => $username //untuk save nama user
+                        ],
 
+                        'GOODSMVT_CODE' => ["GM_CODE" => "01"],
+                        'GOODSMVT_ITEM' => $all_good_item_commit_gr
+                    ]);
 
-                foreach ($all_data_good_item_gr as $keys => $value) {
-                    $options = [
-                        'use_function_desc_cache' => false,
-                    ];
-                    $c = new SapConnection($this->sapConfig, $options);
-                    $f = $c->getFunction('BAPI_GOODSMVT_CREATE');
+                    $materialDoc = trim($result_query['MATERIALDOCUMENT']);
+                    $matDocYear = $result_query['MATDOCUMENTYEAR'];
 
-                    $headerId = array_keys($value)[0];
-                    foreach ($value as $data_gr) {
-                        $good_item_commit_gr = [];
-                        foreach ($data_gr["good_item_gr"] as $item_gr) {
-                            if (intval($item_gr['qty_gr']) > 0) {
-                                $good_item_commit_gr[] = array(
-                                    "PLANT" => $item_gr['plant'],
-                                    "MOVE_TYPE" => $item_gr['move_type'],
-                                    "DELIV_NUMB_TO_SEARCH" => $deliv_numb_to_search, // nomor inbound
-                                    "DELIV_ITEM_TO_SEARCH" => strval($item_gr['deliv_item_to_search']), // nomor item di inbound
-                                    "ENTRY_QNT" => $item_gr['qty_gr'],
-                                    "ENTRY_UOM" => $item_gr['uom'],
-                                    "MVT_IND" => "B"
-                                );
-                            }
-                        }
-                        $headerData = Header::join("trx_po_invoice", "trx_po_header.id", "=", "trx_po_invoice.trx_po_header_id")
-                            ->where('trx_po_header.id', $headerId)
-                            ->select('trx_po_header.id as header_id', 'trx_po_invoice.id as invoice_id', 'trx_po_header.*', 'trx_po_invoice.*')
-                            ->first();
+                    if ($materialDoc != '' && $matDocYear != '0000') {
+                        $f_commit = $c->getFunction('BAPI_TRANSACTION_COMMIT');
+                        $f_commit->invoke();
 
-                        $no_po = $headerData['no_po'];
-                        $invoice_no = $headerData['invoice_no'];
-                        $date = date("Ymd");
+                        foreach ($all_data_good_item_gr as $keys => $value) {
+                            $headerId = array_keys($value)[0];
+                            foreach ($value as $data_gr) {
+                                $headerData = Header::join("trx_po_invoice", "trx_po_header.id", "=", "trx_po_invoice.trx_po_header_id")
+                                    ->where('trx_po_header.id', $headerId)
+                                    ->select('trx_po_header.id as header_id', 'trx_po_invoice.id as invoice_id', 'trx_po_header.*', 'trx_po_invoice.*')
+                                    ->first();
 
-                        if (count($good_item_commit_gr) > 0) {
-
-                            $result_query = $f->invoke([
-                                'GOODSMVT_HEADER' => [
-                                    "PSTNG_DATE" => $date,
-                                    "DOC_DATE" => $date,
-                                    "REF_DOC_NO" => $invoice_no, //untuk  invoice
-                                    "HEADER_TXT" => $username //untuk save nama user
-                                ],
-
-                                'GOODSMVT_CODE' => ["GM_CODE" => "01"],
-                                'GOODSMVT_ITEM' => $good_item_commit_gr
-                            ]);
-
-                            $materialDoc = trim($result_query['MATERIALDOCUMENT']);
-                            $matDocYear = $result_query['MATDOCUMENTYEAR'];
-
-
-                            if ($materialDoc != '' && $matDocYear != '0000') {
-                                $f_commit = $c->getFunction('BAPI_TRANSACTION_COMMIT');
-                                $f_commit->invoke();
-                                $data_berhasil = [];
-
-                                try {
-                                    sleep(1);
+                                $no_po = $headerData['no_po'];
+                                try{
                                     $data_ekbe = $this->getDataEkbe($no_po, $materialDoc);
                                     for ($i = 0; $i < count($data_gr["good_item_gr"]); $i++) {
                                         if (intval($data_gr["good_item_gr"][$i]['qty_gr']) > 0) {
@@ -729,45 +722,32 @@ class GoodReceiptsController extends BaseController
                                             ]);
                                         }
                                     }
-                                    $data_berhasil[] = $materialDoc . '|' . $matDocYear;
-                                } catch (\Throwable $th) {
+                                    $result['data'] = $materialDoc.'|'.$matDocYear;
+                                    $result['message'] = 'Successfully Processed';
+                                }catch (\Throwable $th){
                                     return $th;
                                 }
-                                Header::where('id', $headerId)->update([
-                                    'status' => Status::submit,
-                                    'updated_by' => $userId
-                                ]);
-                                $result['data'] = $data_berhasil;
-                                $result['message'] = 'Successfully Processed';
-                            } else {
-                                $error_message = array();
 
-                                foreach ($result_query['RETURN'] as $item) {
-                                    $error_message[] = $item['MESSAGE'];
-                                }
-
-                                $result['data'] = $error_message;
-                                $result['message'] = 'Exception 2';
                             }
-                        } else {
-                            $result['data'] = 'No item selected or Qty GR 0';
-                            $result['message'] = 'error';
                         }
-                        $hasil_results[] = [
-                            "headerId" => $headerData['header_id'],
-                            "result" => $result
-                        ];
+                    }else{
+                        $error_message = array();
+                        foreach ($result_query['RETURN'] as $item) {
+                            $error_message[] = $item['MESSAGE'];
+                        }
+                        $result['data'] = $error_message;
+                        $result['message'] = 'Exception 2';
                     }
+
+                }else{
+                    $result['data'] = 'No item selected or Qty GR 0';
+                    $result['message'] = 'error';
                 }
             } catch (SapException $ex) {
                 $result['result'] = $error_log;
                 $result['message'] = $ex->getMessage();
-                $hasil_results[] = [
-                    "headerId" => $headerData['header_id'],
-                    "result" => $result
-                ];
             }
-            return response()->json(['status' => 200, 'values' => $hasil_results]);
+            return response()->json(['status' => 200, 'values' => $result]);
         } else {
             return response()->json(['status' => 400, 'values' => 'Consignment Note Harus Sama', 'message' => 'Data Tidak Dapat Disubmit!']);
         }
