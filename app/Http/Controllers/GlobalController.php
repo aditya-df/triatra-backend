@@ -12,8 +12,7 @@ use App\Http\Models\EmployeeWorktime;
 
 class GlobalController extends BaseController
 {
-    public function conversion($parameter)
-    {
+    public function conversion($parameter) {
         $output = array();
         $index_array = array_keys($parameter);
 
@@ -171,5 +170,32 @@ class GlobalController extends BaseController
         );
 
         return $values;
+    }
+
+    public function check_workflow_area($type, $locationId) {
+        $dateProcess = date('Y-m-d');
+
+        $flow = Flow::where('flow_name', $type)->first();
+
+        if (!$flow) {
+            return ['status' => true, 'values' => '... contact IT now!', 'cek' => $type];
+        }
+
+        $workflowHead = Workflow::where(['flow_id' => $flow->id, 'work_location_id' => $locationId])
+            ->where('valid_from', '<=', $dateProcess)
+            ->whereNull('valid_to')
+            ->first();
+
+            
+        if (!$workflowHead) {
+            $workflowHead = Workflow::where(['flow_id' => $flow->id, 'work_location_id' => $locationId])
+            ->where('valid_to', '>=', $dateProcess)
+            ->first();
+            if (!$workflowHead) {
+                return ['status' => false, 'values' => 'Your location is not yet maintained for workflow!', 'cek' => $type];
+            }
+        } else {
+            return ['status' => true];
+        }
     }
 }

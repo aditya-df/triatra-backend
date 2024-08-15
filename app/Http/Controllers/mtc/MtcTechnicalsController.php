@@ -490,6 +490,14 @@ class MtcTechnicalsController extends BaseController
             return response()->json(['status' => 500, 'values' => $data_user['values']]);
         }
         /*------------------------------------------------------------------*/
+
+        $check_workflow = $this->globalController->check_workflow_area('MTC TECHNICAL', $data_user['findOra']->work_location_id);
+
+        if ($check_workflow['status'] == false) {
+            return response()->json(['status' => 500, 'values' => $check_workflow['values']]);
+        }
+
+
         $check_mtc_tech_header = MtcTechnical::select('trx_mtc_technicals.*')
                                              ->where('ora_id', '=', $data_user['findOra']->id)
                                              ->where('order_number_id', '=', $data['order_number_id'])
