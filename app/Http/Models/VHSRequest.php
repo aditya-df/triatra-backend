@@ -43,4 +43,9 @@ class VHSRequest extends Model
     {
         return $this->hasMany(VHSRequestDetail::class, 'vhs_request_id');
     }
+
+    public function logs()
+    {
+        return $this->hasMany(VHSRequestLog::class, 'vhs_request_id');
+    }
 }
