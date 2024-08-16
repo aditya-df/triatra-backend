@@ -17,7 +17,8 @@ class VHSRequestDetail extends Model
         'vhs_request_id',
         'part_number',
         'part_description',
-        'qty_request'
+        'qty_request',
+        'item_no'
     ];
 
     protected $connection = 'vhs';
