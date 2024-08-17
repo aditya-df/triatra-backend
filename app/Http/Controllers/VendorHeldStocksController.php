@@ -142,12 +142,14 @@ class VendorHeldStocksController extends Controller
                     ->whereYear('trx_vhs_requests.created_at', $year)
                     ->select(
                         DB::raw('trx_vhs_requests.request_reference as requestReference'),
-                        DB::raw('MAX(trx_vhs_requests.request_by) as requestBy'),
+                        DB::raw('MAX(trx_vhs_requests.customer_id) as customerId'),
                         DB::raw('MAX(trx_vhs_requests.latest_status) as latestStatus'),
-                        DB::raw('SUM(trx_vhs_request_details.qty_request) as totalItems')
+                        DB::raw('SUM(trx_vhs_request_details.qty_request) as totalItems'),
+                        DB::raw('customers.company_name as companyName')
                     )
                     ->join('trx_vhs_request_details', 'trx_vhs_requests.id', '=', 'trx_vhs_request_details.vhs_request_id')
-                    ->groupBy('trx_vhs_requests.request_reference', 'trx_vhs_requests.request_by')
+                    ->join(DB::connection('customer')->getDatabaseName() . '.ms_customers as customers', 'trx_vhs_requests.customer_id', '=', 'customers.id')
+                    ->groupBy('trx_vhs_requests.request_reference', 'trx_vhs_requests.customer_id', 'customers.company_name')
                     ->orderBy(DB::raw('MAX(trx_vhs_requests.created_at)'), 'desc');
 
                 if (isset($parameter['limit'])) {
@@ -241,8 +243,10 @@ class VendorHeldStocksController extends Controller
                     $sname = strtolower($customerStorage->workLocation->sname);
                     $plant = preg_match('/^\d+/', $sname, $matches) ? $matches[0] : 0;
 
-                    $lastRequest = VHSRequest::whereRaw('vhs_number LIKE ?', ["%$site%"])->count();
-                    $nextNumber = $lastRequest > 0 ? $lastRequest + 1 : 1;
+                    $lastRequest = VHSRequest::whereRaw('vhs_number LIKE ?', ["%$site%"])
+                        ->orderByRaw('CAST(SUBSTRING_INDEX(vhs_number, "/", -1) AS UNSIGNED) DESC')
+                        ->first();
+                    $nextNumber = $lastRequest ? (int) substr(strrchr($lastRequest->vhs_number, "/"), 1) + 1 : 1;
 
                     $error_log = "error:import resource SAP config";
                     $config = [
@@ -449,11 +453,11 @@ class VendorHeldStocksController extends Controller
             $auth = $this->globalController->auth($bearerToken);
             if (!isset($auth->original['error'])) {
                 $requestReference = $parameter['requestReference'];
-                $requestBy = $parameter['requestBy'];
+                $customerId = $parameter['customerId'];
 
-                $vhsRequests = VHSRequest::with('details')
+                $vhsRequests = VHSRequest::with(['details', 'customer'])
                     ->where('request_reference', $requestReference)
-                    ->where('request_by', $requestBy)
+                    ->where('customer_id', $customerId)
                     ->get();
 
                 if ($vhsRequests->isEmpty()) {
@@ -478,6 +482,7 @@ class VendorHeldStocksController extends Controller
                 $data = [
                     'request_reference' => $requestReference,
                     'request_by' => $vhsRequests->first()->request_by,
+                    'customer' => $vhsRequests->first()->customer,
                     'request_date' => $vhsRequests->first()->request_date,
                     'latest_status' => $vhsRequests->first()->latest_status,
                     'vhs_request_details' => $combinedDetails
@@ -529,7 +534,7 @@ class VendorHeldStocksController extends Controller
                     }
                 ])
                     ->where('latest_status', $status)
-                    ->orderBy("request_date")
+                    ->orderBy("request_date", "desc")
                     ->orderBy("request_reference")
                     ->orderBy("available_status", "desc");
 
@@ -666,6 +671,7 @@ class VendorHeldStocksController extends Controller
 
                         // Menangani request dengan stok not available
                         $noStatusRequest = VHSRequest::where('request_reference', $request->request_reference)
+                            ->where('customer_id', $request->customer_id)
                             ->where('available_status', 'No')
                             ->first();
 
@@ -689,13 +695,18 @@ class VendorHeldStocksController extends Controller
                                 ]);
                             }
                         } else {
+                            $lastRequest = VHSRequest::whereRaw('vhs_number LIKE ?', ["%$site%"])
+                                ->orderByRaw('CAST(SUBSTRING_INDEX(vhs_number, "/", -1) AS UNSIGNED) DESC')
+                                ->first();
+                            $nextNumber = $lastRequest ? (int) substr(strrchr($lastRequest->vhs_number, "/"), 1) + 1 : 1;
+
                             $newRequest = VHSRequest::create([
                                 "created_by" => $userId,
                                 "updated_by" => $userId,
                                 "request_reference" => $request->request_reference,
                                 "customer_id" => $request->customer_id,
                                 "request_by" => $request->request_by,
-                                "vhs_number" => 'VHS/' . $site . '/' . (VHSRequest::whereRaw('vhs_number LIKE ?', ["%$site%"])->count() + 1),
+                                "vhs_number" => 'VHS/' . $site . '/' . $nextNumber,
                                 "request_date" => $request->request_date,
                                 "available_status" => "No",
                                 "latest_status" => "Submitted"
@@ -806,6 +817,93 @@ class VendorHeldStocksController extends Controller
                     $data['result'] = NULL;
                     $data['message'] = 'Employee not found!';
                 }
+            } else {
+                $data['result'] = NULL;
+                $data['message'] = 'Token verification failed!';
+            }
+        } else {
+            $data['result'] = NULL;
+            $data['message'] = 'Authorization Required!';
+        }
+        return response()->json(['data' => $data], 200);
+    }
+
+    public function getReleaseData(Request $request, $id)
+    {
+        date_default_timezone_set('Asia/Jakarta');
+        $parameter = $request->all();
+        $bearerToken = $request->bearerToken();
+
+        if ($bearerToken != '' && $bearerToken != null) {
+            $auth = $this->globalController->auth($bearerToken);
+            if (!isset($auth->original['error'])) {
+                $data_user = $this->globalController->get_info_user($auth->userId);
+
+                $vhsRequest = VHSRequest::where('id', $id)
+                    ->where('available_status', 'Yes')
+                    ->where('latest_status', 'Submitted')
+                    ->first();
+
+                if (!$vhsRequest) {
+                    $data['result'] = NULL;
+                    $data['message'] = 'Request not found or not in the correct status.';
+                    return response()->json(['data' => $data], 200);
+                }
+
+                $customerStorage = CustomerStorage::where('customer_id', $vhsRequest->customer_id)
+                    ->with('workLocation')
+                    ->with('customer')
+                    ->first();
+
+                $sname = strtolower($customerStorage->workLocation->sname);
+                $plant = preg_match('/^\d+/', $sname, $matches) ? $matches[0] : 0;
+
+                $salesDocumentType = SystemConfig::where('id', 53)->first();
+                $salesOrganization = SystemConfig::where('id', 54)->first();
+                $distributionChannel = SystemConfig::where('id', 55)->first();
+                $division = SystemConfig::where('id', 56)->first();
+                $salesGroup = SystemConfig::where('id', 57)->first();
+                $incoterm1 = SystemConfig::where('id', 58)->first();
+                $paymentTerm = SystemConfig::where('id', 59)->first();
+                $customerGroup1 = SystemConfig::where('id', 60)->first();
+                $documentCurrency = SystemConfig::where('id', 61)->first();
+                $targetQtyUom = SystemConfig::where('id', 62)->first();
+                $weightUnit = SystemConfig::where('id', 62)->first();
+                $shippingType = SystemConfig::where('id', 63)->first();
+                $partnerFunction = SystemConfig::where('id', 64)->first();
+                $route = SystemConfig::where('id', 65)->first();
+
+                // ORDER_PARTNERS
+                $pairs = explode("|", $partnerFunction->value);
+
+                // Ambil hanya elemen pertama dari setiap pasangan (misalnya "SP", "SH", dll.)
+                $partnerFunctions = array_map(function ($pair) {
+                    return explode(":", $pair);
+                }, $pairs);
+
+                $order_partners = array();
+                foreach ($partnerFunctions as $pf) {
+                    $order_partners[$pf[1]] = $pf[0];
+                }
+
+                $data['result'] = [
+                    "salesDocumentType" => $salesDocumentType->value,
+                    "salesOrganization" => $salesOrganization->value,
+                    "distributionChannel" => $this->convertValueToArray($distributionChannel->value)[array_keys($this->convertValueToArray($distributionChannel->value))[0]],
+                    "division" => $this->convertValueToArray($division->value)[array_keys($this->convertValueToArray($division->value))[1]],
+                    "salesGroup" => $this->convertValueToArray($salesGroup->value)[strval($plant)] ?? "",
+                    "salesOffice" => $plant,
+                    "incoterm1" => array_keys($this->convertValueToArray($incoterm1->value))[0],
+                    "paymentTerm" => array_keys($this->convertValueToArray($paymentTerm->value))[0],
+                    "customerGroup1" => array_keys($this->convertValueToArray($customerGroup1->value))[0],
+                    "documentCurrency" => array_keys($this->convertValueToArray($documentCurrency->value))[0],
+                    "targetQtyUom" => $this->convertValueToArray($targetQtyUom->value)[array_keys($this->convertValueToArray($targetQtyUom->value))[0]],
+                    "weightUnit" => array_keys($this->convertValueToArray($weightUnit->value))[1],
+                    "route" => $this->convertValueToArray($route->value)[$plant],
+                    "shippingType" => strval(array_keys($this->convertValueToArray($shippingType->value))[0]),
+                    "orderPartners" => $order_partners
+                ];
+                $data['message'] = 'Token verification failed!';
             } else {
                 $data['result'] = NULL;
                 $data['message'] = 'Token verification failed!';
@@ -947,13 +1045,17 @@ class VendorHeldStocksController extends Controller
                         // Jika ada barang yang perlu direquest ulang
                         if (count($restockItems) > 0) {
                             // Buat satu request baru untuk semua barang yang kekurangan stok
+                            $lastRequest = VHSRequest::whereRaw('vhs_number LIKE ?', ["%$site%"])
+                                ->orderByRaw('CAST(SUBSTRING_INDEX(vhs_number, "/", -1) AS UNSIGNED) DESC')
+                                ->first();
+                            $nextNumber = $lastRequest ? (int) substr(strrchr($lastRequest->vhs_number, "/"), 1) + 1 : 1;
                             $newRequest = VHSRequest::create([
                                 "created_by" => $userId,
                                 "updated_by" => $userId,
                                 "request_reference" => $vhsRequest->request_reference,
                                 "customer_id" => $vhsRequest->customer_id,
                                 "request_by" => $vhsRequest->request_by,
-                                "vhs_number" => 'VHS/' . $site . '/' . (VHSRequest::whereRaw('vhs_number LIKE ?', ["%$site%"])->count() + 1),
+                                "vhs_number" => 'VHS/' . $site . '/' . $nextNumber,
                                 "request_date" => $vhsRequest->request_date,
                                 "available_status" => "No",
                                 "latest_status" => "Submitted"
@@ -1082,7 +1184,7 @@ class VendorHeldStocksController extends Controller
                                 "TARGET_QU" => $this->convertValueToArray($targetQtyUom->value)[array_keys($this->convertValueToArray($targetQtyUom->value))[0]],
                                 "GROSS_WGHT" => 100,
                                 "NET_WEIGHT" => 100,
-                                "UNTOF_WGHT" => array_keys($this->convertValueToArray($targetQtyUom->value))[1],
+                                "UNTOF_WGHT" => array_keys($this->convertValueToArray($weightUnit->value))[1],
                                 "SHIP_TYPE" => strval(array_keys($this->convertValueToArray($shippingType->value))[0]),
                                 "ROUTE" => $this->convertValueToArray($route->value)[$plant]
                             );
@@ -1917,7 +2019,6 @@ class VendorHeldStocksController extends Controller
         }
     }
 
-
     public function uploadAttachment(Request $request, $id)
     {
         date_default_timezone_set('Asia/Jakarta');
@@ -2297,90 +2398,117 @@ class VendorHeldStocksController extends Controller
                 $parameter = $request->all();
                 $requestIds = $parameter['ids'];
                 $BANumber = $parameter['BANumber'];
+                $data = []; // Array untuk menyimpan hasil proses setiap ID
 
                 if ($BANumber) {
-                    $loop = 0;
                     foreach ($requestIds as $id) {
-                        // Dapatkan request berdasarkan ID
-                        $vhsRequest = VHSRequest::with('details')->where('id', $id)
-                            ->where('latest_status', 'Reconsilled')
-                            ->first();
-
-                        if (!$vhsRequest) {
-                            continue; // Skip jika request tidak ditemukan atau tidak dalam status yang benar
-                        }
-
-                        // Buat koneksi ke SAP
-                        $error_log = "error:import resource SAP config";
-                        $config = [
-                            'ashost' => env('SAP_AHOST'),
-                            'sysnr' => env('SAP_SYSNR'),
-                            'client' => env('SAP_CLIENT'),
-                            'user' => env('SAP_USER'),
-                            'passwd' => env('SAP_PASSWORD'),
-                            'trace' => SapConnection::TRACE_LEVEL_OFF,
-                        ];
+                        DB::beginTransaction();
                         try {
-                            $options = ['use_function_desc_cache' => false];
-                            $c = new SapConnection($config, $options);
+                            // Dapatkan request berdasarkan ID
+                            $vhsRequest = VHSRequest::with('details')->where('id', $id)
+                                ->where('latest_status', 'Reconsilled')
+                                ->first();
 
-                            // BAPI Confirm Transfer Order
-                            $order_header_in = array(
-                                "PURCH_NO_C" => $BANumber
-                            );
-                            $order_header_inx = array(
-                                "UPDATEFLAG" => "U",
-                                "PURCH_NO_C" => "X"
-                            );
-
-                            $error_log = "error_05";
-                            $f = $c->getFunction('BAPI_SALESDOCUMENT_CHANGE');
-
-                            $query = array(
-                                'SALESDOCUMENT' => $vhsRequest->sales_order,
-                                'ORDER_HEADER_IN' => $order_header_in,
-                                'ORDER_HEADER_INX' => $order_header_inx
-                            );
-
-                            $result_query = $f->invoke($query);
-
-                            $SAPReturn = $result_query['RETURN'][0];
-
-                            $error_log = "error:processing results";
-                            if ($SAPReturn['TYPE'] == "S" && $SAPReturn['MESSAGE'] == "VBAKKOM has been processed successfully") {
-                                $f_commit = $c->getFunction('BAPI_TRANSACTION_COMMIT');
-                                $f_commit->invoke();
-                            } else {
-                                $return = $result_query['RETURN'];
-                                $result_test = '';
-                                //untuk dapetin list error message
-                                for ($i = 0; $i < count($return); $i++) {
-                                    if ($return[$i]['TYPE'] == 'E') {
-                                        $result_test .= $return[$i]['MESSAGE'] . '-';
-                                    }
-                                }
-                                $data['result'] = $result_test;
-                                $data['message'] = $error_log;
+                            if (!$vhsRequest) {
+                                throw new \Exception("Request with ID $id not found or not in the correct status.");
                             }
 
-                            $vhsRequest->update([
-                                'ba_number' => $BANumber,
-                                'latest_status' => 'BA Receipt',
-                                'updated_by' => $userId
-                            ]);
+                            // Buat koneksi ke SAP
+                            $error_log = "error:import resource SAP config";
+                            $config = [
+                                'ashost' => env('SAP_AHOST'),
+                                'sysnr' => env('SAP_SYSNR'),
+                                'client' => env('SAP_CLIENT'),
+                                'user' => env('SAP_USER'),
+                                'passwd' => env('SAP_PASSWORD'),
+                                'trace' => SapConnection::TRACE_LEVEL_OFF,
+                            ];
+                            try {
+                                $options = ['use_function_desc_cache' => false];
+                                $c = new SapConnection($config, $options);
 
-                            VHSRequestLog::create([
-                                "created_by" => $userId,
-                                "updated_by" => $userId,
-                                "vhs_request_id" => $id,
-                                "status" => "BA Receipt"
-                            ]);
+                                // BAPI Confirm Transfer Order
+                                $order_header_in = array(
+                                    "PURCH_NO_C" => $BANumber
+                                );
+                                $order_header_inx = array(
+                                    "UPDATEFLAG" => "U",
+                                    "PURCH_NO_C" => "X"
+                                );
 
-                            $loop++;
-                        } catch (SapException $ex) {
-                            $data['result'] = $error_log;
-                            $data['message'] = $ex->getMessage();
+                                $error_log = "error_05";
+                                $f = $c->getFunction('BAPI_SALESDOCUMENT_CHANGE');
+
+                                $query = array(
+                                    'SALESDOCUMENT' => $vhsRequest->sales_order,
+                                    'ORDER_HEADER_IN' => $order_header_in,
+                                    'ORDER_HEADER_INX' => $order_header_inx
+                                );
+
+                                $result_query = $f->invoke($query);
+
+                                $SAPReturn = $result_query['RETURN'][0];
+
+                                $error_log = "error:processing results";
+                                if ($SAPReturn['TYPE'] == "S" && $SAPReturn['MESSAGE'] == "VBAKKOM has been processed successfully") {
+                                    $f_commit = $c->getFunction('BAPI_TRANSACTION_COMMIT');
+                                    $f_commit->invoke();
+                                } else {
+                                    $return = $result_query['RETURN'];
+                                    $result_test = '';
+                                    //untuk dapetin list error message
+                                    for ($i = 0; $i < count($return); $i++) {
+                                        if ($return[$i]['TYPE'] == 'E') {
+                                            $result_test .= $return[$i]['MESSAGE'] . '-';
+                                        }
+                                    }
+                                    $data['result'] = $result_test;
+                                    $data['message'] = $error_log;
+                                }
+
+                                $vhsRequest->update([
+                                    'ba_number' => $BANumber,
+                                    'latest_status' => 'BA Receipt',
+                                    'updated_by' => $userId
+                                ]);
+
+                                VHSRequestLog::create([
+                                    "created_by" => $userId,
+                                    "updated_by" => $userId,
+                                    "vhs_request_id" => $id,
+                                    "status" => "BA Receipt"
+                                ]);
+
+                                DB::commit();
+                                $data[] = [
+                                    'id' => $id,
+                                    'status' => 'success',
+                                    'message' => "Release successful for ID $id"
+                                ];
+                            } catch (SapException $ex) {
+                                DB::rollBack();
+                                $data[] = [
+                                    'id' => $id,
+                                    'status' => 'error',
+                                    'error' => $error_log,
+                                    'message' => $ex->getErrorInfo()
+                                ];
+                            }
+                        } catch (\Exception $e) {
+                            DB::rollBack();
+                            $data[] = [
+                                'id' => $id,
+                                'status' => 'error',
+                                'message' => $e->getMessage()
+                            ];
                         }
+                    }
+                    if ($loop > 0) {
+                        $data['result'] = NULL;
+                        $data['message'] = 'Requests status changed to BA Receipt successfully.';
+                    } else {
+                        $data['result'] = NULL;
+                        $data['message'] = 'No requests status changed to BA Receipt.';
                     }
                     if ($loop > 0) {
                         $data['result'] = NULL;
@@ -2450,10 +2578,15 @@ class VendorHeldStocksController extends Controller
                     'details',
                     'logs'
                 ])
-                    ->where('latest_status', $status)
-                    ->whereMonth('request_date', $month)
-                    ->whereYear('request_date', $year);
+                    ->whereHas('logs', function ($query) use ($month, $year) {
+                        $query->where('status', 'Released')
+                            ->whereMonth('created_at', $month)
+                            ->whereYear('created_at', $year);
+                    })
+                    ->where('latest_status', $status);
 
+                print_r($query->get());
+                exit();
                 if ($requestReference) {
                     $query->where('request_reference', 'like', "%$requestReference%");
                 }
@@ -2525,6 +2658,17 @@ class VendorHeldStocksController extends Controller
                     })
                     ->distinct('vhs_request_id')
                     ->count('vhs_request_id');
+                print_r(VHSRequestLog::where('status', 'BA Receipt')
+                    ->whereHas('vhsRequest', function ($query) use ($month, $year) {
+                        $query->whereHas('logs', function ($subQuery) use ($month, $year) {
+                            $subQuery->where('status', 'Released')
+                                ->whereMonth('created_at', $month)
+                                ->whereYear('created_at', $year);
+                        });
+                    })
+                    ->distinct('vhs_request_id')
+                    ->get());
+                exit();
                 $data['readytoBilled']['total'] = VHSRequestLog::where('status', 'Ready to Billed')
                     ->whereHas('vhsRequest', function ($query) use ($month, $year) {
                         $query->whereHas('logs', function ($subQuery) use ($month, $year) {
@@ -2631,88 +2775,112 @@ class VendorHeldStocksController extends Controller
 
             if (!isset($auth->original['error'])) {
                 $userId = $auth->userId;
-                $month = $parameter['month'];
-                $year = $parameter['year'];
+                $ids = $parameter["ids"];
+                $data = [];
 
-                $dateFrom = $year . '-' . $month . '-01';
-                $dateTo = date('Y-m-t', strtotime($dateFrom));
+                foreach ($ids as $id) {
+                    DB::beginTransaction();
+                    try {
+                        $vhsRequest = VHSRequest::where('id', $id)
+                            ->whereIn('latest_status', ['BA Receipt', 'Ready to Billed'])
+                            ->first();
 
-                $error_log = "error:import resource SAP config";
-                $config = [
-                    'ashost' => env('SAP_AHOST'),
-                    'sysnr' => env('SAP_SYSNR'),
-                    'client' => env('SAP_CLIENT'),
-                    'user' => env('SAP_USER'),
-                    'passwd' => env('SAP_PASSWORD'),
-                    'trace' => SapConnection::TRACE_LEVEL_OFF,
-                ];
-
-                $error_log = "error:create connection SAP";
-                try {
-                    $options = ['use_function_desc_cache' => false];
-                    $c = new SapConnection($config, $options);
-
-                    $error_log = "error:access function SAP";
-                    $f = $c->getFunction('ZTSPFM_SD003');
-
-                    $result_status = $f->invoke([
-                        'BILLINGDATEFROM' => date('Ymd', strtotime($dateFrom)),
-                        'BILLINGDATETO' => date('Ymd', strtotime($dateTo))
-                    ]);
-
-                    foreach ($result_status['BILLINGDOCLIST'] as $result) {
-                        $request = VHSRequest::where('delivery_order', $result['DO_NUMBER'])
-                            ->where('latest_status', "BA Receipt")->first();
-
-                        if ($request) {
-                            $request->update([
-                                'updated_by' => $userId,
-                                'latest_status' => "Ready to Billed"
-                            ]);
-
-                            VHSRequestLog::create([
-                                "created_by" => $userId,
-                                "updated_by" => $userId,
-                                "vhs_request_id" => $request->id,
-                                "status" => "Ready to Billed"
-                            ]);
+                        if (!$vhsRequest) {
+                            throw new \Exception("Request with ID $id not found or not in the correct status.");
                         }
-                    }
+                        $error_log = "error:import resource SAP config";
+                        $config = [
+                            'ashost' => env('SAP_AHOST'),
+                            'sysnr' => env('SAP_SYSNR'),
+                            'client' => env('SAP_CLIENT'),
+                            'user' => env('SAP_USER'),
+                            'passwd' => env('SAP_PASSWORD'),
+                            'trace' => SapConnection::TRACE_LEVEL_OFF,
+                        ];
 
-                    $error_log = "error:access function SAP";
-                    $f = $c->getFunction('ZTSPFM_SD004');
+                        $error_log = "error:create connection SAP";
+                        try {
+                            $options = ['use_function_desc_cache' => false];
+                            $c = new SapConnection($config, $options);
 
-                    $result_status = $f->invoke([
-                        'BILLINGDATEFROM' => date('Ymd', strtotime($dateFrom)),
-                        'BILLINGDATETO' => date('Ymd', strtotime($dateTo))
-                    ]);
+                            if ($vhsRequest->latest_status == "BA Receipt") {
+                                $error_log = "error:access function SAP";
+                                $f = $c->getFunction('ZTSPFM_SD003');
 
-                    $c->close();
+                                $result_status = $f->invoke([
+                                    'DO_NUMBER' => [
+                                        ['DO_NUMBER' => $vhsRequest->delivery_order]
+                                    ]
+                                ]);
+                                // print_r($result_status['BILLINGDOCLIST'][0]);
 
-                    foreach ($result_status['BILLINGDOCLIST'] as $result) {
-                        $request = VHSRequest::where('delivery_order', $result['DO_NUMBER'])
-                            ->where('latest_status', "Ready to Billed")->first();
+                                if (count($result_status['BILLINGDOCLIST']) > 0 && $result_status['BILLINGDOCLIST'][0]['DO_NUMBER'] == $vhsRequest->delivery_order) {
+                                    $vhsRequest->update([
+                                        'updated_by' => $userId,
+                                        'latest_status' => "Ready to Billed"
+                                    ]);
 
-                        if ($request) {
-                            $request->update([
-                                'updated_by' => $userId,
-                                'latest_status' => "Billed"
-                            ]);
+                                    VHSRequestLog::create([
+                                        "created_by" => $userId,
+                                        "updated_by" => $userId,
+                                        "vhs_request_id" => $id,
+                                        "status" => "Ready to Billed"
+                                    ]);
+                                }
+                            }
 
-                            VHSRequestLog::create([
-                                "created_by" => $userId,
-                                "updated_by" => $userId,
-                                "vhs_request_id" => $request->id,
-                                "status" => "Billed"
-                            ]);
+                            if ($vhsRequest->latest_status == "Ready to Billed") {
+                                $error_log = "error:access function SAP";
+                                $f = $c->getFunction('ZTSPFM_SD004');
+
+                                $result_status = $f->invoke([
+                                    'DO_NUMBER' => [
+                                        ['DO_NUMBER' => $vhsRequest->delivery_order]
+                                    ]
+                                ]);
+                                // print_r($result_status['BILLINGDOCLIST'][0]); exit();
+
+                                if (count($result_status['BILLINGDOCLIST']) > 0 && $result_status['BILLINGDOCLIST'][0]['DO_NUMBER'] == $vhsRequest->delivery_order) {
+                                    $vhsRequest->update([
+                                        'updated_by' => $userId,
+                                        'latest_status' => "Billed",
+                                        'biling_doc' => $result_status['BILLINGDOCLIST'][0]['BILLING_TYPE'],
+                                        'billing_date' => $result_status['BILLINGDOCLIST'][0]['BILLING_DATE'],
+                                        'amount' => $result_status['BILLINGDOCLIST'][0]['NET_VALUE']
+                                    ]);
+
+                                    VHSRequestLog::create([
+                                        "created_by" => $userId,
+                                        "updated_by" => $userId,
+                                        "vhs_request_id" => $id,
+                                        "status" => "Billed"
+                                    ]);
+                                }
+                            }
+
+                            DB::commit();
+                            $data[] = [
+                                'id' => $id,
+                                'status' => 'success',
+                                'message' => "Refresh successful for ID $id"
+                            ];
+                        } catch (SapException $ex) {
+                            DB::rollBack();
+                            $data[] = [
+                                'id' => $id,
+                                'status' => 'error',
+                                'error' => $error_log,
+                                'message' => $ex->getMessage()
+                            ];
                         }
+                    } catch (\Exception $e) {
+                        DB::rollBack();
+                        $data[] = [
+                            'id' => $id,
+                            'status' => 'error',
+                            'message' => $e->getMessage()
+                        ];
                     }
-
-                    $data['result'] = NULL;
-                    $data['message'] = 'Status refreshed successfully!';
-                } catch (SapException $ex) {
-                    $data['result'] = $error_log;
-                    $data['message'] = $ex->getMessage();
                 }
             } else {
                 $data['result'] = NULL;

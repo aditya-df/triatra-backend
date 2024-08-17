@@ -29,6 +29,7 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     $router->put('/vhs/outstanding-release/detail/edit/{id}', 'VendorHeldStocksController@editWRDetail');
     $router->delete('/vhs/outstanding-release/detail/delete/{id}', 'VendorHeldStocksController@deleteWRDetail');
     $router->post('/vhs/outstanding-release/employees', 'VendorHeldStocksController@getEmployees');
+    $router->get('/vhs/outstanding-release/release-data/{id}', 'VendorHeldStocksController@getReleaseData');
     $router->post('/vhs/outstanding-release/release/{id}', 'VendorHeldStocksController@release');
     $router->post('/vhs/outstanding-release/bulk-release', 'VendorHeldStocksController@bulkRelease');
     $router->post('/vhs/outstanding-release/upload-attachment/{id}', 'VendorHeldStocksController@uploadAttachment');
