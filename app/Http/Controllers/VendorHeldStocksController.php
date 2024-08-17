@@ -903,7 +903,6 @@ class VendorHeldStocksController extends Controller
                     "shippingType" => strval(array_keys($this->convertValueToArray($shippingType->value))[0]),
                     "orderPartners" => $order_partners
                 ];
-                $data['message'] = 'Token verification failed!';
             } else {
                 $data['result'] = NULL;
                 $data['message'] = 'Token verification failed!';

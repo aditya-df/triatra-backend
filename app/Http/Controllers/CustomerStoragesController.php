@@ -564,8 +564,9 @@ class CustomerStoragesController extends Controller
 
     public function exportData(Request $request)
     {
-        // try {
+        try {
             $userId = $request->attributes->get('userAuth');
+            $ids = $request->input('ids');
             $pagination = $request->input('pagination');
             $columns = $pagination['columns'];
             $sortCol = $pagination['sortCol'] ?? 'id';
@@ -574,11 +575,15 @@ class CustomerStoragesController extends Controller
     
             $specialWhere = null;
 
+            if (!empty($ids)) {
+                $specialWhere = "ms_customer_storages.id IN (" . implode(',', array_map('intval', $ids)) . ")";
+            }
+
             // Build your where condition based on filters
             $whereCondition = '';
             if ($filters) {
-                $filterObj = json_decode($filters, true);
-                $whereCondition = $this->buildCustomWhereClause($filterObj);
+                // $filterObj = json_decode($filters, true);
+                $whereCondition = $this->buildCustomWhereClause($filters);
             }
 
             // Build your select statement dynamically based on fieldValues
@@ -670,10 +675,10 @@ class CustomerStoragesController extends Controller
 
             // Send the Excel file buffer in the response
             return response($excelData);
-        // } catch (\Exception $error) {
-        //     // Handle any errors that might occur during export
-        //     return response()->json(['status' => 500, 'error' => "Failed to generate Excel file: " . $error->getMessage()]);
-        // }
+        } catch (\Exception $error) {
+            // Handle any errors that might occur during export
+            return response()->json(['status' => 500, 'error' => "Failed to generate Excel file: " . $error->getMessage()]);
+        }
     }
 
     public function uploadFile(Request $request)
