@@ -51,6 +51,9 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     $router->post('/customer-storage/create', 'CustomerStoragesController@create');
     $router->put('/customer-storage/update/{id}', 'CustomerStoragesController@update');
     $router->delete('/customer-storage/delete/{id}', 'CustomerStoragesController@delete');
+    $router->post('/customer-storage/export-data', 'CustomerStoragesController@exportData');
+    $router->get('/customer-storage/download-template', 'CustomerStoragesController@downloadTemplate');
+    $router->post('/customer-storage/import-data', 'CustomerStoragesController@uploadFile');
 
     //not yet used
     $router->post('/operationsuggestions', 'OperationSuggestionsController@index');

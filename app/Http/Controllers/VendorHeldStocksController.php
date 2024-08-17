@@ -2585,8 +2585,6 @@ class VendorHeldStocksController extends Controller
                     })
                     ->where('latest_status', $status);
 
-                print_r($query->get());
-                exit();
                 if ($requestReference) {
                     $query->where('request_reference', 'like', "%$requestReference%");
                 }
@@ -2658,17 +2656,6 @@ class VendorHeldStocksController extends Controller
                     })
                     ->distinct('vhs_request_id')
                     ->count('vhs_request_id');
-                print_r(VHSRequestLog::where('status', 'BA Receipt')
-                    ->whereHas('vhsRequest', function ($query) use ($month, $year) {
-                        $query->whereHas('logs', function ($subQuery) use ($month, $year) {
-                            $subQuery->where('status', 'Released')
-                                ->whereMonth('created_at', $month)
-                                ->whereYear('created_at', $year);
-                        });
-                    })
-                    ->distinct('vhs_request_id')
-                    ->get());
-                exit();
                 $data['readytoBilled']['total'] = VHSRequestLog::where('status', 'Ready to Billed')
                     ->whereHas('vhsRequest', function ($query) use ($month, $year) {
                         $query->whereHas('logs', function ($subQuery) use ($month, $year) {

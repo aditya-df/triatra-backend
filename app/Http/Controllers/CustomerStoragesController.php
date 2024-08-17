@@ -523,8 +523,8 @@ class CustomerStoragesController extends Controller
         
         // Add data to the worksheet
         $worksheet->fromArray([
-            ['Stage Name'],
-            ['Sending'],
+            ['Customer Id', 'Work Location Id', 'Storage Location'],
+            ['1', '1', 'TEST'],
         ]);
 
         // Apply styles to the first row (header row)
@@ -541,7 +541,9 @@ class CustomerStoragesController extends Controller
         $worksheetX = $workbook->createSheet();
         $worksheetX->setTitle('Explanation');
         $worksheetX->fromArray([
-            ['Stage Name', 'Isikan dengan nama stage untuk proses Delivery'],
+            ['Customer Id', 'Isikan dengan id customer'],
+            ['Work Location Id', 'Isikan dengan id work location'],
+            ['Storage Location', 'Isikan dengan storage location'],
         ]);
 
         try {
@@ -549,12 +551,12 @@ class CustomerStoragesController extends Controller
 
             // Set headers to force download the Excel file
             header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-            header('Content-Disposition: attachment;filename=Delivery Stage Template.xlsx');
+            header('Content-Disposition: attachment;filename=Customer Storage Template.xlsx');
             header('Cache-Control: max-age=0');
 
             $writer->save('php://output');
             exit;
-        } catch (Exception $e) {
+        } catch (\Exception $e) {
             return response()->json(['status' => 500, 'values' => 'there is error, please contact IT!', 'error' => $e]);
         }
         return response()->json(['status' => 200, 'values' => 'Excel file generated successfully']);
@@ -562,7 +564,7 @@ class CustomerStoragesController extends Controller
 
     public function exportData(Request $request)
     {
-        try {
+        // try {
             $userId = $request->attributes->get('userAuth');
             $pagination = $request->input('pagination');
             $columns = $pagination['columns'];
@@ -576,7 +578,7 @@ class CustomerStoragesController extends Controller
             $whereCondition = '';
             if ($filters) {
                 $filterObj = json_decode($filters, true);
-                $whereCondition = buildCustomWhereClause($filterObj);
+                $whereCondition = $this->buildCustomWhereClause($filterObj);
             }
 
             // Build your select statement dynamically based on fieldValues
@@ -585,12 +587,16 @@ class CustomerStoragesController extends Controller
             // return response()->json(['status' => 200, 'values' => $fieldValues]);
             $select = '';
             foreach ($fieldValues as $key => $fieldValue) {
-                if ($fieldValue === 'user_create') {
-                    $select .= 'stageCreate.sname as user_create';
-                } else if ($fieldValue === 'user_update') {
-                    $select .= 'stageUpdate.sname as user_update';
+                if ($fieldValue === 'code') {
+                    $select .= 'customers.code as code';
+                } else if ($fieldValue === 'company_name') {
+                    $select .= 'customers.company_name as company_name';
+                } else if ($fieldValue === 'sname') {
+                    $select .= 'work_locations.sname as sname';
+                } else if ($fieldValue === 'description') {
+                    $select .= 'work_locations.description as description';
                 } else {
-                    $select .= 'ms_delivery_stages.' . $fieldValue;
+                    $select .= 'ms_customer_storages.' . $fieldValue;
                 }
 
                 if ($key < count($fieldValues) - 1) {
@@ -603,18 +609,19 @@ class CustomerStoragesController extends Controller
                 SELECT
                     $select
                 FROM
-                    ms_delivery_stages
-                LEFT JOIN
-                    `main-db`.ms_users AS stageCreate ON ms_delivery_stages.created_by = stageCreate.id
-                LEFT JOIN
-                    `main-db`.ms_users AS stageUpdate ON ms_delivery_stages.updated_by = stageUpdate.id
-                    " . ($whereCondition ? 'WHERE ' . $whereCondition . " AND " . ($specialWhere ? $specialWhere : '') : ($specialWhere ?  'WHERE ' . $specialWhere : '')) . "
+                        ms_customer_storages
+                    LEFT JOIN
+                        `customer-db`.ms_customers AS customers ON ms_customer_storages.customer_id = customers.id
+                    LEFT JOIN
+                        `main-db`.ms_work_locations AS work_locations ON ms_customer_storages.work_locations_id = work_locations.id
+                    " . ($whereCondition ? 'WHERE ' . $whereCondition . ($specialWhere ? " AND " . $specialWhere : '') : ($specialWhere ?  'WHERE ' . $specialWhere : '')) . "
                 ORDER BY
                     $sortCol $sortVal
             ";
+            // print_r($dataQuery); exit();
 
             // Execute your query
-            $BackdatesData = DB::connection('vicon')->select($dataQuery);
+            $BackdatesData = DB::connection('vhs')->select($dataQuery);
 
             // Create a new Excel workbook and worksheet
             $workbook = new Spreadsheet();
@@ -658,21 +665,23 @@ class CustomerStoragesController extends Controller
 
             // Set the response headers for file download
             header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-            header('Content-Disposition: attachment; filename=Delivery Stages Data.xlsx');
+            header('Content-Disposition: attachment; filename=Customer Storages Data.xlsx');
             header('Cache-Control: max-age=0');
 
             // Send the Excel file buffer in the response
             return response($excelData);
-        } catch (\Exception $error) {
-            // Handle any errors that might occur during export
-            return response()->json(['status' => 500, 'error' => 'Failed to generate Excel file']);
-        }
+        // } catch (\Exception $error) {
+        //     // Handle any errors that might occur during export
+        //     return response()->json(['status' => 500, 'error' => "Failed to generate Excel file: " . $error->getMessage()]);
+        // }
     }
 
     public function uploadFile(Request $request)
     {
         try {
-            $userId = $request->attributes->get('userAuth');
+            $bearerToken = $request->bearerToken();
+            $auth = $this->globalController->auth($bearerToken);
+            $userId = $auth->userId;
             $date = date('Y-m-d H:i:s');
             $filePath = $request->file('file')->getRealPath();
 
@@ -692,16 +701,19 @@ class CustomerStoragesController extends Controller
             $errorCount = 0;
             $errMsg = '';
 
-            $mainConnection = DB::connection('vicon');
+            $mainConnection = DB::connection('vhs');
             $currentDateTime = date('Y-m-d H:i:s');
             $currentDate = date('Y-m-d');
 
             foreach (array_slice($values, 1) as $row) {
                 try {
                     // Create a new presence code record
-                    $newData = new DeliveryStage;
-                    $newData->stage_name = $row[1];
+                    $newData = new CustomerStorage;
+                    $newData->customer_id = $row[0];
+                    $newData->work_locations_id = $row[1];
+                    $newData->storage_location = $row[2];
                     $newData->created_by = $userId;
+                    $newData->updated_by = $userId;
                     $newData->created_at = $currentDateTime;
                     $newData->updated_at = $currentDateTime; 
                     $newData->save();
@@ -719,9 +731,9 @@ class CustomerStoragesController extends Controller
             unlink($filePath);
 
             if ($errorCount === 0) {
-                return response()->json(['status' => 200, 'values' => "{$successCount} Delivery Stages created successfully."]);
+                return response()->json(['status' => 200, 'values' => "{$successCount} Customer Storages created successfully."]);
             } else {
-                return response()->json(['status' => 500, 'values' => "{$successCount} Delivery Stages created. {$errorCount} users failed.", 'msg' => $errMsg]);
+                return response()->json(['status' => 500, 'values' => "{$successCount} Customer Storages created. {$errorCount} users failed.", 'msg' => $errMsg]);
             }
         } catch (\Exception $error) {
             // Handle any errors that might occur during processing
