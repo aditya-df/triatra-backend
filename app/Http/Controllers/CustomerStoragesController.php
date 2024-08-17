@@ -582,8 +582,8 @@ class CustomerStoragesController extends Controller
             // Build your where condition based on filters
             $whereCondition = '';
             if ($filters) {
-                // $filterObj = json_decode($filters, true);
-                $whereCondition = $this->buildCustomWhereClause($filters);
+                $filterObj = json_decode($filters, true);
+                $whereCondition = $this->buildCustomWhereClause($filterObj);
             }
 
             // Build your select statement dynamically based on fieldValues
