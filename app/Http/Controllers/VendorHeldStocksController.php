@@ -603,7 +603,7 @@ class VendorHeldStocksController extends Controller
                 $detail = VHSRequestDetail::find($id);
                 if (!$detail) {
                     $data['result'] = NULL;
-                    $data['message'] = 'Detail not found!';
+                    $data['message'] = 'Request Detail not found!';
                     return response()->json(['data' => $data], 200);
                 }
 
@@ -614,6 +614,18 @@ class VendorHeldStocksController extends Controller
                     return response()->json(['data' => $data], 200);
                 }
 
+                // Jika status 'available_status' adalah 'No', update qty_request tanpa pengecekan stok
+                if ($request->available_status == 'No') {
+                    $detail->qty_request = $newQty;
+                    $detail->updated_by = $userId;
+                    $detail->save();
+
+                    $data['result'] = $detail;
+                    $data['message'] = 'Detail updated successfully without stock check!';
+                    return response()->json(['data' => $data], 200);
+                }
+
+                // Proses cek stok jika 'available_status' bukan 'Yes'
                 $materialNumber = $detail->part_number;
                 $customerStorage = CustomerStorage::where('customer_id', $request->customer_id)
                     ->with('workLocation')
@@ -647,15 +659,16 @@ class VendorHeldStocksController extends Controller
                     ]);
                     $c->close();
 
-                    $stock = $result_status['WMARD']['LABST'];
+                    $stock = (int) $result_status['WMARD']['LABST'];
 
                     if ($newQty <= $stock) {
+                        // Qty baru kurang dari atau sama dengan stok
                         // Update request detail yang sudah ada
                         $detail->qty_request = $newQty;
                         $detail->updated_by = $userId;
                         $detail->save();
 
-                        $data['result'] = NULL;
+                        $data['result'] = $detail;
                         $data['message'] = 'Detail updated successfully!';
                         return response()->json(['data' => $data], 200);
                     } else {
@@ -675,17 +688,26 @@ class VendorHeldStocksController extends Controller
                             ->where('available_status', 'No')
                             ->first();
 
+                        // Mengecek apakah sudah ada request status No
                         if ($noStatusRequest) {
+                            // Jika ada request status No
                             $noStatusDetail = VHSRequestDetail::where('vhs_request_id', $noStatusRequest->id)
                                 ->where('part_number', $materialNumber)
                                 ->first();
 
+                            // Mengecek apakah sudah ada item di request status No
                             if ($noStatusDetail) {
                                 $noStatusDetail->qty_request = $extraQty;
                                 $detail->updated_by = $userId;
                                 $noStatusDetail->save();
+
+                                $data['result'] = [
+                                    "available" => $detail,
+                                    "notAvailable" => $noStatusDetail
+                                ];
+                                $data['message'] = 'Detail updated successfully!';
                             } else {
-                                VHSRequestDetail::create([
+                                $newDetail = VHSRequestDetail::create([
                                     "created_by" => $userId,
                                     "updated_by" => $userId,
                                     "vhs_request_id" => $noStatusRequest->id,
@@ -693,8 +715,15 @@ class VendorHeldStocksController extends Controller
                                     "part_description" => $detail->part_description,
                                     "qty_request" => $extraQty
                                 ]);
+
+                                $data['result'] = [
+                                    "available" => $detail,
+                                    "notAvailable" => $newDetail
+                                ];
+                                $data['message'] = 'Detail updated successfully with new request created!';
                             }
                         } else {
+                            // Jika tidak ada request status No
                             $lastRequest = VHSRequest::whereRaw('vhs_number LIKE ?', ["%$site%"])
                                 ->orderByRaw('CAST(SUBSTRING_INDEX(vhs_number, "/", -1) AS UNSIGNED) DESC')
                                 ->first();
@@ -712,7 +741,7 @@ class VendorHeldStocksController extends Controller
                                 "latest_status" => "Submitted"
                             ]);
 
-                            VHSRequestDetail::create([
+                            $newDetail = VHSRequestDetail::create([
                                 "created_by" => $userId,
                                 "updated_by" => $userId,
                                 "vhs_request_id" => $newRequest->id,
@@ -727,10 +756,13 @@ class VendorHeldStocksController extends Controller
                                 "vhs_request_id" => $newRequest->id,
                                 "status" => "Submitted"
                             ]);
-                        }
 
-                        $data['result'] = NULL;
-                        $data['message'] = 'Detail updated successfully with new request created!';
+                            $data['result'] = [
+                                "available" => $detail,
+                                "notAvailable" => $newDetail
+                            ];
+                            $data['message'] = 'Detail updated successfully with new request created!';
+                        }
                         return response()->json(['data' => $data], 200);
                     }
                 } catch (SapException $ex) {
