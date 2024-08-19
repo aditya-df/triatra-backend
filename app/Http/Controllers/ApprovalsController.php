@@ -1866,7 +1866,7 @@ class ApprovalsController extends BaseController
     }
 
     function getSummaryMtc($array_approval_id) {
-        $query = "SELECT ord_no.description, apv.id as approval_id, apv.created_at, mtc_det.hours_duration, work_hour_det.time_start, work_hour_det.time_stop, mtc_work_hour.actual_date, emp.full_name
+        $query = "SELECT ord_no.description, apv.id as approval_id, apv.created_at, mtc_det.hours_duration, work_hour_det.time_start, work_hour_det.time_stop, mtc_work_hour.actual_date, emp.full_name, mtc_det.activity, mtc_det.final_confirmation, mtc_tech.order_number_id
                     FROM `main-db`.trx_approvals as apv
                     JOIN `mtc-db`.trx_mtc_technical_details as mtc_det ON apv.trx_id = mtc_det.id
                     JOIN `mtc-db`.trx_mtc_technicals as mtc_tech ON mtc_det.mtc_technical_id = mtc_tech.id
@@ -1882,6 +1882,8 @@ class ApprovalsController extends BaseController
 
         $return_values = array();
         $submitters = array();
+        $list_activity = array();
+        $activity = array();
 
         if ($count_query_approval > 0) {
             
@@ -1889,7 +1891,10 @@ class ApprovalsController extends BaseController
             $total_hours = 0;
             $count_data_approval = 0;
             $temp_aproval_id = '';
+            $order_number_id = '';
             foreach ($query_approvals as $key) {
+                $order_number_id = $key->order_number_id;
+
                 $data_approvals[] = array(
                     'description' => $key->description,
                     'approval_id' => $key->approval_id,
@@ -1910,6 +1915,10 @@ class ApprovalsController extends BaseController
                 if (!isset($submitters[$key->full_name])) {
                     $submitters[$key->full_name] = $key->full_name;
                 }
+
+                if (!isset($activity[$key->activity])) {
+                    $activity[$key->activity] = $key->activity;
+                }   
             }
 
 
@@ -1923,6 +1932,27 @@ class ApprovalsController extends BaseController
             $latest = $data_approvals[$count_query_approval-1];
             
             $submitters = array_values($submitters);
+            $activity = array_values($activity);
+
+            for ($i=0; $i < count($activity); $i++) { 
+                $get_status_final = MtcTechnicalDetail::join('trx_mtc_technicals', 'trx_mtc_technical_details.mtc_technical_id', '=', 'trx_mtc_technicals.id')
+                                                      ->where('order_number_id', '=', $order_number_id)
+                                                      ->where('activity', '=', $activity[$i])
+                                                      ->where('final_confirmation', '=', 'yes')
+                                                      ->get();
+
+                if (count($get_status_final) > 0) {
+                    $list_activity[] = array(
+                        'activity' => $activity[$i],
+                        'status_acv' => 'Finish'
+                    );
+                } else {
+                    $list_activity[] = array(
+                        'activity' => $activity[$i],
+                        'status_acv' => 'Not Finish'
+                    );
+                }
+            }
 
             $return_values = array(
                 'approval_id' => $array_approval_id,
@@ -1931,7 +1961,8 @@ class ApprovalsController extends BaseController
                 'stop' => $latest['actual_date'].' - '.$latest['time_start'],
                 'mtc_count' => $count_data_approval,
                 'duration' => $total_hours,
-                'submitters' => $submitters
+                'submitters' => $submitters,
+                'list_activity' =>$list_activity
             );
         }
 
