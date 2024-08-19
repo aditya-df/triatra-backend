@@ -223,9 +223,9 @@ class VendorInvoiceController extends BaseController
                 'trx_vin_lines.uom as uom',
                 'trx_vin_lines.reference as reference',
                 'trx_po_gr_histories.po_item as po_item',
-                'trx_po_gr_histories.qty_gr as qty_open',
+                'trx_vin_lines.qty as qty_open',
                 'trx_po_gr_histories.qty_po as qty_po',
-                'trx_po_gr_histories.qty_on_hand as qty_on_hand',
+                'trx_vin_lines.qty_on_hand as qty_on_hand',
                 'trx_vin_header.tax as tax'
             ]);
 
@@ -238,8 +238,8 @@ class VendorInvoiceController extends BaseController
                 'material_number' => $lineDatas->material_no,
                 'po_item' => $lineDatas->po_item,
                 'po_text' => $lineDatas->material_desc,
-                'qty_on_hand' => $lineDatas->qty_on_hand,
-                'qty_open' => $lineDatas->qty_open,
+                'qty_on_hand' =>  rtrim(rtrim($lineDatas->qty_on_hand, '0'), '.'),
+                'qty_open' => rtrim(rtrim($lineDatas->qty_open, '0'), '.'),
                 'qty_po' => $lineDatas->qty_po,
                 'uom' => $lineDatas->uom,
                 'reference' => $lineDatas->reference,
