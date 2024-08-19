@@ -7,7 +7,7 @@ class VinHeader extends Model
 {
     // Define your model properties and relationships here.
 
-    protected $table = 'trx_vin_header'; // Set the table name if it's different. 
+    protected $table = 'trx_vin_headers'; // Set the table name if it's different. 
     protected $connection = 'vicon';
 
     protected $fillable = [
@@ -27,7 +27,7 @@ class VinHeader extends Model
         'tax',
         'no_document',
         'vendor_id',
-        'trx_po_header_id',
+        'trx_po_headers_id',
         'currency',
         'posting_date'
     ];

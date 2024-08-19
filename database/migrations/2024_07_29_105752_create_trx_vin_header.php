@@ -13,7 +13,7 @@ return new class extends Migration
     protected $connection = 'vicon';
     public function up(): void
     {
-        Schema::connection($this->connection)->create('trx_vin_header', function (Blueprint $table) {
+        Schema::connection($this->connection)->create('trx_vin_headers', function (Blueprint $table) {
             $table->increments('id');
             $table->integer('created_by');
             $table->timestamps();
@@ -28,7 +28,7 @@ return new class extends Migration
             $table->string('tax',3)->nullable(false);
             $table->string('no_document',100)->nullable();
             $table->unsignedInteger('vendor_id');
-            $table->foreign('vendor_id')->references('id')->on('ms_vendor');
+            $table->foreign('vendor_id')->references('id')->on('ms_vendors');
 
         });
     }
@@ -38,6 +38,6 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::dropIfExists('trx_vin_header');
+        Schema::dropIfExists('trx_vin_headers');
     }
 };

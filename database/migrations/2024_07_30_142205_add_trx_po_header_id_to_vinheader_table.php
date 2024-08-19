@@ -12,10 +12,10 @@ return new class extends Migration
     public $connection = "vicon";
     public function up(): void
     {
-        Schema::connection($this->connection)->table('trx_vin_header', function (Blueprint $table) {
+        Schema::connection($this->connection)->table('trx_vin_headers', function (Blueprint $table) {
             //
-            $table->unsignedInteger('trx_po_header_id');
-            $table->foreign('trx_po_header_id')->references('id')->on('trx_po_header');
+            $table->unsignedInteger('trx_po_headers_id');
+            $table->foreign('trx_po_headers_id')->references('id')->on('trx_po_headers');
         });
     }
 
@@ -24,10 +24,10 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::connection($this->connection)->table('trx_vin_header', function (Blueprint $table) {
+        Schema::connection($this->connection)->table('trx_vin_headers', function (Blueprint $table) {
             //
-            $table->dropForeign(['trx_po_header_id']);
-            $table->dropColumn('trx_po_header_id');
+            $table->dropForeign(['trx_po_headers_id']);
+            $table->dropColumn('trx_po_headers_id');
         });
     }
 };

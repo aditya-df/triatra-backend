@@ -12,7 +12,7 @@ return new class extends Migration
     public $connection = "vicon";
     public function up(): void
     {
-        Schema::connection($this->connection)->table('trx_vin_header', function (Blueprint $table) {
+        Schema::connection($this->connection)->table('trx_vin_headers', function (Blueprint $table) {
             $table->string('bus_area')->default('0001')->nullable(false)->change();
             $table->string('tax')->default('M0')->nullable(false)->change();
         });
@@ -23,7 +23,7 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::connection($this->connection)->table('trx_vin_header', function (Blueprint $table) {
+        Schema::connection($this->connection)->table('trx_vin_headers', function (Blueprint $table) {
             //
         });
     }

@@ -12,7 +12,7 @@ return new class extends Migration
     protected $connection = 'vicon';
     public function up(): void
     {
-        Schema::connection($this->connection)->table('trx_vin_header', function (Blueprint $table) {
+        Schema::connection($this->connection)->table('trx_vin_headers', function (Blueprint $table) {
             $table->string('currency', 3)->default('USD')->nullable(false);
         });
     }
@@ -22,7 +22,7 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::connection($this->connection)->table('trx_vin_header', function (Blueprint $table) {
+        Schema::connection($this->connection)->table('trx_vin_headers', function (Blueprint $table) {
             //
         });
     }

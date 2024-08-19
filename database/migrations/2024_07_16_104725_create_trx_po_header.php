@@ -13,14 +13,14 @@ return new class extends Migration
     protected $connection = 'vicon';
     public function up(): void
     {
-        Schema::connection($this->connection)->create('trx_po_header', function (Blueprint $table) {
+        Schema::connection($this->connection)->create('trx_po_headers', function (Blueprint $table) {
             $table->increments('id');
             $table->integer('created_by'); 
             $table->timestamps(); //otomatis buat created_at dan updated_at
             $table->integer('updated_by')->nullable();
             $table->string('no_po');
             $table->unsignedInteger('vendor_id');
-            $table->foreign('vendor_id')->references('id')->on('ms_vendor');
+            $table->foreign('vendor_id')->references('id')->on('ms_vendors');
             $table->timestamp('po_date')->nullable(); //Still to be confirmed
             $table->timestamp('invoice_date')->nullable();
             $table->timestamp('received_date')->nullable();
@@ -35,6 +35,6 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::connection($this->connection)->dropIfExists('trx_po_header');
+        Schema::connection($this->connection)->dropIfExists('trx_po_headers');
     }
 };

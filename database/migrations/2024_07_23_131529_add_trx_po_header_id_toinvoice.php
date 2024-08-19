@@ -10,17 +10,17 @@ return new class extends Migration
 
     public function up(): void
     {
-        Schema::connection($this->connection)->table('trx_po_invoice', function (Blueprint $table) {
-            $table->unsignedInteger('trx_po_header_id');
-            $table->foreign('trx_po_header_id')->references('id')->on('trx_po_header');
+        Schema::connection($this->connection)->table('trx_po_invoices', function (Blueprint $table) {
+            $table->unsignedInteger('trx_po_headers_id');
+            $table->foreign('trx_po_headers_id')->references('id')->on('trx_po_headers');
         });
     }
 
     public function down(): void
     {
-        Schema::connection($this->connection)->table('trx_po_invoice', function (Blueprint $table) {
-            $table->dropForeign(['trx_po_header_id']);
-            $table->dropColumn('trx_po_header_id');
+        Schema::connection($this->connection)->table('trx_po_invoices', function (Blueprint $table) {
+            $table->dropForeign(['trx_po_headers_id']);
+            $table->dropColumn('trx_po_headers_id');
         });
     }
 };

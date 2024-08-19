@@ -7,7 +7,7 @@ class Header extends Model
 {
     // Define your model properties and relationships here.
 
-    protected $table = 'trx_po_header'; // Set the table name if it's different.
+    protected $table = 'trx_po_headers'; // Set the table name if it's different.
     protected $connection = 'vicon';
 
     protected $fillable = [

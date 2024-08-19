@@ -9,7 +9,7 @@ return new class extends Migration
 protected $connection = 'vicon';
     public function up(): void
     {
-        Schema::connection($this->connection)->table('trx_po_invoice', function (Blueprint $table) {
+        Schema::connection($this->connection)->table('trx_po_invoices', function (Blueprint $table) {
             $table->string('filename')->nullable(false);
         });
     }
@@ -19,7 +19,7 @@ protected $connection = 'vicon';
      */
     public function down(): void
     {
-        Schema::connection($this->connection)->table('trx_po_invoice', function (Blueprint $table) {
+        Schema::connection($this->connection)->table('trx_po_invoices', function (Blueprint $table) {
             //
         });
     }
