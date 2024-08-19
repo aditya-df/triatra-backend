@@ -5,5 +5,4 @@ Homestead.yaml
 .env
 .phpunit.result.cache
 /public/uploads
-.composer.lock
-.package-lock.json
+composer.lock

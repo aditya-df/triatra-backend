@@ -8,6 +8,7 @@
         "php": "^7.3|^8.0",
         "dompdf/dompdf": "^2.0",
         "firebase/php-jwt": "^5.4",
+        "illuminate/validation": "^10.48",
         "intervention/image": "^2.7",
         "laravel/lumen-framework": "^10.0",
         "nesbot/carbon": "^2.71",
