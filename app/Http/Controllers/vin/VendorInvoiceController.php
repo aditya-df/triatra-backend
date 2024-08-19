@@ -348,13 +348,15 @@ class VendorInvoiceController extends BaseController
                 'trx_po_gr_histories.qty_po as qty_po',
                 'trx_po_gr_histories.qty_on_hand as qty_on_hand',
                 'trx_vin_header.tax as tax',
-                'trx_po_gr_histories.material_doc_no as no_gr',
+                'trx_vin_lines.reference as no_gr',
                 'trx_po_gr_histories.material_doc_year as gr_year',
                 'trx_po_gr_histories.po_item as po_item',
                 'trx_vin_header.no_po as no_po',
                 'trx_vin_lines.tax as tax',
                 'trx_vin_lines.qty as item_quantity',
+                'trx_vin_lines.ref_doc_item as ref_doc_item'
             ]);
+
         if (!$headerData) {
             return response()->json(['status' => 'error', 'message' => 'Header data tidak ditemukan'], 404);
         }
@@ -386,14 +388,13 @@ class VendorInvoiceController extends BaseController
                 'PO_ITEM' => $submitDatas->po_item,
                 'REF_DOC' => $submitDatas->no_gr,
                 'REF_DOC_YEAR' => $submitDatas->gr_year,
-                'REF_DOC_IT' => '0001',
+                'REF_DOC_IT' => $submitDatas->ref_doc_item,
                 'TAX_CODE' => $submitDatas->tax,
                 'ITEM_AMOUNT' => $submitDatas->amount,
                 'PO_UNIT' => $uom_send["uom"],
                 'QUANTITY' => $submitDatas->item_quantity
             ];
         }
-
         try {
 
             $options = ['use_function_desc_cache' => false];
@@ -416,7 +417,6 @@ class VendorInvoiceController extends BaseController
                     'ITEMDATA' => $sapHeaderDataLine
                 ]
             );
-
             if (trim($result_query["INVOICEDOCNUMBER"]) != null || trim($result_query["INVOICEDOCNUMBER"]) != "") {
                 $no_document = $result_query["INVOICEDOCNUMBER"];
                 $f_commit = $sap_connection->getFunction('BAPI_TRANSACTION_COMMIT');
