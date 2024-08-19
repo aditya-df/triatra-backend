@@ -635,11 +635,12 @@ class GoodReceiptsController extends BaseController
                 $c = new SapConnection($this->sapConfig, $options);
                 $f = $c->getFunction('BAPI_GOODSMVT_CREATE');
                 $this->updateConsigmentInbound($allConsignmentNote[0], $deliv_numb_to_search);
-                
+
                 $nomor_inbound = ["DELIV_NUMB_TO_SEARCH" => $deliv_numb_to_search];
                 $all_good_item_commit_gr = array_map(function($item) use ($nomor_inbound) {
                     return array_merge($item, $nomor_inbound);
                 }, $all_good_item_commit_gr);
+                
                 
                 if (count($all_good_item_commit_gr) > 0) {
                     $date = date("Ymd");
@@ -654,6 +655,7 @@ class GoodReceiptsController extends BaseController
                         'GOODSMVT_CODE' => ["GM_CODE" => "01"],
                         'GOODSMVT_ITEM' => $all_good_item_commit_gr
                     ]);
+
 
                     $materialDoc = trim($result_query['MATERIALDOCUMENT']);
                     $matDocYear = $result_query['MATDOCUMENTYEAR'];
@@ -675,7 +677,7 @@ class GoodReceiptsController extends BaseController
                                     $data_ekbe = $this->getDataEkbe($no_po, $materialDoc);
                                     for ($i = 0; $i < count($data_gr["good_item_gr"]); $i++) {
                                         if (intval($data_gr["good_item_gr"][$i]['qty_gr']) > 0) {
-
+                                            $ref_doc_item = sprintf($data_gr["good_item_gr"][$i]['deliv_item_to_search'] / 10);
                                             $po_item = intval($data_gr["good_item_gr"][$i]['po_item']);
 
                                             $gr_history = Lines::where('id', $data_gr["good_item_gr_id"][$i])->first();
@@ -718,10 +720,15 @@ class GoodReceiptsController extends BaseController
                                                 'amount' => $invoice->total_price,
                                                 'material_no' => $gr_history->material_no,
                                                 'reference' => $materialDoc,
+                                                'ref_doc_item' => $ref_doc_item, 
                                                 'tax' => "M0"
                                             ]);
                                         }
                                     }
+                                    Header::where('id', $headerId)->update([
+                                        'status' => Status::submit,
+                                        'updated_by' => $userId
+                                    ]);
                                     $result['data'] = $materialDoc.'|'.$matDocYear;
                                     $result['message'] = 'Successfully Processed';
                                 }catch (\Throwable $th){
