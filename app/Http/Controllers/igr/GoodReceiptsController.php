@@ -269,18 +269,22 @@ class GoodReceiptsController extends BaseController
                 (SELECT COUNT(id) 
                 FROM trx_po_gr_histories 
                 WHERE trx_po_header_id = trx_po_header.id) AS total_po_item,
-                invoice.consignment_no,
-                trx_po_header.status
+                trx_po_header.status,
+                (select consignment_no from trx_po_invoice where trx_po_invoice.trx_po_header_id = max_id_per_po.max_id limit 1 ) as consignment_no
             FROM
                 max_id_per_po
             JOIN
                 trx_po_header ON max_id_per_po.max_id = trx_po_header.id
             LEFT JOIN 
                 ms_vendor AS vendor ON trx_po_header.vendor_id = vendor.id
-            LEFT JOIN 
-                trx_po_invoice AS invoice ON trx_po_header.id = invoice.trx_po_header_id
             " . ($whereCondition ? 'WHERE ' . $whereCondition : '') . "
             ORDER BY
+                CASE 
+                    WHEN trx_po_header.status = 'invalid' THEN 1
+                    WHEN trx_po_header.status = 'open' THEN 2
+                    WHEN trx_po_header.status = 'submit' THEN 3
+                    ELSE 4
+                END,
                 $sortCol $sortVal
             LIMIT
                 $pageSize
@@ -677,7 +681,7 @@ class GoodReceiptsController extends BaseController
                                     $data_ekbe = $this->getDataEkbe($no_po, $materialDoc);
                                     for ($i = 0; $i < count($data_gr["good_item_gr"]); $i++) {
                                         if (intval($data_gr["good_item_gr"][$i]['qty_gr']) > 0) {
-                                            $ref_doc_item = sprintf($data_gr["good_item_gr"][$i]['deliv_item_to_search'] / 10);
+                                            $ref_doc_item = sprintf('%04d', $data_gr["good_item_gr"][$i]['deliv_item_to_search'] / 10);
                                             $po_item = intval($data_gr["good_item_gr"][$i]['po_item']);
 
                                             $gr_history = Lines::where('id', $data_gr["good_item_gr_id"][$i])->first();
