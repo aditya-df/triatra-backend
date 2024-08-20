@@ -1,0 +1,51 @@
+<?php
+namespace App\Http\Models;
+
+use Illuminate\database\Eloquent\Model;
+
+class VHSRequest extends Model
+{
+    // Define your model properties and relationships here.
+
+    protected $table = 'trx_vhs_requests'; // Set the table name if it's different.
+
+    protected $fillable = [
+        'created_at',
+        'created_by',
+        'updated_at',
+        'updated_by',
+        'request_reference',
+        'customer_id',
+        'request_by',
+        'vhs_number',
+        'request_date',
+        'attachment',
+        'available_status',
+        'latest_status',
+        'sales_order',
+        'delivery_order',
+        'transfer_order',
+        'billing_doc',
+        'billing_date',
+        'ba_number',
+        'amount'
+    ];
+
+    protected $connection = 'vhs';
+
+    // // assosiation
+    // public function user()
+    // {
+    //     return $this->belongsTo(User::class, 'user_id');
+    // }
+
+    public function details()
+    {
+        return $this->hasMany(VHSRequestDetail::class, 'vhs_request_id');
+    }
+
+    public function logs()
+    {
+        return $this->hasMany(VHSRequestLog::class, 'vhs_request_id');
+    }
+}
