@@ -1866,7 +1866,20 @@ class ApprovalsController extends BaseController
     }
 
     function getSummaryMtc($array_approval_id) {
-        $query = "SELECT ord_no.description, apv.id as approval_id, apv.created_at, mtc_det.hours_duration, work_hour_det.time_start, work_hour_det.time_stop, mtc_work_hour.actual_date, emp.full_name, mtc_det.activity, mtc_det.final_confirmation, mtc_tech.order_number_id
+        $query = "SELECT 
+                        ord_no.description,
+                        apv.id as approval_id,
+                        apv.created_at,
+                        mtc_det.hours_duration,
+                        work_hour_det.time_start,
+                        work_hour_det.time_stop,
+                        mtc_work_hour.actual_date,
+                        emp.full_name,
+                        mtc_det.activity, 
+                        mtc_det.final_confirmation,
+                        mtc_tech.order_number_id,
+                        mtc_det.id as mtc_det_id,
+                        mtc_det.cancellation_reason
                     FROM `main-db`.trx_approvals as apv
                     JOIN `mtc-db`.trx_mtc_technical_details as mtc_det ON apv.trx_id = mtc_det.id
                     JOIN `mtc-db`.trx_mtc_technicals as mtc_tech ON mtc_det.mtc_technical_id = mtc_tech.id
@@ -1884,6 +1897,7 @@ class ApprovalsController extends BaseController
         $submitters = array();
         $list_activity = array();
         $activity = array();
+        $cancelation_reason = array();
 
         if ($count_query_approval > 0) {
             
@@ -1918,9 +1932,15 @@ class ApprovalsController extends BaseController
 
                 if (!isset($activity[$key->activity])) {
                     $activity[$key->activity] = $key->activity;
-                }   
-            }
+                }
 
+                if (!isset($cancelation_reason[$key->mtc_det_id])) {
+                    $cancelation_reason[$key->mtc_det_id] = array(
+                        'mtc_id' => 'MTC ID : '.$key->mtc_det_id,
+                        'cancelation_reason' => $key->cancellation_reason
+                    );
+                }
+            }
 
             usort($data_approvals, function($a, $b) {
                 $datetimeA = $a['actual_date'] . ' ' . $a['time_start'];
@@ -1933,9 +1953,11 @@ class ApprovalsController extends BaseController
             
             $submitters = array_values($submitters);
             $activity = array_values($activity);
+            $cancelation_reason = array_values($cancelation_reason);
 
             for ($i=0; $i < count($activity); $i++) { 
-                $get_status_final = MtcTechnicalDetail::join('trx_mtc_technicals', 'trx_mtc_technical_details.mtc_technical_id', '=', 'trx_mtc_technicals.id')
+                $get_status_final = MtcTechnicalDetail::select('trx_mtc_technical_details.id', 'cancellation_reason')
+                                                      ->join('trx_mtc_technicals', 'trx_mtc_technical_details.mtc_technical_id', '=', 'trx_mtc_technicals.id')
                                                       ->where('order_number_id', '=', $order_number_id)
                                                       ->where('activity', '=', $activity[$i])
                                                       ->where('final_confirmation', '=', 'yes')
@@ -1962,7 +1984,8 @@ class ApprovalsController extends BaseController
                 'mtc_count' => $count_data_approval,
                 'duration' => $total_hours,
                 'submitters' => $submitters,
-                'list_activity' =>$list_activity
+                'list_activity' => $list_activity,
+                'cancelation_reason' => $cancelation_reason
             );
         }
 
@@ -2254,7 +2277,7 @@ class ApprovalsController extends BaseController
                                                                  ->where('final_confirmation', '=', 'yes')
                                                                  ->get();
                         $confirmation_number = '0';
-                        $counter = '0';
+                        $counter = '';
                         
                         // echo $counter;
                         // print_r($message);
@@ -2369,6 +2392,91 @@ class ApprovalsController extends BaseController
     
                     $updated_apv = Approval::find($get_mtc_detail_id->approval_id);
                     $updated_apv->processed = 'rejected';
+                    $updated_apv->updated_by = $userId;
+                    $updated_apv->save();
+    
+                    $result_values['message'] = "Successfully processed!";
+                } catch (\Exception $error) {
+                    return response()->json(['status' => 200, 'values' => array('message' => $error)]);
+
+                }
+            }    
+        } else {
+            return response()->json(['status' => 200, 'values' => "No Data to Process", 'summary_values' => $summary_values]);
+        }
+
+        $summary_values = $this->getSummaryMtc($data['approval_id']);
+        return response()->json(['status' => 200, 'values' => $result_values, 'summary_values' => $summary_values]);
+    }
+
+    public function cancelMtcTechnical(Request $request){
+        $data = $request->all();
+        $data_to_save = explode(',', $data['approval_id']);
+        
+        $result_values['message'] = 'start_program';
+        $data_for_error = array();
+
+        $userId = $request->attributes->get('userAuth');
+        // $userId = 2965;
+        
+        /*------------------------------------------------------------------*/
+        /* get info user login in Global 
+            findNrp -> data from table user
+            findEmp -> data from table Employee
+            findOra -> data from table OrganizationAssignment
+            findEwt -> data from table EmployeeWorktime
+            to call data : $data_user['findEmp']->id
+        */
+        $data_user = $this->globalController->get_info_user($userId);
+
+        if ($data_user['status'] == 500) {
+            return response()->json(['status' => 500, 'values' => $data_user['values']]);
+        }
+        /*------------------------------------------------------------------*/
+
+        // print_r($data_to_save); exit();
+        if (count($data_to_save) > 0) {
+            for ($k=0; $k < count($data_to_save); $k++) { 
+                try {
+                    $get_mtc_detail_id = MtcTechnicalDetail::where('approval_id', '=', $data_to_save[$k])->first();
+                    print_r($get_mtc_detail_id->counter); exit();
+                    
+                    $config = [
+                        'ashost' => env('SAP_AHOST'),
+                        'sysnr'  => env('SAP_SYSNR'),
+                        'client' => env('SAP_CLIENT'),
+                        'user'   => env('SAP_USER'),
+                        'passwd' => env('SAP_PASSWORD'),
+                        'trace'  => SapConnection::TRACE_LEVEL_OFF,
+                    ];
+
+                    try {
+                        $options = [
+                            'use_function_desc_cache' => false,
+                        ];
+                        $c = new SapConnection($config, $options);
+                        $f = $c->getFunction('BAPI_ALM_CONF_CREATE');
+
+                        $result_query = $f->invoke([
+                            'CONFIRMATION' => 'a',
+                            'CONFIRMATIONCOUNTER' => 'a',
+                            'POSTGDATE' => 'a',
+                            'CONFTEXT' => 'a'
+                        ]);
+
+                    } catch (\Exception $error) {
+                        return $error;
+                    }
+
+    
+                    $update_mtc_det = MtcTechnicalDetail::find($get_mtc_detail_id->id);
+                    $update_mtc_det->status = 'Canceled';
+                    $update_mtc_det->reject_reason = $reject_reason;
+                    $update_mtc_det->updated_by = $userId;
+                    $update_mtc_det->save();
+    
+                    $updated_apv = Approval::find($get_mtc_detail_id->approval_id);
+                    $updated_apv->processed = 'approved';
                     $updated_apv->updated_by = $userId;
                     $updated_apv->save();
     
