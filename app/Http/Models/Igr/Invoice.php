@@ -7,7 +7,7 @@ class Invoice extends Model
 {
     // Define your model properties and relationships here.
 
-    protected $table = 'trx_po_invoice'; // Set the table name if it's different.
+    protected $table = 'trx_po_invoices'; // Set the table name if it's different.
 
     protected $fillable = [
         'id',
@@ -29,7 +29,7 @@ class Invoice extends Model
         'sales_type',
         'total_price',
         'filename',
-        'trx_po_header_id'
+        'trx_po_headers_id'
     ];
 
     protected $connection = 'vicon';

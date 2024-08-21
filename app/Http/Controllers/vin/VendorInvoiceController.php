@@ -84,7 +84,7 @@ class VendorInvoiceController extends BaseController
         }
 
         if ($status) {
-            $statusCondition = "trx_vin_header.status = '$status'";
+            $statusCondition = "trx_vin_headers.status = '$status'";
             $whereCondition = $whereCondition ? $whereCondition . " AND " . $statusCondition : $statusCondition;
         }
 
@@ -93,55 +93,55 @@ class VendorInvoiceController extends BaseController
             SELECT
                 COUNT(*) AS total
             FROM
-                trx_vin_header
+                trx_vin_headers
             LEFT JOIN 
-                trx_po_invoice AS invoices ON trx_vin_header.no_po = invoices.po_no
-                and trx_vin_header.no_invoice = invoices.invoice_no
+                trx_po_invoices AS invoices ON trx_vin_headers.no_po = invoices.po_no
+                and trx_vin_headers.no_invoice = invoices.invoice_no
             " . ($whereCondition ? 'WHERE ' . $whereCondition : '') . "";
 
         $totalCount = DB::connection('vicon')->select($countQuery)[0]->total;
         $dataQuery = "
         SELECT
-            trx_vin_header.id,
-            trx_vin_header.no_po as no_po,
-            DATE_FORMAT(trx_vin_header.created_at, '%Y-%m-%d') as created_at,
-            trx_vin_header.created_by,
-            DATE_FORMAT(trx_vin_header.updated_at, '%Y-%m-%d') as updated_at,
-            trx_vin_header.updated_by,
+            trx_vin_headers.id,
+            trx_vin_headers.no_po as no_po,
+            DATE_FORMAT(trx_vin_headers.created_at, '%Y-%m-%d') as created_at,
+            trx_vin_headers.created_by,
+            DATE_FORMAT(trx_vin_headers.updated_at, '%Y-%m-%d') as updated_at,
+            trx_vin_headers.updated_by,
             vendor.vendor_name AS vendor_name,
-            trx_vin_header.status,
-            trx_vin_header.bus_area,
-            trx_vin_header.no_invoice as no_invoice, 
-            DATE_FORMAT(trx_vin_header.posting_date, '%Y-%m-%d') as posting_date,
-            trx_vin_header.no_document,
-            DATE_FORMAT(trx_vin_header.invoice_date, '%Y-%m-%d') as invoice_date,
-            DATE_FORMAT(trx_vin_header.received_date, '%Y-%m-%d') as received_date,
+            trx_vin_headers.status,
+            trx_vin_headers.bus_area,
+            trx_vin_headers.no_invoice as no_invoice, 
+            DATE_FORMAT(trx_vin_headers.posting_date, '%Y-%m-%d') as posting_date,
+            trx_vin_headers.no_document,
+            DATE_FORMAT(trx_vin_headers.invoice_date, '%Y-%m-%d') as invoice_date,
+            DATE_FORMAT(trx_vin_headers.received_date, '%Y-%m-%d') as received_date,
             SUM(trx_vin_lines.amount) as total_amount
         FROM
-            trx_vin_header
+            trx_vin_headers
         LEFT JOIN
-            trx_vin_lines ON trx_vin_header.id = trx_vin_lines.trx_vin_header_id         
+            trx_vin_lines ON trx_vin_headers.id = trx_vin_lines.trx_vin_headers_id         
         LEFT JOIN 
-            ms_vendor AS vendor ON trx_vin_header.vendor_id = vendor.id
+            ms_vendors AS vendor ON trx_vin_headers.vendor_id = vendor.id
         LEFT JOIN 
-            trx_po_invoice AS invoices ON trx_vin_header.no_po = invoices.po_no
-            AND trx_vin_header.no_invoice = invoices.invoice_no
+            trx_po_invoices AS invoices ON trx_vin_headers.no_po = invoices.po_no
+            AND trx_vin_headers.no_invoice = invoices.invoice_no
         " . ($whereCondition ? 'WHERE ' . $whereCondition : '') . "
         GROUP BY
-            trx_vin_header.id,
-            trx_vin_header.no_po,
-            trx_vin_header.created_at,
-            trx_vin_header.created_by,
-            trx_vin_header.updated_at,
-            trx_vin_header.updated_by,
+            trx_vin_headers.id,
+            trx_vin_headers.no_po,
+            trx_vin_headers.created_at,
+            trx_vin_headers.created_by,
+            trx_vin_headers.updated_at,
+            trx_vin_headers.updated_by,
             vendor.vendor_name,
-            trx_vin_header.status,
-            trx_vin_header.bus_area,
-            trx_vin_header.no_invoice, 
-            trx_vin_header.posting_date,
-            trx_vin_header.no_document,
-            trx_vin_header.invoice_date,
-            trx_vin_header.received_date
+            trx_vin_headers.status,
+            trx_vin_headers.bus_area,
+            trx_vin_headers.no_invoice, 
+            trx_vin_headers.posting_date,
+            trx_vin_headers.no_document,
+            trx_vin_headers.invoice_date,
+            trx_vin_headers.received_date
         ORDER BY
             $sortCol $sortVal
         LIMIT
@@ -174,23 +174,23 @@ class VendorInvoiceController extends BaseController
 
         $header_Data = VinHeader::where('id', $header_Id)
             ->first([
-                'trx_vin_header.bus_area as bus_area',
-                'trx_vin_header.currency as currency',
-                'trx_vin_header.id as id',
-                'trx_vin_header.invoice_date as invoice_date',
-                'trx_vin_header.no_invoice as no_invoice',
+                'trx_vin_headers.bus_area as bus_area',
+                'trx_vin_headers.currency as currency',
+                'trx_vin_headers.id as id',
+                'trx_vin_headers.invoice_date as invoice_date',
+                'trx_vin_headers.no_invoice as no_invoice',
                 'no_po as no_po',
-                'trx_vin_header.trx_po_header_id as po_header_id',
-                'trx_vin_header.received_date as received_date',
-                'trx_vin_header.status as status_vin',
-                'trx_vin_header.tax as tax',
-                'trx_vin_header.po_date as po_date',
-                'trx_vin_header.vendor_id as vendor_id'
+                'trx_vin_headers.trx_po_headers_id as po_header_id',
+                'trx_vin_headers.received_date as received_date',
+                'trx_vin_headers.status as status_vin',
+                'trx_vin_headers.tax as tax',
+                'trx_vin_headers.po_date as po_date',
+                'trx_vin_headers.vendor_id as vendor_id'
             ]);
 
-            $sharepoint_url = Invoice::leftJoin('trx_vin_header', function($join) {
-                $join->on('trx_vin_header.no_po', '=', 'trx_po_invoice.po_no')
-                     ->on('trx_vin_header.no_invoice', '=', 'trx_po_invoice.invoice_no');
+            $sharepoint_url = Invoice::leftJoin('trx_vin_headers', function($join) {
+                $join->on('trx_vin_headers.no_po', '=', 'trx_po_invoices.po_no')
+                     ->on('trx_vin_headers.no_invoice', '=', 'trx_po_invoices.invoice_no');
             })
             ->first();
         
@@ -199,25 +199,25 @@ class VendorInvoiceController extends BaseController
         }
 
         $vendor_name = Vendor::where('id', $header_Data['vendor_id'])->first()->vendor_name;
-        $total_amount = VinLines::where('trx_vin_header_id', $header_Data['id'])->sum('amount');
+        $total_amount = VinLines::where('trx_vin_headers_id', $header_Data['id'])->sum('amount');
 
         $lines = DB::connection('vicon')->table('trx_vin_lines')
-            ->leftJoin('trx_vin_header', 'trx_vin_header.id', '=', 'trx_vin_lines.trx_vin_header_id')
-            ->leftJoin('trx_po_header', 'trx_po_header.id', '=', 'trx_vin_header.trx_po_header_id')
-            ->leftJoin('trx_po_invoice', function ($join) {
-                $join->on('trx_po_invoice.material_number', '=', 'trx_vin_lines.material_no')
-                    ->on('trx_po_invoice.invoice_no', '=', 'trx_vin_header.no_invoice')
-                    ->on('trx_po_invoice.po_no', '=', 'trx_vin_header.no_po');
+            ->leftJoin('trx_vin_headers', 'trx_vin_headers.id', '=', 'trx_vin_lines.trx_vin_headers_id')
+            ->leftJoin('trx_po_headers', 'trx_po_headers.id', '=', 'trx_vin_headers.trx_po_headers_id')
+            ->leftJoin('trx_po_invoices', function ($join) {
+                $join->on('trx_po_invoices.material_number', '=', 'trx_vin_lines.material_no')
+                    ->on('trx_po_invoices.invoice_no', '=', 'trx_vin_headers.no_invoice')
+                    ->on('trx_po_invoices.po_no', '=', 'trx_vin_headers.no_po');
             })
             ->leftJoin('trx_po_gr_histories', function ($join) {
-                $join->on('trx_po_gr_histories.trx_po_header_id', '=', 'trx_vin_header.trx_po_header_id')
+                $join->on('trx_po_gr_histories.trx_po_headers_id', '=', 'trx_vin_headers.trx_po_headers_id')
                     ->on('trx_po_gr_histories.material_no', '=', 'trx_vin_lines.material_no');
             })
-            ->where('trx_vin_lines.trx_vin_header_id', $header_Data['id'])
+            ->where('trx_vin_lines.trx_vin_headers_id', $header_Data['id'])
             ->get([
                 'trx_vin_lines.amount as amount',
                 'trx_vin_lines.id as id',
-                'trx_po_invoice.description as po_text',
+                'trx_po_invoices.description as po_text',
                 'trx_vin_lines.material_no as material_no',
                 'trx_po_gr_histories.material_desc as material_desc',
                 'trx_vin_lines.uom as uom',
@@ -226,7 +226,7 @@ class VendorInvoiceController extends BaseController
                 'trx_vin_lines.qty as qty_open',
                 'trx_po_gr_histories.qty_po as qty_po',
                 'trx_vin_lines.qty_on_hand as qty_on_hand',
-                'trx_vin_header.tax as tax'
+                'trx_vin_headers.tax as tax'
             ]);
 
         $lineData = [];
@@ -278,7 +278,7 @@ class VendorInvoiceController extends BaseController
                 COUNT(CASE WHEN status = '$statusOpen' THEN 1 END) as open_count,
                 COUNT(*) as total_count
             FROM
-                trx_vin_header";
+                trx_vin_headers";
 
         $result = DB::connection('vicon')->select($dataQuery);
 
@@ -303,7 +303,7 @@ class VendorInvoiceController extends BaseController
 
         $headerData = VinHeader::where('id', $header_Id)->first();
 
-        $linesVin = VinLines::where('trx_vin_header_id', $header_Id)->get();    
+        $linesVin = VinLines::where('trx_vin_headers_id', $header_Id)->get();    
 
         $lineDatas= [];
         
@@ -316,30 +316,30 @@ class VendorInvoiceController extends BaseController
         }
 
         $total_amount = DB::connection('vicon')->table('trx_vin_lines')
-            ->where('trx_vin_header_id', $header_Id)
+            ->where('trx_vin_headers_id', $header_Id)
             ->sum('amount');
 
         $submitData = DB::connection('vicon')->table('trx_vin_lines')
-            ->leftJoin('trx_vin_header', 'trx_vin_header.id', '=', 'trx_vin_lines.trx_vin_header_id')
-            ->leftJoin('trx_po_header', 'trx_po_header.id', '=', 'trx_vin_header.trx_po_header_id')
-            ->leftJoin('trx_po_invoice', function ($join) {
-                $join->on('trx_po_invoice.material_number', '=', 'trx_vin_lines.material_no')
-                    ->on('trx_po_invoice.invoice_no', '=', 'trx_vin_header.no_invoice')
-                    ->on('trx_po_invoice.po_no', '=', 'trx_vin_header.no_po');
+            ->leftJoin('trx_vin_headers', 'trx_vin_headers.id', '=', 'trx_vin_lines.trx_vin_headers_id')
+            ->leftJoin('trx_po_headers', 'trx_po_headers.id', '=', 'trx_vin_headers.trx_po_headers_id')
+            ->leftJoin('trx_po_invoices', function ($join) {
+                $join->on('trx_po_invoices.material_number', '=', 'trx_vin_lines.material_no')
+                    ->on('trx_po_invoices.invoice_no', '=', 'trx_vin_headers.no_invoice')
+                    ->on('trx_po_invoices.po_no', '=', 'trx_vin_headers.no_po');
             })
             ->leftJoin('trx_po_gr_histories', function ($join) {
-                $join->on('trx_po_gr_histories.trx_po_header_id', '=', 'trx_vin_header.trx_po_header_id')
+                $join->on('trx_po_gr_histories.trx_po_headers_id', '=', 'trx_vin_headers.trx_po_headers_id')
                     ->on('trx_po_gr_histories.material_no', '=', 'trx_vin_lines.material_no');
             })
             ->where(function($query) {
                 $query->where('trx_po_gr_histories.material_doc_no', '!=', '')
                       ->orWhereNotNull('trx_po_gr_histories.material_doc_no');
             })
-            ->where('trx_vin_lines.trx_vin_header_id', $header_Id)
+            ->where('trx_vin_lines.trx_vin_headers_id', $header_Id)
             ->get([
                 'trx_vin_lines.amount as amount',
                 'trx_vin_lines.id as id',
-                'trx_po_invoice.description as po_text',
+                'trx_po_invoices.description as po_text',
                 'trx_vin_lines.material_no as material_no',
                 'trx_po_gr_histories.material_desc as material_desc',
                 'trx_vin_lines.uom as uom',
@@ -347,11 +347,11 @@ class VendorInvoiceController extends BaseController
                 'trx_po_gr_histories.qty_gr as qty_open',
                 'trx_po_gr_histories.qty_po as qty_po',
                 'trx_po_gr_histories.qty_on_hand as qty_on_hand',
-                'trx_vin_header.tax as tax',
+                'trx_vin_headers.tax as tax',
                 'trx_vin_lines.reference as no_gr',
                 'trx_po_gr_histories.material_doc_year as gr_year',
                 'trx_po_gr_histories.po_item as po_item',
-                'trx_vin_header.no_po as no_po',
+                'trx_vin_headers.no_po as no_po',
                 'trx_vin_lines.tax as tax',
                 'trx_vin_lines.qty as item_quantity',
                 'trx_vin_lines.ref_doc_item as ref_doc_item'
@@ -560,7 +560,7 @@ class VendorInvoiceController extends BaseController
         }
 
         if ($status) {
-            $statusCondition = "trx_vin_header.status = '$status'";
+            $statusCondition = "trx_vin_headers.status = '$status'";
             $whereCondition = $whereCondition ? $whereCondition . " AND " . $statusCondition : $statusCondition;
         }
 
@@ -568,46 +568,46 @@ class VendorInvoiceController extends BaseController
 
         $dataQuery = "
         SELECT
-            trx_vin_header.id,
-            trx_vin_header.no_po as no_po,
-            DATE_FORMAT(trx_vin_header.created_at, '%Y-%m-%d') as created_at,
-            trx_vin_header.created_by,
-            DATE_FORMAT(trx_vin_header.updated_at, '%Y-%m-%d') as updated_at,
-            trx_vin_header.updated_by,
+            trx_vin_headers.id,
+            trx_vin_headers.no_po as no_po,
+            DATE_FORMAT(trx_vin_headers.created_at, '%Y-%m-%d') as created_at,
+            trx_vin_headers.created_by,
+            DATE_FORMAT(trx_vin_headers.updated_at, '%Y-%m-%d') as updated_at,
+            trx_vin_headers.updated_by,
             vendor.vendor_name AS vendor_name,
-            trx_vin_header.status,
-            trx_vin_header.bus_area,
-            trx_vin_header.no_invoice as no_invoice, 
-            DATE_FORMAT(trx_vin_header.posting_date, '%Y-%m-%d') as posting_date,
-            trx_vin_header.no_document,
-            DATE_FORMAT(trx_vin_header.invoice_date, '%Y-%m-%d') as invoice_date,
-            DATE_FORMAT(trx_vin_header.received_date, '%Y-%m-%d') as received_date,
+            trx_vin_headers.status,
+            trx_vin_headers.bus_area,
+            trx_vin_headers.no_invoice as no_invoice, 
+            DATE_FORMAT(trx_vin_headers.posting_date, '%Y-%m-%d') as posting_date,
+            trx_vin_headers.no_document,
+            DATE_FORMAT(trx_vin_headers.invoice_date, '%Y-%m-%d') as invoice_date,
+            DATE_FORMAT(trx_vin_headers.received_date, '%Y-%m-%d') as received_date,
             SUM(trx_vin_lines.amount) as total_amount
         FROM
-            trx_vin_header
+            trx_vin_headers
         LEFT JOIN
-            trx_vin_lines ON trx_vin_header.id = trx_vin_lines.trx_vin_header_id         
+            trx_vin_lines ON trx_vin_headers.id = trx_vin_lines.trx_vin_headers_id         
         LEFT JOIN 
-            ms_vendor AS vendor ON trx_vin_header.vendor_id = vendor.id
+            ms_vendors AS vendor ON trx_vin_headers.vendor_id = vendor.id
         LEFT JOIN 
-            trx_po_invoice AS invoices ON trx_vin_header.no_po = invoices.po_no
-            AND trx_vin_header.no_invoice = invoices.invoice_no
+            trx_po_invoices AS invoices ON trx_vin_headers.no_po = invoices.po_no
+            AND trx_vin_headers.no_invoice = invoices.invoice_no
         " . ($whereCondition ? 'WHERE ' . $whereCondition : '') . "
         GROUP BY
-            trx_vin_header.id,
-            trx_vin_header.no_po,
-            trx_vin_header.created_at,
-            trx_vin_header.created_by,
-            trx_vin_header.updated_at,
-            trx_vin_header.updated_by,
+            trx_vin_headers.id,
+            trx_vin_headers.no_po,
+            trx_vin_headers.created_at,
+            trx_vin_headers.created_by,
+            trx_vin_headers.updated_at,
+            trx_vin_headers.updated_by,
             vendor.vendor_name,
-            trx_vin_header.status,
-            trx_vin_header.bus_area,
-            trx_vin_header.no_invoice, 
-            trx_vin_header.posting_date,
-            trx_vin_header.no_document,
-            trx_vin_header.invoice_date,
-            trx_vin_header.received_date
+            trx_vin_headers.status,
+            trx_vin_headers.bus_area,
+            trx_vin_headers.no_invoice, 
+            trx_vin_headers.posting_date,
+            trx_vin_headers.no_document,
+            trx_vin_headers.invoice_date,
+            trx_vin_headers.received_date
         ORDER BY
             $sortCol $sortVal
         ";
@@ -676,11 +676,11 @@ class VendorInvoiceController extends BaseController
                         if ($field == 'vendor_name') {
                             $condition = "vendor.vendor_name LIKE '%$value%'";
                         } elseif ($field == 'total_po_item') {
-                            $condition = "(SELECT COUNT(id) FROM trx_vin_header WHERE id = trx_vin_header.id) LIKE '%$value%'";
+                            $condition = "(SELECT COUNT(id) FROM trx_vin_headers WHERE id = trx_vin_headers.id) LIKE '%$value%'";
                         } elseif ($field == 'status') {
-                            $condition = "(SELECT COUNT(id) FROM trx_vin_header WHERE id = trx_vin_header.status) LIKE '%$value%'";
+                            $condition = "(SELECT COUNT(id) FROM trx_vin_headers WHERE id = trx_vin_headers.status) LIKE '%$value%'";
                         } else {
-                            $condition = "trx_vin_header.$field LIKE '%$value%'";
+                            $condition = "trx_vin_headers.$field LIKE '%$value%'";
                         }
                         break;
                     case 'beginsWith':
@@ -688,11 +688,11 @@ class VendorInvoiceController extends BaseController
                         if ($field == 'vendor_name') {
                             $condition = "vendor.vendor_name ILIKE '$value%'";
                         } elseif ($field == 'total_po_item') {
-                            $condition = "(SELECT COUNT(id) FROM trx_vin_header WHERE id = trx_vin_header.id) ILIKE '$value%'";
+                            $condition = "(SELECT COUNT(id) FROM trx_vin_headers WHERE id = trx_vin_headers.id) ILIKE '$value%'";
                         } elseif ($field == 'status') {
-                            $condition = "(SELECT COUNT(id) FROM trx_vin_header WHERE id = trx_vin_header.status) LIKE '%$value%'";
+                            $condition = "(SELECT COUNT(id) FROM trx_vin_headers WHERE id = trx_vin_headers.status) LIKE '%$value%'";
                         } else {
-                            $condition = "trx_vin_header.$field ILIKE '$value%'";
+                            $condition = "trx_vin_headers.$field ILIKE '$value%'";
                         }
                         break;
                     case 'endsWith':
@@ -700,11 +700,11 @@ class VendorInvoiceController extends BaseController
                         if ($field == 'vendor_name') {
                             $condition = "vendor.vendor_name ILIKE '%$value'";
                         } elseif ($field == 'total_po_item') {
-                            $condition = "(SELECT COUNT(id) FROM trx_vin_header WHERE id = trx_vin_header.id) ILIKE '%$value'";
+                            $condition = "(SELECT COUNT(id) FROM trx_vin_headers WHERE id = trx_vin_headers.id) ILIKE '%$value'";
                         } elseif ($field == 'status') {
-                            $condition = "(SELECT COUNT(id) FROM trx_vin_header WHERE id = trx_vin_header.status) LIKE '%$value%'";
+                            $condition = "(SELECT COUNT(id) FROM trx_vin_headers WHERE id = trx_vin_headers.status) LIKE '%$value%'";
                         } else {
-                            $condition = "trx_vin_header.$field ILIKE '%$value'";
+                            $condition = "trx_vin_headers.$field ILIKE '%$value'";
                         }
                         break;
                     case 'null':
@@ -712,11 +712,11 @@ class VendorInvoiceController extends BaseController
                         if ($field == 'vendor_name') {
                             $condition = "vendor.vendor_name IS NULL";
                         } elseif ($field == 'total_po_item') {
-                            $condition = "(SELECT COUNT(id) FROM trx_vin_header WHERE  id = trx_vin_header.id) IS NULL";
+                            $condition = "(SELECT COUNT(id) FROM trx_vin_headers WHERE  id = trx_vin_headers.id) IS NULL";
                         } elseif ($field == 'status') {
-                            $condition = "(SELECT COUNT(id) FROM trx_vin_header WHERE id = trx_vin_header.status) LIKE '%$value%'";
+                            $condition = "(SELECT COUNT(id) FROM trx_vin_headers WHERE id = trx_vin_headers.status) LIKE '%$value%'";
                         } else {
-                            $condition = "trx_vin_header.$field IS NULL";
+                            $condition = "trx_vin_headers.$field IS NULL";
                         }
                         break;
                     case 'notNull':
@@ -724,11 +724,11 @@ class VendorInvoiceController extends BaseController
                         if ($field == 'vendor_name') {
                             $condition = "vendor.vendor_name IS NOT NULL";
                         } elseif ($field == 'total_po_item') {
-                            $condition = "(SELECT COUNT(id) FROM trx_vin_header WHERE id = trx_vin_header.id) IS NOT NULL";
+                            $condition = "(SELECT COUNT(id) FROM trx_vin_headers WHERE id = trx_vin_headers.id) IS NOT NULL";
                         } elseif ($field == 'status') {
-                            $condition = "(SELECT COUNT(id) FROM trx_vin_header WHERE id = trx_vin_header.status) LIKE '%$value%'";
+                            $condition = "(SELECT COUNT(id) FROM trx_vin_headers WHERE id = trx_vin_headers.status) LIKE '%$value%'";
                         } else {
-                            $condition = "trx_vin_header.$field IS NOT NULL";
+                            $condition = "trx_vin_headers.$field IS NOT NULL";
                         }
                         break;
                     // Add more cases for other operators as needed
@@ -740,11 +740,11 @@ class VendorInvoiceController extends BaseController
                     if ($field == 'vendor_name') {
                         return "vendor.vendor_name $operatorValue '$value'";
                     } elseif ($field == 'total_po_item') {
-                        return "(SELECT COUNT(id) FROM trx_vin_header WHERE id = trx_vin_header.id) IS NOT NULL $operatorValue '$value'";
+                        return "(SELECT COUNT(id) FROM trx_vin_headers WHERE id = trx_vin_headers.id) IS NOT NULL $operatorValue '$value'";
                     } elseif ($field == 'status') {
-                        $condition = "(SELECT COUNT(id) FROM trx_vin_header WHERE id = trx_vin_header.status) LIKE '%$value%'";
+                        $condition = "(SELECT COUNT(id) FROM trx_vin_headers WHERE id = trx_vin_headers.status) LIKE '%$value%'";
                     } else {
-                        return "trx_vin_header.$field $operatorValue '$value'";
+                        return "trx_vin_headers.$field $operatorValue '$value'";
                     }
                 }
             }

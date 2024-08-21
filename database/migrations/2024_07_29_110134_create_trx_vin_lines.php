@@ -18,8 +18,8 @@ return new class extends Migration
             $table->integer('created_by');
             $table->timestamps();
             $table->integer('updated_by')->nullable();
-            $table->unsignedInteger('trx_vin_header_id');
-            $table->foreign('trx_vin_header_id')->references('id')->on('trx_vin_header');
+            $table->unsignedInteger('trx_vin_headers_id');
+            $table->foreign('trx_vin_headers_id')->references('id')->on('trx_vin_headers');
             $table->decimal('qty')->nullable(false)->default(0);
             $table->string('uom',10)->nullable(false)->default('');
             $table->decimal('amount',10)->nullable(false)->default(0);

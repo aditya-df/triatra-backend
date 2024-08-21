@@ -30,7 +30,7 @@ class Lines extends Model
         'material_doc_year',
         'batch',
         'queue',
-        'trx_po_header_id',
+        'trx_po_headers_id',
         'delivery_inbound',
         'delivery_inbound_item'
     ];

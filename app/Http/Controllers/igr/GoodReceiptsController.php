@@ -87,7 +87,7 @@ class GoodReceiptsController extends BaseController
             }
 
             $headerData->update(['no_po' => $no_po, 'invoice_date' => $invoice_date, 'status' => Status::open]);
-            $lines_data_old = Lines::where('trx_po_header_id', $header_id)->get();
+            $lines_data_old = Lines::where('trx_po_headers_id', $header_id)->get();
             foreach ($lines_data_old as $line) {
                 $line->delete();
             }
@@ -130,7 +130,7 @@ class GoodReceiptsController extends BaseController
             return response()->json(['status' => 400, 'values' => 'Data Header tidak ditemukan', 'message' => 'ID Invalid!']);
         }
         $vendorName = Vendor::where('id', $headerData->vendor_id)->first()->vendor_name;
-        $linesData = Lines::where('trx_po_header_id', $header_id)->get();
+        $linesData = Lines::where('trx_po_headers_id', $header_id)->get();
         if ($linesData->isEmpty()) {
             return response()->json(['status' => 400, 'values' => 'Data Lines tidak ditemukan', 'message' => 'ID Invalid!']);
         }
@@ -149,7 +149,7 @@ class GoodReceiptsController extends BaseController
             }
         }
 
-        $linesDataUpdated = Lines::where('trx_po_header_id', $header_id)->get();
+        $linesDataUpdated = Lines::where('trx_po_headers_id', $header_id)->get();
         $lines = [];
         foreach ($linesDataUpdated as $line) {
             $work_location = WorkLocation::where('id', $line->work_location_id)->first()->description;
@@ -235,11 +235,11 @@ class GoodReceiptsController extends BaseController
             SELECT
                 COUNT(*) AS total
             FROM
-                trx_po_header
+                trx_po_headers
             LEFT JOIN 
-                ms_vendor AS vendor ON trx_po_header.vendor_id = vendor.id
+                ms_vendors AS vendor ON trx_po_headers.vendor_id = vendor.id
             LEFT JOIN 
-                trx_po_invoice AS invoice ON trx_po_header.id = invoice.trx_po_header_id
+                trx_po_invoices AS invoice ON trx_po_headers.id = invoice.trx_po_headers_id
             " . ($whereCondition ? 'WHERE ' . $whereCondition : '') . " AND movement_type = '107';";
 
         // Get the total count of records that match the filter criteria
@@ -253,36 +253,36 @@ class GoodReceiptsController extends BaseController
                     no_po,
                     MAX(id) AS max_id
                 FROM 
-                    trx_po_header
+                    trx_po_headers
                 GROUP BY 
                     no_po
             )
             SELECT
-                trx_po_header.id,
-                trx_po_header.no_po,
-                trx_po_header.created_at,
-                trx_po_header.created_by,
-                trx_po_header.updated_at,
-                trx_po_header.updated_by,
+                trx_po_headers.id,
+                trx_po_headers.no_po,
+                trx_po_headers.created_at,
+                trx_po_headers.created_by,
+                trx_po_headers.updated_at,
+                trx_po_headers.updated_by,
                 vendor.vendor_name AS vendor_name,
-                DATE(trx_po_header.po_date) as po_date,
+                DATE(trx_po_headers.po_date) as po_date,
                 (SELECT COUNT(id) 
                 FROM trx_po_gr_histories 
-                WHERE trx_po_header_id = trx_po_header.id) AS total_po_item,
-                trx_po_header.status,
-                (select consignment_no from trx_po_invoice where trx_po_invoice.trx_po_header_id = max_id_per_po.max_id limit 1 ) as consignment_no
+                WHERE trx_po_headers_id = trx_po_headers.id) AS total_po_item,
+                trx_po_headers.status,
+                (select consignment_no from trx_po_invoices where trx_po_invoices.trx_po_headers_id = max_id_per_po.max_id limit 1 ) as consignment_no
             FROM
                 max_id_per_po
             JOIN
-                trx_po_header ON max_id_per_po.max_id = trx_po_header.id
+                trx_po_headers ON max_id_per_po.max_id = trx_po_headers.id
             LEFT JOIN 
-                ms_vendor AS vendor ON trx_po_header.vendor_id = vendor.id
+                ms_vendors AS vendor ON trx_po_headers.vendor_id = vendor.id
             " . ($whereCondition ? 'WHERE ' . $whereCondition : '') . "
             ORDER BY
                 CASE 
-                    WHEN trx_po_header.status = 'invalid' THEN 1
-                    WHEN trx_po_header.status = 'open' THEN 2
-                    WHEN trx_po_header.status = 'submit' THEN 3
+                    WHEN trx_po_headers.status = 'invalid' THEN 1
+                    WHEN trx_po_headers.status = 'open' THEN 2
+                    WHEN trx_po_headers.status = 'submit' THEN 3
                     ELSE 4
                 END,
                 $sortCol $sortVal
@@ -315,7 +315,7 @@ class GoodReceiptsController extends BaseController
         $lineId = $requestData['id'];
         $status = Status::submit;
 
-        $lineData = Lines::leftJoin('trx_po_header', 'trx_po_header.id', '=', 'trx_po_gr_histories.trx_po_header_id')
+        $lineData = Lines::leftJoin('trx_po_headers', 'trx_po_headers.id', '=', 'trx_po_gr_histories.trx_po_headers_id')
             ->where('trx_po_gr_histories.id', $lineId)
             ->select(
                 'trx_po_gr_histories.material_no as material_no',
@@ -344,11 +344,11 @@ class GoodReceiptsController extends BaseController
         }
 
         $lines_history = [];
-        $invoices = Lines::leftJoin('trx_po_header as header', function ($join) {
-            $join->on('header.id', '=', 'trx_po_gr_histories.trx_po_header_id');
+        $invoices = Lines::leftJoin('trx_po_headers as header', function ($join) {
+            $join->on('header.id', '=', 'trx_po_gr_histories.trx_po_headers_id');
         })
-            ->leftJoin('trx_po_invoice as invoice', function ($join) {
-                $join->on('header.id', '=', 'invoice.trx_po_header_id');
+            ->leftJoin('trx_po_invoices as invoice', function ($join) {
+                $join->on('header.id', '=', 'invoice.trx_po_headers_id');
             })
             ->where('trx_po_gr_histories.material_no', $materialno)
             ->where('trx_po_gr_histories.po_no', $pono)
@@ -376,9 +376,9 @@ class GoodReceiptsController extends BaseController
         }
 
         $historyAttachments = [];
-        $attachments = Invoice::leftJoin('trx_po_header', 'trx_po_header.id', '=', 'trx_po_invoice.trx_po_header_id')
-            ->where('trx_po_invoice.material_number', $lineData->material_no)
-            ->where('trx_po_header.status', '!=', $status)
+        $attachments = Invoice::leftJoin('trx_po_headers', 'trx_po_headers.id', '=', 'trx_po_invoices.trx_po_headers_id')
+            ->where('trx_po_invoices.material_number', $lineData->material_no)
+            ->where('trx_po_headers.status', '!=', $status)
             ->get();
 
         foreach ($attachments as $attachment) {
@@ -420,7 +420,7 @@ class GoodReceiptsController extends BaseController
         // Cek Status
         if ($header->status != $status) {
             // Delete Table GR Lines
-            Lines::where('trx_po_header_id', $poId)->delete();
+            Lines::where('trx_po_headers_id', $poId)->delete();
 
             // Delete Table Header PO
             $header->delete();
@@ -459,9 +459,9 @@ class GoodReceiptsController extends BaseController
                 if ($fieldValue === 'vendor_name') {
                     $select .= 'vendor.vendor_name as vendor_name';
                 } else if ($fieldValue === 'total_po_item') {
-                    $select .= '(SELECT COUNT(id) FROM trx_po_gr_histories WHERE trx_po_header_id = trx_po_header.id) as total_po_item';
+                    $select .= '(SELECT COUNT(id) FROM trx_po_gr_histories WHERE trx_po_headers_id = trx_po_headers.id) as total_po_item';
                 } else {
-                    $select .= 'trx_po_header.' . $fieldValue;
+                    $select .= 'trx_po_headers.' . $fieldValue;
                 }
 
                 if ($key < count($fieldValues) - 1) {
@@ -474,9 +474,9 @@ class GoodReceiptsController extends BaseController
                 SELECT
                     $select
                 FROM
-                    trx_po_header
+                    trx_po_headers
                 LEFT JOIN 
-                    ms_vendor AS vendor ON trx_po_header.vendor_id = vendor.id
+                    ms_vendors AS vendor ON trx_po_headers.vendor_id = vendor.id
                     " . ($whereCondition ? 'WHERE ' . $whereCondition . " AND " . ($specialWhere ? $specialWhere : '') : ($specialWhere ?  'WHERE ' . $specialWhere : '')) . "
                 ORDER BY
                     $sortCol $sortVal
@@ -554,9 +554,9 @@ class GoodReceiptsController extends BaseController
         $allHeaderData = [];
         $allConsignmentNote = [];
         foreach ($allHeaderId as $headerId) {
-            $header = Header::join("trx_po_invoice", "trx_po_header.id", "=", "trx_po_invoice.trx_po_header_id")
-                ->where('trx_po_header.id', $headerId)
-                ->select('trx_po_header.id as header_id', 'trx_po_invoice.id as invoice_id', 'trx_po_header.*', 'trx_po_invoice.*')
+            $header = Header::join("trx_po_invoices", "trx_po_headers.id", "=", "trx_po_invoices.trx_po_headers_id")
+                ->where('trx_po_headers.id', $headerId)
+                ->select('trx_po_headers.id as header_id', 'trx_po_invoices.id as invoice_id', 'trx_po_headers.*', 'trx_po_invoices.*')
                 ->first();
             $allHeaderData[] = $header;
             $allConsignmentNote[] = $header->consignment_no;
@@ -569,7 +569,7 @@ class GoodReceiptsController extends BaseController
             $deliv_item = 0;
             foreach ($allHeaderData as $headerData) {
                 $error_log = "error:create connection SAP";
-                $lines = Lines::where('trx_po_header_id', $headerData->header_id)->get();
+                $lines = Lines::where('trx_po_headers_id', $headerData->header_id)->get();
                 $good_item_gr = array();
                 $good_item_gr_id = array();
                 foreach ($lines as $line) {
@@ -671,9 +671,9 @@ class GoodReceiptsController extends BaseController
                         foreach ($all_data_good_item_gr as $keys => $value) {
                             $headerId = array_keys($value)[0];
                             foreach ($value as $data_gr) {
-                                $headerData = Header::join("trx_po_invoice", "trx_po_header.id", "=", "trx_po_invoice.trx_po_header_id")
-                                    ->where('trx_po_header.id', $headerId)
-                                    ->select('trx_po_header.id as header_id', 'trx_po_invoice.id as invoice_id', 'trx_po_header.*', 'trx_po_invoice.*')
+                                $headerData = Header::join("trx_po_invoices", "trx_po_headers.id", "=", "trx_po_invoices.trx_po_headers_id")
+                                    ->where('trx_po_headers.id', $headerId)
+                                    ->select('trx_po_headers.id as header_id', 'trx_po_invoices.id as invoice_id', 'trx_po_headers.*', 'trx_po_invoices.*')
                                     ->first();
 
                                 $no_po = $headerData['no_po'];
@@ -710,14 +710,14 @@ class GoodReceiptsController extends BaseController
                                                 'tax' => 'M0',
                                                 'vendor_id' => $headerData['vendor_id'],
                                                 'currency' => "USD",
-                                                'trx_po_header_id' => $headerData['header_id'],
+                                                'trx_po_headers_id' => $headerData['header_id'],
                                                 'posting_date' => date("Y-m-d")
                                             ]);
 
-                                            $invoice = Invoice::where('trx_po_header_id', $headerData['header_id'])->first();
+                                            $invoice = Invoice::where('trx_po_headers_id', $headerData['header_id'])->first();
                                             VinLines::create([
                                                 'created_by' => $userId,
-                                                'trx_vin_header_id' => $vinHeaderData->id,
+                                                'trx_vin_headers_id' => $vinHeaderData->id,
                                                 'qty' => $gr_history->qty_on_hand,
                                                 'qty_on_hand' => 0,
                                                 'uom' => $gr_history->uom,
@@ -953,11 +953,11 @@ class GoodReceiptsController extends BaseController
                         if ($field == 'vendor_name') {
                             $condition = "vendor.vendor_name LIKE '%$value%'";
                         } elseif ($field == 'total_po_item') {
-                            $condition = "(SELECT COUNT(id) FROM trx_po_gr_histories WHERE trx_po_header_id = trx_po_header.id) LIKE '%$value%'";
+                            $condition = "(SELECT COUNT(id) FROM trx_po_gr_histories WHERE trx_po_headers_id = trx_po_headers.id) LIKE '%$value%'";
                         } elseif ($field == 'consignment_no') {
                             $condition = "invoice.consignment_no LIKE '%$value%'";
                         } else {
-                            $condition = "trx_po_header.$field LIKE '%$value%'";
+                            $condition = "trx_po_headers.$field LIKE '%$value%'";
                         }
                         break;
                     case 'beginsWith':
@@ -965,11 +965,11 @@ class GoodReceiptsController extends BaseController
                         if ($field == 'vendor_name') {
                             $condition = "vendor.vendor_name ILIKE '$value%'";
                         } elseif ($field == 'total_po_item') {
-                            $condition = "(SELECT COUNT(id) FROM trx_po_gr_histories WHERE trx_po_header_id = trx_po_header.id) ILIKE '$value%'";
+                            $condition = "(SELECT COUNT(id) FROM trx_po_gr_histories WHERE trx_po_headers_id = trx_po_headers.id) ILIKE '$value%'";
                         } elseif ($field == 'consignment_no') {
                             $condition = "invoice.consignment_no ILIKE '$value%'";
                         } else {
-                            $condition = "trx_po_header.$field ILIKE '$value%'";
+                            $condition = "trx_po_headers.$field ILIKE '$value%'";
                         }
                         break;
                     case 'endsWith':
@@ -977,11 +977,11 @@ class GoodReceiptsController extends BaseController
                         if ($field == 'vendor_name') {
                             $condition = "vendor.vendor_name ILIKE '%$value'";
                         } elseif ($field == 'total_po_item') {
-                            $condition = "(SELECT COUNT(id) FROM trx_po_gr_histories WHERE trx_po_header_id = trx_po_header.id) ILIKE '%$value'";
+                            $condition = "(SELECT COUNT(id) FROM trx_po_gr_histories WHERE trx_po_headers_id = trx_po_headers.id) ILIKE '%$value'";
                         } elseif ($field == 'consignment_no') {
                             $condition = "invoice.consignment_no ILIKE '%$value'";
                         } else {
-                            $condition = "trx_po_header.$field ILIKE '%$value'";
+                            $condition = "trx_po_headers.$field ILIKE '%$value'";
                         }
                         break;
                     case 'null':
@@ -989,11 +989,11 @@ class GoodReceiptsController extends BaseController
                         if ($field == 'vendor_name') {
                             $condition = "vendor.vendor_name IS NULL";
                         } elseif ($field == 'total_po_item') {
-                            $condition = "(SELECT COUNT(id) FROM trx_po_gr_histories WHERE trx_po_header_id = trx_po_header.id) IS NULL";
+                            $condition = "(SELECT COUNT(id) FROM trx_po_gr_histories WHERE trx_po_headers_id = trx_po_headers.id) IS NULL";
                         } elseif ($field == 'consignment_no') {
                             $condition = "invoice.consignment_no IS NULL";
                         } else {
-                            $condition = "trx_po_header.$field IS NULL";
+                            $condition = "trx_po_headers.$field IS NULL";
                         }
                         break;
                     case 'notNull':
@@ -1001,11 +1001,11 @@ class GoodReceiptsController extends BaseController
                         if ($field == 'vendor_name') {
                             $condition = "vendor.vendor_name IS NOT NULL";
                         } elseif ($field == 'total_po_item') {
-                            $condition = "(SELECT COUNT(id) FROM trx_po_gr_histories WHERE trx_po_header_id = trx_po_header.id) IS NOT NULL";
+                            $condition = "(SELECT COUNT(id) FROM trx_po_gr_histories WHERE trx_po_headers_id = trx_po_headers.id) IS NOT NULL";
                         } elseif ($field == 'consignment_no') {
                             $condition = "invoice.consignment_no IS NOT NULL";
                         } else {
-                            $condition = "trx_po_header.$field IS NOT NULL";
+                            $condition = "trx_po_headers.$field IS NOT NULL";
                         }
                         break;
                         // Add more cases for other operators as needed
@@ -1019,9 +1019,9 @@ class GoodReceiptsController extends BaseController
                     } elseif ($field == 'consignment_no') {
                         return "invoice.consignment_no $operatorValue '$value'";
                     } elseif ($field == 'total_po_item') {
-                        return "(SELECT COUNT(id) FROM trx_po_gr_histories WHERE trx_po_header_id = trx_po_header.id) IS NOT NULL $operatorValue '$value'";
+                        return "(SELECT COUNT(id) FROM trx_po_gr_histories WHERE trx_po_headers_id = trx_po_headers.id) IS NOT NULL $operatorValue '$value'";
                     } else {
-                        return "trx_po_header.$field $operatorValue '$value'";
+                        return "trx_po_headers.$field $operatorValue '$value'";
                     }
                 }
             }
@@ -1145,7 +1145,7 @@ class GoodReceiptsController extends BaseController
         $no_po = $jsonOcrDatas[0]['CUSTOMER ORDER NO'];
         $new_igr_lines = new Lines();
         $new_igr_lines->created_by = '1';
-        $new_igr_lines->trx_po_header_id = $header_id;
+        $new_igr_lines->trx_po_headers_id = $header_id;
         $new_igr_lines->po_no = $no_po;
         $new_igr_lines->po_item = intval($po_item['PO_ITEM']);
         // $new_igr_lines->work_location_id = 15; // Timika
@@ -1155,12 +1155,12 @@ class GoodReceiptsController extends BaseController
         $new_igr_lines->qty_po = intval($po_item['DISP_QUAN']);
 
         #gr histories join header check status = sumbit dicocokin po no material 
-        $check_on_hand = Lines::join("trx_po_header", "trx_po_gr_histories.trx_po_header_id", "=", "trx_po_header.id")
+        $check_on_hand = Lines::join("trx_po_headers", "trx_po_gr_histories.trx_po_headers_id", "=", "trx_po_headers.id")
             ->where("status", Status::submit)
             ->where('po_no', $no_po)
             ->where('material_no', trim($po_item['MATERIAL']))
             ->sum("qty_gr");
-        $check_queue = Lines::join("trx_po_header", "trx_po_gr_histories.trx_po_header_id", "=", "trx_po_header.id")
+        $check_queue = Lines::join("trx_po_headers", "trx_po_gr_histories.trx_po_headers_id", "=", "trx_po_headers.id")
             ->where("status", Status::submit)
             ->where('po_no', $no_po)
             ->where('material_no', trim($po_item['MATERIAL']))
@@ -1187,7 +1187,7 @@ class GoodReceiptsController extends BaseController
 
     private function updatePoLinesData($jsonOcrData, $header_id, $result_get_po_sap)
     {
-        $igr_lines = Lines::where('trx_po_header_id', $header_id)
+        $igr_lines = Lines::where('trx_po_headers_id', $header_id)
             ->where('material_no', $jsonOcrData['PART NUMBER'])
             ->first();
 
@@ -1243,7 +1243,7 @@ class GoodReceiptsController extends BaseController
             'sales_type' => $item['SALE TYPE'],
             'total_price' => $item['TOTAL PRICE'],
             'filename' => "invoice.pdf",
-            'trx_po_header_id' => $headerId
+            'trx_po_headers_id' => $headerId
         ]);
     }
 
@@ -1265,7 +1265,7 @@ class GoodReceiptsController extends BaseController
             'sales_type' => $item['SALE TYPE'],
             'total_price' => $item['TOTAL PRICE'],
             'filename' => "invoice.pdf",
-            'trx_po_header_id' => $headerId
+            'trx_po_headers_id' => $headerId
         ]);
     }
 }

@@ -14,7 +14,7 @@ return new class extends Migration
     protected $connection = 'vicon';
     public function up(): void
     {
-        Schema::connection($this->connection)->create('trx_po_invoice', function (Blueprint $table) {
+        Schema::connection($this->connection)->create('trx_po_invoices', function (Blueprint $table) {
             $table->increments('id');
             $table->integer('created_by'); 
             $table->timestamps(); //otomatis buat created_at dan updated_at

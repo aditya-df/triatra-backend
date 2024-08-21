@@ -8,7 +8,7 @@ class Vendor extends Model
     // Define your model properties and relationships here.
 
     protected $connection = 'vicon';
-    protected $table = 'ms_vendor'; // Set the table name if it's different.
+    protected $table = 'ms_vendors'; // Set the table name if it's different.
 
     protected $fillable = [
         'id',

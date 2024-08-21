@@ -13,8 +13,8 @@ return new class extends Migration
     public function up(): void
     {
         Schema::connection($this->connection)->table('trx_po_gr_histories', function (Blueprint $table) {
-            $table->unsignedInteger('trx_po_header_id')->nullable();
-            $table->foreign('trx_po_header_id')->references('id')->on('trx_po_header');
+            $table->unsignedInteger('trx_po_headers_id')->nullable();
+            $table->foreign('trx_po_headers_id')->references('id')->on('trx_po_headers');
         });
     }
 
