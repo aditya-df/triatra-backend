@@ -2433,45 +2433,55 @@ class ApprovalsController extends BaseController
             return response()->json(['status' => 500, 'values' => $data_user['values']]);
         }
         /*------------------------------------------------------------------*/
-
-        // print_r($data_to_save); exit();
+        
         if (count($data_to_save) > 0) {
             for ($k=0; $k < count($data_to_save); $k++) { 
                 try {
                     $get_mtc_detail_id = MtcTechnicalDetail::where('approval_id', '=', $data_to_save[$k])->first();
-                    print_r($get_mtc_detail_id->counter); exit();
+                    $data_counter = explode(',',$get_mtc_detail_id->counter);
                     
-                    $config = [
-                        'ashost' => env('SAP_AHOST'),
-                        'sysnr'  => env('SAP_SYSNR'),
-                        'client' => env('SAP_CLIENT'),
-                        'user'   => env('SAP_USER'),
-                        'passwd' => env('SAP_PASSWORD'),
-                        'trace'  => SapConnection::TRACE_LEVEL_OFF,
-                    ];
+                    for ($i=0; $i < count($data_counter); $i++) { 
+                        if (intval($data_counter[$i]) != 0) {
+                            $config = [
+                                'ashost' => env('SAP_AHOST'),
+                                'sysnr'  => env('SAP_SYSNR'),
+                                'client' => env('SAP_CLIENT'),
+                                'user'   => env('SAP_USER'),
+                                'passwd' => env('SAP_PASSWORD'),
+                                'trace'  => SapConnection::TRACE_LEVEL_OFF,
+                            ];
+        
+                            try {
+                                $options = [
+                                    'use_function_desc_cache' => false,
+                                ];
+                                $c = new SapConnection($config, $options);
+                                $f = $c->getFunction('BAPI_ALM_CONF_CANCEL');
+        
+                                $result_query = $f->invoke([
+                                    'CONFIRMATION' => $get_mtc_detail_id->confirmation_number,
+                                    'CONFIRMATIONCOUNTER' => $data_counter[$i],
+                                    'POSTGDATE' => date('Ymd'),
+                                    'CONFTEXT' => $get_mtc_detail_id->cancellation_reason
+                                ]);
 
-                    try {
-                        $options = [
-                            'use_function_desc_cache' => false,
-                        ];
-                        $c = new SapConnection($config, $options);
-                        $f = $c->getFunction('BAPI_ALM_CONF_CREATE');
 
-                        $result_query = $f->invoke([
-                            'CONFIRMATION' => 'a',
-                            'CONFIRMATIONCOUNTER' => 'a',
-                            'POSTGDATE' => 'a',
-                            'CONFTEXT' => 'a'
-                        ]);
-
-                    } catch (\Exception $error) {
-                        return $error;
+                                if(trim($result_query['RETURN']['NUMBER']) != 000){
+                                    return response()->json(['status' => 500, 'values' => array('message' => $result_query['RETURN']['NUMBER'].' | '.$result_query['RETURN']['MESSAGE'])]);
+                                }else{
+                                    $f_commit = $c->getFunction("BAPI_TRANSACTION_COMMIT");
+                                    $f_commit->invoke();
+                                }
+                            } catch (\Exception $error) {
+                                return $error;
+                            }
+                        }
                     }
-
+                    // print_r($get_mtc_detail_id->counter); exit();
+                    
     
                     $update_mtc_det = MtcTechnicalDetail::find($get_mtc_detail_id->id);
                     $update_mtc_det->status = 'Canceled';
-                    $update_mtc_det->reject_reason = $reject_reason;
                     $update_mtc_det->updated_by = $userId;
                     $update_mtc_det->save();
     
@@ -2482,7 +2492,8 @@ class ApprovalsController extends BaseController
     
                     $result_values['message'] = "Successfully processed!";
                 } catch (\Exception $error) {
-                    return response()->json(['status' => 200, 'values' => array('message' => $error)]);
+                    print_r($error);
+                    return response()->json(['status' => 200, 'values' => array('message' => 'Error Process Saving : '.$error)]);
 
                 }
             }    
