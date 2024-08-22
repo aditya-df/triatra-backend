@@ -53,4 +53,10 @@ class VHSRequest extends Model
     {
         return $this->belongsTo(Customer::class, 'customer_id', 'id');
     }
+
+    public function customerStorage()
+    {
+        return $this->belongsTo(CustomerStorage::class, 'customer_id', 'customer_id');
+    }
+
 }
