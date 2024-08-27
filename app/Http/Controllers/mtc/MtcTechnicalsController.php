@@ -29,6 +29,7 @@ use App\Http\Models\Approval;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use PhpOffice\PhpSpreadsheet\IOFactory;
+use Dompdf\Dompdf;
 
 class MtcTechnicalsController extends BaseController
 {
@@ -45,7 +46,28 @@ class MtcTechnicalsController extends BaseController
         $array_keys = array_keys($data);
         // print_r($array_keys); exit();
 
+        $userId = $request->attributes->get('userAuth');
+        // $userId = 434;
+        
+        /*------------------------------------------------------------------*/
+        /* get info user login in Global 
+            findNrp -> data from table user
+            findEmp -> data from table Employee
+            findOra -> data from table OrganizationAssignment
+            findEwt -> data from table EmployeeWorktime
+            to call data : $data_user['findEmp']->id
+        */
+        $data_user = $this->globalController->get_info_user($userId);
+
+        if ($data_user['status'] == 500) {
+            return response()->json(['status' => 500, 'values' => $data_user['values']]);
+        }
+        /*------------------------------------------------------------------*/
+
+
         $get_order_number = OrderNumber::select('*');
+        $get_order_number = $get_order_number->where('status', '=', 'REL');
+        $get_order_number = $get_order_number->where('work_location_id', '=', $data_user['findOra']->work_location_id);
 
         foreach ($data as $key => $value) {
             if ($value != null && $value != '') {
@@ -167,6 +189,13 @@ class MtcTechnicalsController extends BaseController
                         "LENGTH" => "000004",
                         "TYPE" => "C",
                         "FIELDTEXT" => "OPERATION"
+                    ],
+                    [
+                        "FIELDNAME" => "RUECK",
+                        "OFFSET" => "000437",
+                        "LENGTH" => "000010",
+                        "TYPE" => "N",
+                        "FIELDTEXT" => "Completion confirmation number for the operation"
                     ]
                 ]
             ]);
@@ -175,9 +204,41 @@ class MtcTechnicalsController extends BaseController
             $data = array();
             for ($i=0; $i < count($array_result); $i++) { 
                 $exp_result = explode('|', $array_result[$i]['WA']);
-                $data[] = array(
-                    'activity' => trim($exp_result[2]).' - '.trim($exp_result[0])
+                
+                $f = $c->getFunction('RFC_READ_TABLE');
+                $query_confirm = array(
+                    'QUERY_TABLE' => 'AFRU',
+                    'DELIMITER' => '|',
+                    'OPTIONS' => [
+                        [
+                            "TEXT" => "AUFNR = '$order_no' AND RUECK = '".trim($exp_result[3])."' AND AUERU = 'X'"
+                        ] 
+                    ],
+                    'FIELDS' => [
+                        [
+                            "FIELDNAME" => "LTXA1",
+                            "OFFSET" => "000263",
+                            "LENGTH" => "000040",
+                            "TYPE" => "C",
+                            "FIELDTEXT" => "OPERATION SHORT TEXT"
+                        ]
+                    ]
                 );
+
+                // print_r($query_confirm); exit();
+                $result_query_confirm = $f->invoke($query_confirm);
+                
+                $array_result_confirm = $result_query_confirm['DATA'];
+                
+                if (count($array_result_confirm) == 0) {
+                    $data[] = array(
+                        'activity' => trim($exp_result[2]).' - '.trim($exp_result[0])
+                    );
+                    
+                    usort($data, function ($a, $b) {
+                        return $a['activity'] <=> $b['activity'];
+                    });
+                }
             }
 
             return response()->json(['status' => 200, 'values' => $data, 'message' => 'Successfully processed!']);
@@ -186,8 +247,8 @@ class MtcTechnicalsController extends BaseController
 
     public function getWorkHour(Request $request) {
         $data = $request->all();
-        // $userId = $request->attributes->get('userAuth');
-        $userId = 434;
+        $userId = $request->attributes->get('userAuth');
+        // $userId = 434;
         
         /*------------------------------------------------------------------*/
         /* get info user login in Global 
@@ -429,6 +490,14 @@ class MtcTechnicalsController extends BaseController
             return response()->json(['status' => 500, 'values' => $data_user['values']]);
         }
         /*------------------------------------------------------------------*/
+
+        $check_workflow = $this->globalController->check_workflow_area('MTC TECHNICAL', $data_user['findOra']->work_location_id);
+
+        if ($check_workflow['status'] == false) {
+            return response()->json(['status' => 500, 'values' => $check_workflow['values']]);
+        }
+
+
         $check_mtc_tech_header = MtcTechnical::select('trx_mtc_technicals.*')
                                              ->where('ora_id', '=', $data_user['findOra']->id)
                                              ->where('order_number_id', '=', $data['order_number_id'])
@@ -532,9 +601,9 @@ class MtcTechnicalsController extends BaseController
             $new_detail_mtc_tech->mtc_technical_id = $mtc_tech_header_id;
             $new_detail_mtc_tech->activity = $data['activity'];
             $new_detail_mtc_tech->status = 'Submitted';
-            $new_detail_mtc_tech->final_confirmation = 'yes';
-            $new_detail_mtc_tech->confirmation_number = '0001';
-            $new_detail_mtc_tech->counter = '0001';
+            $new_detail_mtc_tech->final_confirmation = 'no';
+            $new_detail_mtc_tech->confirmation_number = '0';
+            $new_detail_mtc_tech->counter = '0';
             $new_detail_mtc_tech->work_date = date('Y-m-d', strtotime($data['work_date']));
             $new_detail_mtc_tech->tagging_process = 'self_service';
             $new_detail_mtc_tech->hours_duration = $total_hours;
@@ -559,6 +628,13 @@ class MtcTechnicalsController extends BaseController
             $san = $this->addnewApproval('MTC TECHNICAL', $userId, $data_user['findOra']->id,  $data_user['findEmp']->id, $data_user['findOra']->work_location_id, date('Y-m-d'), $new_detail_mtc_tech->id, 1, $bodyMail);
             
             if (!$san['status']) {
+                MtcTechnicalDetail::find($new_detail_mtc_tech->id)->delete();
+                $check_data_mtc_det = MtcTechnicalDetail::where('mtc_technical_id', '=', $mtc_tech_header_id)->get();
+
+                if (count($check_data_mtc_det) == 0 ) {
+                    MtcTechnical::find($mtc_tech_header_id)->delete();
+                }
+
                 return response()->json(['status' => 500, 'values' => $san]);
             }
 
@@ -615,36 +691,32 @@ class MtcTechnicalsController extends BaseController
 
         $get_order_no = OrderNumber::where('id', '=', $update_mtc_tech->order_number_id)->first();
 
-        if($mtc_tech_header_id != '') {
+        $bodyMail = "
+                <div " . 'style="margin: 20px"' . ">
+                Dengan hormat,
+                <br>
+                <br>
+                <strong>".$data_user['findEmp']->full_name." </strong> telah mengajukan permintaan pembatalan MTC Technical <strong>".$get_order_no->order_number." | ".$update_mtc_tech_detail->activity."</strong> untuk tanggal <strong>".date('d F Y', strtotime($update_mtc_tech_detail->work_date))."</strong>
+                </p>
+                <br>
+                <br> 
+                Terima kasih dan Salam Hormat,
+                <br>
+                </div>
+            ";
 
-            $bodyMail = "
-                    <div " . 'style="margin: 20px"' . ">
-                    Dengan hormat,
-                    <br>
-                    <br>
-                    <strong>".$data_user['findEmp']->full_name." </strong> telah mengajukan permintaan pembatalan MTC Technical <strong>".$get_order_no->order_number." | ".$update_mtc_tech_detail->activity."</strong> untuk tanggal <strong>".date('d F Y', strtotime($update_mtc_tech_detail->work_date))."</strong>
-                    </p>
-                    <br>
-                    <br> 
-                    Terima kasih dan Salam Hormat,
-                    <br>
-                    </div>
-                ";
-
-            $san = $this->addnewApproval('MTC TECHNICAL', $userId, $data_user['findOra']->id,  $data_user['findEmp']->id, $data_user['findOra']->work_location_id, date('Y-m-d'), $update_mtc_tech_detail->id, 1, $bodyMail);
-            
-            if (!$san['status']) {
-                return response()->json(['status' => 500, 'values' => $san]);
-            }
-
-            $existingData = MtcTechnicalDetail::findOrFail($update_mtc_tech_detail->id);
-            $existingData->approval_id = $san['values']->id;
-            $existingData->save();
-
-            return response()->json(['status' => 200, 'values' => 'Success Created']);
-        } else {
-            return response()->json(['status' => 500, 'values' => 'Failed Created Header']);
+        $san = $this->addnewApproval('MTC TECHNICAL', $userId, $data_user['findOra']->id,  $data_user['findEmp']->id, $data_user['findOra']->work_location_id, date('Y-m-d'), $update_mtc_tech_detail->id, 1, $bodyMail);
+        
+        if (!$san['status']) {
+            return response()->json(['status' => 500, 'values' => $san]);
         }
+
+        $existingData = MtcTechnicalDetail::findOrFail($update_mtc_tech_detail->id);
+        $existingData->approval_id = $san['values']->id;
+        $existingData->save();
+
+        return response()->json(['status' => 200, 'values' => 'Success Updated!']);
+        
     }
 
     public function countPendingMtcTech(Request $request) {
@@ -824,9 +896,9 @@ class MtcTechnicalsController extends BaseController
         return response()->json(['status' => 200, 'values' => $value_return, 'message' => 'Successfully processed!']);
     }
 
-    public function latestApprovalMtcTech(Request $request) {
+    public function downloadMtcTechnical(Request $request) {
         $userId = $request->attributes->get('userAuth');
-        // $data = $request->all();
+        $data = $request->all();
 
         /*------------------------------------------------------------------*/
         /* get info user login in Global 
@@ -843,32 +915,218 @@ class MtcTechnicalsController extends BaseController
         }
         /*------------------------------------------------------------------*/
 
-        $ora_id = $data_user['findOra']->id;
+        $get_work_location = WorkLocation::find($data_user['findOra']->work_location_id);
 
-        $query_data_mtc_tech = "
-                                select
-                                    apv.id as approval_id,
-                                    mtc_det.id as mtc_tech_detail_id,
-                                    ord_no.order_number,
-                                    mtc_det.activity,
-                                    mtc_det.work_date,
-                                    mtc_det.hours_duration,
-                                    emp.nrp,
-                                    emp.full_name,
-                                    apv.processed as approval_status,
-                                    mtc_det.status as mtc_tech_detail_status
-                                FROM `main-db`.`trx_approvals` as apv
-                                join `mtc-db`.`trx_mtc_technical_details` as mtc_det on apv.id = mtc_det.approval_id
-                                join `mtc-db`.`trx_mtc_technicals` as mtc_tech on mtc_det.mtc_technical_id = mtc_tech.id
-                                join `mtc-db`.`trx_order_numbers` as ord_no on mtc_tech.order_number_id = ord_no.id
-                                join `main-db`.`ms_employees` as emp on mtc_tech.employee_id = emp.id
-                                where `apv`.ora_id = ".$ora_id." and `apv`.flow_name = 'MTC TECHNICAL'
-                                order by apv.created_at desc
-                                limit 5
-                            ";
+        $data_mtc_tech = MtcTechnical::select(
+                                                'trx_order_numbers.order_number',
+                                                'trx_order_numbers.description',
+                                                'trx_mtc_technical_details.id',
+                                                'trx_mtc_technical_details.activity',
+                                                'trx_mtc_technical_details.created_at',
+                                                'trx_mtc_technical_details.updated_at',
+                                                'trx_mtc_technical_details.hours_duration',
+                                            )
+                                     ->join('trx_order_numbers', 'trx_mtc_technicals.order_number_id', '=', 'trx_order_numbers.id')
+                                     ->join('trx_mtc_technical_details', 'trx_mtc_technicals.id', '=', 'trx_mtc_technical_details.mtc_technical_id')
+                                     ->where('trx_mtc_technical_details.work_date', '>=', $data['start_date'])
+                                     ->where('trx_mtc_technical_details.work_date', '<=', $data['end_date'])
+                                     ->where('trx_mtc_technicals.employee_id', '<=', $data_user['findEmp']->id)
+                                     ->get();
 
-            $data_mtc_tech = DB::connection('main')->select($query_data_mtc_tech);
+        // return $data_mtc_tech;
 
-            return response()->json(['status' => 200, 'values' => $data_mtc_tech, 'message' => 'Successfully processed!']);
+        $dompdf = new Dompdf();
+        
+        // Mengambil HTML yang akan diubah menjadi PDF
+        $html = '<head>
+							<style type="text/css">
+							html{
+								font-size:12px;
+							}
+
+							table {
+							  border-collapse: collapse;
+							  table-layout: auto;
+  							  width: 700px !important;
+  							  line-height: 1.5;
+							}
+
+							.bordered {
+							  border: 1px dashed #d0d0d0;
+							}
+
+							.bottom_border{
+								border: 1px dashed #d0d0d0;
+								border-top-style: none;
+								border-right-style: none;
+								border-left-style: none;
+							}
+
+							.border_default tr td{
+								border: 1px solid #d0d0d0;
+							}
+
+							.center{
+								text-align: center !important;
+							}
+
+							.left{
+								text-align: left !important;
+							}
+
+							.right{
+								text-align: right !important;
+							}
+
+							img {
+							  position: absolute;
+							  width: 700px;
+							  height: auto;
+							  left: 0px;
+							  top: 0px;
+							  z-index: 99;
+							  opacity : 0.4;
+							}
+							</style>
+						</head>
+						<table border="0" cellpadding="3" style="font-family:arial; font-size:11px; width:450px">
+                            <tbody>
+                                <tr>
+                                    <td><strong>NRP</strong></td>
+                                    <td>:</td>
+                                    <td>'.$data_user['findEmp']->nrp.'</td>
+                                </tr>
+                                <tr>
+                                    <td><strong>Technician</strong></td>
+                                    <td>:</td>
+                                    <td>'.$data_user['findEmp']->full_name.'</td>
+                                </tr>
+                                <tr>
+                                    <td><strong>Site</strong></td>
+                                    <td>:</td>
+                                    <td>'.$get_work_location->sname.'</td>
+                                </tr>
+                                <tr>
+                                    <td><strong>Date Range</strong></td>
+                                    <td>:</td>
+                                    <td>'.$data['start_date'].' - '.$data['end_date'].'</td>
+                                </tr>
+                            </tbody>
+                        </table>
+
+                        <p>&nbsp;</p>
+
+                        <table cellpadding="5" cellspacing="0" style="border-collapse:collapse; font-family:arial; font-size:11px;">
+                            <tbody>
+                                <tr>
+                                    <td><strong>No</strong></td>
+                                    <td><strong>Order Number</strong></td>
+                                    <td><strong>Description</strong></td>
+                                    <td><strong>Activity</strong></td>
+                                    <td><strong>Created at</strong></td>
+                                    <td><strong>Approved at</strong></td>
+                                    <td><strong>Start at</strong></td>
+                                    <td><strong>End at</strong></td>
+                                    <td><strong>Duration (H)</strong></td>
+                                </tr>
+                            ';
+        $no = 1;
+        foreach ($data_mtc_tech as $key) {
+            $get_time_start = DB::connection('mtc')->select('SELECT `trx_work_hour_details`.`time_start`, `trx_mtc_technical_work_hours`.`actual_date`
+                                                            FROM `mtc-db`.`trx_mtc_technical_work_hours`
+                                                            JOIN `main-db`.`trx_work_hour_details` on `trx_mtc_technical_work_hours`.`work_hour_detail_id` = `trx_work_hour_details`.`id`
+                                                            WHERE `mtc_technical_detail_id` = '. $key->id.'
+                                                            ORDER BY `actual_date`, `time_start` asc
+                                                            limit 1'
+                                                        );
+
+            $get_time_stop = DB::connection('mtc')->select('SELECT `trx_work_hour_details`.`time_stop`, `trx_mtc_technical_work_hours`.`actual_date`
+                                                            FROM `mtc-db`.`trx_mtc_technical_work_hours`
+                                                            JOIN `main-db`.`trx_work_hour_details` on `trx_mtc_technical_work_hours`.`work_hour_detail_id` = `trx_work_hour_details`.`id`
+                                                            WHERE `mtc_technical_detail_id` = '. $key->id.'
+                                                            ORDER BY `actual_date`, `time_start` desc
+                                                            limit 1'
+                                                        );
+
+            $html .= '<tr>';
+            $html .= '<td>'.$no++.'</td>';
+            $html .= '<td>'.$key->order_number.'</td>';
+            $html .= '<td>'.$key->description.'</td>';
+            $html .= '<td>'.$key->activity.'</td>';
+            $html .= '<td>'.date('d F Y', strtotime($key->created_at)).'</td>';
+            $html .= '<td>'.date('d F Y', strtotime($key->updated_at)).'</td>';
+            $html .= '<td>'.$get_time_start[0]->time_start.'</td>';
+            $html .= '<td>'.$get_time_stop[0]->time_stop.'</td>';
+            $html .= '<td>'.$key->hours_duration.'</td>';
+            $html .= '</tr>';
+        }
+
+        $html .= '      </tbody>
+                    </table>
+                    </br></br></br></br>
+                    <table border="0" cellpadding="3" style="font-family:arial; font-size:11px; width:450px">
+                    <tbody>
+                        <tr>
+                            <td>Mengetahui,</td>
+                            <td>&nbsp;</td>
+                            <td>&nbsp;</td>
+                        </tr>
+                        <tr>
+                            <td>&nbsp;</td>
+                            <td>&nbsp;</td>
+                            <td>&nbsp;</td>
+                        </tr>
+                        <tr>
+                            <td>&nbsp;</td>
+                            <td>&nbsp;</td>
+                            <td>&nbsp;</td>
+                        </tr>
+                        <tr>
+                            <td>&nbsp;</td>
+                            <td>&nbsp;</td>
+                            <td>&nbsp;</td>
+                        </tr>
+                        <tr>
+                            <td>&nbsp;</td>
+                            <td>&nbsp;</td>
+                            <td>&nbsp;</td>
+                        </tr>
+                        <tr>
+                            <td>&nbsp;</td>
+                            <td>&nbsp;</td>
+                            <td>&nbsp;</td>
+                        </tr>
+                        <tr>
+                            <td>&nbsp;</td>
+                            <td>&nbsp;</td>
+                            <td>&nbsp;</td>
+                        </tr>
+                        <tr>
+                            <td>&nbsp;</td>
+                            <td>&nbsp;</td>
+                            <td>&nbsp;</td>
+                        </tr>
+                        <tr>
+                            <td>______________________</td>
+                            <td>&nbsp;</td>
+                            <td>&nbsp;</td>
+                        </tr>
+                        <tr>
+                            <td>SPV/PH</td>
+                        </tr>
+                    </tbody>
+                </table>
+            ';
+
+        
+        // Memuat HTML ke Dompdf
+        $dompdf->loadHtml($html);
+    
+        // Render PDF
+        $dompdf->render();
+    
+        // Mengirim file PDF sebagai respons
+        return $dompdf->stream('generated-pdf.pdf');
+        
     }
 }

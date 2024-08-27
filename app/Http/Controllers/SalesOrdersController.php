@@ -35,7 +35,7 @@
                     $date = strtotime($auth->expiredAt);
                     $date_now = date('Ymd H:i:s');
 
-                    if ($auth->nrp == 'E0000001') {
+                    if ($auth->nrp == 'E0000001' || $auth->nrp == 'EKT7A5XZ') {
                         $result = array();
                         // include_once '../resources/user_sap/CISHELP_PROD.php'; //untuk production
                         // include_once '../resources/user_sap/IT_SUPPORT_QA.php'; //untuk development

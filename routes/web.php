@@ -273,6 +273,11 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
         'uses' => 'EmployeeWorktimesController@dataEmpWrtMonth',
     ]);
 
+    $router->get('/approval/latest-approval', [
+        'middleware' => 'access:APPROVAL MONITORING - INDEX', 
+        'uses' => 'ApprovalsController@latestApproval',
+    ]);
+
     // $router->post('/employee-worktime/data-month', 'EmployeeWorktimesController@dataEmpWrtMonth');
     // End employee worktime
 
@@ -317,6 +322,54 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
         'middleware' => 'access:APPROVAL MONITORING - INDEX',
         'uses' => 'ApprovalsController@showAllTableMtcTechical',
     ]);
+
+    $router->post('/approval/mtc-technical-approval-detail', [
+        'middleware' => 'access:APPROVAL MONITORING - INDEX', 
+        'uses' => 'ApprovalsController@showDetailMtcTechical',
+    ]);
+
+    $router->get('/approval/latest-approval', [
+        'middleware' => 'access:APPROVAL MONITORING - INDEX', 
+        'uses' => 'ApprovalsController@latestApproval',
+    ]);
+
+    $router->get('/approval/list-pending-ordno', [
+        'middleware' => 'access:APPROVAL MONITORING - INDEX', 
+        'uses' => 'ApprovalsController@listPendingOrderNumber',
+    ]);
+
+    $router->post('/approval/list-pending-approval-mtc', [
+        'middleware' => 'access:APPROVAL MONITORING - INDEX', 
+        'uses' => 'ApprovalsController@listPendingApvMtc',
+    ]);
+
+    $router->post('/approval/list-summary-approval-mtc', [
+        'middleware' => 'access:APPROVAL MONITORING - INDEX', 
+        'uses' => 'ApprovalsController@listSummaryApprovalMtc',
+    ]);
+
+    $router->post('/approval/list-summary-activity-mtc', [
+        'middleware' => 'access:APPROVAL MONITORING - INDEX', 
+        'uses' => 'ApprovalsController@listSummaryActivityMtc',
+    ]);
+
+    $router->post('/approval/approve-mtc-technical', [
+        'middleware' => 'access:APPROVAL MONITORING - INDEX', 
+        'uses' => 'ApprovalsController@approveMtcTechnical',
+    ]);
+
+    $router->post('/approval/reject-mtc-technical', [
+        'middleware' => 'access:APPROVAL MONITORING - INDEX', 
+        'uses' => 'ApprovalsController@rejectMtcTechnical',
+    ]);
+
+    $router->post('/approval/cancel-mtc-technical', [
+        'middleware' => 'access:APPROVAL MONITORING - INDEX', 
+        'uses' => 'ApprovalsController@cancelMtcTechnical',
+    ]);
+
+    $router->get('/approval/filter-list-mtc_tech', 'ApprovalsController@filterListMtcTech');
+
 
     // $router->post('/approval/recent-approval', 'ApprovalsController@showRecentTable');
     // End approval
@@ -604,13 +657,14 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     // End Fowarder
 
     // Start PO GR History
+    
+    $router->post('/pogrhistories/search_po', [
+        'middleware' => 'access:PURCHASE ORDER RECEIPT - INDEX', 
+        'uses' => 'PoGrHistorisController@search_po',
+    ]);
+    // $router->post('/pogrhistories/search_po', 'PoGrHistorisController@search_po');
 
-    // $router->post('/pogrhistories/search_po', [
-    //     'middleware' => 'access:PURCHASE ORDER RECEIPT - INDEX', 
-    //     'uses' => 'PoGrHistorisController@search_po',
-    // ]);
-    $router->post('/pogrhistories/search_po', 'PoGrHistorisController@search_po');
-
+    
     $router->post('/pogrhistories/gr_po', [
         'middleware' => 'access:PURCHASE ORDER RECEIPT - CREATE',
         'uses' => 'PoGrHistorisController@gr_po',
@@ -748,29 +802,67 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
         'uses' => 'mtc\MtcTechnicalsController@cancelMtcTech',
     ]);
 
-    $router->post('/mtc/mtc-technicals/get-sro-list', 'mtc\MtcTechnicalsController@getSroList');
+    $router->get('/mtc/mtc-technicals/count-pending-mtc_tech', [
+        'middleware' => 'access:EMPLOYEE TIME CARDS - INDEX', 
+        'uses' => 'mtc\MtcTechnicalsController@countPendingMtcTech',
+    ]);
+
+    $router->post('/mtc/mtc-technicals/download-mtc-tech', [
+        'middleware' => 'access:EMPLOYEE TIME CARDS - INDEX', 
+        'uses' => 'mtc\MtcTechnicalsController@downloadMtcTechnical',
+    ]);
+
+    $router->post('/mtc/mtc-technicals/get-sro-list', [
+        'middleware' => 'access:EMPLOYEE TIME CARDS - INDEX', 
+        'uses' => 'mtc\MtcTechnicalsController@getSroList',
+    ]);
+
     $router->post('/mtc/mtc-technicals/get-activity-list', 'mtc\MtcTechnicalsController@getActivityMtc');
-    $router->get('/mtc/mtc-technicals/count-pending-mtc_tech', 'mtc\MtcTechnicalsController@countPendingMtcTech');
-    $router->get('/mtc/mtc-technicals/latest-approval-mtc_tech', 'mtc\MtcTechnicalsController@latestApprovalMtcTech');
-
-
-    // $router->get('/mtc/mtc-technicals/delete-mtc/{id}', 'mtc\MtcTechnicalsController@deleteMtc');
-    // $router->post('/mtc/mtc-technicals/submit-mtc-tech', 'mtc\MtcTechnicalsController@submitMtcTech');
-    // $router->post('/mtc/mtc-technicals/get-detail-mtc', 'mtc\MtcTechnicalsController@getDetailMtc');
     // $router->post('/mtc/mtc-technicals/get-mtc-data', 'mtc\MtcTechnicalsController@getMtcData');
     // $router->post('/mtc/mtc-technicals/get-work-hour', 'mtc\MtcTechnicalsController@getWorkHour');
 
     // End MTC TECHNICAL
 
+
+    // Start Integrated Good Receipt
+    //TODO: Middleware access
+    $router->post('/igr/good-receipts/table-all', 'igr\GoodReceiptsController@showAllTable');
+    $router->post('/igr/good-receipts/get-all', 'igr\GoodReceiptsController@search_gr');
+    $router->post('/igr/good-receipts/incoming-new-data', 'igr\GoodReceiptsController@incomingNewData');
+    $router->post('/igr/good-receipts/edit-po-number', 'igr\GoodReceiptsController@editPoNumber');
+    $router->post('/igr/good-receipts/get-gr-data', 'igr\GoodReceiptsController@getGRData');
+    $router->post('/igr/good-receipts/get-gr-data-histories', 'igr\GoodReceiptsController@getGRHistories');
+    $router->post('/igr/good-receipts/delete-gr-data', 'igr\GoodReceiptsController@deleteGR');
+    $router->post('/igr/good-receipts/export-data', 'igr\GoodReceiptsController@exportData');
+    $router->post('/igr/good-receipts/submit-gr', 'igr\GoodReceiptsController@submitGR');
+    // End Integrated Good Receipt
+
+
+    // Start Vendor Invoice 
+    //TODO: Middleware access
+    $router->post('/vin/vendor-invoice/get-vendorinvoice-data', 'vin\VendorInvoiceController@showAllTable');
+    $router->post('/vin/vendor-invoice/get-vendorinvoice-lines', 'vin\VendorInvoiceController@getVinLines');
+    $router->post('/vin/vendor-invoice/get-count-invoicedata', 'vin\VendorInvoiceController@countVendorInvoice');
+    $router->post('/vin/vendor-invoice/submit-vendorinvoice', 'vin\VendorInvoiceController@submitVin');
+    $router->get('/vin/vendor-invoice/get-tabledatavin', 'vin\VendorInvoiceController@tableDataVin');
+    $router->post('/vin/vendor-invoice/update-vendorinvoice-lines', 'vin\VendorInvoiceController@updateVendorInvoice');
+    
+
+    // End Vendor Invoice
     // Start Back Date MTC Technical
 
-    $router->get('/mtc/mtc-technicals/getAll-back-date', 'mtc\MtcTechnicalBackdatesController@getAll');
-    $router->get('/mtc/mtc-technicals/show-backdates/{id}', 'mtc\MtcTechnicalBackdatesController@showBackdate');
-    $router->post('/mtc/mtc-technicals/create-backdates', 'mtc\MtcTechnicalBackdatesController@createBackdate');
-    $router->put('/mtc/mtc-technicals/update-backdates/{id}', 'mtc\MtcTechnicalBackdatesController@updateBackdate');
-    $router->delete('/mtc/mtc-technicals/delete-backdates/{id}', 'mtc\MtcTechnicalBackdatesController@deleteBackdate');
+    $router->get('/mtc/mtc-technicals/getAll-backdates', 'mtc\MtcTechnicalBackdatesController@getAll');
 
+    $router->post('/mtc/mtc-technicals/getAll-pagination-backdates', [
+        'middleware' => 'access:MTC TECHNICAL BACK DATE ALLOWANCE - INDEX', 
+        'uses' => 'mtc\MtcTechnicalBackdatesController@getAll',
+    ]);
 
+    $router->post('/mtc/mtc-technicals/create-backdates', [
+        'middleware' => 'access:MTC TECHNICAL BACK DATE ALLOWANCE - CREATE', 
+        'uses' => 'mtc\MtcTechnicalBackdatesController@createBackdate',
+    ]);
+ 
     // End Back Date MTC Technical 
 
 });
