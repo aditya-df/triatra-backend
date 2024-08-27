@@ -36,7 +36,7 @@
                     $date = strtotime($auth->expiredAt);
                     $date_now = date('Ymd H:i:s');
 
-                    if ($auth->nrp == 'E0000001') {
+                    if ($auth->nrp == 'E0000001' || $auth->nrp == 'EKT7A5XZ') {
                         if ($date_now < date('Ymd H:i:s', $date)) {
                             $conv_data = array
                                 (

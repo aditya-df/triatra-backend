@@ -6,6 +6,7 @@ use Illuminate\database\Eloquent\Model;
 class MtcTechnicalWorkHour extends Model
 {
     // Define your model properties and relationships here.
+    //
 
     protected $table = 'trx_mtc_technical_work_hours'; // Set the table name if it's different.
 
