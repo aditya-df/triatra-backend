@@ -395,6 +395,9 @@ class VendorHeldStocksController extends Controller
                         ->first();
                     $nextNumber = $lastRequest ? (int) substr(strrchr($lastRequest->vhs_number, "/"), 1) + 1 : 1;
 
+                    $weightUnit = SystemConfig::where('id', 62)->first();
+                    $checkRule = SystemConfig::where('id', 66)->first();
+
                     $error_log = "error:import resource SAP config";
                     $config = [
                         'ashost' => env('SAP_AHOST'),
@@ -414,15 +417,17 @@ class VendorHeldStocksController extends Controller
                         $c = new SapConnection($config, $options);
 
                         $error_log = "error:access function SAP";
-                        $f = $c->getFunction('ZTSPFM_MM001');
+                        $f = $c->getFunction('BAPI_MATERIAL_AVAILABILITY');
 
                         $result_status = array();
 
                         foreach ($items as $item) {
                             $result_status[] = $f->invoke([
-                                "MATNR" => strval($item["partNumber"]),
-                                "WERKS" => strval($plant),
-                                "LGORT" => strval($customerStorage->storage_location)
+                                'PLANT' => strval($plant),
+                                'MATERIAL' => strval($item["partNumber"]),
+                                'UNIT' => array_keys($this->convertValueToArray($weightUnit->value))[0],
+                                'CHECK_RULE' => array_keys($this->convertValueToArray($checkRule->value))[0],
+                                'STGE_LOC' => strval($customerStorage->storage_location)
                             ]);
                         }
 
@@ -433,17 +438,17 @@ class VendorHeldStocksController extends Controller
                             $unavailableItems = [];
 
                             for ($i = 0; $i < count($result_status); $i++) {
-                                $value = $result_status[$i]['WMARD'];
+                                $value = $result_status[$i]['WMDVEX'][0];
                                 $item = $items[$i];
 
                                 // Jika stok kurang dari permintaan
-                                if ($value['LABST'] < $item['qty']) {
+                                if ($value['COM_QTY'] < $item['qty']) {
                                     // Barang yang tersedia
-                                    if ($value['LABST'] > 0) {
+                                    if ($value['COM_QTY'] > 0) {
                                         $availableItems[] = [
                                             'partNumber' => $item['partNumber'],
                                             'description' => $item["description"],
-                                            'qty' => $value['LABST']
+                                            'qty' => $value['COM_QTY']
                                         ];
                                     }
 
@@ -451,7 +456,7 @@ class VendorHeldStocksController extends Controller
                                     $unavailableItems[] = [
                                         'partNumber' => $item['partNumber'],
                                         'description' => $item["description"],
-                                        'qty' => $item['qty'] - $value['LABST']
+                                        'qty' => $item['qty'] - $value['COM_QTY']
                                     ];
                                 } else {
                                     // Jika stok mencukupi
@@ -799,6 +804,9 @@ class VendorHeldStocksController extends Controller
                 $sname = strtolower($customerStorage->workLocation->sname);
                 $plant = preg_match('/^\d+/', $sname, $matches) ? $matches[0] : 0;
 
+                $weightUnit = SystemConfig::where('id', 62)->first();
+                $checkRule = SystemConfig::where('id', 66)->first();
+
                 $error_log = "error:import resource SAP config";
                 $config = [
                     'ashost' => env('SAP_AHOST'),
@@ -816,15 +824,17 @@ class VendorHeldStocksController extends Controller
                     $c = new SapConnection($config, $options);
 
                     $error_log = "error:access function SAP";
-                    $f = $c->getFunction('ZTSPFM_MM001');
+                    $f = $c->getFunction('BAPI_MATERIAL_AVAILABILITY');
                     $result_status = $f->invoke([
-                        "MATNR" => strval($materialNumber),
-                        "WERKS" => strval($plant),
-                        "LGORT" => strval($customerStorage->storage_location)
+                        'PLANT' => strval($plant),
+                        'MATERIAL' => strval($materialNumber),
+                        'UNIT' => array_keys($this->convertValueToArray($weightUnit->value))[0],
+                        'CHECK_RULE' => array_keys($this->convertValueToArray($checkRule->value))[0],
+                        'STGE_LOC' => strval($customerStorage->storage_location)
                     ]);
                     $c->close();
 
-                    $stock = (int) $result_status['WMARD']['LABST'];
+                    $stock = (int) $result_status['WMDVEX'][0]['COM_QTY'];
 
                     if ($newQty <= $stock) {
                         // Qty baru kurang dari atau sama dengan stok
@@ -1118,6 +1128,8 @@ class VendorHeldStocksController extends Controller
     {
         date_default_timezone_set('Asia/Jakarta');
         $bearerToken = $request->bearerToken();
+        $data = array();
+        $statusCode = 200;
 
         if ($bearerToken != '' && $bearerToken != null) {
             $auth = $this->globalController->auth($bearerToken);
@@ -1141,7 +1153,7 @@ class VendorHeldStocksController extends Controller
                 if (!$vhsRequest) {
                     $data['result'] = NULL;
                     $data['message'] = 'Request not found or not in the correct status.';
-                    return response()->json(['data' => $data], 200);
+                    return response()->json(['data' => $data], 404);
                 }
 
                 $customerStorage = CustomerStorage::where('customer_id', $vhsRequest->customer_id)
@@ -1187,7 +1199,7 @@ class VendorHeldStocksController extends Controller
                     $options = ['use_function_desc_cache' => false];
                     $c = new SapConnection($config, $options);
 
-                    $error_log = "error:access function SAP";
+                    $error_log = "error:access function SAP (Check Stock)";
                     $f = $c->getFunction('BAPI_MATERIAL_AVAILABILITY');
 
                     // Cek stok barang di SAP dan hitung stok yang mencukupi
@@ -1326,7 +1338,7 @@ class VendorHeldStocksController extends Controller
                             $order_schedule_in = array();
                             $order_schedule_inx = array();
 
-                            $error_log = "error_05 (Create SO)";
+                            $error_log = "error:access function SAP (Create SO)";
                             $f = $c->getFunction('BAPI_SALESORDER_CREATEFROMDAT2');
 
                             // ORDER_HEADER_IN
@@ -1472,16 +1484,23 @@ class VendorHeldStocksController extends Controller
                                 $f_commit->invoke();
                             } else {
                                 $return = $result_query['RETURN'];
-                                $result_test = '';
-                                //untuk dapetin list error message
-                                for ($i = 0; $i < count($return); $i++) {
-                                    if ($return[$i]['TYPE'] == 'E') {
-                                        $result_test .= $return[$i]['MESSAGE'] . '-';
+                                $errorMessages = [];
+
+                                // Untuk mendapatkan list error message
+                                foreach ($return as $entry) {
+                                    if ($entry['TYPE'] == 'E') {
+                                        $errorMessages[] = trim($entry['MESSAGE']);
                                     }
                                 }
-                                $data['result'] = $result_test;
+
+                                if (!empty($errorMessages)) {
+                                    $errorDetails = implode(', ', $errorMessages);
+                                } else {
+                                    $errorDetails = 'Unknown error';
+                                }
+                                $data['result'] = $errorDetails;
                                 $data['message'] = $error_log;
-                                return response()->json(['data' => $data], 200);
+                                return response()->json(['data' => $data], 500);
                             }
                             // print_r("SO\t: " . $salesOrder . "\n");
                             // exit();
@@ -1501,7 +1520,7 @@ class VendorHeldStocksController extends Controller
                             // BAPI Create Delivery Order
                             $sales_order_items = array();
 
-                            $error_log = "error_05 (Create DO)";
+                            $error_log = "error:access function SAP (Create DO)";
                             $f = $c->getFunction('BAPI_OUTB_DELIVERY_CREATE_SLS');
 
                             $list_item = VHSRequestDetail::where('vhs_request_id', $id)->get();
@@ -1529,16 +1548,23 @@ class VendorHeldStocksController extends Controller
                                 $f_commit->invoke();
                             } else {
                                 $return = $result_query['RETURN'];
-                                $result_test = '';
-                                //untuk dapetin list error message
-                                for ($i = 0; $i < count($return); $i++) {
-                                    if ($return[$i]['TYPE'] == 'E') {
-                                        $result_test .= $return[$i]['MESSAGE'] . '-';
+                                $errorMessages = [];
+
+                                // Untuk mendapatkan list error message
+                                foreach ($return as $entry) {
+                                    if ($entry['TYPE'] == 'E') {
+                                        $errorMessages[] = trim($entry['MESSAGE']);
                                     }
                                 }
-                                $data['result'] = $result_test;
+
+                                if (!empty($errorMessages)) {
+                                    $errorDetails = implode(', ', $errorMessages);
+                                } else {
+                                    $errorDetails = 'Unknown error';
+                                }
+                                $data['result'] = $errorDetails;
                                 $data['message'] = $error_log;
-                                return response()->json(['data' => $data], 200);
+                                return response()->json(['data' => $data], 500);
                             }
 
                             $deliveryOrder = $result_query['DELIVERY'];
@@ -1554,8 +1580,8 @@ class VendorHeldStocksController extends Controller
                         // exit();
 
                         // Untuk mendapatkan warehouse number (LGNUM)
-                        $f_ekbe = $c->getFunction('RFC_READ_TABLE');
-                        $result_ekbe = $f_ekbe->invoke([
+                        $f_likp = $c->getFunction('RFC_READ_TABLE');
+                        $result_likp = $f_likp->invoke([
                             'QUERY_TABLE' => 'LIKP',
                             'DELIMITER' => '|',
                             'OPTIONS' => [
@@ -1574,14 +1600,14 @@ class VendorHeldStocksController extends Controller
                             ]
                         ]);
 
-                        $warehouseNumber = trim($result_ekbe['DATA'][0]["WA"]);
+                        $warehouseNumber = trim($result_likp['DATA'][0]["WA"]);
                         $transferOrder = '';
                         if ($vhsRequest->transfer_order == null) {
                             // print_r("LGNUM\t: " . "$warehouseNumber\n");
                             // exit();
 
                             // BAPI Create Transfer Order
-                            $error_log = "error_05 (Create TO)";
+                            $error_log = "error:access function SAP (Create TO)";
                             $f = $c->getFunction('L_TO_CREATE_DN');
 
                             $query = array(
@@ -1595,16 +1621,23 @@ class VendorHeldStocksController extends Controller
                             $error_log = "error:processing results (Create TO)";
                             if (trim($result_query['E_TANUM']) == '' || $result_query['E_TANUM'] == null) {
                                 $return = $result_query['RETURN'];
-                                $result_test = '';
-                                //untuk dapetin list error message
-                                for ($i = 0; $i < count($return); $i++) {
-                                    if ($return[$i]['TYPE'] == 'E') {
-                                        $result_test .= $return[$i]['MESSAGE'] . '-';
+                                $errorMessages = [];
+
+                                // Untuk mendapatkan list error message
+                                foreach ($return as $entry) {
+                                    if ($entry['TYPE'] == 'E') {
+                                        $errorMessages[] = trim($entry['MESSAGE']);
                                     }
                                 }
-                                $data['result'] = $result_test;
+
+                                if (!empty($errorMessages)) {
+                                    $errorDetails = implode(', ', $errorMessages);
+                                } else {
+                                    $errorDetails = 'Unknown error';
+                                }
+                                $data['result'] = $errorDetails;
                                 $data['message'] = $error_log;
-                                return response()->json(['data' => $data], 200);
+                                return response()->json(['data' => $data], 500);
                             }
 
                             $transferOrder = $result_query['E_TANUM'];
@@ -1624,7 +1657,7 @@ class VendorHeldStocksController extends Controller
                         // BAPI Confirm Transfer Order
                         $t_ltap_conf = array();
 
-                        $error_log = "error_05 (Confirm TO)";
+                        $error_log = "error:access function SAP (Confirm TO)";
                         $f = $c->getFunction('L_TO_CONFIRM');
 
                         // Jika Picking Quantity = Deliv Quantity
@@ -1665,7 +1698,7 @@ class VendorHeldStocksController extends Controller
                         // BAPI Post Goods Issue
                         $vbkok_wa = array();
 
-                        $error_log = "error_05 (Post GI)";
+                        $error_log = "error:access function SAP (Post GI)";
                         $f = $c->getFunction('WS_DELIVERY_UPDATE');
 
                         $vbkok_wa = array(
@@ -1690,8 +1723,8 @@ class VendorHeldStocksController extends Controller
                         // exit();
 
                         // Get amount
-                        $f_ekbe = $c->getFunction('RFC_READ_TABLE');
-                        $result_ekbe = $f_ekbe->invoke([
+                        $f_vbak = $c->getFunction('RFC_READ_TABLE');
+                        $result_vbak = $f_vbak->invoke([
                             'QUERY_TABLE' => 'VBAK',
                             'DELIMITER' => '|',
                             'OPTIONS' => [
@@ -1710,7 +1743,7 @@ class VendorHeldStocksController extends Controller
                             ]
                         ]);
 
-                        $amount = trim($result_ekbe['DATA'][0]["WA"]);
+                        $amount = trim($result_vbak['DATA'][0]["WA"]) * 100;
 
                         // Update status menjadi Released
                         $vhsRequest->update([
@@ -1728,20 +1761,29 @@ class VendorHeldStocksController extends Controller
 
                         $data['result'] = NULL;
                         $data['message'] = 'Request released successfully.';
+                        $statusCode = 200;
+                    } else {
+                        // Jika tidak ada sufficientStockItems, keluar dari proses karena tidak ada yang bisa di-release
+                        $data['result'] = 'Failed to release';
+                        $data['message'] = 'There are not enough items in stock to process release';
+                        return response()->json(['data' => $data], 400);
                     }
                 } catch (SapException $ex) {
                     $data['result'] = $error_log;
                     $data['message'] = $ex->getErrorInfo();
+                    $statusCode = 500;
                 }
             } else {
                 $data['result'] = NULL;
                 $data['message'] = 'Token verification failed!';
+                $statusCode = 401;
             }
         } else {
             $data['result'] = NULL;
             $data['message'] = 'Authorization Required!';
+            $statusCode = 401;
         }
-        return response()->json(['data' => $data], 200);
+        return response()->json(['data' => $data], $statusCode);
     }
 
     public function bulkRelease(Request $request)
@@ -1813,8 +1855,8 @@ class VendorHeldStocksController extends Controller
                             $options = ['use_function_desc_cache' => false];
                             $c = new SapConnection($config, $options);
 
-                            $error_log = "error:access function SAP";
-                            $f = $c->getFunction('ZTSPFM_MM001');
+                            $error_log = "error:access function SAP (Check Stock)";
+                            $f = $c->getFunction('BAPI_MATERIAL_AVAILABILITY');
 
                             // Cek stok barang di SAP dan hitung stok yang mencukupi
                             $sufficientStockItems = [];
@@ -1952,7 +1994,7 @@ class VendorHeldStocksController extends Controller
                                     $order_schedule_in = array();
                                     $order_schedule_inx = array();
 
-                                    $error_log = "error_05 (Create SO)";
+                                    $error_log = "error:access function SAP (Create SO)";
                                     $f = $c->getFunction('BAPI_SALESORDER_CREATEFROMDAT2');
 
                                     // ORDER_HEADER_IN
@@ -2098,14 +2140,22 @@ class VendorHeldStocksController extends Controller
                                         $f_commit->invoke();
                                     } else {
                                         $return = $result_query['RETURN'];
-                                        $result_test = '';
-                                        //untuk dapetin list error message
-                                        for ($i = 0; $i < count($return); $i++) {
-                                            if ($return[$i]['TYPE'] == 'E') {
-                                                $result_test .= $return[$i]['MESSAGE'] . '-';
+                                        $errorMessages = [];
+
+                                        // Untuk mendapatkan list error message
+                                        foreach ($return as $entry) {
+                                            if ($entry['TYPE'] == 'E') {
+                                                $errorMessages[] = trim($entry['MESSAGE']);
                                             }
                                         }
-                                        throw new \Exception("$error_log : $result_test");
+
+                                        if (!empty($errorMessages)) {
+                                            $errorDetails = implode(', ', $errorMessages);
+                                        } else {
+                                            $errorDetails = 'Unknown error';
+                                        }
+
+                                        throw new \Exception("$error_log : $errorDetails");
                                     }
                                     // print_r("SO\t: " . $salesOrder . "\n");
                                     // exit();
@@ -2123,7 +2173,7 @@ class VendorHeldStocksController extends Controller
                                     // BAPI Create Delivery Order
                                     $sales_order_items = array();
 
-                                    $error_log = "error_05 (Create DO)";
+                                    $error_log = "error:access function SAP (Create DO)";
                                     $f = $c->getFunction('BAPI_OUTB_DELIVERY_CREATE_SLS');
 
                                     $list_item = VHSRequestDetail::where('vhs_request_id', $request["id"])->get();
@@ -2151,14 +2201,22 @@ class VendorHeldStocksController extends Controller
                                         $f_commit->invoke();
                                     } else {
                                         $return = $result_query['RETURN'];
-                                        $result_test = '';
-                                        //untuk dapetin list error message
-                                        for ($i = 0; $i < count($return); $i++) {
-                                            if ($return[$i]['TYPE'] == 'E') {
-                                                $result_test .= $return[$i]['MESSAGE'] . '-';
+                                        $errorMessages = [];
+
+                                        // Untuk mendapatkan list error message
+                                        foreach ($return as $entry) {
+                                            if ($entry['TYPE'] == 'E') {
+                                                $errorMessages[] = trim($entry['MESSAGE']);
                                             }
                                         }
-                                        throw new \Exception("$error_log : $result_test");
+
+                                        if (!empty($errorMessages)) {
+                                            $errorDetails = implode(', ', $errorMessages);
+                                        } else {
+                                            $errorDetails = 'Unknown error';
+                                        }
+
+                                        throw new \Exception("$error_log : $errorDetails");
                                     }
 
                                     $deliveryOrder = $result_query['DELIVERY'];
@@ -2175,8 +2233,8 @@ class VendorHeldStocksController extends Controller
                                 }
 
                                 // Untuk mendapatkan warehouse number (LGNUM)
-                                $f_ekbe = $c->getFunction('RFC_READ_TABLE');
-                                $result_ekbe = $f_ekbe->invoke([
+                                $f_likp = $c->getFunction('RFC_READ_TABLE');
+                                $result_likp = $f_likp->invoke([
                                     'QUERY_TABLE' => 'LIKP',
                                     'DELIMITER' => '|',
                                     'OPTIONS' => [
@@ -2195,14 +2253,14 @@ class VendorHeldStocksController extends Controller
                                     ]
                                 ]);
 
-                                $warehouseNumber = trim($result_ekbe['DATA'][0]["WA"]);
+                                $warehouseNumber = trim($result_likp['DATA'][0]["WA"]);
                                 // print_r("LGNUM\t: " . "$warehouseNumber\n");
                                 // exit();
 
                                 $transferOrder = '';
                                 if ($vhsRequest->transfer_order == null) {
                                     // BAPI Create Transfer Order
-                                    $error_log = "error_05 (Create TO)";
+                                    $error_log = "error:access function SAP (Create TO)";
                                     $f = $c->getFunction('L_TO_CREATE_DN');
 
                                     $query = array(
@@ -2216,14 +2274,22 @@ class VendorHeldStocksController extends Controller
                                     $error_log = "error:processing results (Create TO)";
                                     if (trim($result_query['E_TANUM']) == '' || $result_query['E_TANUM'] == null) {
                                         $return = $result_query['RETURN'];
-                                        $result_test = '';
-                                        //untuk dapetin list error message
-                                        for ($i = 0; $i < count($return); $i++) {
-                                            if ($return[$i]['TYPE'] == 'E') {
-                                                $result_test .= $return[$i]['MESSAGE'] . '-';
+                                        $errorMessages = [];
+
+                                        // Untuk mendapatkan list error message
+                                        foreach ($return as $entry) {
+                                            if ($entry['TYPE'] == 'E') {
+                                                $errorMessages[] = trim($entry['MESSAGE']);
                                             }
                                         }
-                                        throw new \Exception("$error_log : $result_test");
+
+                                        if (!empty($errorMessages)) {
+                                            $errorDetails = implode(', ', $errorMessages);
+                                        } else {
+                                            $errorDetails = 'Unknown error';
+                                        }
+
+                                        throw new \Exception("$error_log : $errorDetails");
                                     }
 
                                     $transferOrder = $result_query['E_TANUM'];
@@ -2241,7 +2307,7 @@ class VendorHeldStocksController extends Controller
                                 // BAPI Confirm Transfer Order
                                 $t_ltap_conf = array();
 
-                                $error_log = "error_05 (Confirm TO)";
+                                $error_log = "error:access function SAP (Confirm TO)";
                                 $f = $c->getFunction('L_TO_CONFIRM');
 
                                 // Jika Picking Quantity = Deliv Quantity
@@ -2282,7 +2348,7 @@ class VendorHeldStocksController extends Controller
                                 // BAPI Post Goods Issue
                                 $vbkok_wa = array();
 
-                                $error_log = "error_05 (Post GI)";
+                                $error_log = "error:access function SAP (Post GI)";
                                 $f = $c->getFunction('WS_DELIVERY_UPDATE');
 
                                 $vbkok_wa = array(
@@ -2307,8 +2373,8 @@ class VendorHeldStocksController extends Controller
                                 // exit();
 
                                 // Get amount
-                                $f_ekbe = $c->getFunction('RFC_READ_TABLE');
-                                $result_ekbe = $f_ekbe->invoke([
+                                $f_vbak = $c->getFunction('RFC_READ_TABLE');
+                                $result_vbak = $f_vbak->invoke([
                                     'QUERY_TABLE' => 'VBAK',
                                     'DELIMITER' => '|',
                                     'OPTIONS' => [
@@ -2327,7 +2393,7 @@ class VendorHeldStocksController extends Controller
                                     ]
                                 ]);
 
-                                $amount = trim($result_ekbe['DATA'][0]["WA"]);
+                                $amount = trim($result_vbak['DATA'][0]["WA"]) * 100;
 
                                 // Update status menjadi Released
                                 $vhsRequest->update([
@@ -2347,6 +2413,12 @@ class VendorHeldStocksController extends Controller
                                     'id' => $request["id"],
                                     'status' => 'success',
                                     'message' => "Release successful for ID " . $request["id"]
+                                ];
+                            } else {
+                                // Jika tidak ada sufficientStockItems, keluar dari proses karena tidak ada yang bisa di-release
+                                $results[] = [
+                                    'result' => 'Failed to release',
+                                    'message' => 'There are not enough items in stock to process release'
                                 ];
                             }
                         } catch (SapException $ex) {
@@ -2409,7 +2481,7 @@ class VendorHeldStocksController extends Controller
                     if (!$vhsRequest) {
                         $data['result'] = NULL;
                         $data['message'] = 'Request not found or not in the correct status.';
-                        return response()->json(['data' => $data], 200);
+                        return response()->json(['data' => $data], 404);
                     }
 
                     if ($vhsRequest->attachment != null) {
@@ -2520,6 +2592,9 @@ class VendorHeldStocksController extends Controller
                     $sname = strtolower($customerStorage->workLocation->sname);
                     $plant = preg_match('/^\d+/', $sname, $matches) ? $matches[0] : 0;
 
+                    $weightUnit = SystemConfig::where('id', 62)->first();
+                    $checkRule = SystemConfig::where('id', 66)->first();
+
                     // Ambil request terkait dengan request_reference yang sama dan available_status 'Yes'
                     $yesRequests = VHSRequest::where('request_reference', $requestReference)
                         ->where('available_status', 'Yes')
@@ -2562,16 +2637,18 @@ class VendorHeldStocksController extends Controller
                         $c = new SapConnection($config, $options);
 
                         $error_log = "error:access function SAP";
-                        $f = $c->getFunction('ZTSPFM_MM001');
+                        $f = $c->getFunction('BAPI_MATERIAL_AVAILABILITY');
                         $result_status = [];
 
                         foreach ($materialQty as $materialNumber => $totalQty) {
                             $result = $f->invoke([
-                                "MATNR" => strval($materialNumber),
-                                "WERKS" => strval($plant),
-                                "LGORT" => strval($customerStorage->storage_location)
+                                'PLANT' => strval($plant),
+                                'MATERIAL' => strval($materialNumber),
+                                'UNIT' => array_keys($this->convertValueToArray($weightUnit->value))[0],
+                                'CHECK_RULE' => array_keys($this->convertValueToArray($checkRule->value))[0],
+                                'STGE_LOC' => strval($customerStorage->storage_location)
                             ]);
-                            $availableQty = (int) $result['WMARD']['LABST'];
+                            $availableQty = (int) $result['WMDVEX'][0]['COM_QTY'];
                             $result_status[$materialNumber] = $availableQty;
                         }
                         $c->close();
@@ -2636,66 +2713,68 @@ class VendorHeldStocksController extends Controller
                                     }
                                 }
                             } else {
-                                // Jika tidak ada request 'Yes' yang sesuai
-                                if ($availableQty >= $requestedQty) {
-                                    $lastRequest = VHSRequest::whereRaw('vhs_number LIKE ?', ["%$site%"])
-                                        ->orderByRaw('CAST(SUBSTRING_INDEX(vhs_number, "/", -1) AS UNSIGNED) DESC')
-                                        ->first();
-                                    $nextNumber = $lastRequest ? (int) substr(strrchr($lastRequest->vhs_number, "/"), 1) + 1 : 1;
+                                if ($availableQty > 0) {
+                                    // Jika tidak ada request 'Yes' yang sesuai
+                                    if ($availableQty >= $requestedQty) {
+                                        $lastRequest = VHSRequest::whereRaw('vhs_number LIKE ?', ["%$site%"])
+                                            ->orderByRaw('CAST(SUBSTRING_INDEX(vhs_number, "/", -1) AS UNSIGNED) DESC')
+                                            ->first();
+                                        $nextNumber = $lastRequest ? (int) substr(strrchr($lastRequest->vhs_number, "/"), 1) + 1 : 1;
 
-                                    $newRequest = VHSRequest::create([
-                                        "created_by" => $userId,
-                                        "updated_by" => $userId,
-                                        "request_reference" => $requestNo->request_reference,
-                                        "customer_id" => $requestNo->customer_id,
-                                        "request_by" => $requestNo->request_by,
-                                        "vhs_number" => 'VHS/' . $site . '/' . $nextNumber,
-                                        "request_date" => $requestNo->request_date,
-                                        "available_status" => "Yes",
-                                        "latest_status" => "Submitted"
-                                    ]);
+                                        $newRequest = VHSRequest::create([
+                                            "created_by" => $userId,
+                                            "updated_by" => $userId,
+                                            "request_reference" => $requestNo->request_reference,
+                                            "customer_id" => $requestNo->customer_id,
+                                            "request_by" => $requestNo->request_by,
+                                            "vhs_number" => 'VHS/' . $site . '/' . $nextNumber,
+                                            "request_date" => $requestNo->request_date,
+                                            "available_status" => "Yes",
+                                            "latest_status" => "Submitted"
+                                        ]);
 
-                                    VHSRequestDetail::create([
-                                        "created_by" => $userId,
-                                        "updated_by" => $userId,
-                                        "vhs_request_id" => $newRequest->id,
-                                        "part_number" => $materialNumber,
-                                        "part_description" => $detail->part_description,
-                                        "qty_request" => $requestedQty
-                                    ]);
+                                        VHSRequestDetail::create([
+                                            "created_by" => $userId,
+                                            "updated_by" => $userId,
+                                            "vhs_request_id" => $newRequest->id,
+                                            "part_number" => $materialNumber,
+                                            "part_description" => $detail->part_description,
+                                            "qty_request" => $requestedQty
+                                        ]);
 
-                                    // Hapus detail jika qty bernilai 0
-                                    $detail->delete();
-                                } else {
-                                    $lastRequest = VHSRequest::whereRaw('vhs_number LIKE ?', ["%$site%"])
-                                        ->orderByRaw('CAST(SUBSTRING_INDEX(vhs_number, "/", -1) AS UNSIGNED) DESC')
-                                        ->first();
-                                    $nextNumber = $lastRequest ? (int) substr(strrchr($lastRequest->vhs_number, "/"), 1) + 1 : 1;
+                                        // Hapus detail jika qty bernilai 0
+                                        $detail->delete();
+                                    } else {
+                                        $lastRequest = VHSRequest::whereRaw('vhs_number LIKE ?', ["%$site%"])
+                                            ->orderByRaw('CAST(SUBSTRING_INDEX(vhs_number, "/", -1) AS UNSIGNED) DESC')
+                                            ->first();
+                                        $nextNumber = $lastRequest ? (int) substr(strrchr($lastRequest->vhs_number, "/"), 1) + 1 : 1;
 
-                                    $newRequest = VHSRequest::create([
-                                        "created_by" => $userId,
-                                        "updated_by" => $userId,
-                                        "request_reference" => $requestNo->request_reference,
-                                        "customer_id" => $requestNo->customer_id,
-                                        "request_by" => $requestNo->request_by,
-                                        "vhs_number" => 'VHS/' . $site . '/' . $nextNumber,
-                                        "request_date" => $requestNo->request_date,
-                                        "available_status" => "Yes",
-                                        "latest_status" => "Submitted"
-                                    ]);
+                                        $newRequest = VHSRequest::create([
+                                            "created_by" => $userId,
+                                            "updated_by" => $userId,
+                                            "request_reference" => $requestNo->request_reference,
+                                            "customer_id" => $requestNo->customer_id,
+                                            "request_by" => $requestNo->request_by,
+                                            "vhs_number" => 'VHS/' . $site . '/' . $nextNumber,
+                                            "request_date" => $requestNo->request_date,
+                                            "available_status" => "Yes",
+                                            "latest_status" => "Submitted"
+                                        ]);
 
-                                    VHSRequestDetail::create([
-                                        "created_by" => $userId,
-                                        "updated_by" => $userId,
-                                        "vhs_request_id" => $newRequest->id,
-                                        "part_number" => $materialNumber,
-                                        "part_description" => $detail->part_description,
-                                        "qty_request" => $availableQty
-                                    ]);
+                                        VHSRequestDetail::create([
+                                            "created_by" => $userId,
+                                            "updated_by" => $userId,
+                                            "vhs_request_id" => $newRequest->id,
+                                            "part_number" => $materialNumber,
+                                            "part_description" => $detail->part_description,
+                                            "qty_request" => $availableQty
+                                        ]);
 
-                                    $detail->qty_request -= $availableQty;
-                                    $detail->updated_by = $userId;
-                                    $detail->save();
+                                        $detail->qty_request -= $availableQty;
+                                        $detail->updated_by = $userId;
+                                        $detail->save();
+                                    }
                                 }
                             }
                         }
@@ -2770,8 +2849,8 @@ class VendorHeldStocksController extends Controller
 
                         $error_log = "error:access function SAP";
                         // Get amount
-                        $f_ekbe = $c->getFunction('RFC_READ_TABLE');
-                        $result_ekbe = $f_ekbe->invoke([
+                        $f_vbak = $c->getFunction('RFC_READ_TABLE');
+                        $result_vbak = $f_vbak->invoke([
                             'QUERY_TABLE' => 'VBAK',
                             'DELIMITER' => '|',
                             'OPTIONS' => [
@@ -2790,7 +2869,7 @@ class VendorHeldStocksController extends Controller
                             ]
                         ]);
 
-                        $amount = trim($result_ekbe['DATA'][0]["WA"]);
+                        $amount = trim($result_vbak['DATA'][0]["WA"]) * 100;
 
                         $vhsRequest->update([
                             'latest_status' => 'Reconsilled',
@@ -2947,7 +3026,7 @@ class VendorHeldStocksController extends Controller
                                     "PURCH_NO_C" => "X"
                                 );
 
-                                $error_log = "error_05";
+                                $error_log = "error:access function SAP";
                                 $f = $c->getFunction('BAPI_SALESDOCUMENT_CHANGE');
 
                                 $query = array(
@@ -2977,8 +3056,8 @@ class VendorHeldStocksController extends Controller
                                     $data['message'] = $error_log;
                                 }
 
-                                $f_ekbe = $c->getFunction('RFC_READ_TABLE');
-                                $result_ekbe = $f_ekbe->invoke([
+                                $f_vbak = $c->getFunction('RFC_READ_TABLE');
+                                $result_vbak = $f_vbak->invoke([
                                     'QUERY_TABLE' => 'VBAK',
                                     'DELIMITER' => '|',
                                     'OPTIONS' => [
@@ -2997,7 +3076,7 @@ class VendorHeldStocksController extends Controller
                                     ]
                                 ]);
 
-                                $amount = trim($result_ekbe['DATA'][0]["WA"]);
+                                $amount = trim($result_vbak['DATA'][0]["WA"]) * 100;
 
                                 $vhsRequest->update([
                                     'ba_number' => $BANumber,
@@ -3183,91 +3262,208 @@ class VendorHeldStocksController extends Controller
 
         if ($bearerToken != '' && $bearerToken != null) {
             $auth = $this->globalController->auth($bearerToken);
+            $data_user = $this->globalController->get_info_user($auth->userId);
+
+            if ($data_user['status'] == 500) {
+                return response()->json(['status' => 500, 'values' => $data_user['values']]);
+            }
+
+            // Check organization assignments
+            $workLocation = $data_user['findOra']->work_location_id;
+            $seeAllDataLocation = SystemConfig::where('id', 26)->first();
             $month = $parameter['month'] ?? null;
             $year = $parameter['year'] ?? null;
 
             if (!isset($auth->original['error'])) {
-                $data['BAReceived']['total'] = VHSRequestLog::where('status', 'BA Receipt')
-                    ->whereHas('vhsRequest', function ($query) use ($month, $year) {
-                        $query->whereHas('logs', function ($subQuery) use ($month, $year) {
-                            $subQuery->where('status', 'Released')
-                                ->whereMonth('created_at', $month)
-                                ->whereYear('created_at', $year);
-                        });
-                    })
-                    ->distinct('vhs_request_id')
-                    ->count('vhs_request_id');
-                $data['readytoBilled']['total'] = VHSRequestLog::where('status', 'Ready to Billed')
-                    ->whereHas('vhsRequest', function ($query) use ($month, $year) {
-                        $query->whereHas('logs', function ($subQuery) use ($month, $year) {
-                            $subQuery->where('status', 'Released')
-                                ->whereMonth('created_at', $month)
-                                ->whereYear('created_at', $year);
-                        });
-                    })
-                    ->distinct('vhs_request_id')
-                    ->count('vhs_request_id');
-                $data['billed']['total'] = VHSRequestLog::where('status', 'Billed')
-                    ->whereHas('vhsRequest', function ($query) use ($month, $year) {
-                        $query->whereHas('logs', function ($subQuery) use ($month, $year) {
-                            $subQuery->where('status', 'Released')
-                                ->whereMonth('created_at', $month)
-                                ->whereYear('created_at', $year);
-                        });
-                    })
-                    ->distinct('vhs_request_id')
-                    ->count('vhs_request_id');
-                $data['all']['total'] = VHSRequestLog::whereIn('status', ['BA Receipt', 'Ready to Billed', 'Billed'])
-                    ->whereHas('vhsRequest', function ($query) use ($month, $year) {
-                        $query->whereHas('logs', function ($subQuery) use ($month, $year) {
-                            $subQuery->where('status', 'Released')
-                                ->whereMonth('created_at', $month)
-                                ->whereYear('created_at', $year);
-                        });
-                    })
-                    ->distinct('vhs_request_id')
-                    ->count('vhs_request_id');
+                if ($workLocation != $seeAllDataLocation->value) {
+                    $data['BAReceived']['total'] = VHSRequestLog::where('status', 'BA Receipt')
+                        ->whereHas('vhsRequest', function ($query) use ($month, $year, $workLocation) {
+                            $query->whereHas('logs', function ($subQuery) use ($month, $year) {
+                                $subQuery->where('status', 'Released')
+                                    ->whereMonth('created_at', $month)
+                                    ->whereYear('created_at', $year);
+                            });
+                            $query->whereHas('customerStorage', function ($q) use ($workLocation) {
+                                $q->where('work_locations_id', $workLocation);
+                            });
+                        })
+                        ->distinct('vhs_request_id')
+                        ->count('vhs_request_id');
+                    $data['readytoBilled']['total'] = VHSRequestLog::where('status', 'Ready to Billed')
+                        ->whereHas('vhsRequest', function ($query) use ($month, $year, $workLocation) {
+                            $query->whereHas('logs', function ($subQuery) use ($month, $year) {
+                                $subQuery->where('status', 'Released')
+                                    ->whereMonth('created_at', $month)
+                                    ->whereYear('created_at', $year);
+                            });
+                            $query->whereHas('customerStorage', function ($q) use ($workLocation) {
+                                $q->where('work_locations_id', $workLocation);
+                            });
+                        })
+                        ->distinct('vhs_request_id')
+                        ->count('vhs_request_id');
+                    $data['billed']['total'] = VHSRequestLog::where('status', 'Billed')
+                        ->whereHas('vhsRequest', function ($query) use ($month, $year, $workLocation) {
+                            $query->whereHas('logs', function ($subQuery) use ($month, $year) {
+                                $subQuery->where('status', 'Released')
+                                    ->whereMonth('created_at', $month)
+                                    ->whereYear('created_at', $year);
+                            });
+                            $query->whereHas('customerStorage', function ($q) use ($workLocation) {
+                                $q->where('work_locations_id', $workLocation);
+                            });
+                        })
+                        ->distinct('vhs_request_id')
+                        ->count('vhs_request_id');
+                    $data['all']['total'] = VHSRequestLog::whereIn('status', ['BA Receipt', 'Ready to Billed', 'Billed'])
+                        ->whereHas('vhsRequest', function ($query) use ($month, $year, $workLocation) {
+                            $query->whereHas('logs', function ($subQuery) use ($month, $year) {
+                                $subQuery->where('status', 'Released')
+                                    ->whereMonth('created_at', $month)
+                                    ->whereYear('created_at', $year);
+                            });
+                            $query->whereHas('customerStorage', function ($q) use ($workLocation) {
+                                $q->where('work_locations_id', $workLocation);
+                            });
+                        })
+                        ->distinct('vhs_request_id')
+                        ->count('vhs_request_id');
 
-                $totalPreviousBAReceived = VHSRequestLog::where('status', 'BA Receipt')
-                    ->whereHas('vhsRequest', function ($query) use ($month, $year) {
-                        $query->whereHas('logs', function ($subQuery) use ($month, $year) {
-                            $subQuery->where('status', 'Released')
-                                ->whereMonth('created_at', $month - 1)
-                                ->whereYear('created_at', $year);
-                        });
-                    })
-                    ->distinct('vhs_request_id')
-                    ->count('vhs_request_id');
-                $totalPreviousReadytoBilled = VHSRequestLog::where('status', 'Ready to Billed')
-                    ->whereHas('vhsRequest', function ($query) use ($month, $year) {
-                        $query->whereHas('logs', function ($subQuery) use ($month, $year) {
-                            $subQuery->where('status', 'Released')
-                                ->whereMonth('created_at', $month - 1)
-                                ->whereYear('created_at', $year);
-                        });
-                    })
-                    ->distinct('vhs_request_id')
-                    ->count('vhs_request_id');
-                $totalPreviousBilled = VHSRequestLog::where('status', 'Billed')
-                    ->whereHas('vhsRequest', function ($query) use ($month, $year) {
-                        $query->whereHas('logs', function ($subQuery) use ($month, $year) {
-                            $subQuery->where('status', 'Released')
-                                ->whereMonth('created_at', $month - 1)
-                                ->whereYear('created_at', $year);
-                        });
-                    })
-                    ->distinct('vhs_request_id')
-                    ->count('vhs_request_id');
-                $totalPreviousAll = VHSRequestLog::whereIn('status', ['BA Receipt', 'Ready to Billed', 'Billed'])
-                    ->whereHas('vhsRequest', function ($query) use ($month, $year) {
-                        $query->whereHas('logs', function ($subQuery) use ($month, $year) {
-                            $subQuery->where('status', 'Released')
-                                ->whereMonth('created_at', $month - 1)
-                                ->whereYear('created_at', $year);
-                        });
-                    })
-                    ->distinct('vhs_request_id')
-                    ->count('vhs_request_id');
+                    $totalPreviousBAReceived = VHSRequestLog::where('status', 'BA Receipt')
+                        ->whereHas('vhsRequest', function ($query) use ($month, $year, $workLocation) {
+                            $query->whereHas('logs', function ($subQuery) use ($month, $year) {
+                                $subQuery->where('status', 'Released')
+                                    ->whereMonth('created_at', $month - 1)
+                                    ->whereYear('created_at', $year);
+                            });
+                            $query->whereHas('customerStorage', function ($q) use ($workLocation) {
+                                $q->where('work_locations_id', $workLocation);
+                            });
+                        })
+                        ->distinct('vhs_request_id')
+                        ->count('vhs_request_id');
+                    $totalPreviousReadytoBilled = VHSRequestLog::where('status', 'Ready to Billed')
+                        ->whereHas('vhsRequest', function ($query) use ($month, $year, $workLocation) {
+                            $query->whereHas('logs', function ($subQuery) use ($month, $year) {
+                                $subQuery->where('status', 'Released')
+                                    ->whereMonth('created_at', $month - 1)
+                                    ->whereYear('created_at', $year);
+                            });
+                            $query->whereHas('customerStorage', function ($q) use ($workLocation) {
+                                $q->where('work_locations_id', $workLocation);
+                            });
+                        })
+                        ->distinct('vhs_request_id')
+                        ->count('vhs_request_id');
+                    $totalPreviousBilled = VHSRequestLog::where('status', 'Billed')
+                        ->whereHas('vhsRequest', function ($query) use ($month, $year, $workLocation) {
+                            $query->whereHas('logs', function ($subQuery) use ($month, $year) {
+                                $subQuery->where('status', 'Released')
+                                    ->whereMonth('created_at', $month - 1)
+                                    ->whereYear('created_at', $year);
+                            });
+                            $query->whereHas('customerStorage', function ($q) use ($workLocation) {
+                                $q->where('work_locations_id', $workLocation);
+                            });
+                        })
+                        ->distinct('vhs_request_id')
+                        ->count('vhs_request_id');
+                    $totalPreviousAll = VHSRequestLog::whereIn('status', ['BA Receipt', 'Ready to Billed', 'Billed'])
+                        ->whereHas('vhsRequest', function ($query) use ($month, $year, $workLocation) {
+                            $query->whereHas('logs', function ($subQuery) use ($month, $year) {
+                                $subQuery->where('status', 'Released')
+                                    ->whereMonth('created_at', $month - 1)
+                                    ->whereYear('created_at', $year);
+                            });
+                            $query->whereHas('customerStorage', function ($q) use ($workLocation) {
+                                $q->where('work_locations_id', $workLocation);
+                            });
+                        })
+                        ->distinct('vhs_request_id')
+                        ->count('vhs_request_id');
+                } else {
+                    $data['BAReceived']['total'] = VHSRequestLog::where('status', 'BA Receipt')
+                        ->whereHas('vhsRequest', function ($query) use ($month, $year) {
+                            $query->whereHas('logs', function ($subQuery) use ($month, $year) {
+                                $subQuery->where('status', 'Released')
+                                    ->whereMonth('created_at', $month)
+                                    ->whereYear('created_at', $year);
+                            });
+                        })
+                        ->distinct('vhs_request_id')
+                        ->count('vhs_request_id');
+                    $data['readytoBilled']['total'] = VHSRequestLog::where('status', 'Ready to Billed')
+                        ->whereHas('vhsRequest', function ($query) use ($month, $year) {
+                            $query->whereHas('logs', function ($subQuery) use ($month, $year) {
+                                $subQuery->where('status', 'Released')
+                                    ->whereMonth('created_at', $month)
+                                    ->whereYear('created_at', $year);
+                            });
+                        })
+                        ->distinct('vhs_request_id')
+                        ->count('vhs_request_id');
+                    $data['billed']['total'] = VHSRequestLog::where('status', 'Billed')
+                        ->whereHas('vhsRequest', function ($query) use ($month, $year) {
+                            $query->whereHas('logs', function ($subQuery) use ($month, $year) {
+                                $subQuery->where('status', 'Released')
+                                    ->whereMonth('created_at', $month)
+                                    ->whereYear('created_at', $year);
+                            });
+                        })
+                        ->distinct('vhs_request_id')
+                        ->count('vhs_request_id');
+                    $data['all']['total'] = VHSRequestLog::whereIn('status', ['BA Receipt', 'Ready to Billed', 'Billed'])
+                        ->whereHas('vhsRequest', function ($query) use ($month, $year) {
+                            $query->whereHas('logs', function ($subQuery) use ($month, $year) {
+                                $subQuery->where('status', 'Released')
+                                    ->whereMonth('created_at', $month)
+                                    ->whereYear('created_at', $year);
+                            });
+                        })
+                        ->distinct('vhs_request_id')
+                        ->count('vhs_request_id');
+
+                    $totalPreviousBAReceived = VHSRequestLog::where('status', 'BA Receipt')
+                        ->whereHas('vhsRequest', function ($query) use ($month, $year) {
+                            $query->whereHas('logs', function ($subQuery) use ($month, $year) {
+                                $subQuery->where('status', 'Released')
+                                    ->whereMonth('created_at', $month - 1)
+                                    ->whereYear('created_at', $year);
+                            });
+                        })
+                        ->distinct('vhs_request_id')
+                        ->count('vhs_request_id');
+                    $totalPreviousReadytoBilled = VHSRequestLog::where('status', 'Ready to Billed')
+                        ->whereHas('vhsRequest', function ($query) use ($month, $year) {
+                            $query->whereHas('logs', function ($subQuery) use ($month, $year) {
+                                $subQuery->where('status', 'Released')
+                                    ->whereMonth('created_at', $month - 1)
+                                    ->whereYear('created_at', $year);
+                            });
+                        })
+                        ->distinct('vhs_request_id')
+                        ->count('vhs_request_id');
+                    $totalPreviousBilled = VHSRequestLog::where('status', 'Billed')
+                        ->whereHas('vhsRequest', function ($query) use ($month, $year) {
+                            $query->whereHas('logs', function ($subQuery) use ($month, $year) {
+                                $subQuery->where('status', 'Released')
+                                    ->whereMonth('created_at', $month - 1)
+                                    ->whereYear('created_at', $year);
+                            });
+                        })
+                        ->distinct('vhs_request_id')
+                        ->count('vhs_request_id');
+                    $totalPreviousAll = VHSRequestLog::whereIn('status', ['BA Receipt', 'Ready to Billed', 'Billed'])
+                        ->whereHas('vhsRequest', function ($query) use ($month, $year) {
+                            $query->whereHas('logs', function ($subQuery) use ($month, $year) {
+                                $subQuery->where('status', 'Released')
+                                    ->whereMonth('created_at', $month - 1)
+                                    ->whereYear('created_at', $year);
+                            });
+                        })
+                        ->distinct('vhs_request_id')
+                        ->count('vhs_request_id');
+                }
 
                 $data['BAReceived']['percentage'] = $totalPreviousBAReceived != 0 ?
                     round((($data['BAReceived']['total'] - $totalPreviousBAReceived) / $totalPreviousBAReceived) * 100) :
