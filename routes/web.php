@@ -22,7 +22,7 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     $router->post('/vhs/get-recent-wr', 'VendorHeldStocksController@getRecentWR');
     $router->post('/vhs/customer', 'VendorHeldStocksController@getCustomers');
     $router->post('/vhs/create-wr', 'VendorHeldStocksController@createWR');
-    $router->post('/vhs/detail-wr', 'VendorHeldStocksController@getWRDetailByRequestReference');
+    $router->post('/vhs/detail-wr/{id}', 'VendorHeldStocksController@getWRDetailById');
 
     // VHS - desktop
     // Billing Management
