@@ -1129,4 +1129,132 @@ class MtcTechnicalsController extends BaseController
         return $dompdf->stream('generated-pdf.pdf');
         
     }
+
+    public function downloadTemplate(Request $request) {
+        // Create a new Spreadsheet instance
+        $workbook = new Spreadsheet();
+        $worksheet = $workbook->getActiveSheet();
+        
+        // Add data to the worksheet
+        $worksheet->fromArray([
+            ['Work Location ID', 'Site Name'],
+            ['1', 'Jakarta Marketing Office'],
+        ]);
+
+        // Apply styles to the first row (header row)
+        $headerStyle = [
+            'font' => ['bold' => true],
+            'fill' => [
+                'fillType' => 'solid',
+                'startColor' => ['argb' => '87CEEB'], // Sky background color
+            ],
+        ];
+        $worksheet->getStyle('A1:B1')->applyFromArray($headerStyle);
+
+        // Create another worksheet for explanation
+        $worksheetX = $workbook->createSheet();
+        $worksheetX->setTitle('Explanation');
+        $worksheetX->fromArray([
+            ['Work Location ID', 'ambil id dari sheet work location'],
+            ['Site Name', 'Isi nama site'],
+        ]);
+
+        // Fetch data from the 'work location' table
+        $worktimes = WorkLocation::select('ms_work_locations.id', 'ms_work_locations.sname as location_name', 'units.sname as unit_name')
+            ->leftJoin('main-db.ms_units as units', 'ms_work_locations.unit_id', '=', 'units.id')
+            ->get()
+            ->toArray();
+
+        $worktimeData = [];
+        foreach ($worktimes as $wktm) {
+            $worktimeData[] = [
+                $wktm['id'],
+                $wktm['location_name'],
+                $wktm['unit_name'],
+            ];
+        }
+
+        // Create another worksheet for worktime name
+        $worksheet2 = $workbook->createSheet();
+        $worksheet2->setTitle('Work Location List');
+
+        // Add the employee data to the worksheet
+        $worksheet2->fromArray([
+            ['Work Location ID', 'Location Name', 'Unit Name'],
+            ...$worktimeData,
+        ]);
+
+        try {
+            $writer = new Xlsx($workbook);
+
+            // Set headers to force download the Excel file
+            header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+            header('Content-Disposition: attachment;filename=UT Sites Template.xlsx');
+            header('Cache-Control: max-age=0');
+
+            $writer->save('php://output');
+            exit;
+        } catch (Exception $e) {
+            return response()->json(['status' => 500, 'values' => 'there is error, please contact IT!', 'error' => $e]);
+        }
+        return response()->json(['status' => 200, 'values' => 'Excel file generated successfully']);
+    }
+
+    public function uploadFile(Request $request) {
+        try {
+            $userId = $request->attributes->get('userAuth');
+            $date = date('Y-m-d H:i:s');
+            $filePath = $request->file('file')->getRealPath();
+
+            $spreadsheet = IOFactory::load($filePath);
+            $worksheet = $spreadsheet->getActiveSheet();
+            $values = [];
+
+            foreach ($worksheet->getRowIterator() as $row) {
+                $rowValues = [];
+                foreach ($row->getCellIterator() as $cell) {
+                    $rowValues[] = $cell->getValue();
+                }
+                $values[] = $rowValues;
+            }
+
+            $successCount = 0;
+            $errorCount = 0;
+            $errMsg = '';
+
+            $mainConnection = DB::connection('core-master');
+            $currentDateTime = date('Y-m-d H:i:s');
+            $currentDate = date('Y-m-d');
+
+            foreach (array_slice($values, 1) as $row) {
+                try {
+                    // Create a new presence code record
+                    $newData = new UTSite;
+                    $newData->work_location_id = $row[0];
+                    $newData->site_name = $row[1];
+                    $newData->created_by = $userId;
+                    $newData->created_at = $currentDateTime;
+                    $newData->updated_at = $currentDateTime; 
+                    $newData->save();
+
+                    $successCount++;
+                } catch (\Exception $err) {
+                    $errorCount++;
+                    $errMsg = $err->getMessage();
+                }
+            }
+
+            // Delete the uploaded file
+            unlink($filePath);
+
+            if ($errorCount === 0) {
+                return response()->json(['status' => 200, 'values' => "{$successCount} UT Sites created successfully."]);
+            } else {
+                return response()->json(['status' => 500, 'values' => "{$successCount} UT Sites created. {$errorCount} users failed.", 'msg' => $errMsg]);
+            }
+        } catch (\Exception $error) {
+            // Handle any errors that might occur during processing
+            return response()->json(['status' => 500, 'values' => 'Failed to process Excel file']);
+        }
+    }
 }

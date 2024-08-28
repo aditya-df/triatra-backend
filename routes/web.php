@@ -25,46 +25,127 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     $router->post('/vhs/detail-wr', 'VendorHeldStocksController@getWRDetailByRequestReference');
 
     // VHS - desktop
-    $router->post('/vhs/billing-management/index', 'VendorHeldStocksController@billingManagementIndex');
-    $router->put('/vhs/outstanding-release/detail/edit/{id}', 'VendorHeldStocksController@editWRDetail');
-    $router->delete('/vhs/outstanding-release/detail/delete/{id}', 'VendorHeldStocksController@deleteWRDetail');
-    $router->post('/vhs/outstanding-release/employees', 'VendorHeldStocksController@getEmployees');
-    $router->post('/vhs/outstanding-release/release/{id}', 'VendorHeldStocksController@release');
-    $router->post('/vhs/outstanding-release/bulk-release', 'VendorHeldStocksController@bulkRelease');
-    $router->post('/vhs/outstanding-release/upload-attachment/{id}', 'VendorHeldStocksController@uploadAttachment');
-    $router->delete('/vhs/outstanding-release/delete-attachment/{id}', 'VendorHeldStocksController@deleteAttachment');
-    $router->get('/vhs/outstanding-release/refresh/{id}', 'VendorHeldStocksController@refreshAvailableStatus');
-    $router->get('/vhs/unbilled/attachment/{id}', 'VendorHeldStocksController@getAttachment');
-    $router->get('/vhs/unbilled/attachment', 'VendorHeldStocksController@getAttachmentByName');
-    $router->post('/vhs/unbilled/reconsile', 'VendorHeldStocksController@reconsile');
-    $router->post('/vhs/reconsilled/ba-receipt', 'VendorHeldStocksController@BAReceipt');
+    // Billing Management
+    $router->post('/vhs/billing-management/index', [
+        'middleware' => 'access:BILLING MANAGEMENT - INDEX',
+        'uses' => 'VendorHeldStocksController@billingManagementIndex',
+    ]);
+    $router->put('/vhs/outstanding-release/detail/edit/{id}', [
+        'middleware' => 'access:BILLING MANAGEMENT - UPDATE',
+        'uses' => 'VendorHeldStocksController@editWRDetail',
+    ]);
+    $router->delete('/vhs/outstanding-release/detail/delete/{id}', [
+        'middleware' => 'access:BILLING MANAGEMENT - DELETE',
+        'uses' => 'VendorHeldStocksController@deleteWRDetail',
+    ]);
+    $router->post('/vhs/outstanding-release/employees', [
+        'middleware' => 'access:BILLING MANAGEMENT - UPDATE',
+        'uses' => 'VendorHeldStocksController@getEmployees',
+    ]);
+    $router->get('/vhs/outstanding-release/release-data/{id}', [
+        'middleware' => 'access:BILLING MANAGEMENT - UPDATE',
+        'uses' => 'VendorHeldStocksController@getReleaseData',
+    ]);
+    $router->post('/vhs/outstanding-release/release/{id}', [
+        'middleware' => 'access:BILLING MANAGEMENT - UPDATE',
+        'uses' => 'VendorHeldStocksController@release',
+    ]);
+    $router->post('/vhs/outstanding-release/bulk-release', [
+        'middleware' => 'access:BILLING MANAGEMENT - UPDATE',
+        'uses' => 'VendorHeldStocksController@bulkRelease',
+    ]);
+    $router->post('/vhs/outstanding-release/upload-attachment/{id}', [
+        'middleware' => 'access:BILLING MANAGEMENT - UPLOAD',
+        'uses' => 'VendorHeldStocksController@uploadAttachment',
+    ]);
+    $router->delete('/vhs/outstanding-release/delete-attachment/{id}', [
+        'middleware' => 'access:BILLING MANAGEMENT - DELETE',
+        'uses' => 'VendorHeldStocksController@deleteAttachment',
+    ]);
+    $router->get('/vhs/outstanding-release/refresh/{id}', [
+        'middleware' => 'access:BILLING MANAGEMENT - INDEX',
+        'uses' => 'VendorHeldStocksController@refreshAvailableStatus',
+    ]);
+    $router->get('/vhs/unbilled/attachment/{id}', [
+        'middleware' => 'access:BILLING MANAGEMENT - INDEX',
+        'uses' => 'VendorHeldStocksController@getAttachment',
+    ]);
+    $router->get('/vhs/unbilled/attachment', [
+        'middleware' => 'access:BILLING MANAGEMENT - INDEX',
+        'uses' => 'VendorHeldStocksController@getAttachmentByName',
+    ]);
+    $router->post('/vhs/unbilled/reconsile', [
+        'middleware' => 'access:BILLING MANAGEMENT - UPDATE',
+        'uses' => 'VendorHeldStocksController@reconsile',
+    ]);
+    $router->post('/vhs/reconsilled/ba-receipt', [
+        'middleware' => 'access:BILLING MANAGEMENT - UPDATE',
+        'uses' => 'VendorHeldStocksController@BAReceipt',
+    ]);
 
-    $router->post('/vhs/billing-monitoring/index', 'VendorHeldStocksController@billingMonitoringIndex');
-    $router->post('/vhs/billing-monitoring/summary', 'VendorHeldStocksController@billingMonitoringSummary');
-    $router->post('/vhs/billing-monitoring/refresh-status', 'VendorHeldStocksController@refreshStatus');
+    // Billing Monitoring
+    $router->post('/vhs/billing-monitoring/index', [
+        'middleware' => 'access:BILLING MONITORING - INDEX',
+        'uses' => 'VendorHeldStocksController@billingMonitoringIndex',
+    ]);
+    $router->post('/vhs/billing-monitoring/summary', [
+        'middleware' => 'access:BILLING MONITORING - INDEX',
+        'uses' => 'VendorHeldStocksController@billingMonitoringSummary',
+    ]);
+    $router->post('/vhs/billing-monitoring/refresh-status', [
+        'middleware' => 'access:BILLING MONITORING - INDEX',
+        'uses' => 'VendorHeldStocksController@refreshStatus',
+    ]);
 
     // Customer storage
-    $router->post('/customer-storage/index', 'CustomerStoragesController@index');
-    $router->post('/customer-storage/customer', 'CustomerStoragesController@getCustomerByCode');
-    $router->post('/customer-storage/site', 'CustomerStoragesController@getSiteByName');
-    $router->post('/customer-storage/create', 'CustomerStoragesController@create');
-    $router->put('/customer-storage/update/{id}', 'CustomerStoragesController@update');
-    $router->delete('/customer-storage/delete/{id}', 'CustomerStoragesController@delete');
+    $router->post('/customer-storage/index', [
+        'middleware' => 'access:CUSTOMER STORAGE - INDEX',
+        'uses' => 'CustomerStoragesController@index',
+    ]);
+    $router->post('/customer-storage/customer', [
+        'middleware' => 'access:CUSTOMER STORAGE - CREATE',
+        'uses' => 'CustomerStoragesController@getCustomerByCode',
+    ]);
+    $router->post('/customer-storage/site', [
+        'middleware' => 'access:CUSTOMER STORAGE - CREATE',
+        'uses' => 'CustomerStoragesController@getSiteByName',
+    ]);
+    $router->post('/customer-storage/create', [
+        'middleware' => 'access:CUSTOMER STORAGE - CREATE',
+        'uses' => 'CustomerStoragesController@create',
+    ]);
+    $router->put('/customer-storage/update/{id}', [
+        'middleware' => 'access:CUSTOMER STORAGE - UPDATE',
+        'uses' => 'CustomerStoragesController@update',
+    ]);
+    $router->delete('/customer-storage/delete/{id}', [
+        'middleware' => 'access:CUSTOMER STORAGE - DELETE',
+        'uses' => 'CustomerStoragesController@delete',
+    ]);
+    $router->post('/customer-storage/export-data', [
+        'middleware' => 'access:CUSTOMER STORAGE - INDEX',
+        'uses' => 'CustomerStoragesController@exportData',
+    ]);
+    $router->get('/customer-storage/download-template', 'CustomerStoragesController@downloadTemplate', );
+    $router->post('/customer-storage/import-data', [
+        'middleware' => 'access:CUSTOMER STORAGE - UPLOAD',
+        'uses' => 'CustomerStoragesController@uploadFile',
+    ]);
 
     //not yet used
     $router->post('/operationsuggestions', 'OperationSuggestionsController@index');
     $router->get('/billinglists', 'BillingListsController@index');
-    $router->get('/ordernumberdatas', 'OrderNumbersController@index');    
+    $router->get('/ordernumberdatas', 'OrderNumbersController@index');
     $router->get('/timesheetapprovals', 'TimesheetsController@approval');
     //not yet used
-    
+
     $router->post('/pricelists', 'PriceListsController@index'); //for get price list from sap    
     $router->post('/costprices', 'CostPricesController@index'); //for get map from sap   
     $router->post('/serviceorders/create', 'ServiceOrdersController@create'); //for create sro
     $router->post('/serviceorders/teco', 'ServiceOrdersController@teco'); //for teco sro
     $router->post('/salesorders', 'SalesOrdersController@index'); //to create so     
-    
-    
+
+
     $router->get('/landing', 'LandingsController@index');
     $router->get('/images/{filename}', 'LandingsController@getImage');
     $router->get('/image-hm/{filename}', 'LandingsController@getImageHm');
@@ -73,11 +154,11 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
 
     // Start presence code api
     $router->post('/presence-code/tableAll', [
-        'middleware' => 'access:PRESENCE CODES - INDEX', 
+        'middleware' => 'access:PRESENCE CODES - INDEX',
         'uses' => 'PresenceCodesController@showAllTable',
     ]);
     $router->post('/presence-code/create', [
-        'middleware' => 'access:PRESENCE CODES - CREATE', 
+        'middleware' => 'access:PRESENCE CODES - CREATE',
         'uses' => 'PresenceCodesController@createCode',
     ]);
     $router->get('/presence-code/detail/{id}', 'PresenceCodesController@findOne');
@@ -88,107 +169,107 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     // Start empolyee time card api
     $router->post('/time-cards/tableAll', 'PresencesController@showAllTable');
     $router->post('/time-cards/show', [
-        'middleware' => 'access:EMPLOYEE TIME CARDS - INDEX', 
+        'middleware' => 'access:EMPLOYEE TIME CARDS - INDEX',
         'uses' => 'PresencesController@timeCard',
     ]);
     $router->post('/time-cards/presence', [ //realtime (desktop & mobile)
-        'middleware' => 'access:EMPLOYEE TIME CARDS - CREATE', 
+        'middleware' => 'access:EMPLOYEE TIME CARDS - CREATE',
         'uses' => 'PresencesController@checkLog',
     ]);
     $router->post('/time-cards/mobile-presence', [ //qr code (mobile)
-        'middleware' => 'access:EMPLOYEE TIME CARDS - CREATE', 
+        'middleware' => 'access:EMPLOYEE TIME CARDS - CREATE',
         'uses' => 'PresencesController@mobileCheckLog',
     ]);
-    $router->post('/time-cards/backdate', [ 
-        'middleware' => 'access:EMPLOYEE TIME CARDS - CREATE', 
+    $router->post('/time-cards/backdate', [
+        'middleware' => 'access:EMPLOYEE TIME CARDS - CREATE',
         'uses' => 'PresencesController@backdateValidation',
     ]);
     $router->post('/time-cards/check-date', [
-        'middleware' => 'access:EMPLOYEE TIME CARDS - CREATE', 
+        'middleware' => 'access:EMPLOYEE TIME CARDS - CREATE',
         'uses' => 'PresencesController@checkLogDate',
     ]);
     $router->post('/time-cards/validate-spv', [
-        'middleware' => 'access:EMPLOYEE TIME CARDS - VALIDATE', 
+        'middleware' => 'access:EMPLOYEE TIME CARDS - VALIDATE',
         'uses' => 'PresencesController@pendingToSPV',
     ]);
 
     $router->post('/time-cards/check-location-presence', [
-        'middleware' => 'access:EMPLOYEE TIME CARDS - INDEX', 
+        'middleware' => 'access:EMPLOYEE TIME CARDS - INDEX',
         'uses' => 'PresencesController@checkLocationPresence',
     ]);
 
     $router->post('/time-cards/save_to_webster', [
-        'middleware' => 'access:EMPLOYEE TIME CARDS - CREATE', 
+        'middleware' => 'access:EMPLOYEE TIME CARDS - CREATE',
         'uses' => 'PresencesController@save_to_webster',
     ]);
-    
+
     // End empolyee time card api
 
     // Start presence backdate permit
     $router->post('/presence-backdate-permit/table-all', [
-        'middleware' => 'access:PRESENCE BACKDATE PERMIT - INDEX', 
+        'middleware' => 'access:PRESENCE BACKDATE PERMIT - INDEX',
         'uses' => 'BackdatesController@showAllTable',
     ]);
     $router->post('/presence-backdate-permit/create-batch', [
-        'middleware' => 'access:PRESENCE BACKDATE PERMIT - CREATE', 
+        'middleware' => 'access:PRESENCE BACKDATE PERMIT - CREATE',
         'uses' => 'BackdatesController@createBackdate',
     ]);
     $router->get('/presence-backdate-permit/detail/{id}', [
-        'middleware' => 'access:PRESENCE BACKDATE PERMIT - UPDATE', 
+        'middleware' => 'access:PRESENCE BACKDATE PERMIT - UPDATE',
         'uses' => 'BackdatesController@findOne',
     ]);
     $router->post('/presence-backdate-permit/update', [
-        'middleware' => 'access:PRESENCE BACKDATE PERMIT - UPDATE', 
+        'middleware' => 'access:PRESENCE BACKDATE PERMIT - UPDATE',
         'uses' => 'BackdatesController@updateBackdate',
     ]);
     $router->delete('/presence-backdate-permit/delete/{id}', [
-        'middleware' => 'access:PRESENCE BACKDATE PERMIT - DELETE', 
+        'middleware' => 'access:PRESENCE BACKDATE PERMIT - DELETE',
         'uses' => 'BackdatesController@deleteBackdate',
     ]);
     $router->get('/presence-backdate-permit/download-template/{nrpx}', 'BackdatesController@downloadTemplate');
     $router->post('/presence-backdate-permit/export-data', [
-        'middleware' => 'access:PRESENCE BACKDATE PERMIT - INDEX', 
+        'middleware' => 'access:PRESENCE BACKDATE PERMIT - INDEX',
         'uses' => 'BackdatesController@exportData',
     ]);
     $router->post('/presence-backdate-permit/import-data', [
-        'middleware' => 'access:PRESENCE BACKDATE PERMIT - UPLOAD', 
+        'middleware' => 'access:PRESENCE BACKDATE PERMIT - UPLOAD',
         'uses' => 'BackdatesController@uploadFile',
     ]);
     // End presence backdate permit
 
     // Start employee worktime
     $router->post('/employee-worktime/table-all', [
-        'middleware' => 'access:EMPLOYEE WORK TIME - INDEX', 
+        'middleware' => 'access:EMPLOYEE WORK TIME - INDEX',
         'uses' => 'EmployeeWorktimesController@showAllTable',
     ]);
     $router->post('/employee-worktime/create-batch', [
-        'middleware' => 'access:EMPLOYEE WORK TIME - CREATE', 
+        'middleware' => 'access:EMPLOYEE WORK TIME - CREATE',
         'uses' => 'EmployeeWorktimesController@createWorkTime',
     ]);
     $router->get('/employee-worktime/detail/{id}', [
-        'middleware' => 'access:EMPLOYEE WORK TIME - UPDATE', 
+        'middleware' => 'access:EMPLOYEE WORK TIME - UPDATE',
         'uses' => 'EmployeeWorktimesController@findOne',
     ]);
     $router->post('/employee-worktime/update', [
-        'middleware' => 'access:EMPLOYEE WORK TIME - UPDATE', 
+        'middleware' => 'access:EMPLOYEE WORK TIME - UPDATE',
         'uses' => 'EmployeeWorktimesController@updateWorkTime',
     ]);
     $router->delete('/employee-worktime/delete/{id}', [
-        'middleware' => 'access:EMPLOYEE WORK TIME - DELETE', 
+        'middleware' => 'access:EMPLOYEE WORK TIME - DELETE',
         'uses' => 'EmployeeWorktimesController@deleteWorkTime',
     ]);
     $router->get('/employee-worktime/download-template/{nrpx}', 'EmployeeWorktimesController@downloadTemplate');
     $router->post('/employee-worktime/export-data', [
-        'middleware' => 'access:EMPLOYEE WORK TIME - INDEX', 
+        'middleware' => 'access:EMPLOYEE WORK TIME - INDEX',
         'uses' => 'EmployeeWorktimesController@exportData',
     ]);
     $router->post('/employee-worktime/import-data', [
-        'middleware' => 'access:EMPLOYEE WORK TIME - UPLOAD', 
+        'middleware' => 'access:EMPLOYEE WORK TIME - UPLOAD',
         'uses' => 'EmployeeWorktimesController@uploadFile',
     ]);
-    
+
     $router->post('/employee-worktime/data-month', [
-        'middleware' => 'access:EMPLOYEE TIME CARDS - INDEX', 
+        'middleware' => 'access:EMPLOYEE TIME CARDS - INDEX',
         'uses' => 'EmployeeWorktimesController@dataEmpWrtMonth',
     ]);
 
@@ -202,43 +283,43 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
 
     // Start approval
     $router->get('/approval/outstanding/{month}/{year}', [
-        'middleware' => 'access:APPROVAL MONITORING - INDEX', 
+        'middleware' => 'access:APPROVAL MONITORING - INDEX',
         'uses' => 'ApprovalsController@countTotalAllApproval',
     ]);
     $router->post('/approval/presence-approval', [
-        'middleware' => 'access:APPROVAL MONITORING - INDEX', 
+        'middleware' => 'access:APPROVAL MONITORING - INDEX',
         'uses' => 'ApprovalsController@showAllTablePresence',
     ]);
 
     $router->get('/approval/detail-presence-approval/{id}', [
-        'middleware' => 'access:APPROVAL MONITORING - INDEX', 
+        'middleware' => 'access:APPROVAL MONITORING - INDEX',
         'uses' => 'ApprovalsController@detailApprovalPresence',
     ]);
     $router->post('/approval/approve', [
-        'middleware' => 'access:APPROVAL MONITORING - INDEX', 
+        'middleware' => 'access:APPROVAL MONITORING - INDEX',
         'uses' => 'ApprovalsController@AcceptApproval',
     ]);
     $router->post('/approval/workflow-process', [
-        'middleware' => 'access:APPROVAL MONITORING - INDEX', 
+        'middleware' => 'access:APPROVAL MONITORING - INDEX',
         'uses' => 'ApprovalsController@WorkflowProcess',
     ]);
     $router->post('/approval/reject', [
-        'middleware' => 'access:APPROVAL MONITORING - INDEX', 
+        'middleware' => 'access:APPROVAL MONITORING - INDEX',
         'uses' => 'ApprovalsController@RejectApproval',
     ]);
 
     $router->post('/approval/espb-approval', [
-        'middleware' => 'access:APPROVAL MONITORING - INDEX', 
+        'middleware' => 'access:APPROVAL MONITORING - INDEX',
         'uses' => 'ApprovalsController@showAllTableESpb',
     ]);
 
     $router->post('/approval/recent-approval', [
-        'middleware' => 'access:APPROVAL MONITORING - INDEX', 
+        'middleware' => 'access:APPROVAL MONITORING - INDEX',
         'uses' => 'ApprovalsController@showRecentTable',
     ]);
 
     $router->post('/approval/mtc-technical-approval', [
-        'middleware' => 'access:APPROVAL MONITORING - INDEX', 
+        'middleware' => 'access:APPROVAL MONITORING - INDEX',
         'uses' => 'ApprovalsController@showAllTableMtcTechical',
     ]);
 
@@ -295,64 +376,64 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
 
     // Start warranty
     $router->post('/warranty/table-all', [
-        'middleware' => 'access:WARRANTY - INDEX', 
+        'middleware' => 'access:WARRANTY - INDEX',
         'uses' => 'customerPortal\WarrantiesController@showAllTable',
     ]);
     $router->post('/warranty/create', [
-        'middleware' => 'access:WARRANTY - CREATE', 
+        'middleware' => 'access:WARRANTY - CREATE',
         'uses' => 'customerPortal\WarrantiesController@createWarranty',
     ]);
     $router->get('/warranty/detail/{id}', [
-        'middleware' => 'access:WARRANTY - INDEX', 
+        'middleware' => 'access:WARRANTY - INDEX',
         'uses' => 'customerPortal\WarrantiesController@findOne',
     ]);
     $router->post('/warranty/update', [
-        'middleware' => 'access:WARRANTY - UPDATE', 
+        'middleware' => 'access:WARRANTY - UPDATE',
         'uses' => 'customerPortal\WarrantiesController@updateWarranty',
     ]);
     $router->delete('/warranty/delete/{id}', [
-        'middleware' => 'access:WARRANTY - DELETE', 
+        'middleware' => 'access:WARRANTY - DELETE',
         'uses' => 'customerPortal\WarrantiesController@deleteWarranty',
     ]);
     $router->get('/warranty/download-template', 'customerPortal\WarrantiesController@downloadTemplate');
     $router->post('/warranty/export-data', [
-        'middleware' => 'access:WARRANTY - INDEX', 
+        'middleware' => 'access:WARRANTY - INDEX',
         'uses' => 'customerPortal\WarrantiesController@exportData',
     ]);
     $router->post('/warranty/import-data', [
-        'middleware' => 'access:WARRANTY - UPLOAD', 
+        'middleware' => 'access:WARRANTY - UPLOAD',
         'uses' => 'customerPortal\WarrantiesController@uploadFile',
     ]);
     // End warranty
 
     // Start UT site
     $router->post('/ut-site/table-all', [
-        'middleware' => 'access:UT SITES - INDEX', 
+        'middleware' => 'access:UT SITES - INDEX',
         'uses' => 'customerPortal\UTSiteController@showAllTable',
     ]);
     $router->post('/ut-site/create', [
-        'middleware' => 'access:UT SITES - CREATE', 
+        'middleware' => 'access:UT SITES - CREATE',
         'uses' => 'customerPortal\UTSiteController@createUTSite',
     ]);
     $router->get('/ut-site/detail/{id}', [
-        'middleware' => 'access:UT SITES - INDEX', 
+        'middleware' => 'access:UT SITES - INDEX',
         'uses' => 'customerPortal\UTSiteController@findOne',
     ]);
     $router->post('/ut-site/update', [
-        'middleware' => 'access:UT SITES - UPDATE', 
+        'middleware' => 'access:UT SITES - UPDATE',
         'uses' => 'customerPortal\UTSiteController@updateUTSite',
     ]);
     $router->delete('/ut-site/delete/{id}', [
-        'middleware' => 'access:UT SITES - DELETE', 
+        'middleware' => 'access:UT SITES - DELETE',
         'uses' => 'customerPortal\UTSiteController@deleteUTSite',
     ]);
     $router->get('/ut-site/download-template', 'customerPortal\UTSiteController@downloadTemplate');
     $router->post('/ut-site/export-data', [
-        'middleware' => 'access:UT SITES - INDEX', 
+        'middleware' => 'access:UT SITES - INDEX',
         'uses' => 'customerPortal\UTSiteController@exportData',
     ]);
     $router->post('/ut-site/import-data', [
-        'middleware' => 'access:UT SITES - UPLOAD', 
+        'middleware' => 'access:UT SITES - UPLOAD',
         'uses' => 'customerPortal\UTSiteController@uploadFile',
     ]);
     // End UT site
@@ -360,52 +441,52 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     // Start MONITORING SERIAL NUMBER
     // $router->post('/delivery-goods/show-unit', 'customerPortal\DeliveryGoodsController@showUnit');
     $router->post('/delivery-goods/table-all', [
-        'middleware' => 'access:MONITORING SERIAL NUMBER - INDEX', 
+        'middleware' => 'access:MONITORING SERIAL NUMBER - INDEX',
         'uses' => 'customerPortal\DeliveryGoodsController@showAllTable',
     ]);
     $router->post('/delivery-goods/show-unit', [
-        'middleware' => 'access:MONITORING SERIAL NUMBER - INDEX', 
+        'middleware' => 'access:MONITORING SERIAL NUMBER - INDEX',
         'uses' => 'customerPortal\DeliveryGoodsController@showUnit',
     ]);
     $router->post('/delivery-goods/show-parts', [
-        'middleware' => 'access:MONITORING SERIAL NUMBER - INDEX', 
+        'middleware' => 'access:MONITORING SERIAL NUMBER - INDEX',
         'uses' => 'customerPortal\DeliveryGoodsController@showParts',
     ]);
     $router->post('/delivery-goods/show-reman', [
-        'middleware' => 'access:MONITORING SERIAL NUMBER - INDEX', 
+        'middleware' => 'access:MONITORING SERIAL NUMBER - INDEX',
         'uses' => 'customerPortal\DeliveryGoodsController@showReman',
     ]);
     $router->post('/delivery-goods/show-backup', [
-        'middleware' => 'access:MONITORING SERIAL NUMBER - INDEX', 
+        'middleware' => 'access:MONITORING SERIAL NUMBER - INDEX',
         'uses' => 'customerPortal\DeliveryGoodsController@showBackup',
     ]);
     $router->post('/delivery-goods/show-service', [
-        'middleware' => 'access:MONITORING SERIAL NUMBER - INDEX', 
+        'middleware' => 'access:MONITORING SERIAL NUMBER - INDEX',
         'uses' => 'customerPortal\DeliveryGoodsController@showService',
     ]);
     $router->post('/delivery-goods/input-periodical', [
-        'middleware' => 'access:MONITORING SERIAL NUMBER - CREATE', 
+        'middleware' => 'access:MONITORING SERIAL NUMBER - CREATE',
         'uses' => 'customerPortal\DeliveryGoodsController@periodicalCheckInput',
     ]);
     $router->post('/delivery-goods/input-hm', [
-        'middleware' => 'access:MONITORING SERIAL NUMBER - CREATE', 
+        'middleware' => 'access:MONITORING SERIAL NUMBER - CREATE',
         'uses' => 'customerPortal\DeliveryGoodsController@recordHM',
     ]);
     $router->get('/delivery-goods/detail/{id}', [
-        'middleware' => 'access:MONITORING SERIAL NUMBER - INDEX', 
+        'middleware' => 'access:MONITORING SERIAL NUMBER - INDEX',
         'uses' => 'customerPortal\DeliveryGoodsController@findOne',
     ]);
     $router->delete('/delivery-goods/delete/{id}', [
-        'middleware' => 'access:MONITORING SERIAL NUMBER - DELETE', 
+        'middleware' => 'access:MONITORING SERIAL NUMBER - DELETE',
         'uses' => 'customerPortal\DeliveryGoodsController@deleteUTSite',
     ]);
     $router->post('/delivery-goods/export-data', [
-        'middleware' => 'access:MONITORING SERIAL NUMBER - INDEX', 
+        'middleware' => 'access:MONITORING SERIAL NUMBER - INDEX',
         'uses' => 'customerPortal\DeliveryGoodsController@exportData',
     ]);
     $router->get('/delivery-goods/download-template', 'customerPortal\DeliveryGoodsController@downloadTemplate');
     $router->post('/delivery-goods/import-data', [
-        'middleware' => 'access:MONITORING SERIAL NUMBER - UPLOAD', 
+        'middleware' => 'access:MONITORING SERIAL NUMBER - UPLOAD',
         'uses' => 'customerPortal\DeliveryGoodsController@uploadFile',
     ]);
     // End UT site
@@ -413,154 +494,154 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     // STart ETR
     // $router->post('/etr/show-units', 'customerPortal\EmergencyTroubleReportsController@showUnits');
     $router->post('/etr/table-all', [
-        'middleware' => 'access:TROUBLE REPORT - INDEX', 
+        'middleware' => 'access:TROUBLE REPORT - INDEX',
         'uses' => 'customerPortal\EmergencyTroubleReportsController@showAllTable',
     ]);
     $router->post('/etr/show-units', [
-        'middleware' => 'access:TROUBLE REPORT - INDEX', 
+        'middleware' => 'access:TROUBLE REPORT - INDEX',
         'uses' => 'customerPortal\EmergencyTroubleReportsController@showUnits',
     ]);
     $router->post('/etr/show-parts', [
-        'middleware' => 'access:TROUBLE REPORT - INDEX', 
+        'middleware' => 'access:TROUBLE REPORT - INDEX',
         'uses' => 'customerPortal\EmergencyTroubleReportsController@showParts',
     ]);
     $router->post('/etr/show-reman', [
-        'middleware' => 'access:TROUBLE REPORT - INDEX', 
+        'middleware' => 'access:TROUBLE REPORT - INDEX',
         'uses' => 'customerPortal\EmergencyTroubleReportsController@showReman',
     ]);
     $router->post('/etr/show-backup', [
-        'middleware' => 'access:TROUBLE REPORT - INDEX', 
+        'middleware' => 'access:TROUBLE REPORT - INDEX',
         'uses' => 'customerPortal\EmergencyTroubleReportsController@showBackup',
     ]);
     $router->post('/etr/show-service', [
-        'middleware' => 'access:TROUBLE REPORT - INDEX', 
+        'middleware' => 'access:TROUBLE REPORT - INDEX',
         'uses' => 'customerPortal\EmergencyTroubleReportsController@showService',
     ]);
     $router->post('/etr/export-data', [
-        'middleware' => 'access:TROUBLE REPORT - INDEX', 
+        'middleware' => 'access:TROUBLE REPORT - INDEX',
         'uses' => 'customerPortal\EmergencyTroubleReportsController@exportData',
     ]);
     $router->get('/etr/detail/{id}', [
-        'middleware' => 'access:TROUBLE REPORT - INDEX', 
+        'middleware' => 'access:TROUBLE REPORT - INDEX',
         'uses' => 'customerPortal\EmergencyTroubleReportsController@findOne',
     ]);
     $router->post('/etr/validation', [
-        'middleware' => 'access:TROUBLE REPORT - CREATE', 
+        'middleware' => 'access:TROUBLE REPORT - CREATE',
         'uses' => 'customerPortal\EmergencyTroubleReportsController@etrValidation',
     ]);
     $router->post('/etr/submit-resolution', [
-        'middleware' => 'access:TROUBLE REPORT - CREATE', 
+        'middleware' => 'access:TROUBLE REPORT - CREATE',
         'uses' => 'customerPortal\EmergencyTroubleReportsController@submitResolution',
     ]);
     $router->post('/etr/update-resolution-progress', [
-        'middleware' => 'access:TROUBLE REPORT - CREATE', 
+        'middleware' => 'access:TROUBLE REPORT - CREATE',
         'uses' => 'customerPortal\EmergencyTroubleReportsController@submitProgressResolution',
     ]);
     $router->post('/etr/submit-technical-decision', [
-        'middleware' => 'access:TROUBLE REPORT - CREATE', 
+        'middleware' => 'access:TROUBLE REPORT - CREATE',
         'uses' => 'customerPortal\EmergencyTroubleReportsController@submitTechnicalDecision',
     ]);
     $router->post('/etr/submit-final-decision', [
-        'middleware' => 'access:TROUBLE REPORT - CREATE', 
+        'middleware' => 'access:TROUBLE REPORT - CREATE',
         'uses' => 'customerPortal\EmergencyTroubleReportsController@submitFinalDecision',
     ]);
     $router->post('/etr/close-data', [
-        'middleware' => 'access:TROUBLE REPORT - UPDATE', 
+        'middleware' => 'access:TROUBLE REPORT - UPDATE',
         'uses' => 'customerPortal\EmergencyTroubleReportsController@closeETR',
     ]);
     $router->post('/etr/generate-new-sn', [
-        'middleware' => 'access:TROUBLE REPORT - UPDATE', 
+        'middleware' => 'access:TROUBLE REPORT - UPDATE',
         'uses' => 'customerPortal\EmergencyTroubleReportsController@genrateNewSN',
     ]);
     // End ETR
 
     // Start UT site
     $router->post('/sla-warranty/table-all', [
-        'middleware' => 'access:SERVICE LEVEL AGREEMENT - INDEX', 
+        'middleware' => 'access:SERVICE LEVEL AGREEMENT - INDEX',
         'uses' => 'customerPortal\SLAWarrantiesController@showAllTable',
     ]);
     $router->post('/sla-warranty/create', [
-        'middleware' => 'access:SERVICE LEVEL AGREEMENT - CREATE', 
+        'middleware' => 'access:SERVICE LEVEL AGREEMENT - CREATE',
         'uses' => 'customerPortal\SLAWarrantiesController@createSlaWarranty',
     ]);
     $router->get('/sla-warranty/detail/{id}', [
-        'middleware' => 'access:SERVICE LEVEL AGREEMENT - INDEX', 
+        'middleware' => 'access:SERVICE LEVEL AGREEMENT - INDEX',
         'uses' => 'customerPortal\SLAWarrantiesController@findOne',
     ]);
     $router->post('/sla-warranty/update', [
-        'middleware' => 'access:SERVICE LEVEL AGREEMENT - UPDATE', 
+        'middleware' => 'access:SERVICE LEVEL AGREEMENT - UPDATE',
         'uses' => 'customerPortal\SLAWarrantiesController@updateSlaWarranty',
     ]);
     $router->delete('/sla-warranty/delete/{id}', [
-        'middleware' => 'access:SERVICE LEVEL AGREEMENT - DELETE', 
+        'middleware' => 'access:SERVICE LEVEL AGREEMENT - DELETE',
         'uses' => 'customerPortal\SLAWarrantiesController@deleteSlaWarranty',
     ]);
     $router->get('/sla-warranty/download-template', 'customerPortal\SLAWarrantiesController@downloadTemplate');
     $router->post('/sla-warranty/export-data', [
-        'middleware' => 'access:SERVICE LEVEL AGREEMENT - INDEX', 
+        'middleware' => 'access:SERVICE LEVEL AGREEMENT - INDEX',
         'uses' => 'customerPortal\SLAWarrantiesController@exportData',
     ]);
     $router->post('/sla-warranty/import-data', [
-        'middleware' => 'access:SERVICE LEVEL AGREEMENT - UPLOAD', 
+        'middleware' => 'access:SERVICE LEVEL AGREEMENT - UPLOAD',
         'uses' => 'customerPortal\SLAWarrantiesController@uploadFile',
     ]);
     // End UT site
 
     // Start Delivery Stage 
     $router->post('/delivery-stage/table-all', [
-        'middleware' => 'access:DELIVERY STAGES - INDEX', 
+        'middleware' => 'access:DELIVERY STAGES - INDEX',
         'uses' => 'DeliveryStagesController@showAllTable',
     ]);
     $router->post('/delivery-stage/create', [
-        'middleware' => 'access:DELIVERY STAGES - CREATE', 
+        'middleware' => 'access:DELIVERY STAGES - CREATE',
         'uses' => 'DeliveryStagesController@createNew',
     ]);
     $router->get('/delivery-stage/detail/{id}', [
-        'middleware' => 'access:TROUBLE REPORT - INDEX', 
+        'middleware' => 'access:TROUBLE REPORT - INDEX',
         'uses' => 'DeliveryStagesController@findOne',
     ]);
     $router->post('/delivery-stage/update', [
-        'middleware' => 'access:DELIVERY STAGES - UPDATE', 
+        'middleware' => 'access:DELIVERY STAGES - UPDATE',
         'uses' => 'DeliveryStagesController@updateBackdate',
     ]);
     $router->delete('/delivery-stage/delete/{id}', [
-        'middleware' => 'access:DELIVERY STAGES - DELETE', 
+        'middleware' => 'access:DELIVERY STAGES - DELETE',
         'uses' => 'DeliveryStagesController@deleteBackdate',
     ]);
     $router->post('/delivery-stage/export-data', [
-        'middleware' => 'access:DELIVERY STAGES - INDEX', 
+        'middleware' => 'access:DELIVERY STAGES - INDEX',
         'uses' => 'DeliveryStagesController@exportData',
     ]);
     $router->get('/delivery-stage/download-template', 'DeliveryStagesController@downloadTemplate');
     $router->post('/delivery-stage/import-data', [
-        'middleware' => 'access:DELIVERY STAGES - UPLOAD', 
+        'middleware' => 'access:DELIVERY STAGES - UPLOAD',
         'uses' => 'DeliveryStagesController@uploadFile',
     ]);
     // End Delivery Stage 
 
     // Start Fowarder
     $router->post('/forwarders/table-all', [
-        'middleware' => 'access:FORWARDERS - INDEX', 
+        'middleware' => 'access:FORWARDERS - INDEX',
         'uses' => 'FowardersController@showAllTable',
     ]);
     $router->post('/forwarders/create', [
-        'middleware' => 'access:FORWARDERS - CREATE', 
+        'middleware' => 'access:FORWARDERS - CREATE',
         'uses' => 'FowardersController@createNew',
     ]);
     $router->get('/forwarders/detail/{id}', [
-        'middleware' => 'access:FORWARDERS - INDEX', 
+        'middleware' => 'access:FORWARDERS - INDEX',
         'uses' => 'FowardersController@findOne',
     ]);
     $router->post('/forwarders/update', [
-        'middleware' => 'access:FORWARDERS - UPDATE', 
+        'middleware' => 'access:FORWARDERS - UPDATE',
         'uses' => 'FowardersController@updateData',
     ]);
     $router->delete('/forwarders/delete/{id}', [
-        'middleware' => 'access:FORWARDERS - DELETE', 
+        'middleware' => 'access:FORWARDERS - DELETE',
         'uses' => 'FowardersController@deleteData',
     ]);
     $router->post('/forwarders/export-data', [
-        'middleware' => 'access:FORWARDERS - INDEX', 
+        'middleware' => 'access:FORWARDERS - INDEX',
         'uses' => 'FowardersController@exportData',
     ]);
 
@@ -585,7 +666,7 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
 
     
     $router->post('/pogrhistories/gr_po', [
-        'middleware' => 'access:PURCHASE ORDER RECEIPT - CREATE', 
+        'middleware' => 'access:PURCHASE ORDER RECEIPT - CREATE',
         'uses' => 'PoGrHistorisController@gr_po',
     ]);
 
@@ -593,30 +674,30 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     $router->post('/pogrhistories/get_po_to_spb', 'PoGrHistorisController@get_po_to_spb');
     $router->post('/pogrhistories/getDataEkbe', 'PoGrHistorisController@getDataEkbe');
 
-    
+
 
     // End PO GR History
 
     // Start Spb
     $router->post('/goodsdeliveryletters/table-all', [
-        'middleware' => 'access:GOODS DELIVERY LETTER - INDEX', 
+        'middleware' => 'access:GOODS DELIVERY LETTER - INDEX',
         'uses' => 'GoodsDeliveryLettersController@showAllTableESpb',
     ]);
 
     // $router->post('/goodsdeliveryletters/table-all', 'GoodsDeliveryLettersController@showAllTableESpb');
 
     $router->post('/goodsdeliveryletters/save_spb', [
-        'middleware' => 'access:GOODS DELIVERY LETTER - CREATE', 
+        'middleware' => 'access:GOODS DELIVERY LETTER - CREATE',
         'uses' => 'GoodsDeliveryLettersController@save_spb',
     ]);
 
     $router->delete('/goodsdeliveryletters/delete/{id}', [
-        'middleware' => 'access:GOODS DELIVERY LETTER - DELETE', 
+        'middleware' => 'access:GOODS DELIVERY LETTER - DELETE',
         'uses' => 'GoodsDeliveryLettersController@deleteData',
     ]);
 
     $router->post('/goodsdeliveryletters/gr_spb', [
-        'middleware' => 'access:GOODS DELIVERY LETTER - CREATE', 
+        'middleware' => 'access:GOODS DELIVERY LETTER - CREATE',
         'uses' => 'GoodsDeliveryLettersController@gr_spb',
     ]);
 
@@ -634,46 +715,46 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     $router->get('/worklocations/get-all', 'WorkLocationsController@getAll');
     $router->get('/worklocations/get-depo', 'WorkLocationsController@getDepo');
     // End Work Location
-    
+
     // Start HR Reports - Time Report
     $router->post('/hr-reports/time-report/get-report-list', [
-        'middleware' => 'access:TIME REPORT - INDEX', 
+        'middleware' => 'access:TIME REPORT - INDEX',
         'uses' => 'hrReport\TimeReportsController@getReportList',
     ]);
 
     $router->get('/hr-reports/time-report/get-sub-ordinate', [
-        'middleware' => 'access:TIME REPORT - INDEX', 
+        'middleware' => 'access:TIME REPORT - INDEX',
         'uses' => 'hrReport\TimeReportsController@getSubOrdinate',
     ]);
-    
+
     $router->post('/hr-reports/time-report/export-data-presences', [
-        'middleware' => 'access:TIME REPORT - PRESENCE REPORTS', 
+        'middleware' => 'access:TIME REPORT - PRESENCE REPORTS',
         'uses' => 'hrReport\TimeReportsController@exportDataPresences',
     ]);
-    
+
     $router->post('/hr-reports/time-report/export-data-sunfish', [
-        'middleware' => 'access:TIME REPORT - SUNFISH REPORTS', 
+        'middleware' => 'access:TIME REPORT - SUNFISH REPORTS',
         'uses' => 'hrReport\TimeReportsController@exportDataSunfish',
     ]);
 
     $router->get('/hr-reports/time-report/get-location-sunfish', [
-        'middleware' => 'access:TIME REPORT - SUNFISH REPORTS', 
+        'middleware' => 'access:TIME REPORT - SUNFISH REPORTS',
         'uses' => 'hrReport\TimeReportsController@getLocationSunfish',
     ]);
-    
-    
+
+
     $router->post('/hr-reports/time-report/data-presences', 'hrReport\TimeReportsController@dataPresences');
     $router->post('/hr-reports/time-report/data-detail-presences', 'hrReport\TimeReportsController@dataDetailPresences');
     // End HR Reports - Time Report
 
     // Start IT Reports - Helpdesk Report
     $router->post('/it-reports/helpdesk-report/get-report-list', [
-        'middleware' => 'access:HELPDESK REPORT - INDEX', 
+        'middleware' => 'access:HELPDESK REPORT - INDEX',
         'uses' => 'itReport\HelpdeskReportsController@getReportList',
     ]);
-    
+
     $router->post('/it-reports/helpdesk-report/download-report', [
-        'middleware' => 'access:HELPDESK REPORT - DUE OVERDUE ISERVE', 
+        'middleware' => 'access:HELPDESK REPORT - DUE OVERDUE ISERVE',
         'uses' => 'itReport\HelpdeskReportsController@downloadReport',
     ]);
 
@@ -692,32 +773,32 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     // Start MTC TECHNICAL
 
     $router->post('/mtc/mtc-technicals/get-mtc-data', [
-        'middleware' => 'access:EMPLOYEE TIME CARDS - INDEX', 
+        'middleware' => 'access:EMPLOYEE TIME CARDS - INDEX',
         'uses' => 'mtc\MtcTechnicalsController@getMtcData',
     ]);
 
     $router->post('/mtc/mtc-technicals/get-work-hour', [
-        'middleware' => 'access:EMPLOYEE TIME CARDS - INDEX', 
+        'middleware' => 'access:EMPLOYEE TIME CARDS - INDEX',
         'uses' => 'mtc\MtcTechnicalsController@getWorkHour',
     ]);
 
     $router->post('/mtc/mtc-technicals/get-detail-mtc', [
-        'middleware' => 'access:EMPLOYEE TIME CARDS - INDEX', 
+        'middleware' => 'access:EMPLOYEE TIME CARDS - INDEX',
         'uses' => 'mtc\MtcTechnicalsController@getDetailMtc',
     ]);
 
     $router->get('/mtc/mtc-technicals/delete-mtc/{id}', [
-        'middleware' => 'access:EMPLOYEE TIME CARDS - INDEX', 
+        'middleware' => 'access:EMPLOYEE TIME CARDS - INDEX',
         'uses' => 'mtc\MtcTechnicalsController@deleteMtc',
     ]);
 
     $router->post('/mtc/mtc-technicals/submit-mtc-tech', [
-        'middleware' => 'access:EMPLOYEE TIME CARDS - INDEX', 
+        'middleware' => 'access:EMPLOYEE TIME CARDS - INDEX',
         'uses' => 'mtc\MtcTechnicalsController@submitMtcTech',
     ]);
 
     $router->post('/mtc/mtc-technicals/request-cancel-mtc-tech', [
-        'middleware' => 'access:EMPLOYEE TIME CARDS - INDEX', 
+        'middleware' => 'access:EMPLOYEE TIME CARDS - INDEX',
         'uses' => 'mtc\MtcTechnicalsController@cancelMtcTech',
     ]);
 

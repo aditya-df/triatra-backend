@@ -4,8 +4,6 @@ namespace App\Http\Controllers;
 
 set_time_limit(0);
 ini_set('memory_limit', '2G');
-use SAPNWRFC\Connection as SapConnection;
-use SAPNWRFC\Exception as SapException;
 use App\Http\Controllers\GlobalController;
 
 use App\Models\User;
@@ -16,6 +14,9 @@ use App\Http\Models\WorkLocation;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Facades\DB;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
+use PhpOffice\PhpSpreadsheet\IOFactory;
 
 class CustomerStoragesController extends Controller
 {
@@ -177,6 +178,7 @@ class CustomerStoragesController extends Controller
                     'work_locations_id' => null,
                     'storage_location' => null,
                     'code' => null,
+                    'company_name' => null,
                     'sname' => null,
                     'description' => null
                 ];
@@ -184,7 +186,7 @@ class CustomerStoragesController extends Controller
                 $related = [
                     [
                         'model' => 'customers',
-                        'fields' => ['code'],
+                        'fields' => ['code', 'company_name'],
                     ],
                     [
                         'model' => 'work_locations',
@@ -237,7 +239,8 @@ class CustomerStoragesController extends Controller
                 $dataQuery = "
                     SELECT
                         ms_customer_storages.*, 
-                        customers.code AS code, 
+                        customers.code AS code,
+                        customers.company_name AS company_name,
                         work_locations.sname,
                         work_locations.description
                     FROM
@@ -510,6 +513,237 @@ class CustomerStoragesController extends Controller
         }
 
         return response()->json(['data' => $data], 200);
+    }
+
+    public function downloadTemplate(Request $request)
+    {
+        // Create a new Spreadsheet instance
+        $workbook = new Spreadsheet();
+        $worksheet = $workbook->getActiveSheet();
+        
+        // Add data to the worksheet
+        $worksheet->fromArray([
+            ['Customer Id', 'Work Location Id', 'Storage Location'],
+            ['1', '1', 'TEST'],
+        ]);
+
+        // Apply styles to the first row (header row)
+        $headerStyle = [
+            'font' => ['bold' => true],
+            'fill' => [
+                'fillType' => 'solid',
+                'startColor' => ['argb' => '87CEEB'], // Sky background color
+            ],
+        ];
+        $worksheet->getStyle('A1:D1')->applyFromArray($headerStyle);
+
+        // Create another worksheet for explanation
+        $worksheetX = $workbook->createSheet();
+        $worksheetX->setTitle('Explanation');
+        $worksheetX->fromArray([
+            ['Customer Id', 'Isikan dengan id customer'],
+            ['Work Location Id', 'Isikan dengan id work location'],
+            ['Storage Location', 'Isikan dengan storage location'],
+        ]);
+
+        try {
+            $writer = new Xlsx($workbook);
+
+            // Set headers to force download the Excel file
+            header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+            header('Content-Disposition: attachment;filename=Customer Storage Template.xlsx');
+            header('Cache-Control: max-age=0');
+
+            $writer->save('php://output');
+            exit;
+        } catch (\Exception $e) {
+            return response()->json(['status' => 500, 'values' => 'there is error, please contact IT!', 'error' => $e]);
+        }
+        return response()->json(['status' => 200, 'values' => 'Excel file generated successfully']);
+    }
+
+    public function exportData(Request $request)
+    {
+        try {
+            $userId = $request->attributes->get('userAuth');
+            $ids = $request->input('ids');
+            $pagination = $request->input('pagination');
+            $columns = $pagination['columns'];
+            $sortCol = $pagination['sortCol'] ?? 'id';
+            $sortVal = $pagination['sortVal'] ??'asc';
+            $filters = $pagination['filters'] ?? null;
+    
+            $specialWhere = null;
+
+            if (!empty($ids)) {
+                $specialWhere = "ms_customer_storages.id IN (" . implode(',', array_map('intval', $ids)) . ")";
+            }
+
+            // Build your where condition based on filters
+            $whereCondition = '';
+            if ($filters) {
+                $filterObj = json_decode($filters, true);
+                $whereCondition = $this->buildCustomWhereClause($filterObj);
+            }
+
+            // Build your select statement dynamically based on fieldValues
+            $fieldValues = array_column($columns, 'field');
+            // print_r($fieldValues);
+            // return response()->json(['status' => 200, 'values' => $fieldValues]);
+            $select = '';
+            foreach ($fieldValues as $key => $fieldValue) {
+                if ($fieldValue === 'code') {
+                    $select .= 'customers.code as code';
+                } else if ($fieldValue === 'company_name') {
+                    $select .= 'customers.company_name as company_name';
+                } else if ($fieldValue === 'sname') {
+                    $select .= 'work_locations.sname as sname';
+                } else if ($fieldValue === 'description') {
+                    $select .= 'work_locations.description as description';
+                } else {
+                    $select .= 'ms_customer_storages.' . $fieldValue;
+                }
+
+                if ($key < count($fieldValues) - 1) {
+                    $select .= ', '; // Add comma unless it's the last element
+                }
+            }
+
+             // Construct your query
+             $dataQuery = "
+                SELECT
+                    $select
+                FROM
+                        ms_customer_storages
+                    LEFT JOIN
+                        `customer-db`.ms_customers AS customers ON ms_customer_storages.customer_id = customers.id
+                    LEFT JOIN
+                        `main-db`.ms_work_locations AS work_locations ON ms_customer_storages.work_locations_id = work_locations.id
+                    " . ($whereCondition ? 'WHERE ' . $whereCondition . ($specialWhere ? " AND " . $specialWhere : '') : ($specialWhere ?  'WHERE ' . $specialWhere : '')) . "
+                ORDER BY
+                    $sortCol $sortVal
+            ";
+            // print_r($dataQuery); exit();
+
+            // Execute your query
+            $BackdatesData = DB::connection('vhs')->select($dataQuery);
+
+            // Create a new Excel workbook and worksheet
+            $workbook = new Spreadsheet();
+            $worksheet = $workbook->getActiveSheet();
+
+            // Set headers and populate the Excel file with data similar to your logic
+            $headerRow = []; // Array to hold headers
+
+            foreach ($fieldValues as $column) {
+                $headerRow[] = $column; // Assuming 'label' represents column headers
+            }
+
+            $dataRows = [];
+            $dataRows[] = $headerRow;
+            // Add data rows to the worksheet
+            foreach ($BackdatesData as $data) {
+                $rowData = []; // Array to hold row data
+                foreach ($fieldValues as $column) {
+                    $rowData[] = $data->{$column}; // Assuming 'field' represents column data
+                }
+                $dataRows[] = $rowData;
+            }
+
+            $worksheet->fromArray($dataRows);
+
+            // Apply styles to the first row (header row)
+            $headerStyle = [
+                'font' => ['bold' => true],
+                'fill' => [
+                    'fillType' => 'solid',
+                    'startColor' => ['argb' => '87CEEB'], // Sky background color
+                ],
+            ];
+            $worksheet->getStyle('A1:' . $worksheet->getHighestColumn() . '1')->applyFromArray($headerStyle);
+
+            // Generate the Excel file buffer
+            ob_start(); // Start output buffering
+            $writer = IOFactory::createWriter($workbook, 'Xlsx');
+            $writer->save('php://output');
+            $excelData = ob_get_clean(); // Get the buffered output and clean the buffer
+
+            // Set the response headers for file download
+            header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+            header('Content-Disposition: attachment; filename=Customer Storages Data.xlsx');
+            header('Cache-Control: max-age=0');
+
+            // Send the Excel file buffer in the response
+            return response($excelData);
+        } catch (\Exception $error) {
+            // Handle any errors that might occur during export
+            return response()->json(['status' => 500, 'error' => "Failed to generate Excel file: " . $error->getMessage()]);
+        }
+    }
+
+    public function uploadFile(Request $request)
+    {
+        try {
+            $bearerToken = $request->bearerToken();
+            $auth = $this->globalController->auth($bearerToken);
+            $userId = $auth->userId;
+            $date = date('Y-m-d H:i:s');
+            $filePath = $request->file('file')->getRealPath();
+
+            $spreadsheet = IOFactory::load($filePath);
+            $worksheet = $spreadsheet->getActiveSheet();
+            $values = [];
+
+            foreach ($worksheet->getRowIterator() as $row) {
+                $rowValues = [];
+                foreach ($row->getCellIterator() as $cell) {
+                    $rowValues[] = $cell->getValue();
+                }
+                $values[] = $rowValues;
+            }
+
+            $successCount = 0;
+            $errorCount = 0;
+            $errMsg = '';
+
+            $mainConnection = DB::connection('vhs');
+            $currentDateTime = date('Y-m-d H:i:s');
+            $currentDate = date('Y-m-d');
+
+            foreach (array_slice($values, 1) as $row) {
+                try {
+                    // Create a new presence code record
+                    $newData = new CustomerStorage;
+                    $newData->customer_id = $row[0];
+                    $newData->work_locations_id = $row[1];
+                    $newData->storage_location = $row[2];
+                    $newData->created_by = $userId;
+                    $newData->updated_by = $userId;
+                    $newData->created_at = $currentDateTime;
+                    $newData->updated_at = $currentDateTime; 
+                    $newData->save();
+
+                    $successCount++;
+                } catch (\Exception $err) {
+                    $errorCount++;
+                    $errMsg = $err->getMessage();
+                    // Handle the error, log, or take appropriate action
+                    // You can use $err->getMessage() to get the error message
+                }
+            }
+
+            // Delete the uploaded file
+            unlink($filePath);
+
+            if ($errorCount === 0) {
+                return response()->json(['status' => 200, 'values' => "{$successCount} Customer Storages created successfully."]);
+            } else {
+                return response()->json(['status' => 500, 'values' => "{$successCount} Customer Storages created. {$errorCount} users failed.", 'msg' => $errMsg]);
+            }
+        } catch (\Exception $error) {
+            // Handle any errors that might occur during processing
+            return response()->json(['status' => 500, 'values' => 'Failed to process Excel file']);
+        }
     }
 }
 
