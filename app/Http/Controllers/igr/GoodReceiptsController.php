@@ -43,10 +43,15 @@ class GoodReceiptsController extends BaseController
         $sharepointLink = $requestData['sharepoint_link'];
         $vendor_name = $requestData['vendor_name'];
 
+        
         if (empty($jsonOcrData)) {
-            return response()->json(['message' => 'Data is empty'], 200);
+            return response()->json(['message' => 'Data is empty'], 500);
         }
 
+        if($jsonOcrData[0]['CUSTOMER ORDER NO'] == null || $jsonOcrData[0]['CUSTOMER ORDER NO'] == "0" || $jsonOcrData[0]['CONSIGNMENT NOTE'] == null || $jsonOcrData[0]['CONSIGNMENT NOTE'] == "0") {
+            return response()->json(['message' => 'Data Customer order no or Consignment Note is empty'], 500);
+        }
+        
         try {
             $result_get_po_sap = $this->getSapPoData($jsonOcrData[0]['CUSTOMER ORDER NO']);
         } catch (SapException $e) {
@@ -131,41 +136,44 @@ class GoodReceiptsController extends BaseController
         }
         $vendorName = Vendor::where('id', $headerData->vendor_id)->first()->vendor_name;
         $linesData = Lines::where('trx_po_headers_id', $header_id)->get();
-        if ($linesData->isEmpty()) {
-            return response()->json(['status' => 400, 'values' => 'Data Lines tidak ditemukan', 'message' => 'ID Invalid!']);
-        }
 
-        try {
-            $result_get_po_sap = $this->getSapPoData($linesData->first()->po_no);
-        } catch (SapException $e) {
-            return response()->json(['status' => 500, 'values' => 'SAP Exception', 'message' => $e->getMessage()]);
-        }
-
-        foreach ($result_get_po_sap['PO_ITEMS'] as $po_item) {
-            foreach ($linesData as $line) {
-                if ($line->material_no == trim($po_item['MATERIAL'])) {
-                    $line->update(['qty_po' => intval($po_item['DISP_QUAN'])]);
+        if($linesData->isEmpty()){
+            $lines = [];
+        }else{
+            
+            try {
+                $result_get_po_sap = $this->getSapPoData($linesData->first()->po_no);
+            } catch (SapException $e) {
+                return response()->json(['status' => 500, 'values' => 'SAP Exception', 'message' => $e->getMessage()]);
+            }
+    
+            foreach ($result_get_po_sap['PO_ITEMS'] as $po_item) {
+                foreach ($linesData as $line) {
+                    if ($line->material_no == trim($po_item['MATERIAL'])) {
+                        $line->update(['qty_po' => intval($po_item['DISP_QUAN'])]);
+                    }
                 }
+            }
+    
+            $linesDataUpdated = Lines::where('trx_po_headers_id', $header_id)->get();
+            $lines = [];
+            foreach ($linesDataUpdated as $line) {
+                $work_location = WorkLocation::where('id', $line->work_location_id)->first()->description;
+                $lines[] = [
+                    'id' => $line->id,
+                    'po_item' => $line->po_item,
+                    'material_desc' => $line->material_desc,
+                    'qty_po' => $line->qty_po,
+                    'qty_open' => $line->qty_gr,
+                    'qty_on_hand' => $line->qty_on_hand,
+                    'qty_uom' => $line->uom,
+                    'plant' => $work_location,
+                    'uom' => $line->uom,
+                    'material_number' => $line->material_no
+                ];
             }
         }
 
-        $linesDataUpdated = Lines::where('trx_po_headers_id', $header_id)->get();
-        $lines = [];
-        foreach ($linesDataUpdated as $line) {
-            $work_location = WorkLocation::where('id', $line->work_location_id)->first()->description;
-            $lines[] = [
-                'id' => $line->id,
-                'po_item' => $line->po_item,
-                'material_desc' => $line->material_desc,
-                'qty_po' => $line->qty_po,
-                'qty_open' => $line->qty_gr,
-                'qty_on_hand' => $line->qty_on_hand,
-                'qty_uom' => $line->uom,
-                'plant' => $work_location,
-                'uom' => $line->uom,
-                'material_number' => $line->material_no
-            ];
-        }
         return response()->json([
             'status' => 200,
             'id' => $header_id,
