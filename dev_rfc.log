@@ -1,0 +1,179 @@
+
+**** Log file opened at 2024-01-22 15:32:19.467180 UTC+07:00 (SE Asia Standard Time), Encoding UTF-8
+NW RFC Library: SDK variant, Release 750 Patch Level 10, Compiled on Jun 11 2022 06:51:55
+ CPIC library: 753.2021.05.10 version 3, NI library: 40, Kernel Release: 753 Patch Level 1021
+ Current working directory: C:\xampp\htdocs\be-lumen-master, Program: php
+ Hardware: PC with Windows NT 12x AMD64 Level 6 (Mod 154 Step 4), Operating_system: Windows NT 10.0
+ Hostname: TSP-WIBBYBERNAL, IP address: 192.168.1.6, IPv6 address: fe80::35ac:c643:da70:f09
+
+2024-01-22 15:32:19.468417 [16504] >> Info entry
+	Did not find config file C:\xampp\htdocs\be-lumen-master\sapnwrfc.ini.
+
+**** Log file opened at 2024-01-27 13:21:37.272023 UTC+07:00 (SE Asia Standard Time), Encoding UTF-8
+NW RFC Library: SDK variant, Release 750 Patch Level 10, Compiled on Jun 11 2022 06:51:55
+ CPIC library: 753.2021.05.10 version 3, NI library: 40, Kernel Release: 753 Patch Level 1021
+ Current working directory: C:\xampp\htdocs\be-lumen-master, Program: php
+ Hardware: PC with Windows NT 12x AMD64 Level 6 (Mod 154 Step 4), Operating_system: Windows NT 10.0
+ Hostname: TSP-WIBBYBERNAL, IP address: 10.202.101.68, IPv6 address: 
+
+2024-01-27 13:21:37.272655 [02956] >> Error entry
+	Error in receive: 18, no SAP ErrInfo available, 696
+2024-01-27 13:21:37.281651 [02956] >> Error entry
+	[Handle: 2166487453360	ConvID: 58303506	Target: utiprd.patria.co.id	SysID: UPI	SysNr: 00	User: 10117085	Mandant: 010	Language: E	Codepage: 4103]
+	RfcSystemException: Key: SYNTAX_ERROR, Code: RFC_ABAP_RUNTIME_FAILURE, Message: Syntax error in program SAPLZTSPFG_SD                           .
+
+**** Log file opened at 2024-01-27 13:22:50.220385 UTC+07:00 (SE Asia Standard Time), Encoding UTF-8
+NW RFC Library: SDK variant, Release 750 Patch Level 10, Compiled on Jun 11 2022 06:51:55
+ CPIC library: 753.2021.05.10 version 3, NI library: 40, Kernel Release: 753 Patch Level 1021
+ Current working directory: C:\xampp\htdocs\be-lumen-master, Program: php
+ Hardware: PC with Windows NT 12x AMD64 Level 6 (Mod 154 Step 4), Operating_system: Windows NT 10.0
+ Hostname: TSP-WIBBYBERNAL, IP address: 10.202.101.68, IPv6 address: 
+
+2024-01-27 13:22:50.220720 [18512] >> Error entry
+	Error in receive: 18, no SAP ErrInfo available, 694
+2024-01-27 13:22:50.221048 [18512] >> Error entry
+	[Handle: 2817669580912	ConvID: 58400850	Target: utiprd.patria.co.id	SysID: UPI	SysNr: 00	User: 10117085	Mandant: 010	Language: E	Codepage: 4103]
+	RfcSystemException: Key: SYNTAX_ERROR, Code: RFC_ABAP_RUNTIME_FAILURE, Message: Syntax error in program SAPLZTSPFG_SD                           .
+
+**** Log file opened at 2024-01-27 13:25:24.167007 UTC+07:00 (SE Asia Standard Time), Encoding UTF-8
+NW RFC Library: SDK variant, Release 750 Patch Level 10, Compiled on Jun 11 2022 06:51:55
+ CPIC library: 753.2021.05.10 version 3, NI library: 40, Kernel Release: 753 Patch Level 1021
+ Current working directory: C:\xampp\htdocs\be-lumen-master, Program: php
+ Hardware: PC with Windows NT 12x AMD64 Level 6 (Mod 154 Step 4), Operating_system: Windows NT 10.0
+ Hostname: TSP-WIBBYBERNAL, IP address: 10.202.101.68, IPv6 address: 
+
+2024-01-27 13:25:24.167386 [03264] >> Error entry
+	Error in receive: 18, no SAP ErrInfo available, 696
+2024-01-27 13:25:24.167760 [03264] >> Error entry
+	[Handle: 1696808740720	ConvID: 58587599	Target: utiprd.patria.co.id	SysID: UPI	SysNr: 00	User: 10117085	Mandant: 010	Language: E	Codepage: 4103]
+	RfcSystemException: Key: SYNTAX_ERROR, Code: RFC_ABAP_RUNTIME_FAILURE, Message: Syntax error in program SAPLZTSPFG_SD                           .
+
+**** Log file opened at 2024-01-27 13:26:13.532830 UTC+07:00 (SE Asia Standard Time), Encoding UTF-8
+NW RFC Library: SDK variant, Release 750 Patch Level 10, Compiled on Jun 11 2022 06:51:55
+ CPIC library: 753.2021.05.10 version 3, NI library: 40, Kernel Release: 753 Patch Level 1021
+ Current working directory: C:\xampp\htdocs\be-lumen-master, Program: php
+ Hardware: PC with Windows NT 12x AMD64 Level 6 (Mod 154 Step 4), Operating_system: Windows NT 10.0
+ Hostname: TSP-WIBBYBERNAL, IP address: 10.202.101.68, IPv6 address: 
+
+2024-01-27 13:26:13.533186 [09592] >> Error entry
+	Error in receive: 18, no SAP ErrInfo available, 696
+2024-01-27 13:26:13.533472 [09592] >> Error entry
+	[Handle: 2674221393008	ConvID: 58640175	Target: utiprd.patria.co.id	SysID: UPI	SysNr: 00	User: 10117085	Mandant: 010	Language: E	Codepage: 4103]
+	RfcSystemException: Key: SYNTAX_ERROR, Code: RFC_ABAP_RUNTIME_FAILURE, Message: Syntax error in program SAPLZTSPFG_SD                           .
+
+**** Log file opened at 2024-01-27 13:26:26.601065 UTC+07:00 (SE Asia Standard Time), Encoding UTF-8
+NW RFC Library: SDK variant, Release 750 Patch Level 10, Compiled on Jun 11 2022 06:51:55
+ CPIC library: 753.2021.05.10 version 3, NI library: 40, Kernel Release: 753 Patch Level 1021
+ Current working directory: C:\xampp\htdocs\be-lumen-master, Program: php
+ Hardware: PC with Windows NT 12x AMD64 Level 6 (Mod 154 Step 4), Operating_system: Windows NT 10.0
+ Hostname: TSP-WIBBYBERNAL, IP address: 10.202.101.68, IPv6 address: 
+
+2024-01-27 13:26:26.601515 [07468] >> Error entry
+	Error in receive: 18, no SAP ErrInfo available, 694
+2024-01-27 13:26:26.601932 [07468] >> Error entry
+	[Handle: 2832188572096	ConvID: 58654128	Target: utiprd.patria.co.id	SysID: UPI	SysNr: 00	User: 10117085	Mandant: 010	Language: E	Codepage: 4103]
+	RfcSystemException: Key: SYNTAX_ERROR, Code: RFC_ABAP_RUNTIME_FAILURE, Message: Syntax error in program SAPLZTSPFG_SD                           .
+
+**** Log file opened at 2024-01-27 14:14:23.785878 UTC+07:00 (SE Asia Standard Time), Encoding UTF-8
+NW RFC Library: SDK variant, Release 750 Patch Level 10, Compiled on Jun 11 2022 06:51:55
+ CPIC library: 753.2021.05.10 version 3, NI library: 40, Kernel Release: 753 Patch Level 1021
+ Current working directory: C:\xampp\htdocs\be-lumen-master, Program: php
+ Hardware: PC with Windows NT 12x AMD64 Level 6 (Mod 154 Step 4), Operating_system: Windows NT 10.0
+ Hostname: TSP-WIBBYBERNAL, IP address: 10.202.101.68, IPv6 address: 
+
+2024-01-27 14:14:23.786151 [23696] >> Error entry
+	Error in receive: 18, no SAP ErrInfo available, 696
+2024-01-27 14:14:23.786479 [23696] >> Error entry
+	[Handle: 2070212484240	ConvID: 61996015	Target: utiprd.patria.co.id	SysID: UPI	SysNr: 00	User: 10117085	Mandant: 010	Language: E	Codepage: 4103]
+	RfcSystemException: Key: SYNTAX_ERROR, Code: RFC_ABAP_RUNTIME_FAILURE, Message: Syntax error in program SAPLZFG_SD                              .
+
+**** Log file opened at 2024-01-27 14:15:16.007845 UTC+07:00 (SE Asia Standard Time), Encoding UTF-8
+NW RFC Library: SDK variant, Release 750 Patch Level 10, Compiled on Jun 11 2022 06:51:55
+ CPIC library: 753.2021.05.10 version 3, NI library: 40, Kernel Release: 753 Patch Level 1021
+ Current working directory: C:\xampp\htdocs\be-lumen-master, Program: php
+ Hardware: PC with Windows NT 12x AMD64 Level 6 (Mod 154 Step 4), Operating_system: Windows NT 10.0
+ Hostname: TSP-WIBBYBERNAL, IP address: 10.202.101.68, IPv6 address: 
+
+2024-01-27 14:15:16.008116 [21968] >> Error entry
+	Error in receive: 18, no SAP ErrInfo available, 694
+2024-01-27 14:15:16.008413 [21968] >> Error entry
+	[Handle: 2663411511968	ConvID: 62057358	Target: utiprd.patria.co.id	SysID: UPI	SysNr: 00	User: 10117085	Mandant: 010	Language: E	Codepage: 4103]
+	RfcSystemException: Key: SYNTAX_ERROR, Code: RFC_ABAP_RUNTIME_FAILURE, Message: Syntax error in program SAPLZFG_SD                              .
+
+**** Log file opened at 2024-06-19 13:49:13.015721 UTC+07:00 (SE Asia Standard Time), Encoding UTF-8
+NW RFC Library: SDK variant, Release 750 Patch Level 10, Compiled on Jun 11 2022 06:51:55
+ CPIC library: 753.2021.05.10 version 3, NI library: 40, Kernel Release: 753 Patch Level 1021
+ Current working directory: C:\xampp\htdocs\be-lumen-master, Program: php
+ Hardware: PC with Windows NT 12x AMD64 Level 6 (Mod 154 Step 4), Operating_system: Windows NT 10.0
+ Hostname: TSP-WIBBYBERNAL, IP address: 10.202.101.113, IPv6 address: 
+
+2024-06-19 13:49:13.016536 [12488] >> Error entry
+	Error in receive: 18, no SAP ErrInfo available, 806
+2024-06-19 13:49:13.017716 [12488] >> Error entry
+	[Handle: 2235079610832	ConvID: 93313671	Target: utiprd.patria.co.id	SysID: UPI	SysNr: 00	User: 10117085	Mandant: 010	Language: E	Codepage: 4103]
+	RfcSystemException: Key: SAPSQL_PARSE_ERROR, Code: RFC_ABAP_RUNTIME_FAILURE, Message: An error has occurred while parsing a dynamic entry.
+
+**** Log file opened at 2024-06-19 13:49:55.725890 UTC+07:00 (SE Asia Standard Time), Encoding UTF-8
+NW RFC Library: SDK variant, Release 750 Patch Level 10, Compiled on Jun 11 2022 06:51:55
+ CPIC library: 753.2021.05.10 version 3, NI library: 40, Kernel Release: 753 Patch Level 1021
+ Current working directory: C:\xampp\htdocs\be-lumen-master, Program: php
+ Hardware: PC with Windows NT 12x AMD64 Level 6 (Mod 154 Step 4), Operating_system: Windows NT 10.0
+ Hostname: TSP-WIBBYBERNAL, IP address: 10.202.101.113, IPv6 address: 
+
+2024-06-19 13:49:55.726090 [27068] >> Error entry
+	Error in receive: 18, no SAP ErrInfo available, 804
+2024-06-19 13:49:55.726304 [27068] >> Error entry
+	[Handle: 1864315703744	ConvID: 93379168	Target: utiprd.patria.co.id	SysID: UPI	SysNr: 00	User: 10117085	Mandant: 010	Language: E	Codepage: 4103]
+	RfcSystemException: Key: SAPSQL_PARSE_ERROR, Code: RFC_ABAP_RUNTIME_FAILURE, Message: An error has occurred while parsing a dynamic entry.
+
+**** Log file opened at 2024-06-19 13:50:20.919876 UTC+07:00 (SE Asia Standard Time), Encoding UTF-8
+NW RFC Library: SDK variant, Release 750 Patch Level 10, Compiled on Jun 11 2022 06:51:55
+ CPIC library: 753.2021.05.10 version 3, NI library: 40, Kernel Release: 753 Patch Level 1021
+ Current working directory: C:\xampp\htdocs\be-lumen-master, Program: php
+ Hardware: PC with Windows NT 12x AMD64 Level 6 (Mod 154 Step 4), Operating_system: Windows NT 10.0
+ Hostname: TSP-WIBBYBERNAL, IP address: 10.202.101.113, IPv6 address: 
+
+2024-06-19 13:50:20.919998 [16456] >> Error entry
+	Error in receive: 18, no SAP ErrInfo available, 804
+2024-06-19 13:50:20.920127 [16456] >> Error entry
+	[Handle: 1748211089552	ConvID: 93406771	Target: utiprd.patria.co.id	SysID: UPI	SysNr: 00	User: 10117085	Mandant: 010	Language: E	Codepage: 4103]
+	RfcSystemException: Key: SAPSQL_PARSE_ERROR, Code: RFC_ABAP_RUNTIME_FAILURE, Message: An error has occurred while parsing a dynamic entry.
+
+**** Log file opened at 2024-06-19 13:51:04.425584 UTC+07:00 (SE Asia Standard Time), Encoding UTF-8
+NW RFC Library: SDK variant, Release 750 Patch Level 10, Compiled on Jun 11 2022 06:51:55
+ CPIC library: 753.2021.05.10 version 3, NI library: 40, Kernel Release: 753 Patch Level 1021
+ Current working directory: C:\xampp\htdocs\be-lumen-master, Program: php
+ Hardware: PC with Windows NT 12x AMD64 Level 6 (Mod 154 Step 4), Operating_system: Windows NT 10.0
+ Hostname: TSP-WIBBYBERNAL, IP address: 10.202.101.113, IPv6 address: 
+
+2024-06-19 13:51:04.425837 [30652] >> Error entry
+	Error in receive: 18, no SAP ErrInfo available, 804
+2024-06-19 13:51:04.426104 [30652] >> Error entry
+	[Handle: 1581523166608	ConvID: 93488874	Target: utiprd.patria.co.id	SysID: UPI	SysNr: 00	User: 10117085	Mandant: 010	Language: E	Codepage: 4103]
+	RfcSystemException: Key: SAPSQL_PARSE_ERROR, Code: RFC_ABAP_RUNTIME_FAILURE, Message: An error has occurred while parsing a dynamic entry.
+
+**** Log file opened at 2024-06-19 13:51:42.839814 UTC+07:00 (SE Asia Standard Time), Encoding UTF-8
+NW RFC Library: SDK variant, Release 750 Patch Level 10, Compiled on Jun 11 2022 06:51:55
+ CPIC library: 753.2021.05.10 version 3, NI library: 40, Kernel Release: 753 Patch Level 1021
+ Current working directory: C:\xampp\htdocs\be-lumen-master, Program: php
+ Hardware: PC with Windows NT 12x AMD64 Level 6 (Mod 154 Step 4), Operating_system: Windows NT 10.0
+ Hostname: TSP-WIBBYBERNAL, IP address: 10.202.101.113, IPv6 address: 
+
+2024-06-19 13:51:42.839978 [30820] >> Error entry
+	Error in receive: 18, no SAP ErrInfo available, 804
+2024-06-19 13:51:42.840128 [30820] >> Error entry
+	[Handle: 1981454401984	ConvID: 93540695	Target: utiprd.patria.co.id	SysID: UPI	SysNr: 00	User: 10117085	Mandant: 010	Language: E	Codepage: 4103]
+	RfcSystemException: Key: SAPSQL_PARSE_ERROR, Code: RFC_ABAP_RUNTIME_FAILURE, Message: An error has occurred while parsing a dynamic entry.
+
+**** Log file opened at 2024-06-19 13:51:54.707948 UTC+07:00 (SE Asia Standard Time), Encoding UTF-8
+NW RFC Library: SDK variant, Release 750 Patch Level 10, Compiled on Jun 11 2022 06:51:55
+ CPIC library: 753.2021.05.10 version 3, NI library: 40, Kernel Release: 753 Patch Level 1021
+ Current working directory: C:\xampp\htdocs\be-lumen-master, Program: php
+ Hardware: PC with Windows NT 12x AMD64 Level 6 (Mod 154 Step 4), Operating_system: Windows NT 10.0
+ Hostname: TSP-WIBBYBERNAL, IP address: 10.202.101.113, IPv6 address: 
+
+2024-06-19 13:51:54.708127 [21836] >> Error entry
+	Error in receive: 18, no SAP ErrInfo available, 804
+2024-06-19 13:51:54.708311 [21836] >> Error entry
+	[Handle: 1800675692960	ConvID: 93561777	Target: utiprd.patria.co.id	SysID: UPI	SysNr: 00	User: 10117085	Mandant: 010	Language: E	Codepage: 4103]
+	RfcSystemException: Key: SAPSQL_PARSE_ERROR, Code: RFC_ABAP_RUNTIME_FAILURE, Message: An error has occurred while parsing a dynamic entry.

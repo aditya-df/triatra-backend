@@ -28,4 +28,9 @@ class WorkLocation extends Model
     // {
     //     return $this->belongsTo(User::class, 'user_id');
     // }
+
+    public function customerStorage()
+    {
+        return $this->hasMany(CustomerStorage::class, 'work_locations_id', 'id');
+    }
 }
