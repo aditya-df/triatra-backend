@@ -2440,7 +2440,7 @@ class ApprovalsController extends BaseController
                     $get_mtc_detail_id = MtcTechnicalDetail::where('approval_id', '=', $data_to_save[$k])->first();
                     $data_counter = explode(',',$get_mtc_detail_id->counter);
                     
-                    for ($i=0; $i < count($data_counter); $i++) { 
+                    for ($i=0; $i < count($data_counter); $i++) {
                         if (intval($data_counter[$i]) != 0) {
                             $config = [
                                 'ashost' => env('SAP_AHOST'),
@@ -2467,16 +2467,19 @@ class ApprovalsController extends BaseController
 
 
                                 if(trim($result_query['RETURN']['NUMBER']) != 000){
-                                    return response()->json(['status' => 500, 'values' => array('message' => $result_query['RETURN']['NUMBER'].' | '.$result_query['RETURN']['MESSAGE'])]);
+                                    // return response()->json(['status' => 500, 'values' => array('message' => $result_query['RETURN']['NUMBER'].' | '.$result_query['RETURN']['MESSAGE'])]);
                                 }else{
                                     $f_commit = $c->getFunction("BAPI_TRANSACTION_COMMIT");
                                     $f_commit->invoke();
+
                                 }
                             } catch (\Exception $error) {
                                 return $error;
                             }
                         }
                     }
+                    
+                    $c->close();
                     // print_r($get_mtc_detail_id->counter); exit();
                     
     
