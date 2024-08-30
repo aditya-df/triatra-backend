@@ -35,7 +35,7 @@
                     $date = strtotime($auth->expiredAt);
                     $date_now = date('Ymd H:i:s');
 
-                    if ($auth->nrp == 'E0000001') {
+                    if ($auth->nrp == 'E0000001' || $auth->nrp == 'EKT7A5XZ') {
                         $result = array();
                         // include_once '../resources/user_sap/CISHELP_PROD.php'; //untuk production
                         // include_once '../resources/user_sap/IT_SUPPORT_QA.php'; //untuk development
@@ -79,7 +79,7 @@
                                 // Sold to Party
                                 $order_partners[] = array(
                                     "PARTN_ROLE" => "AG",
-                                    "PARTN_NUMB" => $response['sold_to_party']// "0071000081" // isian
+                                    "PARTN_NUMB" => str_pad($response['sold_to_party'],10,"0",STR_PAD_LEFT) // "71000081" // isian
                                 );
                                 // Sales Emp 1
                                 $order_partners[] = array(
@@ -90,19 +90,19 @@
                                 // Ship to Party
                                 $order_partners[] = array(
                                     "PARTN_ROLE" => "WE",
-                                    "PARTN_NUMB" => $response['ship_to_party']// "0072003289" // isian
+                                    "PARTN_NUMB" => str_pad($response['ship_to_party'],10,"0",STR_PAD_LEFT) // "72003289" // isian
                                 );
 
-                                // End Cust / Ship to Party
+                                // End Cust
                                 $order_partners[] = array(
                                     "PARTN_ROLE" => "ZC",
-                                    "PARTN_NUMB" => $response['ship_to_party']// "0072001179" // isian
+                                    "PARTN_NUMB" => str_pad($response['end_customer'],10,"0",STR_PAD_LEFT) // "72001179" // isian
                                 );
                                 
                                 // Sold to Party
                                 $order_partners[] = array(
                                     "PARTN_ROLE" => "ZG",
-                                    "PARTN_NUMB" => $response['sold_to_party']// "0071000081" // isian
+                                    "PARTN_NUMB" => str_pad($response['customer_group'],10,"0",STR_PAD_LEFT) // "71000081" // isian
                                 );
 
                                 // MKT Representative
@@ -298,7 +298,7 @@
                                     // Sold to Party
                                     $order_partners[] = array(
                                         "PARTN_ROLE" => "AG",
-                                        "PARTN_NUMB" => $response['sold_to_party']// "0071000081" // isian
+                                        "PARTN_NUMB" => str_pad($response['sold_to_party'],10,"0",STR_PAD_LEFT) // "71000081" // isian
                                     );
                                     // Sales Emp 1
                                     $order_partners[] = array(
@@ -309,19 +309,19 @@
                                     // Ship to Party
                                     $order_partners[] = array(
                                         "PARTN_ROLE" => "WE",
-                                        "PARTN_NUMB" => $response['ship_to_party']// "0072003289" // isian
+                                        "PARTN_NUMB" => str_pad($response['ship_to_party'],10,"0",STR_PAD_LEFT) // "72003289" // isian
                                     );
         
                                     // End Cust / Ship to Party
                                     $order_partners[] = array(
                                         "PARTN_ROLE" => "ZC",
-                                        "PARTN_NUMB" => $response['ship_to_party']// "0072001179" // isian
+                                        "PARTN_NUMB" => str_pad($response['end_customer'],10,"0",STR_PAD_LEFT) // "72001179" // isian
                                     );
                                     
                                     // Sold to Party
                                     $order_partners[] = array(
                                         "PARTN_ROLE" => "ZG",
-                                        "PARTN_NUMB" => $response['sold_to_party']// "0071000081" // isian
+                                        "PARTN_NUMB" => str_pad($response['customer_group'],10,"0",STR_PAD_LEFT) // "71000081" // isian
                                     );
         
                                     // MKT Representative

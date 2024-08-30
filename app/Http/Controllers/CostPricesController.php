@@ -35,7 +35,7 @@
                     $date = strtotime($auth->expiredAt);
                     $date_now = date('Ymd H:i:s');
 
-                    if ($auth->nrp == 'E0000001') {
+                    if ($auth->nrp == 'E0000001' || $auth->nrp == 'EKT7A5XZ') {
                         if ($date_now < date('Ymd H:i:s', $date)) {
                             $error_log = "error:configuration SAP";
                             date_default_timezone_set('Asia/Jakarta');
@@ -107,7 +107,7 @@
                                 if (count($result_query['DATA']) > 0) {
                                     $exp_result = explode('|',$result_query['DATA'][0]['WA']);
                                     $price = floatval($exp_result[2]);
-                                    $data['result'] = $price;
+                                    $data['result'] = $price*100;
                                     $data['message'] = 'Successfully processed!';
                                 } else {
                                     $data['result'] = 'Cost Price Not Found';

@@ -9,11 +9,14 @@ use App\Http\Models\Employee;
 use App\Http\Models\OrganizationAssignment;
 use App\Http\Models\User;
 use App\Http\Models\EmployeeWorktime;
+use App\Http\Models\Flow;
+use App\Http\Models\Workflow;
+use App\Http\Models\WorkflowDetail;
 
 class GlobalController extends BaseController
 {
-    public function conversion($parameter)
-    {
+    /* digunakan untuk konversi UOM dan PARTNER dari SAP*/
+    public function conversion($parameter) {
         $output = array();
         $index_array = array_keys($parameter);
 
@@ -67,6 +70,7 @@ class GlobalController extends BaseController
         return $output;
     }
 
+    /* digunakan untuk mendapatkan Token untuk di tempelkan pada API CRM */
     public function get_token_crm() {
         $url_get_token = SystemConfig::where('id', '9')->first()->value;
         $grant_type = SystemConfig::where('id', '10')->first()->value;
@@ -108,6 +112,7 @@ class GlobalController extends BaseController
         }
     }
 
+    /* digunakan untuk pengecekkan Token API dikantor */
     public function auth($parameter) {
         try {
             $token = $parameter;
@@ -128,6 +133,7 @@ class GlobalController extends BaseController
         }
     }
 
+    /* digunakan untuk mendapatkan informasi user aktif dari data User, Employee, Org Ass, Emp Worktime*/
     public function get_info_user($userId) {
         // find nrp
         $findNrp = user::where('id', $userId)->first();
@@ -171,5 +177,33 @@ class GlobalController extends BaseController
         );
 
         return $values;
+    }
+
+    /* digunakan untuk pengecekkan apakah workflow sudah termaintain di suatu area */
+    public function check_workflow_area($type, $locationId) {
+        $dateProcess = date('Y-m-d');
+
+        $flow = Flow::where('flow_name', $type)->first();
+
+        if (!$flow) {
+            return ['status' => true, 'values' => '... contact IT now!', 'cek' => $type];
+        }
+
+        $workflowHead = Workflow::where(['flow_id' => $flow->id, 'work_location_id' => $locationId])
+            ->where('valid_from', '<=', $dateProcess)
+            ->whereNull('valid_to')
+            ->first();
+
+            
+        if (!$workflowHead) {
+            $workflowHead = Workflow::where(['flow_id' => $flow->id, 'work_location_id' => $locationId])
+            ->where('valid_to', '>=', $dateProcess)
+            ->first();
+            if (!$workflowHead) {
+                return ['status' => false, 'values' => 'Your location is not yet maintained for workflow!', 'cek' => $type];
+            }
+        } else {
+            return ['status' => true];
+        }
     }
 }
