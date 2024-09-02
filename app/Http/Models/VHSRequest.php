@@ -28,7 +28,8 @@ class VHSRequest extends Model
         'billing_doc',
         'billing_date',
         'ba_number',
-        'amount'
+        'amount',
+        'work_location_id'
     ];
 
     protected $connection = 'vhs';
