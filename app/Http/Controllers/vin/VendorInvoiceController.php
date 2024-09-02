@@ -164,7 +164,6 @@ class VendorInvoiceController extends BaseController
             $connectionRespond = ['data' => [$dataNull], 'pagination' => $paginationEmpty, 'related' => $related];
             return response()->json(['status' => 200, 'values' => $connectionRespond]);
         }
-
     }
 
     public function getVinLines(Request $request)
@@ -188,12 +187,12 @@ class VendorInvoiceController extends BaseController
                 'trx_vin_headers.vendor_id as vendor_id'
             ]);
 
-            $sharepoint_url = Invoice::leftJoin('trx_vin_headers', function($join) {
-                $join->on('trx_vin_headers.no_po', '=', 'trx_po_invoices.po_no')
-                     ->on('trx_vin_headers.no_invoice', '=', 'trx_po_invoices.invoice_no');
-            })
+        $sharepoint_url = Invoice::leftJoin('trx_vin_headers', function ($join) {
+            $join->on('trx_vin_headers.no_po', '=', 'trx_po_invoices.po_no')
+                ->on('trx_vin_headers.no_invoice', '=', 'trx_po_invoices.invoice_no');
+        })
             ->first();
-        
+
         if (!$header_Data) {
             return response()->json(['status' => 404, 'values' => 'Data Lines Tidak Ditemukan ']);
         }
@@ -205,13 +204,13 @@ class VendorInvoiceController extends BaseController
             ->leftJoin('trx_vin_headers', 'trx_vin_headers.id', '=', 'trx_vin_lines.trx_vin_headers_id')
             ->leftJoin('trx_po_headers', 'trx_po_headers.id', '=', 'trx_vin_headers.trx_po_headers_id')
             ->leftJoin('trx_po_invoices', function ($join) {
-                $join->on('trx_po_invoices.material_number', '=', 'trx_vin_lines.material_no')
-                    ->on('trx_po_invoices.invoice_no', '=', 'trx_vin_headers.no_invoice')
-                    ->on('trx_po_invoices.po_no', '=', 'trx_vin_headers.no_po');
+                $join->on(DB::raw('BINARY trx_po_invoices.material_number COLLATE utf8mb4_unicode_ci'), '=', DB::raw('BINARY trx_vin_lines.material_no COLLATE utf8mb4_unicode_ci'))
+                    ->on(DB::raw('BINARY trx_po_invoices.invoice_no COLLATE utf8mb4_unicode_ci'), '=', DB::raw('BINARY trx_vin_headers.no_invoice COLLATE utf8mb4_unicode_ci'))
+                    ->on(DB::raw('BINARY trx_po_invoices.po_no COLLATE utf8mb4_unicode_ci'), '=', DB::raw('BINARY trx_vin_headers.no_po COLLATE utf8mb4_unicode_ci'));
             })
             ->leftJoin('trx_po_gr_histories', function ($join) {
-                $join->on('trx_po_gr_histories.trx_po_headers_id', '=', 'trx_vin_headers.trx_po_headers_id')
-                    ->on('trx_po_gr_histories.material_no', '=', 'trx_vin_lines.material_no');
+                $join->on(DB::raw('BINARY trx_po_gr_histories.trx_po_headers_id COLLATE utf8mb4_unicode_ci'), '=', 'trx_vin_headers.trx_po_headers_id')
+                    ->on(DB::raw('BINARY trx_po_gr_histories.material_no COLLATE utf8mb4_unicode_ci'), '=', DB::raw('BINARY trx_vin_lines.material_no COLLATE utf8mb4_unicode_ci'));
             })
             ->where('trx_vin_lines.trx_vin_headers_id', $header_Data['id'])
             ->get([
@@ -263,7 +262,7 @@ class VendorInvoiceController extends BaseController
             'status_vin' => $header_Data->status_vin,
             'tax' => $header_Data->tax,
             'total_amount' => $total_amount,
-            'sharepoint_url'=> $sharepoint_url->sharepoint_url
+            'sharepoint_url' => $sharepoint_url->sharepoint_url
         ]);
     }
     public function countVendorInvoice()
@@ -303,15 +302,15 @@ class VendorInvoiceController extends BaseController
 
         $headerData = VinHeader::where('id', $header_Id)->first();
 
-        $linesVin = VinLines::where('trx_vin_headers_id', $header_Id)->get();    
+        $linesVin = VinLines::where('trx_vin_headers_id', $header_Id)->get();
 
-        $lineDatas= [];
-        
-        foreach($linesVin as $lineData){
-            $lineDatas[] = [ 
+        $lineDatas = [];
+
+        foreach ($linesVin as $lineData) {
+            $lineDatas[] = [
                 "qty" => 0,
                 "qty_on_hand" => $lineData->qty + $lineData->qty_on_hands,
-                "id" => $lineData-> id
+                "id" => $lineData->id
             ];
         }
 
@@ -323,17 +322,17 @@ class VendorInvoiceController extends BaseController
             ->leftJoin('trx_vin_headers', 'trx_vin_headers.id', '=', 'trx_vin_lines.trx_vin_headers_id')
             ->leftJoin('trx_po_headers', 'trx_po_headers.id', '=', 'trx_vin_headers.trx_po_headers_id')
             ->leftJoin('trx_po_invoices', function ($join) {
-                $join->on('trx_po_invoices.material_number', '=', 'trx_vin_lines.material_no')
-                    ->on('trx_po_invoices.invoice_no', '=', 'trx_vin_headers.no_invoice')
-                    ->on('trx_po_invoices.po_no', '=', 'trx_vin_headers.no_po');
+                $join->on(DB::raw('BINARY trx_po_invoices.material_number COLLATE utf8mb4_unicode_ci'), '=', DB::raw('BINARY trx_vin_lines.material_no COLLATE utf8mb4_unicode_ci'))
+                    ->on(DB::raw('BINARY trx_po_invoices.invoice_no COLLATE utf8mb4_unicode_ci'), '=', DB::raw('BINARY trx_vin_headers.no_invoice COLLATE utf8mb4_unicode_ci'))
+                    ->on(DB::raw('BINARY trx_po_invoices.po_no COLLATE utf8mb4_unicode_ci'), '=', DB::raw('BINARY trx_vin_headers.no_po COLLATE utf8mb4_unicode_ci'));
             })
             ->leftJoin('trx_po_gr_histories', function ($join) {
                 $join->on('trx_po_gr_histories.trx_po_headers_id', '=', 'trx_vin_headers.trx_po_headers_id')
                     ->on('trx_po_gr_histories.material_no', '=', 'trx_vin_lines.material_no');
             })
-            ->where(function($query) {
+            ->where(function ($query) {
                 $query->where('trx_po_gr_histories.material_doc_no', '!=', '')
-                      ->orWhereNotNull('trx_po_gr_histories.material_doc_no');
+                    ->orWhereNotNull('trx_po_gr_histories.material_doc_no');
             })
             ->where('trx_vin_lines.trx_vin_headers_id', $header_Id)
             ->get([
@@ -364,15 +363,15 @@ class VendorInvoiceController extends BaseController
             return response()->json(['status' => 'error', 'message' => 'Line data tidak ditemukan'], 404);
         }
         $sapHeaderData = [
-            'INVOICE_IND' => 'X', 
-            'DOC_DATE' => date('Ymd', strtotime($headerData->invoice_date)),//ambil dari invoice date
+            'INVOICE_IND' => 'X',
+            'DOC_DATE' => date('Ymd', strtotime($headerData->invoice_date)), //ambil dari invoice date
             'PSTNG_DATE' => date('Ymd', strtotime($headerData->posting_date)),
             'REF_DOC_NO' => $headerData->no_invoice,
-            'COMP_CODE' => '2000', 
+            'COMP_CODE' => '2000',
             'CURRENCY' => 'USD',
             'GROSS_AMOUNT' => $total_amount,
-            'CALC_TAX_IND' => 'X', 
-            'BUS_AREA' => $headerData->bus_area, 
+            'CALC_TAX_IND' => 'X',
+            'BUS_AREA' => $headerData->bus_area,
             'ITEM_TEXT' => $headerData->no_po
         ];
         $sapHeaderDataLine = [];
@@ -425,7 +424,7 @@ class VendorInvoiceController extends BaseController
                     "status" => Status::submit,
                     "no_document" => $no_document
                 ]);
-    
+
                 foreach ($lineDatas as $line) {
                     VinLines::where('id', $line['id'])->update([
                         'qty' => $line["qty"],
@@ -433,7 +432,7 @@ class VendorInvoiceController extends BaseController
                     ]);
                 }
                 return response()->json(['status' => 200, 'message' => 'Data successfully submitted', 'values' => $no_document]);
-            }else{
+            } else {
                 $error_message = array();
                 foreach ($result_query['RETURN'] as $item) {
                     $error_message[] = $item['MESSAGE'];
@@ -630,11 +629,6 @@ class VendorInvoiceController extends BaseController
         //Create an object new Spreadsheet
         $spreadsheet = new Spreadsheet();
         $sheet = $spreadsheet->getActiveSheet();
-
-
-
-
-
     }
     private function buildCustomWhereClause($filterObj)
     {
@@ -731,7 +725,7 @@ class VendorInvoiceController extends BaseController
                             $condition = "trx_vin_headers.$field IS NOT NULL";
                         }
                         break;
-                    // Add more cases for other operators as needed
+                        // Add more cases for other operators as needed
                 }
 
                 if ($condition) {
