@@ -15,6 +15,7 @@ use App\Http\Models\WorkflowDetail;
 
 class GlobalController extends BaseController
 {
+    /* digunakan untuk konversi UOM dan PARTNER dari SAP*/
     public function conversion($parameter) {
         $output = array();
         $index_array = array_keys($parameter);
@@ -69,6 +70,7 @@ class GlobalController extends BaseController
         return $output;
     }
 
+    /* digunakan untuk mendapatkan Token untuk di tempelkan pada API CRM */
     public function get_token_crm() {
         $url_get_token = SystemConfig::where('id', '9')->first()->value;
         $grant_type = SystemConfig::where('id', '10')->first()->value;
@@ -110,6 +112,7 @@ class GlobalController extends BaseController
         }
     }
 
+    /* digunakan untuk pengecekkan Token API dikantor */
     public function auth($parameter) {
         try {
             $token = $parameter;
@@ -130,6 +133,7 @@ class GlobalController extends BaseController
         }
     }
 
+    /* digunakan untuk mendapatkan informasi user aktif dari data User, Employee, Org Ass, Emp Worktime*/
     public function get_info_user($userId) {
         // find nrp
         $findNrp = user::where('id', $userId)->first();
@@ -175,6 +179,7 @@ class GlobalController extends BaseController
         return $values;
     }
 
+    /* digunakan untuk pengecekkan apakah workflow sudah termaintain di suatu area */
     public function check_workflow_area($type, $locationId) {
         $dateProcess = date('Y-m-d');
 

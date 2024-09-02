@@ -2440,7 +2440,7 @@ class ApprovalsController extends BaseController
                     $get_mtc_detail_id = MtcTechnicalDetail::where('approval_id', '=', $data_to_save[$k])->first();
                     $data_counter = explode(',',$get_mtc_detail_id->counter);
                     
-                    for ($i=0; $i < count($data_counter); $i++) { 
+                    for ($i=0; $i < count($data_counter); $i++) {
                         if (intval($data_counter[$i]) != 0) {
                             $config = [
                                 'ashost' => env('SAP_AHOST'),
@@ -2452,31 +2452,42 @@ class ApprovalsController extends BaseController
                             ];
         
                             try {
-                                $options = [
-                                    'use_function_desc_cache' => false,
-                                ];
-                                $c = new SapConnection($config, $options);
-                                $f = $c->getFunction('BAPI_ALM_CONF_CANCEL');
-        
-                                $result_query = $f->invoke([
-                                    'CONFIRMATION' => $get_mtc_detail_id->confirmation_number,
-                                    'CONFIRMATIONCOUNTER' => $data_counter[$i],
-                                    'POSTGDATE' => date('Ymd'),
-                                    'CONFTEXT' => $get_mtc_detail_id->cancellation_reason
-                                ]);
+                                $temp_status = 'on_process';
 
-
-                                if(trim($result_query['RETURN']['NUMBER']) != 000){
-                                    return response()->json(['status' => 500, 'values' => array('message' => $result_query['RETURN']['NUMBER'].' | '.$result_query['RETURN']['MESSAGE'])]);
-                                }else{
-                                    $f_commit = $c->getFunction("BAPI_TRANSACTION_COMMIT");
-                                    $f_commit->invoke();
+                                while ($temp_status == 'on_process') {
+                                    $options = [
+                                        'use_function_desc_cache' => false,
+                                    ];
+                                    $c = new SapConnection($config, $options);
+                                    $f = $c->getFunction('BAPI_ALM_CONF_CANCEL');
+            
+                                    $result_query = $f->invoke([
+                                        'CONFIRMATION' => $get_mtc_detail_id->confirmation_number,
+                                        'CONFIRMATIONCOUNTER' => $data_counter[$i],
+                                        'POSTGDATE' => date('Ymd'),
+                                        'CONFTEXT' => $get_mtc_detail_id->cancellation_reason
+                                    ]);
+    
+    
+                                    if(trim($result_query['RETURN']['NUMBER']) != 000){
+                                        $c->close();
+                                        // return response()->json(['status' => 500, 'values' => array('message' => $result_query['RETURN']['NUMBER'].' | '.$result_query['RETURN']['MESSAGE'])]);
+                                    }else{
+                                        $f_commit = $c->getFunction("BAPI_TRANSACTION_COMMIT");
+                                        $f_commit->invoke();
+                                        
+                                        $c->close();
+                                        
+                                        $temp_status = 'success';
+    
+                                    }
                                 }
                             } catch (\Exception $error) {
                                 return $error;
                             }
                         }
                     }
+
                     // print_r($get_mtc_detail_id->counter); exit();
                     
     
