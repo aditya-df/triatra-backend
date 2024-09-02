@@ -57,9 +57,12 @@ class GoodReceiptsController extends BaseController
         } catch (SapException $e) {
             return response()->json(['status' => 500, 'values' => 'SAP Exception', 'message' => $e->getMessage()]);
         }
+        // dd($jsonOcrData[0]);
 
-        $invoice_data = Invoice::where('po_no', $jsonOcrData[0]['CUSTOMER ORDER NO'])->first();
-
+        // $invoice_data = Invoice::where('po_no', $jsonOcrData[0]['CUSTOMER ORDER NO'])->first();
+        $invoice_data = Invoice::where('po_no', $jsonOcrData[0]['CUSTOMER ORDER NO'])
+                                ->where('consignment_no', $jsonOcrData[0]['CONSIGNMENT NOTE'])
+                                ->first();
         if ($invoice_data === null) {
             return $this->handleNewInvoice($jsonOcrData, $vendor_name, $result_get_po_sap, $sharepointLink);
         } else {
@@ -140,7 +143,6 @@ class GoodReceiptsController extends BaseController
         if($linesData->isEmpty()){
             $lines = [];
         }else{
-            
             try {
                 $result_get_po_sap = $this->getSapPoData($linesData->first()->po_no);
             } catch (SapException $e) {
@@ -429,6 +431,7 @@ class GoodReceiptsController extends BaseController
         if ($header->status != $status) {
             // Delete Table GR Lines
             Lines::where('trx_po_headers_id', $poId)->delete();
+            Invoice::where('trx_po_headers_id', $poId)->delete();
 
             // Delete Table Header PO
             $header->delete();
@@ -618,7 +621,7 @@ class GoodReceiptsController extends BaseController
                             "MOVE_TYPE" => $line["movement_type"],
                             "DELIV_ITEM_TO_SEARCH" => strval($deliv_item), // nomor item di inbound
                             "ENTRY_QNT" => $line["qty_gr"],
-                            "ENTRY_UOM" => $line['uom'],
+                            "ENTRY_UOM" => $uom_send["uom"],
                             "MVT_IND" => "B"
                         );
                     }
@@ -1059,6 +1062,7 @@ class GoodReceiptsController extends BaseController
                 $invoice = Invoice::where('po_no', $item['CUSTOMER ORDER NO'])
                     ->where('invoice_no', $item['INVOICE NUMBER'])
                     ->where('material_number', $item['PART NUMBER'])
+                    ->where('consignment_no', $item['CONSIGNMENT NUMBER'])
                     ->first();
                 if ($invoice === null) {
                     $this->createInvoice($item, $sharepointLink, $header['id']);
@@ -1090,7 +1094,8 @@ class GoodReceiptsController extends BaseController
         }
 
         $this->insertPoHeaderData($jsonOcrData[0], $vendor_name, $result_get_po_sap, 'update');
-        $header_id = Header::where('no_po', $jsonOcrData[0]['CUSTOMER ORDER NO'])
+        // $header_id = Header::where('no_po', $jsonOcrData[0]['CUSTOMER ORDER NO'])
+        $header_id = Header::where('id', $invoice_data->trx_po_headers_id)
             ->where('status', Status::open)
             ->first()->id;
 
@@ -1207,7 +1212,7 @@ class GoodReceiptsController extends BaseController
                         'updated_by' => '1',
                         'po_item' => intval($po_item['PO_ITEM']),
                         'qty_po' => intval($po_item['DISP_QUAN']),
-                        'qty_gr' => intval($jsonOcrData['QTY SUP']),
+                        'qty_gr' => intval($igr_lines->qty_gr) + intval($jsonOcrData['QTY SUP']),
                     ];
                     $igr_lines->update($lineData);
                 }
