@@ -43,18 +43,26 @@ class GoodReceiptsController extends BaseController
         $sharepointLink = $requestData['sharepoint_link'];
         $vendor_name = $requestData['vendor_name'];
 
+        
         if (empty($jsonOcrData)) {
-            return response()->json(['message' => 'Data is empty'], 200);
+            return response()->json(['message' => 'Data is empty'], 500);
         }
 
+        if($jsonOcrData[0]['CUSTOMER ORDER NO'] == null || $jsonOcrData[0]['CUSTOMER ORDER NO'] == "0" || $jsonOcrData[0]['CONSIGNMENT NOTE'] == null || $jsonOcrData[0]['CONSIGNMENT NOTE'] == "0") {
+            return response()->json(['message' => 'Data Customer order no or Consignment Note is empty'], 500);
+        }
+        
         try {
             $result_get_po_sap = $this->getSapPoData($jsonOcrData[0]['CUSTOMER ORDER NO']);
         } catch (SapException $e) {
             return response()->json(['status' => 500, 'values' => 'SAP Exception', 'message' => $e->getMessage()]);
         }
+        // dd($jsonOcrData[0]);
 
-        $invoice_data = Invoice::where('po_no', $jsonOcrData[0]['CUSTOMER ORDER NO'])->first();
-
+        // $invoice_data = Invoice::where('po_no', $jsonOcrData[0]['CUSTOMER ORDER NO'])->first();
+        $invoice_data = Invoice::where('po_no', $jsonOcrData[0]['CUSTOMER ORDER NO'])
+                                ->where('consignment_no', $jsonOcrData[0]['CONSIGNMENT NOTE'])
+                                ->first();
         if ($invoice_data === null) {
             return $this->handleNewInvoice($jsonOcrData, $vendor_name, $result_get_po_sap, $sharepointLink);
         } else {
@@ -131,41 +139,43 @@ class GoodReceiptsController extends BaseController
         }
         $vendorName = Vendor::where('id', $headerData->vendor_id)->first()->vendor_name;
         $linesData = Lines::where('trx_po_headers_id', $header_id)->get();
-        if ($linesData->isEmpty()) {
-            return response()->json(['status' => 400, 'values' => 'Data Lines tidak ditemukan', 'message' => 'ID Invalid!']);
-        }
 
-        try {
-            $result_get_po_sap = $this->getSapPoData($linesData->first()->po_no);
-        } catch (SapException $e) {
-            return response()->json(['status' => 500, 'values' => 'SAP Exception', 'message' => $e->getMessage()]);
-        }
-
-        foreach ($result_get_po_sap['PO_ITEMS'] as $po_item) {
-            foreach ($linesData as $line) {
-                if ($line->material_no == trim($po_item['MATERIAL'])) {
-                    $line->update(['qty_po' => intval($po_item['DISP_QUAN'])]);
+        if($linesData->isEmpty()){
+            $lines = [];
+        }else{
+            try {
+                $result_get_po_sap = $this->getSapPoData($linesData->first()->po_no);
+            } catch (SapException $e) {
+                return response()->json(['status' => 500, 'values' => 'SAP Exception', 'message' => $e->getMessage()]);
+            }
+    
+            foreach ($result_get_po_sap['PO_ITEMS'] as $po_item) {
+                foreach ($linesData as $line) {
+                    if ($line->material_no == trim($po_item['MATERIAL'])) {
+                        $line->update(['qty_po' => intval($po_item['DISP_QUAN'])]);
+                    }
                 }
+            }
+    
+            $linesDataUpdated = Lines::where('trx_po_headers_id', $header_id)->get();
+            $lines = [];
+            foreach ($linesDataUpdated as $line) {
+                $work_location = WorkLocation::where('id', $line->work_location_id)->first()->description;
+                $lines[] = [
+                    'id' => $line->id,
+                    'po_item' => $line->po_item,
+                    'material_desc' => $line->material_desc,
+                    'qty_po' => $line->qty_po,
+                    'qty_open' => $line->qty_gr,
+                    'qty_on_hand' => $line->qty_on_hand,
+                    'qty_uom' => $line->uom,
+                    'plant' => $work_location,
+                    'uom' => $line->uom,
+                    'material_number' => $line->material_no
+                ];
             }
         }
 
-        $linesDataUpdated = Lines::where('trx_po_headers_id', $header_id)->get();
-        $lines = [];
-        foreach ($linesDataUpdated as $line) {
-            $work_location = WorkLocation::where('id', $line->work_location_id)->first()->description;
-            $lines[] = [
-                'id' => $line->id,
-                'po_item' => $line->po_item,
-                'material_desc' => $line->material_desc,
-                'qty_po' => $line->qty_po,
-                'qty_open' => $line->qty_gr,
-                'qty_on_hand' => $line->qty_on_hand,
-                'qty_uom' => $line->uom,
-                'plant' => $work_location,
-                'uom' => $line->uom,
-                'material_number' => $line->material_no
-            ];
-        }
         return response()->json([
             'status' => 200,
             'id' => $header_id,
@@ -421,6 +431,7 @@ class GoodReceiptsController extends BaseController
         if ($header->status != $status) {
             // Delete Table GR Lines
             Lines::where('trx_po_headers_id', $poId)->delete();
+            Invoice::where('trx_po_headers_id', $poId)->delete();
 
             // Delete Table Header PO
             $header->delete();
@@ -610,7 +621,7 @@ class GoodReceiptsController extends BaseController
                             "MOVE_TYPE" => $line["movement_type"],
                             "DELIV_ITEM_TO_SEARCH" => strval($deliv_item), // nomor item di inbound
                             "ENTRY_QNT" => $line["qty_gr"],
-                            "ENTRY_UOM" => $line['uom'],
+                            "ENTRY_UOM" => $uom_send["uom"],
                             "MVT_IND" => "B"
                         );
                     }
@@ -1051,6 +1062,7 @@ class GoodReceiptsController extends BaseController
                 $invoice = Invoice::where('po_no', $item['CUSTOMER ORDER NO'])
                     ->where('invoice_no', $item['INVOICE NUMBER'])
                     ->where('material_number', $item['PART NUMBER'])
+                    ->where('consignment_no', $item['CONSIGNMENT NUMBER'])
                     ->first();
                 if ($invoice === null) {
                     $this->createInvoice($item, $sharepointLink, $header['id']);
@@ -1082,7 +1094,8 @@ class GoodReceiptsController extends BaseController
         }
 
         $this->insertPoHeaderData($jsonOcrData[0], $vendor_name, $result_get_po_sap, 'update');
-        $header_id = Header::where('no_po', $jsonOcrData[0]['CUSTOMER ORDER NO'])
+        // $header_id = Header::where('no_po', $jsonOcrData[0]['CUSTOMER ORDER NO'])
+        $header_id = Header::where('id', $invoice_data->trx_po_headers_id)
             ->where('status', Status::open)
             ->first()->id;
 
@@ -1199,7 +1212,7 @@ class GoodReceiptsController extends BaseController
                         'updated_by' => '1',
                         'po_item' => intval($po_item['PO_ITEM']),
                         'qty_po' => intval($po_item['DISP_QUAN']),
-                        'qty_gr' => intval($jsonOcrData['QTY SUP']),
+                        'qty_gr' => intval($igr_lines->qty_gr) + intval($jsonOcrData['QTY SUP']),
                     ];
                     $igr_lines->update($lineData);
                 }
