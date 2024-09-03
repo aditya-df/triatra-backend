@@ -188,8 +188,9 @@ class VendorInvoiceController extends BaseController
             ]);
 
         $sharepoint_url = Invoice::leftJoin('trx_vin_headers', function ($join) {
-            $join->on('trx_vin_headers.no_po', '=', 'trx_po_invoices.po_no')
-                ->on('trx_vin_headers.no_invoice', '=', 'trx_po_invoices.invoice_no');
+            $join->on(DB::raw('BINARY trx_vin_headers.no_po COLLATE utf8mb4_unicode_ci'), '=', DB::raw('BINARY trx_po_invoices.po_no COLLATE utf8mb4_unicode_ci'))
+                ->on(DB::raw('BINARY trx_vin_headers.no_invoice COLLATE utf8mb4_unicode_ci'), '=', DB::raw('BINARY trx_po_invoices.invoice_no COLLATE utf8mb4_unicode_ci'));
+
         })
             ->first();
 
@@ -327,8 +328,9 @@ class VendorInvoiceController extends BaseController
                     ->on(DB::raw('BINARY trx_po_invoices.po_no COLLATE utf8mb4_unicode_ci'), '=', DB::raw('BINARY trx_vin_headers.no_po COLLATE utf8mb4_unicode_ci'));
             })
             ->leftJoin('trx_po_gr_histories', function ($join) {
-                $join->on('trx_po_gr_histories.trx_po_headers_id', '=', 'trx_vin_headers.trx_po_headers_id')
-                    ->on('trx_po_gr_histories.material_no', '=', 'trx_vin_lines.material_no');
+                $join->on(DB::raw('BINARY trx_po_gr_histories.trx_po_headers_id COLLATE utf8mb4_unicode_ci'), '=', DB::raw('BINARY trx_vin_headers.trx_po_headers_id COLLATE utf8mb4_unicode_ci'))
+                    ->on(DB::raw('BINARY trx_po_gr_histories.material_no COLLATE utf8mb4_unicode_ci'), '=', DB::raw('BINARY trx_vin_lines.material_no COLLATE utf8mb4_unicode_ci'));
+
             })
             ->where(function ($query) {
                 $query->where('trx_po_gr_histories.material_doc_no', '!=', '')
