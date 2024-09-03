@@ -2515,4 +2515,59 @@ class ApprovalsController extends BaseController
         $summary_values = $this->getSummaryMtc($data['approval_id']);
         return response()->json(['status' => 200, 'values' => $result_values, 'summary_values' => $summary_values]);
     }
+
+    public function rejectCancelMtcTechnical(Request $request){
+        $data = $request->all();
+        $data_to_save = explode(',', $data['approval_id']);
+        
+        $result_values['message'] = 'start_program';
+        $data_for_error = array();
+
+        $userId = $request->attributes->get('userAuth');
+        // $userId = 2965;
+        
+        /*------------------------------------------------------------------*/
+        /* get info user login in Global 
+            findNrp -> data from table user
+            findEmp -> data from table Employee
+            findOra -> data from table OrganizationAssignment
+            findEwt -> data from table EmployeeWorktime
+            to call data : $data_user['findEmp']->id
+        */
+        $data_user = $this->globalController->get_info_user($userId);
+
+        if ($data_user['status'] == 500) {
+            return response()->json(['status' => 500, 'values' => $data_user['values']]);
+        }
+        /*------------------------------------------------------------------*/
+
+        // print_r($data_to_save); exit();
+        if (count($data_to_save) > 0) {
+            for ($k=0; $k < count($data_to_save); $k++) { 
+                try {
+                    $get_mtc_detail_id = MtcTechnicalDetail::where('approval_id', '=', $data_to_save[$k])->first();
+    
+                    $update_mtc_det = MtcTechnicalDetail::find($get_mtc_detail_id->id);
+                    $update_mtc_det->status = 'Approved';
+                    $update_mtc_det->updated_by = $userId;
+                    $update_mtc_det->save();
+    
+                    $updated_apv = Approval::find($get_mtc_detail_id->approval_id);
+                    $updated_apv->processed = 'rejected';
+                    $updated_apv->updated_by = $userId;
+                    $updated_apv->save();
+    
+                    $result_values['message'] = "Successfully processed!";
+                } catch (\Exception $error) {
+                    return response()->json(['status' => 200, 'values' => array('message' => $error)]);
+
+                }
+            }    
+        } else {
+            return response()->json(['status' => 200, 'values' => "No Data to Process", 'summary_values' => $summary_values]);
+        }
+
+        $summary_values = $this->getSummaryMtc($data['approval_id']);
+        return response()->json(['status' => 200, 'values' => $result_values, 'summary_values' => $summary_values]);
+    }
 }

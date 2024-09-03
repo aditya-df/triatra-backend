@@ -368,6 +368,11 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
         'uses' => 'ApprovalsController@cancelMtcTechnical',
     ]);
 
+    $router->post('/approval/reject-cancel-mtc-technical', [
+        'middleware' => 'access:APPROVAL MONITORING - INDEX', 
+        'uses' => 'ApprovalsController@rejectCancelMtcTechnical',
+    ]);
+
     $router->get('/approval/filter-list-mtc_tech', 'ApprovalsController@filterListMtcTech');
 
 
