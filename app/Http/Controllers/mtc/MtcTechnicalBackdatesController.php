@@ -256,37 +256,50 @@ class MtcTechnicalBackdatesController extends BaseController
 
     public function createBackdate(Request $request)
     {
-        $userId = $request->attributes->get('userAuth');
-        // $userId = 6;    
+        $data = $request->all();
         
-        try{
-        $this->validate($request, [
-            'work_location_id' => 'required|integer',
-            'start_date' => 'required|date',
-            'finish_date' => 'required|date',
-        ]);
+        $check_data_mtc = MtcTechnicalBackdate::where('work_location_id', '=', $data['work_location_id'])->where('status', '=', 'active')->get();
 
-        $data = $request->only(['work_location_id', 'start_date', 'finish_date']);
-        $data['created_by'] = $userId; 
-        $data['_token'] = $this->generateToken(15);
-        $data['status'] = 'active';
-        $data['created_at'] = date('Y-m-d H:i:s');
-        $data['updated_at'] = date('Y-m-d H:i:s');
-
-        $record = MtcTechnicalBackdate::create($data);
-
-        return response()->json([
-            'status' => 200,
-            'values' => $record,
-            'message' => 'Data created successfully'
-        ], 200);
-    } catch (\Exception $e) {
-        return response()->json([
-            'status' => 500,
-            'values' => $e->getMessage(),
-            'message' => 'Something went wrong!',
-        ], 500);
-    }
+        if (count($check_data_mtc) > 0) {
+            return response()->json([
+                'status' => 200,
+                'values' => '',
+                'message' => 'Token already generated before!',
+            ], 200);
+        } else {
+            $userId = $request->attributes->get('userAuth');
+            // $userId = 6;    
+        
+            try{
+                $this->validate($request, [
+                    'work_location_id' => 'required|integer',
+                    'start_date' => 'required|date',
+                    'finish_date' => 'required|date',
+                ]);
+    
+                $data = $request->only(['work_location_id', 'start_date', 'finish_date']);
+                $data['created_by'] = $userId; 
+                $data['_token'] = $this->generateToken(15);
+                $data['status'] = 'active';
+                $data['created_at'] = date('Y-m-d H:i:s');
+                $data['updated_at'] = date('Y-m-d H:i:s');
+    
+                $record = MtcTechnicalBackdate::create($data);
+    
+                return response()->json([
+                    'status' => 200,
+                    'values' => $record,
+                    'message' => 'Data created successfully'
+                ], 200);
+            } catch (\Exception $e) {
+                return response()->json([
+                    'status' => 500,
+                    'values' => $e->getMessage(),
+                    'message' => 'Something went wrong!',
+                ], 500);
+            }
+        }
+        
     }
 
 }

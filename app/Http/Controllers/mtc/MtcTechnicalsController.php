@@ -1130,6 +1130,10 @@ class MtcTechnicalsController extends BaseController
         
     }
 
+    public function getTokenUploadMtcTech(Request $request) {
+        $data = $request;
+    }
+
     public function downloadTemplate(Request $request) {
         // Create a new Spreadsheet instance
         $workbook = new Spreadsheet();
