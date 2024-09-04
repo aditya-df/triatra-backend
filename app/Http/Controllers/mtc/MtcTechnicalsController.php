@@ -21,6 +21,7 @@ use App\Http\Models\OrderNumber;
 use App\Http\Models\MtcTechnical;
 use App\Http\Models\MtcTechnicalDetail;
 use App\Http\Models\MtcTechnicalWorkHour;
+use App\Http\Models\MtcTechnicalBackdate;
 use App\Http\Models\WorkHour;
 use App\Http\Models\WorkHourDetail;
 use App\Http\Controllers\GlobalController;
@@ -40,6 +41,8 @@ class MtcTechnicalsController extends BaseController
     public function __construct(GlobalController $globalController) {
         $this->globalController = $globalController;
     }
+
+/* Mobile MTC */
 
     public function getSroList(Request $request) {
         $data = $request->all();
@@ -1129,9 +1132,295 @@ class MtcTechnicalsController extends BaseController
         return $dompdf->stream('generated-pdf.pdf');
         
     }
+/* -------- */
+
+/* Desktop MTC */
+
+    private function buildCustomWhereClause($filterObj, $fieldFilter) {
+        $rules = $filterObj['rules'];
+        $combinator = $filterObj['combinator'];
+
+        $conditions = collect($rules)->map(function ($rule) {
+            if (isset($rule['rules'])) {
+                // Handle nested rules
+                $nestedConditions = $this->buildCustomWhereClause($rule);
+                return "($nestedConditions)";
+            } else {
+                $field = $rule['field'];
+                $value = $rule['value'];
+                $operator = $rule['operator'];
+                $condition = '';
+
+                switch ($operator) {
+                    case '=':
+                        $operatorValue = '=';
+                        break;
+                    case '!=':
+                        $operatorValue = '!=';
+                        break;
+                    case '>':
+                        $operatorValue = '>';
+                        break;
+                    case '<':
+                        $operatorValue = '<';
+                        break;
+                    case '>=':
+                        $operatorValue = '>=';
+                        break;
+                    case '<=':
+                        $operatorValue = '<=';
+                        break;
+                    case 'contains':
+                        $operatorValue = 'LIKE';
+                        $condition = $fieldFilter[$field]." LIKE '%".$value."%'";
+                        break;
+                    case 'beginsWith':
+                        $operatorValue = 'LIKE';
+                        $condition = $fieldFilter[$field]." LIKE '".$value."%'";
+                        break;
+                    case 'endsWith':
+                        $operatorValue = 'LIKE';
+                        $condition = $fieldFilter[$field]." LIKE '%".$value."'";
+                        break;
+                    case 'null':
+                        $operatorValue = 'IS';
+                        $condition = $fieldFilter[$field]." IS NULL";
+                        break;
+                    case 'notNull':
+                        $operatorValue = 'IS NOT';
+                        $condition = $fieldFilter[$field]." IS NOT NULL";
+                        break;
+                    // Add more cases for other operators as needed
+                }
+
+                if ($condition) {
+                    return $condition;
+                } else {
+                    return $fieldFilter[$field]." ".$operatorValue." '".$value."'";
+                }
+            }
+        });
+
+        return $conditions->implode(" $combinator ");
+    }
+
+    public function getDataTable(Request $request) {
+        $userId = $request->attributes->get('userAuth');
+        $requestData = $request->all();
+        $page = $requestData['page'] ?? 1;
+        $pageSize = $requestData['pageSize'] ?? 10;
+        $sortCol = $requestData['sortCol'] ?? 'id';
+        $sortVal = $requestData['sortVal'] ?? 'asc';
+        $filters = $requestData['filters'] ?? null;
+
+        $userId = $request->attributes->get('userAuth');
+        // $userId = 434;
+        
+        /*------------------------------------------------------------------*/
+        /* get info user login in Global 
+            findNrp -> data from table user
+            findEmp -> data from table Employee
+            findOra -> data from table OrganizationAssignment
+            findEwt -> data from table EmployeeWorktime
+            to call data : $data_user['findEmp']->id
+        */
+        $data_user = $this->globalController->get_info_user($userId);
+
+        if ($data_user['status'] == 500) {
+            return response()->json(['status' => 500, 'values' => $data_user['values']]);
+        }
+        /*------------------------------------------------------------------*/
+        
+        $offset = ($page - 1) * $pageSize;
+    
+        $paginationEmpty = [
+            'currentPage' => (int)$page,
+            'pageSize' => (int)$pageSize,
+            'totalPages' => 1,
+            'totalRecord' => 0,
+        ];
+    
+        $dataNull = [
+            'id' => null,
+            'order_number' => null,
+            'work_date' => null,
+            'description' => null,
+            'activity' => null,
+            'hours_duration' => null,
+            'created_at' => null,
+            'employee_id' => null,
+            'tagging_process' => null,
+            'status' => null,
+            'cancellation_reason' => null,
+            'reject_reason' => null,
+            'full_name' => null,
+            'nrp' => null
+        ];
+    
+        $related = [
+            
+        ];
+
+        $fieldFilter = [
+            'id' => 'mtc_tech_det.id',
+            'order_number' => 'ord_no.order_number',
+            'work_date' => 'mtc_tech_det.work_date',
+            'description' => 'ord_no.description',
+            'activity' => 'mtc_tech_det.activity',
+            'hours_duration' => 'mtc_tech_det.hours_duration',
+            'created_at' => 'mtc_tech_det.created_at',
+            'employee_id' => 'mtc_tech.employee_id',
+            'tagging_process' => 'mtc_tech_det.tagging_process',
+            'status' => 'mtc_tech_det.status',
+            'cancellation_reason' => 'mtc_tech_det.cancellation_reason',
+            'reject_reason' => 'mtc_tech_det.reject_reason',
+            'full_name' => 'emp.full_name',
+            'nrp' => 'emp.nrp'
+        ];
+    
+        $whereCondition = '';
+        if ($filters) {
+            $filterObj = json_decode($filters, true);
+            $whereCondition = $this->buildCustomWhereClause($filterObj, $fieldFilter);
+        }
+        // Build the custom SQL query for count
+        $countQuery = "
+            SELECT COUNT(*) AS total
+            FROM
+                `mtc-db`.trx_mtc_technical_details as mtc_tech_det
+            JOIN
+                `mtc-db`.trx_mtc_technicals as mtc_tech
+                ON
+                    mtc_tech_det.mtc_technical_id = mtc_tech.id
+            JOIN
+                `mtc-db`.trx_order_numbers as ord_no
+                ON
+                    mtc_tech.order_number_id =  ord_no.id
+            WHERE
+                ord_no.work_location_id = ".$data_user['findOra']->work_location_id;
+    
+        if ($whereCondition) {
+            $countQuery .= " WHERE $whereCondition";
+        }
+    
+        $totalCount = DB::connection('mtc')->select($countQuery)[0]->total;
+    
+        // Build the custom SQL query for data retrieval
+        $dataQuery = "
+            SELECT 
+                mtc_tech_det.id,
+                ord_no.order_number,
+                mtc_tech_det.work_date,
+                ord_no.description,
+                mtc_tech_det.activity,
+                mtc_tech_det.hours_duration,
+                mtc_tech_det.created_at,
+                mtc_tech.employee_id,
+                mtc_tech_det.tagging_process,
+                mtc_tech_det.status,
+                mtc_tech_det.cancellation_reason,
+                mtc_tech_det.reject_reason,
+                emp.full_name,
+                emp.nrp
+            FROM
+                `mtc-db`.trx_mtc_technical_details as mtc_tech_det
+            JOIN
+                `mtc-db`.trx_mtc_technicals as mtc_tech
+                ON
+                    mtc_tech_det.mtc_technical_id = mtc_tech.id
+            JOIN
+                `mtc-db`.trx_order_numbers as ord_no
+                ON
+                    mtc_tech.order_number_id =  ord_no.id
+            JOIN
+                `main-db`.ms_employees as emp
+                ON
+                    mtc_tech.employee_id =  emp.id
+            WHERE
+                ord_no.work_location_id = ".$data_user['findOra']->work_location_id;
+    
+        if ($whereCondition) {
+            $dataQuery .= " WHERE $whereCondition";
+        }
+    
+        $dataQuery .= " ORDER BY $sortCol $sortVal LIMIT $pageSize OFFSET $offset;";
+    
+        $data_query = DB::connection('mtc')->select($dataQuery);
+        $data = array();
+
+        foreach ($data_query as $key) {
+            $get_time_start = DB::connection('mtc')->select('SELECT `trx_work_hour_details`.`time_start`, `trx_mtc_technical_work_hours`.`actual_date`
+                                                            FROM `mtc-db`.`trx_mtc_technical_work_hours`
+                                                            JOIN `main-db`.`trx_work_hour_details` on `trx_mtc_technical_work_hours`.`work_hour_detail_id` = `trx_work_hour_details`.`id`
+                                                            WHERE `mtc_technical_detail_id` = '. $key->id .'
+                                                            ORDER BY `actual_date`, `time_start` asc
+                                                            limit 1'
+                                                        );
+
+            $get_time_stop = DB::connection('mtc')->select('SELECT `trx_work_hour_details`.`time_stop`, `trx_mtc_technical_work_hours`.`actual_date`
+                                                            FROM `mtc-db`.`trx_mtc_technical_work_hours`
+                                                            JOIN `main-db`.`trx_work_hour_details` on `trx_mtc_technical_work_hours`.`work_hour_detail_id` = `trx_work_hour_details`.`id`
+                                                            WHERE `mtc_technical_detail_id` = '. $key->id .'
+                                                            ORDER BY `actual_date`, `time_start` desc
+                                                            limit 1'
+                                                        );
+            $data[] = array(
+                "id" => $key->id,
+                "order_number" => $key->order_number,
+                "work_date" => $key->work_date,
+                "description" => $key->description,
+                "activity" => $key->activity,
+                "hours_duration" => $key->hours_duration,
+                "time_start" => $get_time_start[0]->time_start,
+                "time_stop" => $get_time_stop[0]->time_stop,
+                "created_at" => $key->created_at,
+                "employee_id" => $key->employee_id,
+                "full_name" => $key->full_name,
+                "nrp" => $key->nrp,
+                "tagging_process" => $key->tagging_process,
+                "status" => $key->status
+            );
+        }
+    
+        $pagination = [
+            'currentPage' => $page,
+            'pageSize' => $pageSize,
+            'totalPages' => ceil(($totalCount ? $totalCount : 1) / $pageSize),
+            'totalRecord' => $totalCount,
+        ];
+    
+        if (count($data) > 0) {
+            $connectionRespond = ['data' => $data, 'pagination' => $pagination, 'related' => $related];
+            return response()->json(['status' => 200, 'values' => $connectionRespond]);
+        } else {
+            $connectionRespond = ['data' => [$dataNull], 'pagination' => $paginationEmpty, 'related' => $related];
+            return response()->json(['status' => 200, 'values' => $connectionRespond]);
+        }
+    }
 
     public function getTokenUploadMtcTech(Request $request) {
-        $data = $request;
+        $data = $request->all();
+        $userId = $request->attributes->get('userAuth');
+        // $data = $request->all();
+
+        /*------------------------------------------------------------------*/
+        /* get info user login in Global 
+            findNrp -> data from table user
+            findEmp -> data from table Employee
+            findOra -> data from table OrganizationAssignment
+            findEwt -> data from table EmployeeWorktime
+            to call data : $data_user['findEmp']->id
+        */
+        $data_user = $this->globalController->get_info_user($userId);
+
+        if ($data_user['status'] == 500) {
+            return response()->json(['status' => 500, 'values' => $data_user['values']]);
+        }
+        /*------------------------------------------------------------------*/
+
+        $get_data_backdate = MtcTechnicalBackdate::where('work_location_id', '=', $data_user['findOra']->work_location_id)->where('status', '=', 'active')->first();
+
+        return response()->json(['status' => 200, 'values' => $get_data_backdate, 'message' => 'Successfully processed!']);
     }
 
     public function downloadTemplate(Request $request) {
@@ -1261,4 +1550,5 @@ class MtcTechnicalsController extends BaseController
             return response()->json(['status' => 500, 'values' => 'Failed to process Excel file']);
         }
     }
+/* -------- */
 }
