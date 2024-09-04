@@ -25,7 +25,7 @@ class VHSRequest extends Model
         'sales_order',
         'delivery_order',
         'transfer_order',
-        'billing_doc',
+        'biling_doc',
         'billing_date',
         'ba_number',
         'amount',
