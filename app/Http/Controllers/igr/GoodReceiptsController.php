@@ -160,6 +160,7 @@ class GoodReceiptsController extends BaseController
 
             $linesDataUpdated = Lines::where('trx_po_headers_id', $header_id)->get();
             $lines = [];
+            $total_qty_on_hand = Lines::where('po_no', $headerData->no_po)->sum('qty_on_hand');
             foreach ($linesDataUpdated as $line) {
                 $work_location = WorkLocation::where('id', $line->work_location_id)->first()->description;
                 $lines[] = [
@@ -172,7 +173,8 @@ class GoodReceiptsController extends BaseController
                     'qty_uom' => $line->uom,
                     'plant' => $work_location,
                     'uom' => $line->uom,
-                    'material_number' => $line->material_no
+                    'material_number' => $line->material_no,
+                    'total_qty_on_hand' => intval($total_qty_on_hand)
                 ];
             }
         }
