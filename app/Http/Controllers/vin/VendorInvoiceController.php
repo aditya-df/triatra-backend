@@ -230,6 +230,8 @@ class VendorInvoiceController extends BaseController
             ]);
 
         $lineData = [];
+        $total_qty_on_hand = VinLines::join('trx_vin_headers', 'trx_vin_headers.id', '=', 'trx_vin_lines.trx_vin_headers_id')
+                                        ->where('no_po', $header_Data->no_po)->sum('qty_on_hand');
         foreach ($lines as $lineDatas) {
             $lineData[] = [
                 'amount' => $lineDatas->amount,
@@ -243,7 +245,8 @@ class VendorInvoiceController extends BaseController
                 'qty_po' => $lineDatas->qty_po,
                 'uom' => $lineDatas->uom,
                 'reference' => $lineDatas->reference,
-                'tax' => $lineDatas->tax
+                'tax' => $lineDatas->tax,
+                'total_qty_on_hand' => intval($total_qty_on_hand)
             ];
         }
 
