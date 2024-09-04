@@ -691,6 +691,7 @@ class GoodReceiptsController extends BaseController
 
                                 $no_po = $headerData['no_po'];
                                 try {
+                                    sleep(1);
                                     $data_ekbe = $this->getDataEkbe($no_po, $materialDoc);
                                     for ($i = 0; $i < count($data_gr["good_item_gr"]); $i++) {
                                         if (intval($data_gr["good_item_gr"][$i]['qty_gr']) > 0) {
