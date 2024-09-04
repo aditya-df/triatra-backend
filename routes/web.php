@@ -373,6 +373,8 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
         'uses' => 'ApprovalsController@rejectCancelMtcTechnical',
     ]);
 
+
+
     $router->get('/approval/filter-list-mtc_tech', 'ApprovalsController@filterListMtcTech');
 
 
@@ -820,6 +822,16 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     $router->post('/mtc/mtc-technicals/get-sro-list', [
         'middleware' => 'access:EMPLOYEE TIME CARDS - INDEX', 
         'uses' => 'mtc\MtcTechnicalsController@getSroList',
+    ]);
+
+    $router->get('/mtc/mtc-technicals/get-token-upload-mtc-tech', [
+        'middleware' => 'access:HISTORY MTC - INDEX', 
+        'uses' => 'mtc\MtcTechnicalsController@getTokenUploadMtcTech',
+    ]);
+
+    $router->post('/mtc/mtc-technicals/get-data-table', [
+        'middleware' => 'access:HISTORY MTC - INDEX', 
+        'uses' => 'mtc\MtcTechnicalsController@getDataTable',
     ]);
 
     $router->post('/mtc/mtc-technicals/get-activity-list', 'mtc\MtcTechnicalsController@getActivityMtc');
