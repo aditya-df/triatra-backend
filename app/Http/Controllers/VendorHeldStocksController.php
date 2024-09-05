@@ -42,7 +42,7 @@ class VendorHeldStocksController extends Controller
         $bearerToken = $request->bearerToken();
 
         if ($bearerToken != '' && $bearerToken != null) {
-            $auth = $this->globalController->auth($bearerToken);
+            $auth = (object) $this->globalController->auth($bearerToken);
             if (!isset($auth->original['error'])) {
                 $data_user = $this->globalController->get_info_user($auth->userId);
 
@@ -229,7 +229,7 @@ class VendorHeldStocksController extends Controller
         $bearerToken = $request->bearerToken();
 
         if ($bearerToken != '' && $bearerToken != null) {
-            $auth = $this->globalController->auth($bearerToken);
+            $auth = (object) $this->globalController->auth($bearerToken);
             if (!isset($auth->original['error'])) {
                 $data_user = $this->globalController->get_info_user($auth->userId);
 
@@ -294,7 +294,7 @@ class VendorHeldStocksController extends Controller
         $bearerToken = $request->bearerToken();
 
         if ($bearerToken != '' && $bearerToken != null) {
-            $auth = $this->globalController->auth($bearerToken);
+            $auth = (object) $this->globalController->auth($bearerToken);
             if (!isset($auth->original['error'])) {
                 $data_user = $this->globalController->get_info_user($auth->userId);
 
@@ -341,7 +341,7 @@ class VendorHeldStocksController extends Controller
         $bearerToken = $request->bearerToken();
 
         if ($bearerToken != '' && $bearerToken != null) {
-            $auth = $this->globalController->auth($bearerToken);
+            $auth = (object) $this->globalController->auth($bearerToken);
             if (!isset($auth->original['error'])) {
                 $userId = $auth->userId;
 
@@ -403,13 +403,27 @@ class VendorHeldStocksController extends Controller
                         $result_status = array();
 
                         foreach ($items as $item) {
-                            $result_status[] = $f->invoke([
+                            $result = $f->invoke([
                                 'PLANT' => strval($plant),
                                 'MATERIAL' => strval($item["partNumber"]),
                                 'UNIT' => array_keys($this->convertValueToArray($weightUnit->value))[0],
                                 'CHECK_RULE' => array_keys($this->convertValueToArray($checkRule->value))[0],
                                 'STGE_LOC' => strval($customerStorage->storage_location)
                             ]);
+
+                            if (!isset($result['WMDVEX'][0])) {
+                                // Jika material tidak ditemukan dalam SAP
+                                // $unavailableItems[] = [
+                                //     'partNumber' => $item['partNumber'],
+                                //     'description' => $item["description"],
+                                //     'qty' => $item['qty']
+                                // ];
+                                $data['result'] = NULL;
+                                $data['message'] = trim($result['RETURN']['MESSAGE']);
+                                return response()->json(['data' => $data], 200);
+                            } else {
+                                $result_status[] = $result;
+                            }
                         }
 
                         $c->close();
@@ -585,7 +599,7 @@ class VendorHeldStocksController extends Controller
         $bearerToken = $request->bearerToken();
 
         if ($bearerToken != '' && $bearerToken != null) {
-            $auth = $this->globalController->auth($bearerToken);
+            $auth = (object) $this->globalController->auth($bearerToken);
             if (!isset($auth->original['error'])) {
                 $data_user = $this->globalController->get_info_user($auth->userId);
 
@@ -655,32 +669,33 @@ class VendorHeldStocksController extends Controller
         $parameter = $request->all();
 
         if ($bearerToken != '' && $bearerToken != null) {
-            $auth = $this->globalController->auth($bearerToken);
-            $data_user = $this->globalController->get_info_user($auth->userId);
-
-            if ($data_user['status'] == 500) {
-                return response()->json(['status' => 500, 'values' => $data_user['values']]);
-            }
-
-            // Check organization assignments
-            $workLocation = $data_user['findOra']->work_location_id;
-            $seeAllDataLocation = SystemConfig::where('id', 26)->first();
-
-            $perPage = $parameter['perPage'] ?? 5;
-            $page = $parameter['page'] ?? 1;
-            $status = $parameter['status'];
-            $requestReference = $parameter['requestReference'] ?? null;
-            $isAvailable = $parameter['isAvailable'] ?? null;
-            $requestBy = $parameter['requestBy'] ?? null;
-            $vhsNumber = $parameter['vhsNumber'] ?? null;
-            $requestDate = $parameter['requestDate'] ?? null;
-            $salesOrder = $parameter['salesOrder'] ?? null;
-            $deliveryOrder = $parameter['deliveryOrder'] ?? null;
-            $transferOrder = $parameter['transferOrder'] ?? null;
-            $billingDoc = $parameter['billingDoc'] ?? null;
-            $billingDate = $parameter['billingDate'] ?? null;
+            $auth = (object) $this->globalController->auth($bearerToken);
 
             if (!isset($auth->original['error'])) {
+                $data_user = $this->globalController->get_info_user($auth->userId);
+
+                if ($data_user['status'] == 500) {
+                    return response()->json(['status' => 500, 'values' => $data_user['values']]);
+                }
+
+                // Check organization assignments
+                $workLocation = $data_user['findOra']->work_location_id;
+                $seeAllDataLocation = SystemConfig::where('id', 26)->first();
+
+                $perPage = $parameter['perPage'] ?? 5;
+                $page = $parameter['page'] ?? 1;
+                $status = $parameter['status'];
+                $requestReference = $parameter['requestReference'] ?? null;
+                $isAvailable = $parameter['isAvailable'] ?? null;
+                $requestBy = $parameter['requestBy'] ?? null;
+                $vhsNumber = $parameter['vhsNumber'] ?? null;
+                $requestDate = $parameter['requestDate'] ?? null;
+                $salesOrder = $parameter['salesOrder'] ?? null;
+                $deliveryOrder = $parameter['deliveryOrder'] ?? null;
+                $transferOrder = $parameter['transferOrder'] ?? null;
+                $billingDoc = $parameter['billingDoc'] ?? null;
+                $billingDate = $parameter['billingDate'] ?? null;
+
                 if ($status != "Submitted" && $status != "Released" && $status != "Reconsilled") {
                     $data['result'] = NULL;
                     $data['message'] = 'Invalid status!';
@@ -758,7 +773,7 @@ class VendorHeldStocksController extends Controller
         $parameter = $request->all();
 
         if ($bearerToken != '' && $bearerToken != null) {
-            $auth = $this->globalController->auth($bearerToken);
+            $auth = (object) $this->globalController->auth($bearerToken);
 
             if (!isset($auth->original['error'])) {
                 $userId = $auth->userId;
@@ -975,7 +990,7 @@ class VendorHeldStocksController extends Controller
         $bearerToken = $request->bearerToken();
 
         if ($bearerToken != '' && $bearerToken != null) {
-            $auth = $this->globalController->auth($bearerToken);
+            $auth = (object) $this->globalController->auth($bearerToken);
 
             if (!isset($auth->original['error'])) {
                 $data_user = $this->globalController->get_info_user($auth->userId);
@@ -1035,7 +1050,7 @@ class VendorHeldStocksController extends Controller
         $bearerToken = $request->bearerToken();
 
         if ($bearerToken != '' && $bearerToken != null) {
-            $auth = $this->globalController->auth($bearerToken);
+            $auth = (object) $this->globalController->auth($bearerToken);
             if (!isset($auth->original['error'])) {
                 $data_user = $this->globalController->get_info_user($auth->userId);
 
@@ -1073,7 +1088,7 @@ class VendorHeldStocksController extends Controller
         $bearerToken = $request->bearerToken();
 
         if ($bearerToken != '' && $bearerToken != null) {
-            $auth = $this->globalController->auth($bearerToken);
+            $auth = (object) $this->globalController->auth($bearerToken);
             if (!isset($auth->original['error'])) {
                 $data_user = $this->globalController->get_info_user($auth->userId);
 
@@ -1170,7 +1185,7 @@ class VendorHeldStocksController extends Controller
         $statusCode = 200;
 
         if ($bearerToken != '' && $bearerToken != null) {
-            $auth = $this->globalController->auth($bearerToken);
+            $auth = (object) $this->globalController->auth($bearerToken);
 
             if (!isset($auth->original['error'])) {
                 $userId = $auth->userId;
@@ -1880,7 +1895,7 @@ class VendorHeldStocksController extends Controller
         $bearerToken = $request->bearerToken();
 
         if ($bearerToken != '' && $bearerToken != null) {
-            $auth = $this->globalController->auth($bearerToken);
+            $auth = (object) $this->globalController->auth($bearerToken);
 
             if (!isset($auth->original['error'])) {
                 $userId = $auth->userId;
@@ -2592,7 +2607,7 @@ class VendorHeldStocksController extends Controller
         $bearerToken = $request->bearerToken();
 
         if ($bearerToken != '' && $bearerToken != null) {
-            $auth = $this->globalController->auth($bearerToken);
+            $auth = (object) $this->globalController->auth($bearerToken);
 
             if (!isset($auth->original['error'])) {
                 $parameter = $request->all();
@@ -2675,7 +2690,7 @@ class VendorHeldStocksController extends Controller
         $bearerToken = $request->bearerToken();
 
         if ($bearerToken != '' && $bearerToken != null) {
-            $auth = $this->globalController->auth($bearerToken);
+            $auth = (object) $this->globalController->auth($bearerToken);
 
             if (!isset($auth->original['error'])) {
                 $parameter = $request->all();
@@ -2744,7 +2759,7 @@ class VendorHeldStocksController extends Controller
         $bearerToken = $request->bearerToken();
 
         if ($bearerToken != '' && $bearerToken != null) {
-            $auth = $this->globalController->auth($bearerToken);
+            $auth = (object) $this->globalController->auth($bearerToken);
 
             if (!isset($auth->original['error'])) {
                 $userId = $auth->userId;
@@ -3003,7 +3018,7 @@ class VendorHeldStocksController extends Controller
         $bearerToken = $request->bearerToken();
 
         if ($bearerToken != '' && $bearerToken != null) {
-            $auth = $this->globalController->auth($bearerToken);
+            $auth = (object) $this->globalController->auth($bearerToken);
 
             if (!isset($auth->original['error'])) {
                 $userId = $auth->userId;
@@ -3087,6 +3102,12 @@ class VendorHeldStocksController extends Controller
                                 "vhs_request_id" => $id,
                                 "status" => "Reconsilled"
                             ]);
+
+                            $results[] = [
+                                'id' => $id,
+                                'status' => 'success',
+                                'message' => "Reconsile successful for ID $id"
+                            ];
                         } catch (SapException $ex) {
                             $results[] = [
                                 'id' => $id,
@@ -3119,7 +3140,7 @@ class VendorHeldStocksController extends Controller
         $bearerToken = $request->bearerToken();
 
         if ($bearerToken != '' && $bearerToken != null) {
-            $auth = $this->globalController->auth($bearerToken);
+            $auth = (object) $this->globalController->auth($bearerToken);
             if (!isset($auth->original['error'])) {
                 $data_user = $this->globalController->get_info_user($auth->userId);
 
@@ -3177,7 +3198,7 @@ class VendorHeldStocksController extends Controller
         $bearerToken = $request->bearerToken();
 
         if ($bearerToken != '' && $bearerToken != null) {
-            $auth = $this->globalController->auth($bearerToken);
+            $auth = (object) $this->globalController->auth($bearerToken);
             if (!isset($auth->original['error'])) {
                 $data_user = $this->globalController->get_info_user($auth->userId);
 
@@ -3227,7 +3248,7 @@ class VendorHeldStocksController extends Controller
         $bearerToken = $request->bearerToken();
 
         if ($bearerToken != '' && $bearerToken != null) {
-            $auth = $this->globalController->auth($bearerToken);
+            $auth = (object) $this->globalController->auth($bearerToken);
 
             if (!isset($auth->original['error'])) {
                 $userId = $auth->userId;
@@ -3299,20 +3320,27 @@ class VendorHeldStocksController extends Controller
                                 $SAPReturn = $result_query['RETURN'][0];
 
                                 $error_log = "error:processing results";
-                                if ($SAPReturn['TYPE'] == "S" && $SAPReturn['MESSAGE'] == "VBAKKOM has been processed successfully") {
+                                if (trim($SAPReturn['TYPE']) == "S" && trim($SAPReturn['MESSAGE']) == "VBAKKOM has been processed successfully") {
                                     $f_commit = $c->getFunction('BAPI_TRANSACTION_COMMIT');
                                     $f_commit->invoke();
                                 } else {
                                     $return = $result_query['RETURN'];
-                                    $result_test = '';
-                                    //untuk dapetin list error message
-                                    for ($i = 0; $i < count($return); $i++) {
-                                        if ($return[$i]['TYPE'] == 'E') {
-                                            $result_test .= $return[$i]['MESSAGE'] . '-';
+                                    $errorMessages = [];
+
+                                    // Untuk mendapatkan list error message
+                                    foreach ($return as $entry) {
+                                        if ($entry['TYPE'] == 'E') {
+                                            $errorMessages[] = trim($entry['MESSAGE']);
                                         }
                                     }
-                                    $data['result'] = $result_test;
-                                    $data['message'] = $error_log;
+
+                                    if (!empty($errorMessages)) {
+                                        $errorDetails = implode(', ', $errorMessages);
+                                    } else {
+                                        $errorDetails = 'Unknown error';
+                                    }
+
+                                    throw new \Exception("$error_log : $errorDetails");
                                 }
 
                                 $f_vbak = $c->getFunction('RFC_READ_TABLE');
@@ -3399,34 +3427,35 @@ class VendorHeldStocksController extends Controller
         $parameter = $request->all();
 
         if ($bearerToken != '' && $bearerToken != null) {
-            $auth = $this->globalController->auth($bearerToken);
-            $data_user = $this->globalController->get_info_user($auth->userId);
-
-            if ($data_user['status'] == 500) {
-                return response()->json(['status' => 500, 'values' => $data_user['values']]);
-            }
-
-            // Check organization assignments
-            $workLocation = $data_user['findOra']->work_location_id;
-            $seeAllDataLocation = SystemConfig::where('id', 26)->first();
-
-            $perPage = $parameter['perPage'] ?? 5;
-            $page = $parameter['page'] ?? 1;
-            $status = $parameter['status'];
-            $requestReference = $parameter['requestReference'] ?? null;
-            $requestBy = $parameter['requestBy'] ?? null;
-            $vhsNumber = $parameter['vhsNumber'] ?? null;
-            $requestDate = $parameter['requestDate'] ?? null;
-            $BAReceipt = $parameter['BAReceipt'] ?? null;
-            $salesOrder = $parameter['salesOrder'] ?? null;
-            $deliveryOrder = $parameter['deliveryOrder'] ?? null;
-            $transferOrder = $parameter['transferOrder'] ?? null;
-            $billingDoc = $parameter['billingDoc'] ?? null;
-            $billingDate = $parameter['billingDate'] ?? null;
-            $month = $parameter['month'] ?? date('m');
-            $year = $parameter['year'] ?? date('Y');
+            $auth = (object) $this->globalController->auth($bearerToken);
 
             if (!isset($auth->original['error'])) {
+                $data_user = $this->globalController->get_info_user($auth->userId);
+
+                if ($data_user['status'] == 500) {
+                    return response()->json(['status' => 500, 'values' => $data_user['values']]);
+                }
+
+                // Check organization assignments
+                $workLocation = $data_user['findOra']->work_location_id;
+                $seeAllDataLocation = SystemConfig::where('id', 26)->first();
+
+                $perPage = $parameter['perPage'] ?? 5;
+                $page = $parameter['page'] ?? 1;
+                $status = $parameter['status'];
+                $requestReference = $parameter['requestReference'] ?? null;
+                $requestBy = $parameter['requestBy'] ?? null;
+                $vhsNumber = $parameter['vhsNumber'] ?? null;
+                $requestDate = $parameter['requestDate'] ?? null;
+                $BAReceipt = $parameter['BAReceipt'] ?? null;
+                $salesOrder = $parameter['salesOrder'] ?? null;
+                $deliveryOrder = $parameter['deliveryOrder'] ?? null;
+                $transferOrder = $parameter['transferOrder'] ?? null;
+                $billingDoc = $parameter['billingDoc'] ?? null;
+                $billingDate = $parameter['billingDate'] ?? null;
+                $month = $parameter['month'] ?? date('m');
+                $year = $parameter['year'] ?? date('Y');
+
                 if ($status != "BA Receipt" && $status != "Ready to Billed" && $status != "Billed") {
                     $data['result'] = NULL;
                     $data['message'] = 'Invalid status!';
@@ -3518,20 +3547,21 @@ class VendorHeldStocksController extends Controller
         $parameter = $request->all();
 
         if ($bearerToken != '' && $bearerToken != null) {
-            $auth = $this->globalController->auth($bearerToken);
-            $data_user = $this->globalController->get_info_user($auth->userId);
-
-            if ($data_user['status'] == 500) {
-                return response()->json(['status' => 500, 'values' => $data_user['values']]);
-            }
-
-            // Check organization assignments
-            $workLocation = $data_user['findOra']->work_location_id;
-            $seeAllDataLocation = SystemConfig::where('id', 26)->first();
-            $month = $parameter['month'] ?? null;
-            $year = $parameter['year'] ?? null;
+            $auth = (object) $this->globalController->auth($bearerToken);
 
             if (!isset($auth->original['error'])) {
+                $data_user = $this->globalController->get_info_user($auth->userId);
+
+                if ($data_user['status'] == 500) {
+                    return response()->json(['status' => 500, 'values' => $data_user['values']]);
+                }
+
+                // Check organization assignments
+                $workLocation = $data_user['findOra']->work_location_id;
+                $seeAllDataLocation = SystemConfig::where('id', 26)->first();
+                $month = $parameter['month'] ?? null;
+                $year = $parameter['year'] ?? null;
+
                 if ($workLocation != $seeAllDataLocation->value) {
                     $data['BAReceived']['total'] = VHSRequestLog::where('status', 'BA Receipt')
                         ->whereHas('vhsRequest', function ($query) use ($month, $year, $workLocation) {
@@ -3736,7 +3766,7 @@ class VendorHeldStocksController extends Controller
         $parameter = $request->all();
 
         if ($bearerToken != '' && $bearerToken != null) {
-            $auth = $this->globalController->auth($bearerToken);
+            $auth = (object) $this->globalController->auth($bearerToken);
 
             if (!isset($auth->original['error'])) {
                 $userId = $auth->userId;
@@ -3757,7 +3787,7 @@ class VendorHeldStocksController extends Controller
                     DB::beginTransaction();
                     try {
                         $vhsRequest = VHSRequest::where('id', $id)
-                            ->whereIn('latest_status', ['BA Receipt', 'Ready to Billed'])
+                            ->whereIn('latest_status', ['BA Receipt', 'Ready to Billed', 'Billed'])
                             ->first();
 
                         if (!$vhsRequest) {
@@ -3801,12 +3831,18 @@ class VendorHeldStocksController extends Controller
                                         'amount' => $result_status['BILLINGDOCLIST'][0]['NET_VALUE']
                                     ]);
 
-                                    VHSRequestLog::create([
-                                        "created_by" => $userId,
-                                        "updated_by" => $userId,
-                                        "vhs_request_id" => $id,
-                                        "status" => "Ready to Billed"
-                                    ]);
+                                    $vhsRequestLog = VHSRequestLog::where("vhs_request_id", $id)
+                                    ->where("status", "Ready to Billed")
+                                    ->first();
+
+                                    if (!$vhsRequestLog) {
+                                        VHSRequestLog::create([
+                                            "created_by" => $userId,
+                                            "updated_by" => $userId,
+                                            "vhs_request_id" => $id,
+                                            "status" => "Ready to Billed"
+                                        ]);
+                                    }
                                 }
                             }
 
@@ -3830,12 +3866,18 @@ class VendorHeldStocksController extends Controller
                                         'amount' => $result_status['BILLINGDOCLIST'][0]['NET_VALUE']
                                     ]);
 
-                                    VHSRequestLog::create([
-                                        "created_by" => $userId,
-                                        "updated_by" => $userId,
-                                        "vhs_request_id" => $id,
-                                        "status" => "Billed"
-                                    ]);
+                                    $vhsRequestLog = VHSRequestLog::where("vhs_request_id", $id)
+                                    ->where("status", "Billed")
+                                    ->first();
+
+                                    if (!$vhsRequestLog) {
+                                        VHSRequestLog::create([
+                                            "created_by" => $userId,
+                                            "updated_by" => $userId,
+                                            "vhs_request_id" => $id,
+                                            "status" => "Billed"
+                                        ]);
+                                    }
                                 }
                             }
 
