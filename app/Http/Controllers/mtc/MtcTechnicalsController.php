@@ -1283,21 +1283,103 @@ class MtcTechnicalsController extends BaseController
             $filterObj = json_decode($filters, true);
             $whereCondition = $this->buildCustomWhereClause($filterObj, $fieldFilter);
         }
+
+        if ($data_user['findOra']->work_location_id == 25) {
+            $countQuery = "
+                            SELECT COUNT(*) AS total
+                            FROM
+                                `mtc-db`.trx_mtc_technical_details as mtc_tech_det
+                            JOIN
+                                `mtc-db`.trx_mtc_technicals as mtc_tech
+                                ON
+                                    mtc_tech_det.mtc_technical_id = mtc_tech.id
+                            JOIN
+                                `mtc-db`.trx_order_numbers as ord_no
+                                ON
+                                    mtc_tech.order_number_id =  ord_no.id ";
+                
+            $dataQuery = "
+                            SELECT 
+                                mtc_tech_det.id,
+                                ord_no.order_number,
+                                mtc_tech_det.work_date,
+                                ord_no.description,
+                                mtc_tech_det.activity,
+                                mtc_tech_det.hours_duration,
+                                mtc_tech_det.created_at,
+                                mtc_tech.employee_id,
+                                mtc_tech_det.tagging_process,
+                                mtc_tech_det.status,
+                                mtc_tech_det.cancellation_reason,
+                                mtc_tech_det.reject_reason,
+                                emp.full_name,
+                                emp.nrp
+                            FROM
+                                `mtc-db`.trx_mtc_technical_details as mtc_tech_det
+                            JOIN
+                                `mtc-db`.trx_mtc_technicals as mtc_tech
+                                ON
+                                    mtc_tech_det.mtc_technical_id = mtc_tech.id
+                            JOIN
+                                `mtc-db`.trx_order_numbers as ord_no
+                                ON
+                                    mtc_tech.order_number_id =  ord_no.id
+                            JOIN
+                                `main-db`.ms_employees as emp
+                                ON
+                                    mtc_tech.employee_id =  emp.id";
+        } else {
+            $countQuery = "
+                            SELECT COUNT(*) AS total
+                            FROM
+                                `mtc-db`.trx_mtc_technical_details as mtc_tech_det
+                            JOIN
+                                `mtc-db`.trx_mtc_technicals as mtc_tech
+                                ON
+                                    mtc_tech_det.mtc_technical_id = mtc_tech.id
+                            JOIN
+                                `mtc-db`.trx_order_numbers as ord_no
+                                ON
+                                    mtc_tech.order_number_id =  ord_no.id
+                            WHERE
+                                ord_no.work_location_id = ".$data_user['findOra']->work_location_id;
+
+            $dataQuery = "
+                            SELECT 
+                                mtc_tech_det.id,
+                                ord_no.order_number,
+                                mtc_tech_det.work_date,
+                                ord_no.description,
+                                mtc_tech_det.activity,
+                                mtc_tech_det.hours_duration,
+                                mtc_tech_det.created_at,
+                                mtc_tech.employee_id,
+                                mtc_tech_det.tagging_process,
+                                mtc_tech_det.status,
+                                mtc_tech_det.cancellation_reason,
+                                mtc_tech_det.reject_reason,
+                                emp.full_name,
+                                emp.nrp
+                            FROM
+                                `mtc-db`.trx_mtc_technical_details as mtc_tech_det
+                            JOIN
+                                `mtc-db`.trx_mtc_technicals as mtc_tech
+                                ON
+                                    mtc_tech_det.mtc_technical_id = mtc_tech.id
+                            JOIN
+                                `mtc-db`.trx_order_numbers as ord_no
+                                ON
+                                    mtc_tech.order_number_id =  ord_no.id
+                            JOIN
+                                `main-db`.ms_employees as emp
+                                ON
+                                    mtc_tech.employee_id =  emp.id
+                            WHERE
+                                ord_no.work_location_id = ".$data_user['findOra']->work_location_id;
+        }
+        
         // Build the custom SQL query for count
-        $countQuery = "
-            SELECT COUNT(*) AS total
-            FROM
-                `mtc-db`.trx_mtc_technical_details as mtc_tech_det
-            JOIN
-                `mtc-db`.trx_mtc_technicals as mtc_tech
-                ON
-                    mtc_tech_det.mtc_technical_id = mtc_tech.id
-            JOIN
-                `mtc-db`.trx_order_numbers as ord_no
-                ON
-                    mtc_tech.order_number_id =  ord_no.id
-            WHERE
-                ord_no.work_location_id = ".$data_user['findOra']->work_location_id;
+        
     
         if ($whereCondition) {
             $countQuery .= " WHERE $whereCondition";
@@ -1306,38 +1388,7 @@ class MtcTechnicalsController extends BaseController
         $totalCount = DB::connection('mtc')->select($countQuery)[0]->total;
     
         // Build the custom SQL query for data retrieval
-        $dataQuery = "
-            SELECT 
-                mtc_tech_det.id,
-                ord_no.order_number,
-                mtc_tech_det.work_date,
-                ord_no.description,
-                mtc_tech_det.activity,
-                mtc_tech_det.hours_duration,
-                mtc_tech_det.created_at,
-                mtc_tech.employee_id,
-                mtc_tech_det.tagging_process,
-                mtc_tech_det.status,
-                mtc_tech_det.cancellation_reason,
-                mtc_tech_det.reject_reason,
-                emp.full_name,
-                emp.nrp
-            FROM
-                `mtc-db`.trx_mtc_technical_details as mtc_tech_det
-            JOIN
-                `mtc-db`.trx_mtc_technicals as mtc_tech
-                ON
-                    mtc_tech_det.mtc_technical_id = mtc_tech.id
-            JOIN
-                `mtc-db`.trx_order_numbers as ord_no
-                ON
-                    mtc_tech.order_number_id =  ord_no.id
-            JOIN
-                `main-db`.ms_employees as emp
-                ON
-                    mtc_tech.employee_id =  emp.id
-            WHERE
-                ord_no.work_location_id = ".$data_user['findOra']->work_location_id;
+        
     
         if ($whereCondition) {
             $dataQuery .= " WHERE $whereCondition";
@@ -1430,8 +1481,8 @@ class MtcTechnicalsController extends BaseController
         
         // Add data to the worksheet
         $worksheet->fromArray([
-            ['Work Location ID', 'Site Name'],
-            ['1', 'Jakarta Marketing Office'],
+            ['Order No', 'Site Code', 'NRP', 'Activity Code', 'Activity Desc', 'Time Start', 'Time Finish'],
+            ['2100000000', '9001', '10110000', '10', 'Operation 1', '08:00', '09:00'],
         ]);
 
         // Apply styles to the first row (header row)
@@ -1442,39 +1493,14 @@ class MtcTechnicalsController extends BaseController
                 'startColor' => ['argb' => '87CEEB'], // Sky background color
             ],
         ];
-        $worksheet->getStyle('A1:B1')->applyFromArray($headerStyle);
+        $worksheet->getStyle('A1:G1')->applyFromArray($headerStyle);
 
         // Create another worksheet for explanation
         $worksheetX = $workbook->createSheet();
         $worksheetX->setTitle('Explanation');
         $worksheetX->fromArray([
-            ['Work Location ID', 'ambil id dari sheet work location'],
-            ['Site Name', 'Isi nama site'],
-        ]);
-
-        // Fetch data from the 'work location' table
-        $worktimes = WorkLocation::select('ms_work_locations.id', 'ms_work_locations.sname as location_name', 'units.sname as unit_name')
-            ->leftJoin('main-db.ms_units as units', 'ms_work_locations.unit_id', '=', 'units.id')
-            ->get()
-            ->toArray();
-
-        $worktimeData = [];
-        foreach ($worktimes as $wktm) {
-            $worktimeData[] = [
-                $wktm['id'],
-                $wktm['location_name'],
-                $wktm['unit_name'],
-            ];
-        }
-
-        // Create another worksheet for worktime name
-        $worksheet2 = $workbook->createSheet();
-        $worksheet2->setTitle('Work Location List');
-
-        // Add the employee data to the worksheet
-        $worksheet2->fromArray([
-            ['Work Location ID', 'Location Name', 'Unit Name'],
-            ...$worktimeData,
+            ['Period Month', 'Periode bulan, isi hanya angka.'],
+            ['Hour Meter', 'Isi hanya angka'],
         ]);
 
         try {
@@ -1482,7 +1508,7 @@ class MtcTechnicalsController extends BaseController
 
             // Set headers to force download the Excel file
             header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-            header('Content-Disposition: attachment;filename=UT Sites Template.xlsx');
+            header('Content-Disposition: attachment;filename=Warranty Template.xlsx');
             header('Cache-Control: max-age=0');
 
             $writer->save('php://output');

@@ -160,9 +160,11 @@ class GoodReceiptsController extends BaseController
 
             $linesDataUpdated = Lines::where('trx_po_headers_id', $header_id)->get();
             $lines = [];
-            $total_qty_on_hand = Lines::where('po_no', $headerData->no_po)->sum('qty_on_hand');
             foreach ($linesDataUpdated as $line) {
                 $work_location = WorkLocation::where('id', $line->work_location_id)->first()->description;
+                $total_qty_on_hand = Lines::whereNotNull('trx_po_headers_id')
+                                        ->where('po_no', $headerData->no_po)
+                                        ->where('material_no', $line->material_no)->sum('qty_on_hand');
                 $lines[] = [
                     'id' => $line->id,
                     'po_item' => $line->po_item,
@@ -344,6 +346,9 @@ class GoodReceiptsController extends BaseController
                 'trx_po_gr_histories.uom as uom'
             )
             ->first();
+        $total_qty_on_hand = Lines::whereNotNull('trx_po_headers_id')
+            ->where('po_no', $lineData->po_no)
+            ->where('material_no', $lineData->material_no)->sum('qty_on_hand');
 
         $materialno = $lineData->material_no;
         $pono = $lineData->po_no;
@@ -351,7 +356,7 @@ class GoodReceiptsController extends BaseController
 
         $work_location = WorkLocation::where('id', $lineData->work_location_id)->first()->description;
 
-        $no_gr = $lineData->material_doc_no;
+        // $no_gr = $lineData->material_doc_no;
 
         if ($lineData == null) {
             return response()->json(['status' => 400, 'values' => 'Data tidak ditemukan', 'message' => 'ID Invalid!']);
@@ -372,6 +377,8 @@ class GoodReceiptsController extends BaseController
             ->get([
                 'trx_po_gr_histories.id as id_lines',
                 'trx_po_gr_histories.qty_gr',
+                'trx_po_gr_histories.qty_on_hand',
+                'trx_po_gr_histories.material_doc_no',
                 'trx_po_gr_histories.created_at',
                 'header.id',
                 'invoice.sharepoint_url'
@@ -382,8 +389,8 @@ class GoodReceiptsController extends BaseController
         foreach ($invoices as $invoice) {
             $lines_history[] = [
                 'id' => $invoice->id_lines,
-                'no_gr' => $no_gr,
-                'qty_gr' => $invoice->qty_gr,
+                'no_gr' => $invoice->material_doc_no,
+                'qty_gr' => $invoice->qty_on_hand,
                 'date' => $invoice->created_at->format('d-m-Y'),
                 'sharepoint_url' => $invoice->sharepoint_url
             ];
@@ -410,7 +417,7 @@ class GoodReceiptsController extends BaseController
             'material_desc' => $lineData->material_desc,
             'qty_po' => $lineData->qty_po,
             'qty_open' => $lineData->qty_gr,
-            'qty_on_hand' => $lineData->qty_on_hand,
+            'qty_on_hand' => intval($total_qty_on_hand),
             'qty_uom' => $lineData->uom,
             'plant' => $work_location,
             'material_no' => $lineData->material_no,
