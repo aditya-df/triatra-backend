@@ -190,8 +190,7 @@ class VendorInvoiceController extends BaseController
         $sharepoint_url = Invoice::leftJoin('trx_vin_headers', function ($join) {
             $join->on(DB::raw('BINARY trx_vin_headers.no_po COLLATE utf8mb4_unicode_ci'), '=', DB::raw('BINARY trx_po_invoices.po_no COLLATE utf8mb4_unicode_ci'))
                 ->on(DB::raw('BINARY trx_vin_headers.no_invoice COLLATE utf8mb4_unicode_ci'), '=', DB::raw('BINARY trx_po_invoices.invoice_no COLLATE utf8mb4_unicode_ci'));
-
-        })
+        })->where('no_invoice', $header_Data->no_invoice)
             ->first();
 
         if (!$header_Data) {
@@ -231,7 +230,7 @@ class VendorInvoiceController extends BaseController
 
         $lineData = [];
         $total_qty_on_hand = VinLines::join('trx_vin_headers', 'trx_vin_headers.id', '=', 'trx_vin_lines.trx_vin_headers_id')
-                                        ->where('no_po', $header_Data->no_po)->sum('qty_on_hand');
+            ->where('no_po', $header_Data->no_po)->sum('qty_on_hand');
         foreach ($lines as $lineDatas) {
             $lineData[] = [
                 'amount' => $lineDatas->amount,
@@ -333,7 +332,6 @@ class VendorInvoiceController extends BaseController
             ->leftJoin('trx_po_gr_histories', function ($join) {
                 $join->on(DB::raw('BINARY trx_po_gr_histories.trx_po_headers_id COLLATE utf8mb4_unicode_ci'), '=', DB::raw('BINARY trx_vin_headers.trx_po_headers_id COLLATE utf8mb4_unicode_ci'))
                     ->on(DB::raw('BINARY trx_po_gr_histories.material_no COLLATE utf8mb4_unicode_ci'), '=', DB::raw('BINARY trx_vin_lines.material_no COLLATE utf8mb4_unicode_ci'));
-
             })
             ->where(function ($query) {
                 $query->where('trx_po_gr_histories.material_doc_no', '!=', '')
