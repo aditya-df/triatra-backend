@@ -54,6 +54,10 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
         'middleware' => 'access:BILLING MANAGEMENT - UPDATE',
         'uses' => 'VendorHeldStocksController@bulkRelease',
     ]);
+    $router->get('/vhs/outstanding-release/release-step/{id}', [
+        'middleware' => 'access:BILLING MANAGEMENT - UPDATE',
+        'uses' => 'VendorHeldStocksController@getCurrentReleaseStep',
+    ]);
     $router->post('/vhs/outstanding-release/upload-attachment/{id}', [
         'middleware' => 'access:BILLING MANAGEMENT - UPLOAD',
         'uses' => 'VendorHeldStocksController@uploadAttachment',
