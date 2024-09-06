@@ -615,7 +615,7 @@ class TimeReportsController extends BaseController
                     `main-db`.`trx_organization_assignments` AS ora ON emp.`id` = ora.`employee_id`
                 WHERE
                     default_ora = 1 
-                    AND work_location_id = '".$data['work_location_id']."' 
+                    AND work_location_id IN (".$data['work_location_id'].") 
                     AND end_date IS NULL
                     AND presensi.check_date BETWEEN '".$from."' AND '".$to."'
                 ORDER BY

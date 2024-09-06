@@ -833,8 +833,14 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
         'middleware' => 'access:HISTORY MTC - INDEX', 
         'uses' => 'mtc\MtcTechnicalsController@getDataTable',
     ]);
+    
+    $router->post('/mtc/mtc-technicals/import-data', [
+        'middleware' => 'access:HISTORY MTC - UPLOAD',
+        'uses' => 'mtc\MtcTechnicalsController@uploadFile',
+    ]);
 
     $router->post('/mtc/mtc-technicals/get-activity-list', 'mtc\MtcTechnicalsController@getActivityMtc');
+    $router->get('/mtc/mtc-technicals/download-template', 'mtc\MtcTechnicalsController@downloadTemplate', );
     // $router->post('/mtc/mtc-technicals/get-mtc-data', 'mtc\MtcTechnicalsController@getMtcData');
     // $router->post('/mtc/mtc-technicals/get-work-hour', 'mtc\MtcTechnicalsController@getWorkHour');
 
