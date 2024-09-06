@@ -214,10 +214,12 @@ class VendorHeldStocksController extends Controller
             } else {
                 $data['result'] = NULL;
                 $data['message'] = 'Token verification failed!';
+                return response()->json(['data' => $data], 401);
             }
         } else {
             $data['result'] = NULL;
             $data['message'] = 'Authorization Required!';
+            return response()->json(['data' => $data], 401);
         }
         return response()->json(['data' => $data], 200);
     }
@@ -279,10 +281,12 @@ class VendorHeldStocksController extends Controller
             } else {
                 $data['result'] = NULL;
                 $data['message'] = 'Token verification failed!';
+                return response()->json(['data' => $data], 401);
             }
         } else {
             $data['result'] = NULL;
             $data['message'] = 'Authorization Required!';
+            return response()->json(['data' => $data], 401);
         }
         return response()->json(['data' => $data], 200);
     }
@@ -325,10 +329,12 @@ class VendorHeldStocksController extends Controller
             } else {
                 $data['result'] = NULL;
                 $data['message'] = 'Token verification failed!';
+                return response()->json(['data' => $data], 401);
             }
         } else {
             $data['result'] = NULL;
             $data['message'] = 'Authorization Required!';
+            return response()->json(['data' => $data], 401);
         }
         return response()->json(['data' => $data], 200);
     }
@@ -544,7 +550,7 @@ class VendorHeldStocksController extends Controller
                                 if ($vhsRequests->isEmpty()) {
                                     $data['result'] = NULL;
                                     $data['message'] = 'No requests!';
-                                    return response()->json(['data' => $data], 200);
+                                    return response()->json(['data' => $data], 404);
                                 }
 
                                 $combinedDetails = [];
@@ -571,11 +577,13 @@ class VendorHeldStocksController extends Controller
                                 DB::rollBack();
                                 $data['result'] = 'error:processing results';
                                 $data['message'] = $e->getMessage();
+                                return response()->json(['data' => $data], 500);
                             }
                         }
                     } catch (SapException $ex) {
                         $data['result'] = $error_log;
                         $data['message'] = $ex->getMessage();
+                        return response()->json(['data' => $data], 500);
                     }
                 } else {
                     $data['result'] = NULL;
@@ -584,14 +592,16 @@ class VendorHeldStocksController extends Controller
             } else {
                 $data['result'] = NULL;
                 $data['message'] = 'Token verification failed!';
+                return response()->json(['data' => $data], 401);
             }
         } else {
             $data['result'] = NULL;
             $data['message'] = 'Authorization Required!';
+            return response()->json(['data' => $data], 401);
         }
         return response()->json(['data' => $data], 200);
     }
-
+    
     public function getWRDetailById(Request $request, $id)
     {
         date_default_timezone_set('Asia/Jakarta');
@@ -653,10 +663,12 @@ class VendorHeldStocksController extends Controller
             } else {
                 $data['result'] = NULL;
                 $data['message'] = 'Token verification failed!';
+                return response()->json(['data' => $data], 401);
             }
         } else {
             $data['result'] = NULL;
             $data['message'] = 'Authorization Required!';
+            return response()->json(['data' => $data], 401);
         }
         return response()->json(['data' => $data], 200);
     }
@@ -757,10 +769,12 @@ class VendorHeldStocksController extends Controller
             } else {
                 $data['result'] = NULL;
                 $data['message'] = 'Token verification failed!';
+                return response()->json(['data' => $data], 401);
             }
         } else {
             $data['result'] = NULL;
             $data['message'] = 'Authorization Required!';
+            return response()->json(['data' => $data], 401);
         }
         return response()->json(['data' => $data], 200);
     }
@@ -881,7 +895,6 @@ class VendorHeldStocksController extends Controller
                             "notAvailable" => null
                         ];
                         $data['message'] = 'Detail updated successfully!';
-                        return response()->json(['data' => $data], 200);
                     } else {
                         // Qty baru lebih dari stok
                         $extraQty = $newQty - $stock;
@@ -975,19 +988,21 @@ class VendorHeldStocksController extends Controller
                             ];
                             $data['message'] = 'Detail updated successfully with new request created!';
                         }
-                        return response()->json(['data' => $data], 200);
                     }
                 } catch (SapException $ex) {
                     $data['result'] = $error_log;
                     $data['message'] = $ex->getMessage();
+                    return response()->json(['data' => $data], 500);
                 }
             } else {
                 $data['result'] = NULL;
                 $data['message'] = 'Token verification failed!';
+                return response()->json(['data' => $data], 401);
             }
         } else {
             $data['result'] = NULL;
             $data['message'] = 'Authorization Required!';
+            return response()->json(['data' => $data], 401);
         }
         return response()->json(['data' => $data], 200);
     }
@@ -1043,10 +1058,12 @@ class VendorHeldStocksController extends Controller
             } else {
                 $data['result'] = NULL;
                 $data['message'] = 'Token verification failed!';
+                return response()->json(['data' => $data], 401);
             }
         } else {
             $data['result'] = NULL;
             $data['message'] = 'Authorization Required!';
+            return response()->json(['data' => $data], 401);
         }
         return response()->json(['data' => $data], 200);
     }
@@ -1093,10 +1110,12 @@ class VendorHeldStocksController extends Controller
             } else {
                 $data['result'] = NULL;
                 $data['message'] = 'Token verification failed!';
+                return response()->json(['data' => $data], 401);
             }
         } else {
             $data['result'] = NULL;
             $data['message'] = 'Authorization Required!';
+            return response()->json(['data' => $data], 401);
         }
         return response()->json(['data' => $data], 200);
     }
@@ -1189,10 +1208,12 @@ class VendorHeldStocksController extends Controller
             } else {
                 $data['result'] = NULL;
                 $data['message'] = 'Token verification failed!';
+                return response()->json(['data' => $data], 401);
             }
         } else {
             $data['result'] = NULL;
             $data['message'] = 'Authorization Required!';
+            return response()->json(['data' => $data], 401);
         }
         return response()->json(['data' => $data], 200);
     }
@@ -3419,10 +3440,12 @@ class VendorHeldStocksController extends Controller
             } else {
                 $data['result'] = NULL;
                 $data['message'] = 'Token verification failed!';
+                return response()->json(['data' => $data], 401);
             }
         } else {
             $data['result'] = NULL;
             $data['message'] = 'Authorization Required!';
+            return response()->json(['data' => $data], 401);
         }
         return response()->json(['data' => $data], 200);
     }
@@ -3502,10 +3525,12 @@ class VendorHeldStocksController extends Controller
             } else {
                 $data['result'] = NULL;
                 $data['message'] = 'Token verification failed!';
+                return response()->json(['data' => $data], 401);
             }
         } else {
             $data['result'] = NULL;
             $data['message'] = 'Authorization Required!';
+            return response()->json(['data' => $data], 401);
         }
         return response()->json(['data' => $data], 200);
     }
@@ -3571,10 +3596,12 @@ class VendorHeldStocksController extends Controller
             } else {
                 $data['result'] = NULL;
                 $data['message'] = 'Token verification failed!';
+                return response()->json(['data' => $data], 401);
             }
         } else {
             $data['result'] = NULL;
             $data['message'] = 'Authorization Required!';
+            return response()->json(['data' => $data], 401);
         }
         return response()->json(['data' => $data], 200);
     }
@@ -3829,10 +3856,12 @@ class VendorHeldStocksController extends Controller
             } else {
                 $data['result'] = NULL;
                 $data['message'] = 'Token verification failed!';
+                return response()->json(['data' => $data], 401);
             }
         } else {
             $data['result'] = NULL;
             $data['message'] = 'Authorization Required!';
+            return response()->json(['data' => $data], 401);
         }
         return response()->json(['data' => $data], 200);
     }
@@ -4010,10 +4039,12 @@ class VendorHeldStocksController extends Controller
             } else {
                 $data['result'] = NULL;
                 $data['message'] = 'Token verification failed!';
+                return response()->json(['data' => $data], 401);
             }
         } else {
             $data['result'] = NULL;
             $data['message'] = 'Authorization Required!';
+            return response()->json(['data' => $data], 401);
         }
         return response()->json(['data' => $data], 200);
     }
@@ -4059,10 +4090,12 @@ class VendorHeldStocksController extends Controller
             } else {
                 $data['result'] = NULL;
                 $data['message'] = 'Token verification failed!';
+                return response()->json(['data' => $data], 401);
             }
         } else {
             $data['result'] = NULL;
             $data['message'] = 'Authorization Required!';
+            return response()->json(['data' => $data], 401);
         }
         return response()->json(['data' => $data], 200);
     }
@@ -4236,10 +4269,12 @@ class VendorHeldStocksController extends Controller
             } else {
                 $data['result'] = NULL;
                 $data['message'] = 'Token verification failed!';
+                return response()->json(['data' => $data], 401);
             }
         } else {
             $data['result'] = NULL;
             $data['message'] = 'Authorization Required!';
+            return response()->json(['data' => $data], 401);
         }
 
         return response()->json(['data' => $data], 200);
@@ -4358,10 +4393,12 @@ class VendorHeldStocksController extends Controller
             } else {
                 $data['result'] = NULL;
                 $data['message'] = 'Token verification failed!';
+                return response()->json(['data' => $data], 401);
             }
         } else {
             $data['result'] = NULL;
             $data['message'] = 'Authorization Required!';
+            return response()->json(['data' => $data], 401);
         }
         return response()->json(['data' => $data], 200);
     }
@@ -4577,10 +4614,12 @@ class VendorHeldStocksController extends Controller
             } else {
                 $data['result'] = NULL;
                 $data['message'] = 'Token verification failed!';
+                return response()->json(['data' => $data], 401);
             }
         } else {
             $data['result'] = NULL;
             $data['message'] = 'Authorization Required!';
+            return response()->json(['data' => $data], 401);
         }
         return response()->json(['data' => $data], 200);
     }
@@ -4734,10 +4773,12 @@ class VendorHeldStocksController extends Controller
             } else {
                 $data['result'] = NULL;
                 $data['message'] = 'Token verification failed!';
+                return response()->json(['data' => $data], 401);
             }
         } else {
             $data['result'] = NULL;
             $data['message'] = 'Authorization Required!';
+            return response()->json(['data' => $data], 401);
         }
         return response()->json(['data' => $data], 200);
     }
