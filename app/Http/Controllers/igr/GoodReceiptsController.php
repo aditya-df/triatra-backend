@@ -163,8 +163,8 @@ class GoodReceiptsController extends BaseController
             foreach ($linesDataUpdated as $line) {
                 $work_location = WorkLocation::where('id', $line->work_location_id)->first()->description;
                 $total_qty_on_hand = Lines::whereNotNull('trx_po_headers_id')
-                                        ->where('po_no', $headerData->no_po)
-                                        ->where('material_no', $line->material_no)->sum('qty_on_hand');
+                    ->where('po_no', $headerData->no_po)
+                    ->where('material_no', $line->material_no)->sum('qty_on_hand');
                 $lines[] = [
                     'id' => $line->id,
                     'po_item' => $line->po_item,
@@ -331,84 +331,60 @@ class GoodReceiptsController extends BaseController
         $lineId = $requestData['id'];
         $status = Status::submit;
 
-        $lineData = Lines::leftJoin('trx_po_headers', 'trx_po_headers.id', '=', 'trx_po_gr_histories.trx_po_headers_id')
-            ->where('trx_po_gr_histories.id', $lineId)
+        $lineData = Lines::where('id', $lineId)
             ->select(
-                'trx_po_gr_histories.material_no as material_no',
-                'trx_po_gr_histories.po_no as po_no',
-                'trx_po_gr_histories.po_item as po_item',
-                'trx_po_gr_histories.work_location_id as work_location_id',
-                'trx_po_gr_histories.material_doc_no as material_doc_no',
-                'trx_po_gr_histories.qty_po as qty_po',
-                'trx_po_gr_histories.qty_gr as qty_gr',
-                'trx_po_gr_histories.qty_on_hand as qty_on_hand',
-                'trx_po_gr_histories.material_desc as material_desc',
-                'trx_po_gr_histories.uom as uom'
+                'po_no',
+                'material_desc',
+                'qty_po',
+                'qty_gr',
+                'qty_on_hand',
+                'uom',
+                'work_location_id',
+                'material_no'
             )
             ->first();
         $total_qty_on_hand = Lines::whereNotNull('trx_po_headers_id')
             ->where('po_no', $lineData->po_no)
-            ->where('material_no', $lineData->material_no)->sum('qty_on_hand');
-
-        $materialno = $lineData->material_no;
-        $pono = $lineData->po_no;
-        $poitem = $lineData->po_item;
+            ->where('material_no', $lineData->material_no)
+            ->sum('qty_on_hand');
 
         $work_location = WorkLocation::where('id', $lineData->work_location_id)->first()->description;
-
-        // $no_gr = $lineData->material_doc_no;
-
-        if ($lineData == null) {
-            return response()->json(['status' => 400, 'values' => 'Data tidak ditemukan', 'message' => 'ID Invalid!']);
-        }
-
+        $get_gr_histories = Lines::where('po_no', $lineData->po_no)
+            ->where('material_no', $lineData->material_no)
+            ->get();
         $lines_history = [];
-        $invoices = Lines::leftJoin('trx_po_headers as header', function ($join) {
-            $join->on('header.id', '=', 'trx_po_gr_histories.trx_po_headers_id');
-        })
-            ->leftJoin('trx_po_invoices as invoice', function ($join) {
-                $join->on('header.id', '=', 'invoice.trx_po_headers_id');
-            })
-            ->where('trx_po_gr_histories.material_no', $materialno)
-            ->where('trx_po_gr_histories.po_no', $pono)
-            ->where('trx_po_gr_histories.po_item', $poitem)
-            ->where('header.status', $status)
-            ->orderBy('id_lines', 'asc')
-            ->get([
-                'trx_po_gr_histories.id as id_lines',
-                'trx_po_gr_histories.qty_gr',
-                'trx_po_gr_histories.qty_on_hand',
-                'trx_po_gr_histories.material_doc_no',
-                'trx_po_gr_histories.created_at',
-                'header.id',
-                'invoice.sharepoint_url'
-            ]);
 
-
-        $lines_history = [];
-        foreach ($invoices as $invoice) {
+        foreach ($get_gr_histories as $history) {
             $lines_history[] = [
-                'id' => $invoice->id_lines,
-                'no_gr' => $invoice->material_doc_no,
-                'qty_gr' => $invoice->qty_on_hand,
-                'date' => $invoice->created_at->format('d-m-Y'),
-                'sharepoint_url' => $invoice->sharepoint_url
+                'id' => $history->id,
+                'no_gr' => $history->material_doc_no,
+                'qty_gr' => $history->qty_on_hand,
+                'date' => $history->updated_at->format('d-m-Y'),
             ];
         }
 
         $historyAttachments = [];
-        $attachments = Invoice::leftJoin('trx_po_headers', 'trx_po_headers.id', '=', 'trx_po_invoices.trx_po_headers_id')
-            ->where('trx_po_invoices.material_number', $lineData->material_no)
-            ->where('trx_po_headers.status', '!=', $status)
-            ->get();
-
-        foreach ($attachments as $attachment) {
+        $get_all_attachments = Invoice::join('trx_po_gr_histories', 'trx_po_gr_histories.trx_po_headers_id', '=', 'trx_po_invoices.trx_po_headers_id')
+        ->join('trx_po_headers', 'trx_po_headers.id', '=', 'trx_po_invoices.trx_po_headers_id')
+        ->where('trx_po_invoices.po_no', $lineData->po_no)
+        ->select('trx_po_invoices.sharepoint_url', 
+                 'trx_po_invoices.invoice_no', 
+                 'trx_po_invoices.created_at', 
+                 'trx_po_gr_histories.material_doc_no', 
+                 'trx_po_invoices.consignment_no')
+        ->orderBy('trx_po_invoices.created_at', 'asc')
+        ->get();
+    
+        foreach ($get_all_attachments as $attachment) {
             $historyAttachments[] = [
                 'sharepoint_url' => $attachment->sharepoint_url,
                 'invoice_no' => $attachment->invoice_no,
                 'received_date' => $attachment->created_at->format('d-m-Y'),
+                'no_gr' => $attachment->material_doc_no ?? $attachment->consignment_note
             ];
         }
+
+
         return response()->json([
             'status' => 200,
             'id' => $lineId,
@@ -693,12 +669,13 @@ class GoodReceiptsController extends BaseController
                         foreach ($all_data_good_item_gr as $keys => $value) {
                             $headerId = array_keys($value)[0];
                             foreach ($value as $data_gr) {
-                                $headerData = Header::join("trx_po_invoices", "trx_po_headers.id", "=", "trx_po_invoices.trx_po_headers_id")
+                                $headerDatas = Header::join("trx_po_invoices", "trx_po_headers.id", "=", "trx_po_invoices.trx_po_headers_id")
                                     ->where('trx_po_headers.id', $headerId)
                                     ->select('trx_po_headers.id as header_id', 'trx_po_invoices.id as invoice_id', 'trx_po_headers.*', 'trx_po_invoices.*')
-                                    ->first();
+                                    ->get();
+                                // ->first();
 
-                                $no_po = $headerData['no_po'];
+                                $no_po = $headerDatas[0]['no_po'];
                                 try {
                                     sleep(1);
                                     $data_ekbe = $this->getDataEkbe($no_po, $materialDoc);
@@ -721,35 +698,37 @@ class GoodReceiptsController extends BaseController
                                                 'delivery_inbound_item' => $data_gr["good_item_gr"][$i]['deliv_item_to_search'],
                                             ]);
 
-                                            $vinHeaderData = VinHeader::firstOrCreate([
-                                                'created_by' => $userId,
-                                                'no_po' => $no_po,
-                                                'po_date' => $headerData['po_date'],
-                                                'invoice_date' => $headerData['invoice_date'],
-                                                'received_date' => $headerData['received_date'],
-                                                'no_invoice' => $headerData['invoice_no'],
-                                                'bus_area' => '0001',
-                                                'status' => Status::open,
-                                                'tax' => 'M0',
-                                                'vendor_id' => $headerData['vendor_id'],
-                                                'currency' => "USD",
-                                                'trx_po_headers_id' => $headerData['header_id'],
-                                                'posting_date' => date("Y-m-d")
-                                            ]);
+                                            foreach ($headerDatas as $headerData) {
+                                                $vinHeaderData = VinHeader::firstOrCreate([
+                                                    'created_by' => $userId,
+                                                    'no_po' => $no_po,
+                                                    'po_date' => $headerData['po_date'],
+                                                    'invoice_date' => $headerData['invoice_date'],
+                                                    'received_date' => $headerData['received_date'],
+                                                    'no_invoice' => $headerData['invoice_no'],
+                                                    'bus_area' => '0001',
+                                                    'status' => Status::open,
+                                                    'tax' => 'M0',
+                                                    'vendor_id' => $headerData['vendor_id'],
+                                                    'currency' => "USD",
+                                                    'trx_po_headers_id' => $headerData['header_id'],
+                                                    'posting_date' => date("Y-m-d")
+                                                ]);
 
-                                            $invoice = Invoice::where('trx_po_headers_id', $headerData['header_id'])->first();
-                                            VinLines::create([
-                                                'created_by' => $userId,
-                                                'trx_vin_headers_id' => $vinHeaderData->id,
-                                                'qty' => $gr_history->qty_on_hand,
-                                                'qty_on_hand' => 0,
-                                                'uom' => $gr_history->uom,
-                                                'amount' => $invoice->total_price,
-                                                'material_no' => $gr_history->material_no,
-                                                'reference' => $materialDoc,
-                                                'ref_doc_item' => $ref_doc_item,
-                                                'tax' => "M0"
-                                            ]);
+                                                // $invoice = Invoice::where('trx_po_headers_id', $headerData['header_id'])->first();
+                                                VinLines::create([
+                                                    'created_by' => $userId,
+                                                    'trx_vin_headers_id' => $vinHeaderData->id,
+                                                    'qty' => $headerData['qty_supp'],
+                                                    'qty_on_hand' => 0,
+                                                    'uom' => $gr_history->uom,
+                                                    'amount' => $headerData['total_price'],
+                                                    'material_no' => $gr_history->material_no,
+                                                    'reference' => $materialDoc,
+                                                    'ref_doc_item' => $ref_doc_item,
+                                                    'tax' => "M0"
+                                                ]);
+                                            }
                                         }
                                     }
                                     Header::where('id', $headerId)->update([
@@ -1109,8 +1088,14 @@ class GoodReceiptsController extends BaseController
             ->where('status', Status::open)
             ->first()->id;
 
+
         foreach ($jsonOcrData as $item) {
-            $this->updateInvoice($invoice_data, $item, $sharepointLink, $header_id);
+            $check_if_invoice_exist = Invoice::where('invoice_no', $item['INVOICE NUMBER']);
+            if ($check_if_invoice_exist->exists()) {
+                $this->updateInvoice($invoice_data, $item, $sharepointLink, $header_id);
+            } else {
+                $this->createInvoice($item, $sharepointLink, $header_id);
+            }
             $this->updatePoLinesData($item, $header_id, $result_get_po_sap);
         }
 
@@ -1178,12 +1163,13 @@ class GoodReceiptsController extends BaseController
         $new_igr_lines->qty_po = intval($po_item['DISP_QUAN']);
 
         #gr histories join header check status = sumbit dicocokin po no material 
-        $check_on_hand = Lines::join("trx_po_headers", "trx_po_gr_histories.trx_po_headers_id", "=", "trx_po_headers.id")
-                                ->where("status", Status::submit)
-                                ->where('po_no', $no_po)
-                                ->where('material_no', trim($po_item['MATERIAL']))
-                                ->max("qty_on_hand");
-            // ->sum("qty_gr");
+        // $check_on_hand = Lines::join("trx_po_headers", "trx_po_gr_histories.trx_po_headers_id", "=", "trx_po_headers.id")
+        //                         ->where("status", Status::submit)
+        //                         ->where('po_no', $no_po)
+        //                         ->where('material_no', trim($po_item['MATERIAL']))
+        //                         ->max("qty_on_hand");
+        // ->sum("qty_gr");
+        $check_on_hand = "0";
         $check_queue = Lines::join("trx_po_headers", "trx_po_gr_histories.trx_po_headers_id", "=", "trx_po_headers.id")
             ->where("status", Status::submit)
             ->where('po_no', $no_po)
