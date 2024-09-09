@@ -388,9 +388,6 @@ class GoodReceiptsController extends BaseController
          ];
         }
 
-        dd($historyAttachments);
-
-
         return response()->json([
             'status' => 200,
             'id' => $lineId,
