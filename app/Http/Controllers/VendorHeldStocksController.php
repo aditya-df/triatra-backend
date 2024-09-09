@@ -601,7 +601,7 @@ class VendorHeldStocksController extends Controller
         }
         return response()->json(['data' => $data], 200);
     }
-    
+
     public function getWRDetailById(Request $request, $id)
     {
         date_default_timezone_set('Asia/Jakarta');
@@ -756,10 +756,36 @@ class VendorHeldStocksController extends Controller
                 }
 
                 $query->orderBy("request_date", "desc")
+                    ->orderBy("created_at", "desc")
                     ->orderBy("request_reference")
                     ->orderBy("available_status", "desc");
 
                 $data = $query->paginate($perPage, ['*'], 'page', $page);
+
+                // Rename to camel case
+                $data->through(function ($item) {
+                    $itemArray = $item->toArray(); // Convert model to array
+
+                    $itemArray['releaseBody'] = array(
+                        // Rename the desired fields
+                        'custReferenceDate' => $itemArray['cust_reference_date'],
+                        'reqDeliveryDate' => $itemArray['req_delivery_date'],
+                        'salesEmployee' => $itemArray['sales_employee'],
+                        'salesEmployee2' => $itemArray['sales_employee_2'],
+                        'marketingRepresentative' => $itemArray['marketing_representative'],
+                    );
+
+                    // Remove the original snake case fields
+                    unset(
+                        $itemArray['cust_reference_date'],
+                        $itemArray['req_delivery_date'],
+                        $itemArray['sales_employee'],
+                        $itemArray['sales_employee_2'],
+                        $itemArray['marketing_representative']
+                    );
+
+                    return $itemArray; // Return modified array
+                });
 
                 if ($data->isEmpty()) {
                     $data['result'] = NULL;
@@ -1120,6 +1146,56 @@ class VendorHeldStocksController extends Controller
         return response()->json(['data' => $data], 200);
     }
 
+    public function getEmployeeByNRP(Request $request, $nrp)
+    {
+        date_default_timezone_set('Asia/Jakarta');
+        $parameter = $request->all();
+        $bearerToken = $request->bearerToken();
+
+        if ($bearerToken != '' && $bearerToken != null) {
+            $auth = (object) $this->globalController->auth($bearerToken);
+            if (!isset($auth->original['error'])) {
+                $data_user = $this->globalController->get_info_user($auth->userId);
+
+                if ($data_user['status'] == 500) {
+                    return response()->json(['status' => 500, 'values' => $data_user['values']]);
+                }
+
+                // Check organization assignments
+                $workLocation = $data_user['findOra']->work_location_id;
+                $seeAllDataLocation = SystemConfig::where('id', 26)->first();
+
+                $employee = Employee::where('employee_status', 1)
+                    ->where('nrp', $nrp)
+                    ->with('organizationAssignments');
+
+                if ($workLocation != $seeAllDataLocation->value) {
+                    $employee->whereHas('organizationAssignments', function ($query) use ($workLocation) {
+                        $query->where('work_location_id', $workLocation);
+                    });
+                }
+
+                $employee = $employee->first();
+
+                if ($employee) {
+                    $data['result'] = $employee;
+                } else {
+                    $data['result'] = NULL;
+                    $data['message'] = 'Employee not found!';
+                }
+            } else {
+                $data['result'] = NULL;
+                $data['message'] = 'Token verification failed!';
+                return response()->json(['data' => $data], 401);
+            }
+        } else {
+            $data['result'] = NULL;
+            $data['message'] = 'Authorization Required!';
+            return response()->json(['data' => $data], 401);
+        }
+        return response()->json(['data' => $data], 200);
+    }
+
     public function getReleaseData(Request $request, $id)
     {
         date_default_timezone_set('Asia/Jakarta');
@@ -1241,20 +1317,6 @@ class VendorHeldStocksController extends Controller
                 // Check organization assignments
                 $workLocation = $data_user['findOra']->work_location_id;
 
-                $reqDeliveryDate = $parameter["reqDeliveryDate"];
-                $custReferenceDate = $parameter["custReferenceDate"];
-                $salesEmployee = $parameter["salesEmployee"];
-                $salesEmployee2 = $parameter["salesEmployee2"];
-                $marketingRepresentative = $parameter["marketingRepresentative"];
-
-                $data['releaseBody'] = array(
-                    "reqDeliveryDate" => $reqDeliveryDate,
-                    "custReferenceDate" => $custReferenceDate,
-                    "salesEmployee" => $salesEmployee,
-                    "salesEmployee2" => $salesEmployee2,
-                    "marketingRepresentative" => $marketingRepresentative
-                );
-
                 // Dapatkan request berdasarkan ID
                 $vhsRequest = VHSRequest::with('details')->where('id', $id)
                     ->where('available_status', 'Yes')
@@ -1288,6 +1350,34 @@ class VendorHeldStocksController extends Controller
                     $data['message'] = 'No attachment in storage found, please reupload the file!';
                     return response()->json(['data' => $data], 400);
                 }
+
+                $reqDeliveryDate = $parameter["reqDeliveryDate"] ?? null;
+                $custReferenceDate = $parameter["custReferenceDate"] ?? null;
+                $salesEmployee = $parameter["salesEmployee"] ?? null;
+                $salesEmployee2 = $parameter["salesEmployee2"] ?? null;
+                $marketingRepresentative = $parameter["marketingRepresentative"] ?? null;
+
+                $data['releaseBody'] = array(
+                    "reqDeliveryDate" => $reqDeliveryDate,
+                    "custReferenceDate" => $custReferenceDate,
+                    "salesEmployee" => $salesEmployee,
+                    "salesEmployee2" => $salesEmployee2,
+                    "marketingRepresentative" => $marketingRepresentative
+                );
+
+                if ($vhsRequest->sales_order == null && ($reqDeliveryDate == null || $custReferenceDate == null || $salesEmployee == null || $salesEmployee2 == null || $marketingRepresentative == null)) {
+                    $data['result'] = NULL;
+                    $data['message'] = 'Release data must be filled!';
+                    return response()->json(['data' => $data], 400);
+                }
+
+                $vhsRequest->update([
+                    "req_delivery_date" => $reqDeliveryDate,
+                    "cust_reference_date" => $custReferenceDate,
+                    "sales_employee" => $salesEmployee,
+                    "sales_employee_2" => $salesEmployee2,
+                    "marketing_representative" => $marketingRepresentative
+                ]);
 
                 $customerStorage = CustomerStorage::where('customer_id', $vhsRequest->customer_id)
                     ->where('work_locations_id', $workLocation)
@@ -1682,7 +1772,8 @@ class VendorHeldStocksController extends Controller
                                 }
 
                                 $query = array(
-                                    'SHIP_POINT' => $plant,
+                                    // 'SHIP_POINT' => $plant,
+                                    'SHIP_POINT' => "aaaaaaaaaaaaaaaa",
                                     'DUE_DATE' => date('Ymd', strtotime($reqDeliveryDate)),
                                     'SALES_ORDER_ITEMS' => $sales_order_items,
                                 );
@@ -1950,7 +2041,7 @@ class VendorHeldStocksController extends Controller
                         ]);
 
                         $salesOrder = $vhsRequest->sales_order;
-                        
+
                         $deliveryOrder = '';
                         if ($vhsRequest->delivery_order == null) {
                             // BAPI Create Delivery Order
@@ -1971,7 +2062,8 @@ class VendorHeldStocksController extends Controller
                             }
 
                             $query = array(
-                                'SHIP_POINT' => $plant,
+                                // 'SHIP_POINT' => $plant,
+                                'SHIP_POINT' => "aaaaaaaaaaaaaaaaaaa",
                                 'DUE_DATE' => date('Ymd', strtotime($reqDeliveryDate)),
                                 'SALES_ORDER_ITEMS' => $sales_order_items,
                             );
@@ -2286,14 +2378,6 @@ class VendorHeldStocksController extends Controller
                             throw new \Exception("You are not allowed to access this data");
                         }
 
-                        $releaseBody = array(
-                            "reqDeliveryDate" => $request["reqDeliveryDate"],
-                            "custReferenceDate" => $request["custReferenceDate"],
-                            "salesEmployee" => $request["salesEmployee"],
-                            "salesEmployee2" => $request["salesEmployee2"],
-                            "marketingRepresentative" => $request["marketingRepresentative"]
-                        );
-
                         $attachment = $vhsRequest->attachment;
 
                         if ($attachment == null) {
@@ -2305,6 +2389,32 @@ class VendorHeldStocksController extends Controller
                         if (!file_exists($filePath)) {
                             throw new \Exception("No attachment in storage found, please reupload the file!");
                         }
+
+                        $reqDeliveryDate = $request["reqDeliveryDate"] ?? null;
+                        $custReferenceDate = $request["custReferenceDate"] ?? null;
+                        $salesEmployee = $request["salesEmployee"] ?? null;
+                        $salesEmployee2 = $request["salesEmployee2"] ?? null;
+                        $marketingRepresentative = $request["marketingRepresentative"] ?? null;
+
+                        $releaseBody = array(
+                            "reqDeliveryDate" => $reqDeliveryDate,
+                            "custReferenceDate" => $custReferenceDate,
+                            "salesEmployee" => $salesEmployee,
+                            "salesEmployee2" => $salesEmployee2,
+                            "marketingRepresentative" => $marketingRepresentative
+                        );
+
+                        if ($vhsRequest->sales_order == null && ($reqDeliveryDate == null || $custReferenceDate == null || $salesEmployee == null || $salesEmployee2 == null || $marketingRepresentative == null)) {
+                            throw new \Exception("Release data must be filled!");
+                        }
+
+                        $vhsRequest->update([
+                            "req_delivery_date" => $reqDeliveryDate,
+                            "cust_reference_date" => $custReferenceDate,
+                            "sales_employee" => $salesEmployee,
+                            "sales_employee_2" => $salesEmployee2,
+                            "marketing_representative" => $marketingRepresentative
+                        ]);
 
                         $customerStorage = CustomerStorage::where('customer_id', $vhsRequest->customer_id)
                             ->where('work_locations_id', $workLocation)
@@ -2518,8 +2628,8 @@ class VendorHeldStocksController extends Controller
                                             "DIVISION" => $this->convertValueToArray($division->value)[array_keys($this->convertValueToArray($division->value))[1]],
                                             "SALES_GRP" => $this->convertValueToArray($salesGroup->value)[strval($plant)],
                                             "SALES_OFF" => $plant,
-                                            "REQ_DATE_H" => date('Ymd', strtotime($request["reqDeliveryDate"])),
-                                            "PURCH_DATE" => date('Ymd', strtotime($request["custReferenceDate"])),
+                                            "REQ_DATE_H" => date('Ymd', strtotime($reqDeliveryDate)),
+                                            "PURCH_DATE" => date('Ymd', strtotime($custReferenceDate)),
                                             "INCOTERMS1" => array_keys($this->convertValueToArray($incoterm1->value))[0],
                                             "INCOTERMS2" => $workArea->code,
                                             "PMNTTRMS" => array_keys($this->convertValueToArray($paymentTerm->value))[0],
@@ -4380,6 +4490,7 @@ class VendorHeldStocksController extends Controller
                 }
 
                 $query->orderBy("request_date", "desc")
+                    ->orderBy("created_at", "desc")
                     ->orderBy("request_reference")
                     ->orderBy("available_status", "desc");
 
@@ -4726,7 +4837,7 @@ class VendorHeldStocksController extends Controller
                                     $vhsRequest->update([
                                         'updated_by' => $userId,
                                         'latest_status' => "Billed",
-                                        'biling_doc' => $result_status['BILLINGDOCLIST'][0]['BILLING_TYPE'],
+                                        'biling_doc' => $result_status['BILLINGDOCLIST'][0]['BILLING_NO'],
                                         'billing_date' => $result_status['BILLINGDOCLIST'][0]['BILLING_DATE'],
                                         'amount' => $result_status['BILLINGDOCLIST'][0]['NET_VALUE']
                                     ]);
