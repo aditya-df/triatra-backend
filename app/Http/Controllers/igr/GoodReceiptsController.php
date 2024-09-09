@@ -349,19 +349,24 @@ class GoodReceiptsController extends BaseController
             ->sum('qty_on_hand');
 
         $work_location = WorkLocation::where('id', $lineData->work_location_id)->first()->description;
-        $get_gr_histories = Lines::where('po_no', $lineData->po_no)
-            ->where('material_no', $lineData->material_no)
-            ->get();
+        $get_gr_histories = Lines::join('trx_po_invoices', 
+        DB::raw('BINARY `trx_po_gr_histories`.`po_no`'), '=', 
+        DB::raw('BINARY `trx_po_invoices`.`po_no`'))
+        ->where('trx_po_gr_histories.material_no', $lineData->material_no)
+        ->where('trx_po_gr_histories.po_no', $lineData->po_no)
+        ->get();
+   
         $lines_history = [];
 
         foreach ($get_gr_histories as $history) {
             $lines_history[] = [
                 'id' => $history->id,
-                'no_gr' => $history->material_doc_no,
+                'no_gr' => !empty($history->material_doc_no) ? $history->material_doc_no : $history->consignment_no,
                 'qty_gr' => $history->qty_on_hand,
                 'date' => $history->updated_at->format('d-m-Y'),
             ];
         }
+        dd($lines_history);
 
         $historyAttachments = [];
         $get_all_attachments = Invoice::join('trx_po_gr_histories', 'trx_po_gr_histories.trx_po_headers_id', '=', 'trx_po_invoices.trx_po_headers_id')
@@ -380,9 +385,11 @@ class GoodReceiptsController extends BaseController
                 'sharepoint_url' => $attachment->sharepoint_url,
                 'invoice_no' => $attachment->invoice_no,
                 'received_date' => $attachment->created_at->format('d-m-Y'),
-                'no_gr' => $attachment->material_doc_no ?? $attachment->consignment_note
-            ];
+                'no_gr' => !empty($attachment->material_doc_no) ? $attachment->material_doc_no : $attachment->consignment_no
+         ];
         }
+
+        dd($historyAttachments);
 
 
         return response()->json([
