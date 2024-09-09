@@ -366,7 +366,6 @@ class GoodReceiptsController extends BaseController
                 'date' => $history->updated_at->format('d-m-Y'),
             ];
         }
-        dd($lines_history);
 
         $historyAttachments = [];
         $get_all_attachments = Invoice::join('trx_po_gr_histories', 'trx_po_gr_histories.trx_po_headers_id', '=', 'trx_po_invoices.trx_po_headers_id')
