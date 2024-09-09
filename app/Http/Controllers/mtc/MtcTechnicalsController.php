@@ -1559,7 +1559,7 @@ class MtcTechnicalsController extends BaseController
             $errorCount = 0;
             $errMsg = array();
             
-            $get_data_token = MtcTechnicalBackdate::where('_token', '=', $data['token'])->first();
+            $get_data_token = MtcTechnicalBackdate::where('_token', '=', $data['token'])->where('status', '=', 'active')->first();
             $start_date_allow = date("Y-m-d", strtotime($get_data_token->start_date));
             $finish_date_allow = date("Y-m-d", strtotime($get_data_token->finish_date));
 
@@ -1797,41 +1797,45 @@ class MtcTechnicalsController extends BaseController
             }
 
             // Delete the uploaded file
-            // unlink($filePath);
+            unlink($filePath);
+
+            $update_data_token = MtcTechnicalBackdate::find($get_data_token->id);
+            $update_data_token->status = 'inactive';
+            $update_data_token->updated_by = $userId ;
+            $update_data_token->save();
 
             if ($errorCount === 0) {
                 return response()->json(['status' => 200, 'values' => "{$successCount} MTC Technical success uploaded."]);
             } else {
 
-                // Buat worksheet baru
-                $newSheet = new \PhpOffice\PhpSpreadsheet\Worksheet\Worksheet($spreadsheet, 'Sheet Baru');
+                // // Buat worksheet baru
+                // $newSheet = new \PhpOffice\PhpSpreadsheet\Worksheet\Worksheet($spreadsheet, 'Sheet Baru');
                 
-                // Tambahkan worksheet baru ke dalam spreadsheet
-                $spreadsheet->addSheet($newSheet);
+                // // Tambahkan worksheet baru ke dalam spreadsheet
+                // $spreadsheet->addSheet($newSheet);
 
-                // Pilih worksheet baru sebagai aktif
-                $spreadsheet->setActiveSheetIndexByName('Sheet Baru');
+                // // Pilih worksheet baru sebagai aktif
+                // $spreadsheet->setActiveSheetIndexByName('Sheet Baru');
                 
-                // Tambahkan data ke worksheet baru
-                $newSheet->setCellValue('A1', 'Data baru di Sheet Baru');
+                // // Tambahkan data ke worksheet baru
+                // $newSheet->setCellValue('A1', 'Data baru di Sheet Baru');
 
-                // Set header untuk file download
-                header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-                header('Content-Disposition: attachment;filename="file_baru.xlsx"');
-                header('Cache-Control: max-age=0');
+                // // Set header untuk file download
+                // header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+                // header('Content-Disposition: attachment;filename="file_baru.xlsx"');
+                // header('Cache-Control: max-age=0');
 
-                // Buat writer untuk output file
-                $writer = new Xlsx($spreadsheet);
+                // // Buat writer untuk output file
+                // $writer = new Xlsx($spreadsheet);
 
-                // Simpan ke PHP output untuk langsung didownload
-                $writer->save('php://output');
+                // // Simpan ke PHP output untuk langsung didownload
+                // $writer->save('php://output');
 
-                return $errMsg;
-                exit;
+                return response()->json(['status' => 200, 'values' => "{$successCount} MTC Technical success uploaded.", 'error_data' => $errMsg]);
             }
         } catch (\Exception $error) {
             // Handle any errors that might occur during processing
-            return response()->json(['status' => 500, 'values' => 'Failed to process Excel file']);
+            return response()->json(['status' => 500, 'values' => 'Failed to process Excel file'.$error->getMessage()]);
         }
     }
 /* -------- */
