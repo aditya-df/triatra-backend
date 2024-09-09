@@ -206,4 +206,27 @@ class GlobalController extends BaseController
             return ['status' => true];
         }
     }
+
+    /* digunakan untuk konversi tanggal dari upload excel yang bernilai angka bukan format tanggal */
+    public function convert_date_from_excel($excelDate) {
+        // Excel mendefinisikan 1 Januari 1900 sebagai hari pertama (nilai 1)
+        // Jadi kita mulai dari 1 Januari 1900 dan menambahkan hari
+        // - Mengurangi 1 hari karena Excel secara keliru menganggap 1900 adalah tahun kabisat
+        // jika nilainya lebih besar dari 60
+        $unixDate = ($excelDate - 25569) * 86400; // 25569 = selisih hari dari 1 Jan 1970 ke 1 Jan 1900
+
+        return gmdate("Y-m-d", $unixDate);
+    }
+
+    /* digunakan untuk konversi Jam dari upload excel yang bernilai angka bukan format jam */
+    public function convert_time_from_excel($excelTime) {
+        // Menghitung jam, menit, dan detik dari nilai desimal
+        $totalSeconds = $excelTime * 86400; // 86400 adalah jumlah detik dalam sehari
+        $hours = floor($totalSeconds / 3600);
+        $minutes = floor(($totalSeconds % 3600) / 60);
+        $seconds = $totalSeconds % 60;
+
+        // Format menjadi jam, menit, detik
+        return sprintf('%02d:%02d:%02d', $hours, $minutes, $seconds);
+    }
 }
