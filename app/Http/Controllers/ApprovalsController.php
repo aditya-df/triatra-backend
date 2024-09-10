@@ -1604,7 +1604,7 @@ class ApprovalsController extends BaseController
             JOIN
                 `mtc-db`.trx_order_numbers AS ord_no ON mtc_tech.order_number_id = ord_no.id
             WHERE 
-                mtc_det.status = 'Submitted' AND mtc_tech.id = ". $requestData['mtc_technical_id'] ." AND trx_approvals.flow_name = 'MTC TECHNICAL' AND trx_approvals.processed = 'waiting' AND trx_approvals.ora_id = " . $ora_id . ($whereCondition ? 'AND ' . $whereCondition : '') .";
+                mtc_det.status = 'Submitted' AND mtc_tech.id IN (". $requestData['mtc_technical_id'] .") AND trx_approvals.flow_name = 'MTC TECHNICAL' AND trx_approvals.processed = 'waiting' AND trx_approvals.ora_id = " . $ora_id . ($whereCondition ? 'AND ' . $whereCondition : '') .";
         ";
         
         // Build the custom SQL query for data retrieval
@@ -1624,7 +1624,7 @@ class ApprovalsController extends BaseController
             JOIN
                 `mtc-db`.trx_mtc_technical_work_hours as mtc_tech_hour on mtc_det.id = mtc_tech_hour.mtc_technical_detail_id
             WHERE 
-                mtc_det.status = 'Submitted' AND mtc_tech.id = ". $requestData['mtc_technical_id'] ." AND apv.flow_name = 'MTC TECHNICAL' AND apv.processed = 'waiting' AND apv.ora_id = " . $ora_id . ($whereCondition ? 'AND ' . $whereCondition : '') ."
+                mtc_det.status = 'Submitted' AND mtc_tech.id IN (". $requestData['mtc_technical_id'] .") AND apv.flow_name = 'MTC TECHNICAL' AND apv.processed = 'waiting' AND apv.ora_id = " . $ora_id . ($whereCondition ? 'AND ' . $whereCondition : '') ."
             ORDER BY
                 $sortCol $sortVal
             LIMIT
