@@ -1406,6 +1406,7 @@ class ApprovalsController extends BaseController
         $dataNull = [
             'order_number' => null,
             'description' => null,
+            'order_type' => null,
             'mtc_tech_id' => null,
             'count_pending' => null,
             'sum_pending' => null,
@@ -1444,7 +1445,7 @@ class ApprovalsController extends BaseController
         // Build the custom SQL query for data retrieval
         $dataQuery = "
             SELECT
-                ord_no.order_number, ord_no.description, mtc_tech.id as mtc_tech_id
+                ord_no.order_number, ord_no.order_type, ord_no.description, mtc_tech.id as mtc_tech_id
             FROM
                 trx_approvals
             JOIN
@@ -1503,6 +1504,7 @@ class ApprovalsController extends BaseController
             $return_values[] = array(
                 'order_number' => $key->order_number,
                 'description' => $key->description,
+                'order_type' => $key->order_type,
                 'mtc_tech_id' => $key->mtc_tech_id,
                 'count_pending' => count($get_data_pending),
                 'sum_pending' => $get_sum_pending,
