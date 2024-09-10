@@ -1358,6 +1358,7 @@ class MtcTechnicalsController extends BaseController
                                 mtc_tech_det.status,
                                 mtc_tech_det.cancellation_reason,
                                 mtc_tech_det.reject_reason,
+                                mtc_tech_det.approval_id,
                                 emp.full_name,
                                 emp.nrp
                             FROM
@@ -1427,6 +1428,7 @@ class MtcTechnicalsController extends BaseController
                 "created_at" => $key->created_at,
                 "employee_id" => $key->employee_id,
                 "full_name" => $key->full_name,
+                "approval_id" => $key->approval_id,
                 "nrp" => $key->nrp,
                 "tagging_process" => $key->tagging_process,
                 "status" => $key->status
