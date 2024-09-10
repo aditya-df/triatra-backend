@@ -1312,6 +1312,7 @@ class MtcTechnicalsController extends BaseController
                                 mtc_tech_det.status,
                                 mtc_tech_det.cancellation_reason,
                                 mtc_tech_det.reject_reason,
+                                mtc_tech_det.approval_id,
                                 emp.full_name,
                                 emp.nrp
                             FROM
