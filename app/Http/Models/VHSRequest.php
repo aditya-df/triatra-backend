@@ -29,7 +29,13 @@ class VHSRequest extends Model
         'billing_date',
         'ba_number',
         'amount',
-        'work_location_id'
+        'work_location_id',
+        'integration',
+        'req_delivery_date',
+        'cust_reference_date',
+        'sales_employee',
+        'sales_employee_2',
+        'marketing_representative'
     ];
 
     protected $connection = 'vhs';
