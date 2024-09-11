@@ -30,6 +30,9 @@ class VendorHeldStocksController extends Controller
 {
     protected $globalController;
 
+    // Regex untuk mendeteksi emoticon dan karakter Unicode tertentu
+    protected $emojiPattern = '/[\x{1F600}-\x{1F64F}|\x{1F300}-\x{1F5FF}|\x{1F680}-\x{1F6FF}|\x{1F700}-\x{1F77F}|\x{2600}-\x{26FF}|\x{2700}-\x{27BF}]/u';
+
     public function __construct(GlobalController $globalController)
     {
         $this->globalController = $globalController;
@@ -755,9 +758,16 @@ class VendorHeldStocksController extends Controller
                     $query->whereDate('billing_date', $billingDate);
                 }
 
+                $subquery = VHSRequest::select('request_reference')
+                    ->groupBy('request_reference')
+                    ->havingRaw('COUNT(*) > 1');
+
                 $query->orderBy("request_date", "desc")
+                    ->orderByRaw("CASE 
+                                WHEN request_reference IN (SELECT request_reference FROM ({$subquery->toSql()}) AS subquery) THEN 1 
+                                ELSE 2 
+                                END")
                     ->orderBy("created_at", "desc")
-                    ->orderBy("request_reference")
                     ->orderBy("available_status", "desc");
 
                 $data = $query->paginate($perPage, ['*'], 'page', $page);
@@ -829,13 +839,19 @@ class VendorHeldStocksController extends Controller
 
                 $newQty = $parameter['newQty'];
 
+                if (preg_match($this->emojiPattern, $newQty)) {
+                    $data['result'] = NULL;
+                    $data['message'] = 'New qty must not contain emoticons';
+                    return response()->json(['data' => $data], 400);
+                }
+
                 if ($newQty < 1) {
                     $data['result'] = NULL;
                     $data['message'] = 'New qty can not be less than 1!';
                     return response()->json(['data' => $data], 400);
                 }
 
-                $detail = VHSRequestDetail::find($id);
+                $detail = VHSRequestDetail::where('id', $id)->first();
 
                 if (!$detail) {
                     $data['result'] = NULL;
@@ -843,8 +859,9 @@ class VendorHeldStocksController extends Controller
                     return response()->json(['data' => $data], 404);
                 }
 
-                $request = VHSRequest::find($detail->vhs_request_id)
-                    ->where('latest_status', 'Submitted');
+                $request = VHSRequest::where('id', $detail->vhs_request_id)
+                    ->where('latest_status', 'Submitted')
+                    ->first();
 
                 if (!$request) {
                     $data['result'] = NULL;
@@ -1059,10 +1076,11 @@ class VendorHeldStocksController extends Controller
                 // Check organization assignments
                 $workLocation = $data_user['findOra']->work_location_id;
 
-                $vhsDetail = VHSRequestDetail::find($id);
+                $vhsDetail = VHSRequestDetail::where('id', $id)->first();
 
-                $vhsRequest = VHSRequest::find($vhsDetail->vhs_request_id)
-                    ->where('latest_status', 'Submitted');
+                $vhsRequest = VHSRequest::where('id', $vhsDetail->vhs_request_id)
+                    ->where('latest_status', 'Submitted')
+                    ->first();
 
                 if (!$vhsRequest) {
                     $data['result'] = NULL;
@@ -1887,42 +1905,41 @@ class VendorHeldStocksController extends Controller
                 $deliveryOrder = $vhsRequest->delivery_order;
             }
 
-            // Untuk mendapatkan warehouse number (LGNUM)
-            $error_log = "error:processing results (Get Warehouse Number)";
-            $f_likp = $c->getFunction('RFC_READ_TABLE');
-            $result_likp = $f_likp->invoke([
-                'QUERY_TABLE' => 'LIKP',
-                'DELIMITER' => '|',
-                'OPTIONS' => [
-                    [
-                        "TEXT" => "VBELN = '$deliveryOrder'"
-                    ]
-                ],
-                'FIELDS' => [
-                    [
-                        "FIELDNAME" => "LGNUM",
-                        "OFFSET" => "000000",
-                        "LENGTH" => "000003", //000000
-                        "TYPE" => "C",
-                        "FIELDTEXT" => "Warehouse Number / Warehouse Complex"
-                    ],
-                ]
-            ]);
-
-            if (count($result_likp['DATA']) == 0) {
-                if ($isSingleRelease == true) {
-                    $data['result'] = "Warehouse number not found";
-                    $data['message'] = $error_log;
-                    return response()->json(['data' => $data], 500);
-                }
-
-                throw new \Exception("$error_log : Warehouse number not found");
-            }
-
-            $warehouseNumber = trim($result_likp['DATA'][0]["WA"]);
-
             $transferOrder = '';
             if ($vhsRequest->transfer_order == null) {
+                // Untuk mendapatkan warehouse number (LGNUM)
+                $error_log = "error:processing results (Create TO)";
+                $f_likp = $c->getFunction('RFC_READ_TABLE');
+                $result_likp = $f_likp->invoke([
+                    'QUERY_TABLE' => 'LIKP',
+                    'DELIMITER' => '|',
+                    'OPTIONS' => [
+                        [
+                            "TEXT" => "VBELN = '$deliveryOrder'"
+                        ]
+                    ],
+                    'FIELDS' => [
+                        [
+                            "FIELDNAME" => "LGNUM",
+                            "OFFSET" => "000000",
+                            "LENGTH" => "000003", //000000
+                            "TYPE" => "C",
+                            "FIELDTEXT" => "Warehouse Number / Warehouse Complex"
+                        ],
+                    ]
+                ]);
+
+                if (count($result_likp['DATA']) == 0) {
+                    if ($isSingleRelease == true) {
+                        $data['result'] = "Warehouse number not found";
+                        $data['message'] = $error_log;
+                        return response()->json(['data' => $data], 500);
+                    }
+
+                    throw new \Exception("$error_log : Warehouse number not found");
+                }
+
+                $warehouseNumber = trim($result_likp['DATA'][0]["WA"]);
 
                 // BAPI Create Transfer Order
                 $error_log = "error:access function SAP (Create TO)";
@@ -3290,6 +3307,13 @@ class VendorHeldStocksController extends Controller
                 $data = []; // Array untuk menyimpan hasil proses setiap ID
 
                 if ($BANumber) {
+                    // Validasi BANumber apakah mengandung emoticon
+                    if (preg_match($this->emojiPattern, $BANumber)) {
+                        $data['result'] = NULL;
+                        $data['message'] = 'BA Number must not contain emoticons';
+                        return response()->json(['data' => $data], 400);
+                    }
+
                     foreach ($requestIds as $id) {
                         DB::beginTransaction();
                         try {
