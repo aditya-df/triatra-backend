@@ -1385,7 +1385,7 @@ class ApprovalsController extends BaseController
         }
         /*------------------------------------------------------------------*/
         $ora_id = $data_user['findOra']->id;
-
+        
         // Extract request data
         $requestData = $request->all();
         $page = $requestData['page'] ? $requestData['page'] : 1;
@@ -1552,8 +1552,8 @@ class ApprovalsController extends BaseController
             return response()->json(['status' => 500, 'values' => $data_user['values']]);
         }
         /*------------------------------------------------------------------*/
-        // $ora_id = $data_user['findOra']->id;
-        $ora_id = 120;
+        $ora_id = $data_user['findOra']->id;
+        // $ora_id = 120;
 
         // Extract request data
         $requestData = $request->all();
@@ -1624,7 +1624,7 @@ class ApprovalsController extends BaseController
             JOIN
                 `mtc-db`.trx_mtc_technical_work_hours as mtc_tech_hour on mtc_det.id = mtc_tech_hour.mtc_technical_detail_id
             WHERE 
-                mtc_det.status = 'Submitted' AND mtc_tech.id IN (". $requestData['mtc_technical_id'] .") AND apv.flow_name = 'MTC TECHNICAL' AND apv.processed = 'waiting' AND apv.ora_id = " . $ora_id . ($whereCondition ? 'AND ' . $whereCondition : '') ."
+                mtc_det.status = 'Submitted' AND mtc_tech.id IN (". $requestData['mtc_technical_id'] .") AND apv.flow_name = 'MTC TECHNICAL' AND apv.processed = 'waiting' AND apv.ora_id = " . $ora_id . ($whereCondition ? ' AND ' . $whereCondition : '') ."
             ORDER BY
                 $sortCol $sortVal
             LIMIT
@@ -1637,9 +1637,9 @@ class ApprovalsController extends BaseController
         // Get the total count of records that match the filter criteria
         $totalCount = DB::connection('main')->select($countQuery)[0]->total;
         
-        // echo $findOra->id; exit();
-
+        
         $data = DB::connection('main')->select($dataQuery);
+        
         $return_values = array();
         foreach ($data as $key) {
             $get_time_start = DB::connection('mtc')->select('SELECT `trx_work_hour_details`.`time_start`, `trx_mtc_technical_work_hours`.`actual_date`
