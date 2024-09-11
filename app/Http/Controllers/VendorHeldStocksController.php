@@ -2455,14 +2455,7 @@ class VendorHeldStocksController extends Controller
 
                 $vhsRequest = VHSRequest::with('details')->where('id', $id)
                     ->where('available_status', 'Yes')
-                    ->where('latest_status', 'Submitted')
                     ->first();
-
-                if (!$vhsRequest) {
-                    $data['result'] = NULL;
-                    $data['message'] = 'Request not found or not in the correct status.';
-                    return response()->json(['data' => $data], 404);
-                }
 
                 if ($workLocation != $seeAllDataLocation->value && $workLocation != $vhsRequest->work_location_id) {
                     $data['result'] = NULL;
