@@ -119,9 +119,9 @@ class GoodReceiptsController extends BaseController
         }
 
         $headerData = Header::where('id', $header_id)->first();
-        Invoice::where('po_no', $headerData->no_po)
-        ->where('trx_po_headers_id', $headerData->id)
-        ->update(['po_no' => $no_po, 'invoiced' => $invoice_date]);
+        $invoiceData = Invoice::where('po_no', $headerData->no_po)
+        ->where('trx_po_headers_id', $headerData->id);
+        
         if ($headerData->no_po != $no_po) {
             try {
                 $result_get_po_sap = $this->getSapPoData($no_po);
@@ -133,6 +133,7 @@ class GoodReceiptsController extends BaseController
             }
 
             $headerData->update(['no_po' => $no_po, 'invoice_date' => $invoice_date, 'status' => Status::open]);
+            $invoiceData->update(['po_no' => $no_po, 'invoiced' => $invoice_date]);
             $lines_data_old = Lines::where('trx_po_headers_id', $header_id)->get();
             foreach ($lines_data_old as $line) {
                 $line->delete();
@@ -475,7 +476,7 @@ class GoodReceiptsController extends BaseController
                 'id' => $history->id,
                 'no_gr' => $history->material_doc_no,
                 'qty_gr' => $history->qty_on_hand,
-                'date' => $history->updated_at->format('d-m-Y'),
+                'date' => $history->updated_at->format('d F Y'),
             ];
         }
 
@@ -495,7 +496,7 @@ class GoodReceiptsController extends BaseController
             $historyAttachments[] = [
                 'sharepoint_url' => $attachment->sharepoint_url,
                 'invoice_no' => $attachment->invoice_no,
-                'received_date' => $attachment->created_at->format('d-m-Y'),
+                'received_date' => $attachment->created_at->format('d F Y'),
                 'no_gr' => !empty($attachment->material_doc_no) ? $attachment->material_doc_no : $attachment->consignment_no
          ];
         }

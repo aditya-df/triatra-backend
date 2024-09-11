@@ -275,7 +275,8 @@ class VendorInvoiceController extends BaseController
                 'trx_vin_lines.qty as qty_open',
                 'trx_po_gr_histories.qty_po as qty_po',
                 'trx_vin_lines.qty_on_hand as qty_on_hand',
-                'trx_vin_headers.tax as tax'
+                'trx_vin_headers.tax as tax',
+                'trx_vin_lines.tax as tax_line'
             ]);
 
         $lineData = [];
@@ -294,7 +295,7 @@ class VendorInvoiceController extends BaseController
                 'qty_po' => $lineDatas->qty_po,
                 'uom' => $lineDatas->uom,
                 'reference' => $lineDatas->reference,
-                'tax' => $lineDatas->tax,
+                'tax' => $lineDatas->tax_line,
                 'total_qty_on_hand' => intval($total_qty_on_hand)
             ];
         }
@@ -639,7 +640,7 @@ class VendorInvoiceController extends BaseController
 
         $header_Id = $requestData["id"];
         $currency = $requestData["currency"];
-        $tax_Code = $requestData["tax_code"];
+        $tax_Code = $requestData["tax"];
         $bus_Code = $requestData["bus_area"];
         $lines = $requestData["lines"] ?? []; // Default to empty array if not provided
     
@@ -663,7 +664,7 @@ class VendorInvoiceController extends BaseController
     
                 if ($table_Line) {
                     $table_Line->amount = $line["amount"];
-                    $table_Line->tax = $line["tax_code"];
+                    $table_Line->tax = $line["tax"];
                     $table_Line->updated_by = $userId;
                     $table_Line->save();
                 } else {
