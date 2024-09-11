@@ -1573,13 +1573,18 @@ class ApprovalsController extends BaseController
         ];
 
         $dataNull = [
-            'id' => null,
-            'flow_name' => null,
+            'apv_id' => null,
             'created_at' => null,
-            'order_number'=> null,
+            'order_number' => null,
+            'description' => null,
             'activity' => null,
-            'mtc_id' => null,
+            'full_name' => null,
+            'nrp' => null,
+            'tagging_process' => null,
             'status' => null,
+            'mtc_detail_id' => null,
+            'get_time_start' => null,
+            'get_time_stop' => null,
         ];
 
         $related = [];
