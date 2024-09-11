@@ -42,6 +42,10 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
         'middleware' => 'access:BILLING MANAGEMENT - UPDATE',
         'uses' => 'VendorHeldStocksController@getEmployees',
     ]);
+    $router->get('/vhs/outstanding-release/employee/{nrp}', [
+        'middleware' => 'access:BILLING MANAGEMENT - UPDATE',
+        'uses' => 'VendorHeldStocksController@getEmployeeByNRP',
+    ]);
     $router->get('/vhs/outstanding-release/release-data/{id}', [
         'middleware' => 'access:BILLING MANAGEMENT - UPDATE',
         'uses' => 'VendorHeldStocksController@getReleaseData',
