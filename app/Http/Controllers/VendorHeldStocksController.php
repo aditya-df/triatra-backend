@@ -3489,7 +3489,6 @@ class VendorHeldStocksController extends Controller
             $auth = (object) $this->globalController->auth($bearerToken);
 
             if (!isset($auth->original['error'])) {
-                error_log("coba log");
                 $data_user = $this->globalController->get_info_user($auth->userId);
 
                 if ($data_user['status'] == 500) {
