@@ -12,6 +12,7 @@ use App\Http\Models\EmployeeWorktime;
 use App\Http\Models\Flow;
 use App\Http\Models\Workflow;
 use App\Http\Models\WorkflowDetail;
+use Illuminate\Support\Facades\Log;
 
 class GlobalController extends BaseController
 {
@@ -123,7 +124,9 @@ class GlobalController extends BaseController
 
             $token = str_replace('Bearer ', '', $token);
 
-            $decodedToken = JWT::decode($token, env('JWT_SECRET'), ['HS256']);
+            Log::info('JWT_SECRET:', ['secret' => config('envconfig.jwt_secret')]);
+
+            $decodedToken = JWT::decode($token, config('envconfig.jwt_secret'), ['HS256']);
 
             // print_r($decodedToken);
 
