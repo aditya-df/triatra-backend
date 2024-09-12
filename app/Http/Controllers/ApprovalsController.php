@@ -1428,7 +1428,7 @@ class ApprovalsController extends BaseController
 
         
         $countQuery = "
-            SELECT
+            SELECT DISTINCT
                 COUNT(*) AS total
             FROM
                 trx_approvals
@@ -1444,7 +1444,7 @@ class ApprovalsController extends BaseController
         
         // Build the custom SQL query for data retrieval
         $dataQuery = "
-            SELECT
+            SELECT DISTINCT
                 ord_no.order_number, ord_no.order_type, ord_no.description, mtc_tech.id as mtc_tech_id
             FROM
                 trx_approvals
