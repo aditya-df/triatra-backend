@@ -1429,7 +1429,7 @@ class ApprovalsController extends BaseController
         
         $countQuery = "
             SELECT DISTINCT
-                COUNT(*) AS total
+                ord_no.order_number, ord_no.order_type, ord_no.description, mtc_tech.id as mtc_tech_id
             FROM
                 trx_approvals
             JOIN
@@ -1467,7 +1467,7 @@ class ApprovalsController extends BaseController
         // return $dataQuery;
 
         // Get the total count of records that match the filter criteria
-        $totalCount = DB::connection('main')->select($countQuery)[0]->total;
+        $totalCount = count(DB::connection('main')->select($countQuery));
 
         // echo $findOra->id; exit();
 
