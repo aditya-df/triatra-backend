@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\DB;
 use App\Http\Models\Hit;
 use Illuminate\Http\Request;
 use Firebase\JWT\JWT;
+use Illuminate\Support\Facades\Log;
 
 class VerifyTokenMiddleware
 {
@@ -16,7 +17,10 @@ class VerifyTokenMiddleware
         $deviceId = $request->header('DeviceId');
         $site = $request->header('Site') ? $request->header('Site') : 'desktop-site';
 
+        Log::info('Request received', ['bearerHeader' => $bearerHeader, 'deviceId' => $deviceId, 'site' => $site]);
+
         if (empty($bearerHeader)) {
+            Log::warning('No Token provided in the request.');
             return response()->json(['status' => 403, 'values' => 'NO Token send!']);
         }
 
@@ -24,6 +28,7 @@ class VerifyTokenMiddleware
 
         try {
             $authData = JWT::decode($token, config('envconfig.jwt_secret'), ['HS256']);
+            Log::info('JWT token decoded successfully', ['userId' => $authData->userId]);
 
             $theUser = $authData->userId;
 
@@ -38,21 +43,28 @@ class VerifyTokenMiddleware
                 ])->orderBy('id', 'desc')->first();
 
                 if ($hits) {
+                    Log::info('Hit found for user', ['user_id' => $theUser, 'hit_id' => $hits->id]);
+
                     if ($hits->browser_id == $deviceId) {
+                        Log::info('DeviceId matched, request will proceed.');
                         $request->attributes->add(['userAuth' => $authData->userId]);
                         return $next($request);
                     } else {
+                        Log::warning('DeviceId mismatch', ['expected' => $hits->browser_id, 'received' => $deviceId]);
                         return response()->json(['status' => 403, 'values' => '1 Forbidden!']);
                     }
                 } else {
+                    Log::warning('No hit found for user', ['user_id' => $theUser]);
                     return response()->json(['status' => 403, 'values' => '2 Forbidden!']);
                 }
             } else {
+                Log::info('Non-desktop site request, proceeding without hit check.');
                 $request->attributes->add(['userAuth' => $authData->userId]);
                 return $next($request);
             }
         } catch (\Exception $e) {
-            return response()->json(['status' => 403, 'values' => '3 Forbidden!', 'message' => $e ]);
+            Log::error('Error occurred during token decoding or request handling', ['error' => $e->getMessage()]);
+            return response()->json(['status' => 403, 'values' => '3 Forbidden!', 'message' => $e->getMessage()]);
         }
     }
 }
