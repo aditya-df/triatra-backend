@@ -372,6 +372,17 @@ class VendorHeldStocksController extends Controller
                 $customer = Customer::where('id', $customerId)->first();
 
                 if (isset($customer)) {
+                    $anotherRequest = VHSRequest::where('request_reference', $requestReference)
+                        ->where('customer_id', $customerId)
+                        ->where('request_date', $requestDate)
+                        ->first();
+
+                    if (isset($anotherRequest)) {
+                        $data['result'] = NULL;
+                        $data['message'] = 'There is already the same WR number for the selected customer';
+                        return response()->json(['data' => $data], 400);
+                    }
+
                     $customerStorage = CustomerStorage::where('customer_id', $customerId)
                         ->where('work_locations_id', $workLocation)
                         ->with('workLocation')
@@ -591,6 +602,7 @@ class VendorHeldStocksController extends Controller
                 } else {
                     $data['result'] = NULL;
                     $data['message'] = 'Customer not found!';
+                    return response()->json(['data' => $data], 404);
                 }
             } else {
                 $data['result'] = NULL;
@@ -1403,7 +1415,7 @@ class VendorHeldStocksController extends Controller
                     "marketingRepresentative" => $marketingRepresentative
                 );
 
-                if ($vhsRequest->sales_order == null && ($reqDeliveryDate == null || $custReferenceDate == null || $salesEmployee == null || $salesEmployee2 == null || $marketingRepresentative == null)) {
+                if ($reqDeliveryDate == null || $custReferenceDate == null || $salesEmployee == null || $salesEmployee2 == null || $marketingRepresentative == null) {
                     $data['result'] = NULL;
                     $data['message'] = 'Release data must be filled!';
                     return response()->json(['data' => $data], 400);
@@ -2239,7 +2251,7 @@ class VendorHeldStocksController extends Controller
                             "marketingRepresentative" => $marketingRepresentative
                         );
 
-                        if ($vhsRequest->sales_order == null && ($reqDeliveryDate == null || $custReferenceDate == null || $salesEmployee == null || $salesEmployee2 == null || $marketingRepresentative == null)) {
+                        if ($reqDeliveryDate == null || $custReferenceDate == null || $salesEmployee == null || $salesEmployee2 == null || $marketingRepresentative == null) {
                             throw new \Exception("Release data must be filled!");
                         }
 
@@ -3479,6 +3491,7 @@ class VendorHeldStocksController extends Controller
             $auth = (object) $this->globalController->auth($bearerToken);
 
             if (!isset($auth->original['error'])) {
+                error_log("coba log");
                 $data_user = $this->globalController->get_info_user($auth->userId);
 
                 if ($data_user['status'] == 500) {
@@ -3567,10 +3580,16 @@ class VendorHeldStocksController extends Controller
                     $query->whereDate('billing_date', $billingDate);
                 }
 
+                $subquery = VHSRequest::select('request_reference')
+                    ->groupBy('request_reference')
+                    ->havingRaw('COUNT(*) > 1');
+
                 $query->orderBy("request_date", "desc")
-                    ->orderBy("created_at", "desc")
-                    ->orderBy("request_reference")
-                    ->orderBy("available_status", "desc");
+                    ->orderByRaw("CASE 
+                                WHEN request_reference IN (SELECT request_reference FROM ({$subquery->toSql()}) AS subquery) THEN 1 
+                                ELSE 2 
+                                END")
+                    ->orderBy("created_at", "desc");
 
                 $data = $query->paginate($perPage, ['*'], 'page', $page);
 
@@ -3581,7 +3600,7 @@ class VendorHeldStocksController extends Controller
                 }
             } else {
                 $data['result'] = NULL;
-                $data['message'] = 'Token verification failed!';
+                $data['message'] = "Token verification failed!: \n" . $auth->original['error'];
                 return response()->json(['data' => $data], 401);
             }
         } else {
@@ -3802,7 +3821,7 @@ class VendorHeldStocksController extends Controller
                     $data['all']['total'] * 100;
             } else {
                 $data['result'] = NULL;
-                $data['message'] = 'Token verification failed!';
+                $data['message'] = "Token verification failed!: \n" . $auth->original['error'];
                 return response()->json(['data' => $data], 401);
             }
         } else {
