@@ -373,13 +373,11 @@ class VendorHeldStocksController extends Controller
 
                 if (isset($customer)) {
                     $anotherRequest = VHSRequest::where('request_reference', $requestReference)
-                        ->where('customer_id', $customerId)
-                        ->where('request_date', $requestDate)
                         ->first();
 
                     if (isset($anotherRequest)) {
                         $data['result'] = NULL;
-                        $data['message'] = 'There is already the same WR number for the selected customer';
+                        $data['message'] = 'There is already the same WR number';
                         return response()->json(['data' => $data], 400);
                     }
 
