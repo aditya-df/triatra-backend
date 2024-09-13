@@ -1453,6 +1453,9 @@ class VendorHeldStocksController extends Controller
 
                 $error_log = "error:create connection SAP";
                 if ($vhsRequest->sales_order == null) {
+                    $sufficientStockItems = [];
+                    $insufficientStockItems = [];
+
                     try {
                         $options = ['use_function_desc_cache' => false];
                         $c = new SapConnection($config, $options);
@@ -1460,8 +1463,6 @@ class VendorHeldStocksController extends Controller
                         $f = $c->getFunction('BAPI_MATERIAL_AVAILABILITY');
 
                         // Cek stok barang di SAP dan hitung stok yang mencukupi
-                        $sufficientStockItems = [];
-                        $insufficientStockItems = [];
                         foreach ($vhsRequest->details as $item) {
                             $result = $f->invoke([
                                 'PLANT' => strval($plant),
@@ -2288,6 +2289,8 @@ class VendorHeldStocksController extends Controller
                         $error_log = "error:create connection SAP";
 
                         if ($vhsRequest->sales_order == null) {
+                            $sufficientStockItems = [];
+                            $insufficientStockItems = [];
                             try {
                                 $options = ['use_function_desc_cache' => false];
                                 $c = new SapConnection($config, $options);
@@ -2295,8 +2298,6 @@ class VendorHeldStocksController extends Controller
                                 $f = $c->getFunction('BAPI_MATERIAL_AVAILABILITY');
 
                                 // Cek stok barang di SAP dan hitung stok yang mencukupi
-                                $sufficientStockItems = [];
-                                $insufficientStockItems = [];
                                 foreach ($vhsRequest->details as $item) {
                                     $result = $f->invoke([
                                         'PLANT' => strval($plant),
