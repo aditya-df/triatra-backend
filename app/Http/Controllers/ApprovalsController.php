@@ -1601,7 +1601,7 @@ class ApprovalsController extends BaseController
             SELECT DISTINCT
                 apv.id as apv_id, apv.created_at, ord_no.order_number, ord_no.description, mtc_det.activity, emp.full_name, emp.nrp, mtc_det.tagging_process, mtc_det.status, mtc_det.id as mtc_detail_id
             FROM
-                trx_approvals
+                trx_approvals as apv
             JOIN
                 `mtc-db`.trx_mtc_technical_details AS mtc_det ON trx_approvals.id = mtc_det.approval_id
             JOIN
