@@ -3849,6 +3849,7 @@ class VendorHeldStocksController extends Controller
 
                 // Check organization assignments
                 $workLocation = $data_user['findOra']->work_location_id;
+                $seeAllDataLocation = SystemConfig::where('id', 26)->first();
 
                 $ids = $parameter["ids"];
                 $data = [];
@@ -3864,7 +3865,7 @@ class VendorHeldStocksController extends Controller
                             throw new \Exception("Request with ID $id not found or not in the correct status.");
                         }
 
-                        if ($workLocation != $vhsRequest->work_location_id) {
+                        if ($workLocation != $vhsRequest->work_location_id && $workLocation != $seeAllDataLocation->value) {
                             throw new \Exception("You are not allowed to access this data");
                         }
 
