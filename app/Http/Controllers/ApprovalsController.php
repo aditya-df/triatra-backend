@@ -1598,8 +1598,8 @@ class ApprovalsController extends BaseController
 
         // Build the custom SQL query for count
         $countQuery = "
-            SELECT
-                COUNT(*) AS total
+            SELECT DISTINCT
+                apv.id as apv_id, apv.created_at, ord_no.order_number, ord_no.description, mtc_det.activity, emp.full_name, emp.nrp, mtc_det.tagging_process, mtc_det.status, mtc_det.id as mtc_detail_id
             FROM
                 trx_approvals
             JOIN
@@ -1614,7 +1614,7 @@ class ApprovalsController extends BaseController
         
         // Build the custom SQL query for data retrieval
         $dataQuery = "
-            SELECT
+            SELECT DISTINCT
                 apv.id as apv_id, apv.created_at, ord_no.order_number, ord_no.description, mtc_det.activity, emp.full_name, emp.nrp, mtc_det.tagging_process, mtc_det.status, mtc_det.id as mtc_detail_id
             FROM
                 trx_approvals as apv
@@ -1640,7 +1640,7 @@ class ApprovalsController extends BaseController
         
         // return $dataQuery;
         // Get the total count of records that match the filter criteria
-        $totalCount = DB::connection('main')->select($countQuery)[0]->total;
+        $totalCount = count(DB::connection('main')->select($countQuery));
         
         
         $data = DB::connection('main')->select($dataQuery);
