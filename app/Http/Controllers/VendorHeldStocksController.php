@@ -381,6 +381,20 @@ class VendorHeldStocksController extends Controller
                         return response()->json(['data' => $data], 400);
                     }
 
+                    if (count($items) == 0) {
+                        $data['result'] = NULL;
+                        $data['message'] = 'Must input at least 1 item';
+                        return response()->json(['data' => $data], 400);
+                    }
+
+                    foreach ($items as $item) {
+                        if (!$item["qty"]) {
+                            $data['result'] = NULL;
+                            $data['message'] = 'Must input at least 1 qty for each item';
+                            return response()->json(['data' => $data], 400);
+                        }
+                    }
+
                     $customerStorage = CustomerStorage::where('customer_id', $customerId)
                         ->where('work_locations_id', $workLocation)
                         ->with('workLocation')
@@ -888,7 +902,7 @@ class VendorHeldStocksController extends Controller
                 if ($request->integration != null) {
                     $data['result'] = NULL;
                     $data['message'] = 'Can not edit qty because request is being released!';
-                    return response()->json(['data' => $data], 404);
+                    return response()->json(['data' => $data], 400);
                 }
 
                 // Jika status 'available_status' adalah 'No', update qty_request tanpa pengecekan stok
