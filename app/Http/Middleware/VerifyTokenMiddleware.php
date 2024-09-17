@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\DB;
 use App\Http\Models\Hit;
 use Illuminate\Http\Request;
 use Firebase\JWT\JWT;
+use Firebase\JWT\Key;
 use Illuminate\Support\Facades\Log;
 
 class VerifyTokenMiddleware
@@ -27,7 +28,8 @@ class VerifyTokenMiddleware
         $token = str_replace('Bearer ', '', $bearerHeader);
 
         try {
-            $authData = JWT::decode($token, config('envconfig.jwt_secret'), ['HS256']);
+            // $authData = JWT::decode($token, config('envconfig.jwt_secret'), ['HS256']);
+            $authData = JWT::decode($token, new Key(config('envconfig.jwt_secret'), 'HS256'));
             // Log::info('JWT token decoded successfully', ['userId' => $authData->userId]);
 
             $theUser = $authData->userId;

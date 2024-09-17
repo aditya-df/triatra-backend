@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use Firebase\JWT\Key;
 use Laravel\Lumen\Routing\Controller as BaseController;
 use App\Models\SystemConfig;
 use Firebase\JWT\JWT;
@@ -127,10 +128,10 @@ class GlobalController extends BaseController
 
             $token = str_replace('Bearer ', '', $token);
 
-            // Log::info('JWT_SECRET:', ['secret' => config('envconfig.jwt_secret')]);
-            $env_key = config('envconfig.jwt_secret');
+            Log::info('JWT_SECRET:', ['secret' => config('envconfig.jwt_secret')]);
 
-            $decodedToken = JWT::decode($token, $env_key, ['HS256']);
+            // $decodedToken = JWT::decode($token, config('envconfig.jwt_secret'), ['HS256']);
+            $decodedToken = JWT::decode($token, new Key(config('envconfig.jwt_secret'), 'HS256'));
 
             // print_r($decodedToken);
 
