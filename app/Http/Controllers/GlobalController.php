@@ -17,11 +17,12 @@ use Illuminate\Support\Facades\Log;
 class GlobalController extends BaseController
 {
     /* digunakan untuk konversi UOM dan PARTNER dari SAP*/
-    public function conversion($parameter) {
+    public function conversion($parameter)
+    {
         $output = array();
         $index_array = array_keys($parameter);
 
-        for ($i=0; $i < count($index_array); $i++) {
+        for ($i = 0; $i < count($index_array); $i++) {
             $value_array = strtoupper($parameter[$index_array[$i]]);
 
             switch (strtoupper($index_array[$i])) {
@@ -59,7 +60,7 @@ class GlobalController extends BaseController
                             break;
                     }
                     break;
-                
+
                 default:
                     $new_value = "Not yet set parameter fuction for Convert";
                     break;
@@ -72,7 +73,8 @@ class GlobalController extends BaseController
     }
 
     /* digunakan untuk mendapatkan Token untuk di tempelkan pada API CRM */
-    public function get_token_crm() {
+    public function get_token_crm()
+    {
         $url_get_token = SystemConfig::where('id', '9')->first()->value;
         $grant_type = SystemConfig::where('id', '10')->first()->value;
         $client_id = SystemConfig::where('id', '11')->first()->value;
@@ -82,12 +84,12 @@ class GlobalController extends BaseController
         // exit();
         // $url = "https://login.microsoftonline.com/d020a731-a81e-4c38-a17d-2e07f7647cd9/oauth2/v2.0/token";
         $data = array(
-                    "grant_type" => $grant_type,
-                    "client_id" => $client_id,
-                    "client_secret" => $client_secret,
-                    "scope" => $scope
-                );
-        
+            "grant_type" => $grant_type,
+            "client_id" => $client_id,
+            "client_secret" => $client_secret,
+            "scope" => $scope
+        );
+
         $ch = curl_init();
         curl_setopt($ch, CURLOPT_URL, $url_get_token);
         curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
@@ -98,12 +100,12 @@ class GlobalController extends BaseController
             'Content-Type: application/x-www-form-urlencoded'
         ));
         $response = curl_exec($ch);
-        if(curl_errno($ch)){
-            echo 'cURL error: '. curl_error($ch);
+        if (curl_errno($ch)) {
+            echo 'cURL error: ' . curl_error($ch);
         }
-        
+
         curl_close($ch);
-        
+
         $decode = json_decode($response);
         if (isset($decode->access_token)) {
             $token = $decode->access_token;
@@ -114,7 +116,8 @@ class GlobalController extends BaseController
     }
 
     /* digunakan untuk pengecekkan Token API dikantor */
-    public function auth($parameter) {
+    public function auth($parameter)
+    {
         try {
             $token = $parameter;
 
@@ -125,8 +128,12 @@ class GlobalController extends BaseController
             $token = str_replace('Bearer ', '', $token);
 
             // Log::info('JWT_SECRET:', ['secret' => config('envconfig.jwt_secret')]);
+            $env_key = null;
+            do {
+                $env_key = config('envconfig.jwt_secret');
+            } while ($env_key == null);
 
-            $decodedToken = JWT::decode($token, config('envconfig.jwt_secret'), ['HS256']);
+            $decodedToken = JWT::decode($token, $env_key, ['HS256']);
 
             // print_r($decodedToken);
 
@@ -137,7 +144,8 @@ class GlobalController extends BaseController
     }
 
     /* digunakan untuk mendapatkan informasi user aktif dari data User, Employee, Org Ass, Emp Worktime*/
-    public function get_info_user($userId) {
+    public function get_info_user($userId)
+    {
         // find nrp
         $findNrp = user::where('id', $userId)->first();
         if (!$findNrp) {
@@ -183,7 +191,8 @@ class GlobalController extends BaseController
     }
 
     /* digunakan untuk pengecekkan apakah workflow sudah termaintain di suatu area */
-    public function check_workflow_area($type, $locationId) {
+    public function check_workflow_area($type, $locationId)
+    {
         $dateProcess = date('Y-m-d');
 
         $flow = Flow::where('flow_name', $type)->first();
@@ -197,11 +206,11 @@ class GlobalController extends BaseController
             ->whereNull('valid_to')
             ->first();
 
-            
+
         if (!$workflowHead) {
             $workflowHead = Workflow::where(['flow_id' => $flow->id, 'work_location_id' => $locationId])
-            ->where('valid_to', '>=', $dateProcess)
-            ->first();
+                ->where('valid_to', '>=', $dateProcess)
+                ->first();
             if (!$workflowHead) {
                 return ['status' => false, 'values' => 'Your location is not yet maintained for workflow!', 'cek' => $type];
             }
@@ -211,7 +220,8 @@ class GlobalController extends BaseController
     }
 
     /* digunakan untuk konversi tanggal dari upload excel yang bernilai angka bukan format tanggal */
-    public function convert_date_from_excel($excelDate) {
+    public function convert_date_from_excel($excelDate)
+    {
         // Excel mendefinisikan 1 Januari 1900 sebagai hari pertama (nilai 1)
         // Jadi kita mulai dari 1 Januari 1900 dan menambahkan hari
         // - Mengurangi 1 hari karena Excel secara keliru menganggap 1900 adalah tahun kabisat
@@ -222,7 +232,8 @@ class GlobalController extends BaseController
     }
 
     /* digunakan untuk konversi Jam dari upload excel yang bernilai angka bukan format jam */
-    public function convert_time_from_excel($excelTime) {
+    public function convert_time_from_excel($excelTime)
+    {
         // Menghitung jam, menit, dan detik dari nilai desimal
         $totalSeconds = $excelTime * 86400; // 86400 adalah jumlah detik dalam sehari
         $hours = floor($totalSeconds / 3600);
