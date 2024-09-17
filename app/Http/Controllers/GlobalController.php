@@ -128,10 +128,7 @@ class GlobalController extends BaseController
             $token = str_replace('Bearer ', '', $token);
 
             // Log::info('JWT_SECRET:', ['secret' => config('envconfig.jwt_secret')]);
-            $env_key = null;
-            do {
-                $env_key = config('envconfig.jwt_secret');
-            } while ($env_key == null);
+            $env_key = config('envconfig.jwt_secret');
 
             $decodedToken = JWT::decode($token, $env_key, ['HS256']);
 
