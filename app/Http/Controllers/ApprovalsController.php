@@ -1595,23 +1595,6 @@ class ApprovalsController extends BaseController
             $whereCondition = $this->customWhereClauseMtcTech($filterObj);
         }
 
-
-        // Build the custom SQL query for count
-        $countQuery = "
-            SELECT DISTINCT
-                apv.id as apv_id, apv.created_at, ord_no.order_number, ord_no.description, mtc_det.activity, emp.full_name, emp.nrp, mtc_det.tagging_process, mtc_det.status, mtc_det.id as mtc_detail_id
-            FROM
-                trx_approvals as apv
-            JOIN
-                `mtc-db`.trx_mtc_technical_details AS mtc_det ON trx_approvals.id = mtc_det.approval_id
-            JOIN
-                `mtc-db`.trx_mtc_technicals AS mtc_tech ON mtc_det.mtc_technical_id = mtc_tech.id
-            JOIN
-                `mtc-db`.trx_order_numbers AS ord_no ON mtc_tech.order_number_id = ord_no.id
-            WHERE 
-                mtc_det.status = 'Submitted' AND mtc_tech.id IN (". $requestData['mtc_technical_id'] .") AND trx_approvals.flow_name = 'MTC TECHNICAL' AND trx_approvals.processed = 'waiting' AND trx_approvals.ora_id = " . $ora_id . ($whereCondition ? 'AND ' . $whereCondition : '') .";
-        ";
-        
         // Build the custom SQL query for data retrieval
         $dataQuery = "
             SELECT DISTINCT
@@ -1640,7 +1623,7 @@ class ApprovalsController extends BaseController
         
         // return $dataQuery;
         // Get the total count of records that match the filter criteria
-        $totalCount = count(DB::connection('main')->select($countQuery));
+        $totalCount = count(DB::connection('main')->select($dataQuery));
         
         
         $data = DB::connection('main')->select($dataQuery);
