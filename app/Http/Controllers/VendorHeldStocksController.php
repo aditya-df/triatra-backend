@@ -956,6 +956,12 @@ class VendorHeldStocksController extends Controller
                     ]);
                     $c->close();
 
+                    if (!isset($result['WMDVEX'][0])) {
+                        $data['result'] = NULL;
+                        $data['message'] = "Item $materialNumber not found in SAP";
+                        return response()->json(['data' => $data], 400);
+                    }
+
                     $stock = (int) $result_status['WMDVEX'][0]['COM_QTY'];
 
                     if ($newQty <= $stock) {
@@ -1485,6 +1491,12 @@ class VendorHeldStocksController extends Controller
                                 'CHECK_RULE' => array_keys($this->convertValueToArray($checkRule->value))[0],
                                 'STGE_LOC' => strval($customerStorage->storage_location)
                             ]);
+
+                            if (!isset($result['WMDVEX'][0])) {
+                                $data['result'] = NULL;
+                                $data['message'] = "Item $item->part_number not found in SAP";
+                                return response()->json(['data' => $data], 400);
+                            }
 
                             $availableStock = $result['WMDVEX'][0]['COM_QTY'];
                             if ($availableStock >= $item->qty_request) {
@@ -2321,6 +2333,10 @@ class VendorHeldStocksController extends Controller
                                         'STGE_LOC' => strval($customerStorage->storage_location)
                                     ]);
 
+                                    if (!isset($result['WMDVEX'][0])) {
+                                        throw new \Exception("Item $item->part_number not found in SAP");
+                                    }
+
                                     $availableStock = $result['WMDVEX'][0]['COM_QTY'];
                                     if ($availableStock >= $item->qty_request) {
                                         $sufficientStockItems[] = $item;
@@ -2909,6 +2925,13 @@ class VendorHeldStocksController extends Controller
                                 'CHECK_RULE' => array_keys($this->convertValueToArray($checkRule->value))[0],
                                 'STGE_LOC' => strval($customerStorage->storage_location)
                             ]);
+
+                            if (!isset($result['WMDVEX'][0])) {
+                                $data['result'] = NULL;
+                                $data['message'] = "Item $materialNumber not found in SAP";
+                                return response()->json(['data' => $data], 400);
+                            }
+
                             $availableQty = (int) $result['WMDVEX'][0]['COM_QTY'];
                             $result_status[$materialNumber] = $availableQty;
                         }
