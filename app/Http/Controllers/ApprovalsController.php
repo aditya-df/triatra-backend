@@ -1888,6 +1888,7 @@ class ApprovalsController extends BaseController
         $list_activity = array();
         $activity = array();
         $cancelation_reason = array();
+        $apv_id_to_actv = array();
 
         if ($count_query_approval > 0) {
             
@@ -1930,6 +1931,14 @@ class ApprovalsController extends BaseController
                         'cancelation_reason' => $key->cancellation_reason
                     );
                 }
+
+                if (!isset($apv_id_to_actv[$key->activity.$key->order_number_id])) {
+                    $apv_id_to_actv[$key->activity.$key->order_number_id] = [$key->approval_id];
+                } else {
+                    if (!in_array($key->approval_id, $apv_id_to_actv[$key->activity.$key->order_number_id])) {
+                        $apv_id_to_actv[$key->activity.$key->order_number_id][] = $key->approval_id;
+                    }
+                }
             }
 
             usort($data_approvals, function($a, $b) {
@@ -1956,12 +1965,14 @@ class ApprovalsController extends BaseController
                 if (count($get_status_final) > 0) {
                     $list_activity[] = array(
                         'activity' => $activity[$i],
-                        'status_acv' => 'Finish'
+                        'status_acv' => 'Finish',
+                        'approval_id_actv' => implode(',',$apv_id_to_actv[$activity[$i].$order_number_id])
                     );
                 } else {
                     $list_activity[] = array(
                         'activity' => $activity[$i],
-                        'status_acv' => 'Not Finish'
+                        'status_acv' => 'Not Finish',
+                        'approval_id_actv' => implode(',',$apv_id_to_actv[$activity[$i].$order_number_id])
                     );
                 }
             }
@@ -2559,5 +2570,42 @@ class ApprovalsController extends BaseController
 
         $summary_values = $this->getSummaryMtc($data['approval_id']);
         return response()->json(['status' => 200, 'values' => $result_values, 'summary_values' => $summary_values]);
+    }
+
+    public function summaryMtcTechDesktopApproval(Request $request) {
+        $data = $request->all();
+
+        $data_mtc_tech = MtcTechnicalDetail::join('trx_mtc_technicals', 'trx_mtc_technical_details.mtc_technical_id', '=', 'trx_mtc_technicals.id')
+                                           ->join('trx_order_numbers', 'trx_mtc_technicals.order_number_id', '=', 'trx_order_numbers.id')
+                                           ->whereIn('approval_id', explode(',',$data['approval_id']) )->get();
+
+        $get_data_approval_id = array();
+
+        foreach ($data_mtc_tech as $data) {
+            if (isset($get_data_approval_id[$data->order_number])) {
+                $get_data_approval_id[$data->order_number] = array(
+                    'order_number' => $data->order_number,
+                    'approval_id' => $get_data_approval_id[$data->order_number]['approval_id'].','.$data->approval_id
+                );
+            } else {
+                $get_data_approval_id[$data->order_number] = array(
+                    'order_number' => $data->order_number,
+                    'approval_id' => $data->approval_id
+                );
+            }
+        }
+
+        $return_values = array();
+        if (count($get_data_approval_id) > 0) {
+            $get_data_approval_id = array_values($get_data_approval_id);
+            for ($i=0; $i < count($get_data_approval_id); $i++) { 
+                $return_values[] = array(
+                    'order_number' => $get_data_approval_id[$i]['order_number'],
+                    'data_item' => $this->getSummaryMtc($get_data_approval_id[$i]['approval_id'])
+                );
+            }
+        }
+
+        return $return_values;
     }
 }
