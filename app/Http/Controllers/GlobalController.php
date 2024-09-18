@@ -17,6 +17,13 @@ use Illuminate\Support\Facades\Log;
 
 class GlobalController extends BaseController
 {
+    protected $jwtKey;
+
+    public function __construct()
+    {
+        $this->jwtKey = config('envconfig.jwt_secret');
+    }
+
     /* digunakan untuk konversi UOM dan PARTNER dari SAP*/
     public function conversion($parameter)
     {
@@ -128,10 +135,10 @@ class GlobalController extends BaseController
 
             $token = str_replace('Bearer ', '', $token);
 
-            Log::info('JWT_SECRET:', ['secret' => config('envconfig.jwt_secret')]);
+            // Log::info('JWT_SECRET:', ['secret' => $this->jwtKey]);
 
-            $decodedToken = JWT::decode($token, config('envconfig.jwt_secret'), ['HS256']);
-            // $decodedToken = JWT::decode($token, new Key(config('envconfig.jwt_secret'), 'HS256'));
+            $decodedToken = JWT::decode($token, $this->jwtKey, ['HS256']);
+            // $decodedToken = JWT::decode($token, new Key($this->jwtKey, 'HS256'));
 
             // print_r($decodedToken);
 
