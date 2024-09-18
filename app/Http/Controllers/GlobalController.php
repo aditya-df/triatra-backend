@@ -130,8 +130,8 @@ class GlobalController extends BaseController
 
             Log::info('JWT_SECRET:', ['secret' => config('envconfig.jwt_secret')]);
 
-            // $decodedToken = JWT::decode($token, config('envconfig.jwt_secret'), ['HS256']);
-            $decodedToken = JWT::decode($token, new Key(config('envconfig.jwt_secret'), 'HS256'));
+            $decodedToken = JWT::decode($token, config('envconfig.jwt_secret'), ['HS256']);
+            // $decodedToken = JWT::decode($token, new Key(config('envconfig.jwt_secret'), 'HS256'));
 
             // print_r($decodedToken);
 
