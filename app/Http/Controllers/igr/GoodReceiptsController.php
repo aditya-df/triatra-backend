@@ -75,13 +75,10 @@ class GoodReceiptsController extends BaseController
         } catch (SapException $e) {
             return response()->json(['status' => 500, 'values' => 'SAP Exception', 'message' => $e->getMessage()]);
         }
-        // dd($jsonOcrData[0]);
 
-        // $invoice_data = Invoice::where('po_no', $jsonOcrData[0]['CUSTOMER ORDER NO'])->first();
         $invoice_data = Invoice::where('po_no', $jsonOcrData[0]['CUSTOMER ORDER NO'])
             ->where('consignment_no', $jsonOcrData[0]['CONSIGNMENT NOTE'])
             ->first();
-        // dd($invoice_data);
         if ($invoice_data === null) {
             return $this->handleNewInvoice($jsonOcrData, $vendor_name, $result_get_po_sap, $sharepointLink);
         } else {
@@ -119,9 +116,9 @@ class GoodReceiptsController extends BaseController
         }
 
         $headerData = Header::where('id', $header_id)->first();
-        $invoiceData = Invoice::where('po_no', $headerData->no_po)
-        ->where('trx_po_headers_id', $headerData->id);
-        
+        Invoice::where('po_no', $headerData->no_po)
+        ->where('trx_po_headers_id', $headerData->id)
+        ->update(['po_no' => $no_po, 'invoiced' => $invoice_date]);
         if ($headerData->no_po != $no_po) {
             try {
                 $result_get_po_sap = $this->getSapPoData($no_po);
@@ -133,7 +130,6 @@ class GoodReceiptsController extends BaseController
             }
 
             $headerData->update(['no_po' => $no_po, 'invoice_date' => $invoice_date, 'status' => Status::open]);
-            $invoiceData->update(['po_no' => $no_po, 'invoiced' => $invoice_date]);
             $lines_data_old = Lines::where('trx_po_headers_id', $header_id)->get();
             foreach ($lines_data_old as $line) {
                 $line->delete();
@@ -476,7 +472,7 @@ class GoodReceiptsController extends BaseController
                 'id' => $history->id,
                 'no_gr' => $history->material_doc_no,
                 'qty_gr' => $history->qty_on_hand,
-                'date' => $history->updated_at->format('d F Y'),
+                'date' => $history->updated_at->format('d-m-Y'),
             ];
         }
 
@@ -496,7 +492,7 @@ class GoodReceiptsController extends BaseController
             $historyAttachments[] = [
                 'sharepoint_url' => $attachment->sharepoint_url,
                 'invoice_no' => $attachment->invoice_no,
-                'received_date' => $attachment->created_at->format('d F Y'),
+                'received_date' => $attachment->created_at->format('d-m-Y'),
                 'no_gr' => !empty($attachment->material_doc_no) ? $attachment->material_doc_no : $attachment->consignment_no
          ];
         }
@@ -1233,7 +1229,7 @@ class GoodReceiptsController extends BaseController
                 if ($invoice === null) {
                     $this->createInvoice($item, $sharepointLink, $header['id']);
                 }
-                $this->updatePoLinesData($item, $header['id'], $result_get_po_sap);
+                $this->updatePoLinesData($item, $header['id'], $result_get_po_sap, false);
             }
         }
 
@@ -1257,13 +1253,16 @@ class GoodReceiptsController extends BaseController
 
 
         foreach ($jsonOcrData as $item) {
-            $check_if_invoice_exist = Invoice::where('invoice_no', $item['INVOICE NUMBER']);
+            $check_if_invoice_exist = Invoice::where('invoice_no', $item['INVOICE NUMBER'])
+            ->where('consignment_no', $item['CONSIGNMENT NOTE']);
+            $update_invoice = false;
             if ($check_if_invoice_exist->exists()) {
                 $this->updateInvoice($invoice_data, $item, $sharepointLink, $header_id);
+                $update_invoice = true;
             } else {
                 $this->createInvoice($item, $sharepointLink, $header_id);
             }
-            $this->updatePoLinesData($item, $header_id, $result_get_po_sap);
+            $this->updatePoLinesData($item, $header_id, $result_get_po_sap, $update_invoice);
         }
 
         return response()->json(['status' => 200, 'values' => 'Data updated successfully', 'message' => 'Data PO Header and PO Lines updated successfully']);
@@ -1271,7 +1270,12 @@ class GoodReceiptsController extends BaseController
 
     private function insertPoHeaderData($jsonOcrData, $vendor_name, $result_get_po_sap, $headerStatus)
     {
-        $header_data = Header::where('no_po', $jsonOcrData['CUSTOMER ORDER NO'])->where('status', Status::open)->first();
+        $header_data = Header::join("trx_po_invoices", "trx_po_headers.id", "=", "trx_po_invoices.trx_po_headers_id")
+                                ->where('no_po', $jsonOcrData['CUSTOMER ORDER NO'])
+                                ->where('status', Status::open)
+                                ->where('trx_po_invoices.consignment_no', $jsonOcrData['CONSIGNMENT NOTE'])
+                                ->select('trx_po_headers.*')
+                                ->first();
         $userId = '1';
         if ($header_data !== null && $headerStatus == 'update') {
             $header_data->update([
@@ -1363,7 +1367,7 @@ class GoodReceiptsController extends BaseController
         $new_igr_lines->save();
     }
 
-    private function updatePoLinesData($jsonOcrData, $header_id, $result_get_po_sap)
+    private function updatePoLinesData($jsonOcrData, $header_id, $result_get_po_sap, $update_invoice)
     {
         $userId = '1';
         $igr_lines = Lines::where('trx_po_headers_id', $header_id)
@@ -1374,11 +1378,16 @@ class GoodReceiptsController extends BaseController
             $test = [];
             foreach ($result_get_po_sap['PO_ITEMS'] as $po_item) {
                 if ($jsonOcrData['PART NUMBER'] == trim($po_item['MATERIAL'])) {
+                    if($update_invoice == true){
+                        $qty_gr = intval($jsonOcrData['QTY SUP']);
+                    }else{
+                        $qty_gr = intval($igr_lines->qty_gr) + intval($jsonOcrData['QTY SUP']);
+                    }
                     $lineData = [
                         'updated_by' => $userId,
                         'po_item' => intval($po_item['PO_ITEM']),
                         'qty_po' => intval($po_item['DISP_QUAN']),
-                        'qty_gr' => intval($igr_lines->qty_gr) + intval($jsonOcrData['QTY SUP']),
+                        'qty_gr' => $qty_gr,
                     ];
                     $igr_lines->update($lineData);
                 }
@@ -1466,7 +1475,6 @@ class GoodReceiptsController extends BaseController
 
     public function getAttachments($filename)
     {
-        // dd($filename);
         $path = app()->basePath('public/uploads/igr') . '/' . $filename;
 
         if (file_exists($path)) {
