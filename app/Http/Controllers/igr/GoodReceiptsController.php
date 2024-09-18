@@ -472,7 +472,7 @@ class GoodReceiptsController extends BaseController
                 'id' => $history->id,
                 'no_gr' => $history->material_doc_no,
                 'qty_gr' => $history->qty_on_hand,
-                'date' => $history->updated_at->format('d-m-Y'),
+                'date' => $history->updated_at->format('d F Y'),
             ];
         }
 
@@ -492,7 +492,7 @@ class GoodReceiptsController extends BaseController
             $historyAttachments[] = [
                 'sharepoint_url' => $attachment->sharepoint_url,
                 'invoice_no' => $attachment->invoice_no,
-                'received_date' => $attachment->created_at->format('d-m-Y'),
+                'received_date' => $attachment->created_at->format('d F Y'),
                 'no_gr' => !empty($attachment->material_doc_no) ? $attachment->material_doc_no : $attachment->consignment_no
          ];
         }
