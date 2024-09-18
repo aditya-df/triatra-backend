@@ -1888,7 +1888,9 @@ class ApprovalsController extends BaseController
         $list_activity = array();
         $activity = array();
         $cancelation_reason = array();
+
         $apv_id_to_actv = array();
+        $hour_to_actv = array();
 
         if ($count_query_approval > 0) {
             
@@ -1933,14 +1935,27 @@ class ApprovalsController extends BaseController
                 }
 
                 if (!isset($apv_id_to_actv[$key->activity.$key->order_number_id])) {
-                    $apv_id_to_actv[$key->activity.$key->order_number_id] = [$key->approval_id];
+                    $apv_id_to_actv[$key->activity.$key->order_number_id]['apv_id'] = [$key->approval_id];
+                    $apv_id_to_actv[$key->activity.$key->order_number_id]['hour_total'] = floatval($key->hours_duration);
+                    $apv_id_to_actv[$key->activity.$key->order_number_id]['date_start'] = date("Y-m-d", strtotime($key->actual_date));
+                    $apv_id_to_actv[$key->activity.$key->order_number_id]['date_finish'] = date("Y-m-d", strtotime($key->actual_date));
                 } else {
-                    if (!in_array($key->approval_id, $apv_id_to_actv[$key->activity.$key->order_number_id])) {
-                        $apv_id_to_actv[$key->activity.$key->order_number_id][] = $key->approval_id;
+                    if (!in_array($key->approval_id, $apv_id_to_actv[$key->activity.$key->order_number_id]['apv_id'])) {
+                        $apv_id_to_actv[$key->activity.$key->order_number_id]['apv_id'][] = $key->approval_id;
+                        $apv_id_to_actv[$key->activity.$key->order_number_id]['hour_total'] = $apv_id_to_actv[$key->activity.$key->order_number_id]['hour_total'] + floatval($key->hours_duration);
+
+                        if (date("Y-m-d", strtotime($key->actual_date)) < $apv_id_to_actv[$key->activity.$key->order_number_id]['date_start']) {
+                            $apv_id_to_actv[$key->activity.$key->order_number_id]['date_start'] = date("Y-m-d", strtotime($key->actual_date));
+                        }
+
+                        if (date("Y-m-d", strtotime($key->actual_date)) > $apv_id_to_actv[$key->activity.$key->order_number_id]['date_finish']) {
+                            $apv_id_to_actv[$key->activity.$key->order_number_id]['date_finish'] = date("Y-m-d", strtotime($key->actual_date));
+                        }
                     }
                 }
             }
 
+                // return $apv_id_to_actv;
             usort($data_approvals, function($a, $b) {
                 $datetimeA = $a['actual_date'] . ' ' . $a['time_start'];
                 $datetimeB = $b['actual_date'] . ' ' . $b['time_start'];
@@ -1966,13 +1981,19 @@ class ApprovalsController extends BaseController
                     $list_activity[] = array(
                         'activity' => $activity[$i],
                         'status_acv' => 'Finish',
-                        'approval_id_actv' => implode(',',$apv_id_to_actv[$activity[$i].$order_number_id])
+                        'approval_id_actv' => implode(',',$apv_id_to_actv[$activity[$i].$order_number_id]['apv_id']),
+                        'hour_total_actv' => $apv_id_to_actv[$activity[$i].$order_number_id]['hour_total'],
+                        'date_start' => $apv_id_to_actv[$activity[$i].$order_number_id]['date_start'],
+                        'date_finish' => $apv_id_to_actv[$activity[$i].$order_number_id]['date_finish']
                     );
                 } else {
                     $list_activity[] = array(
                         'activity' => $activity[$i],
                         'status_acv' => 'Not Finish',
-                        'approval_id_actv' => implode(',',$apv_id_to_actv[$activity[$i].$order_number_id])
+                        'approval_id_actv' => implode(',',$apv_id_to_actv[$activity[$i].$order_number_id]['apv_id']),
+                        'hour_total_actv' => $apv_id_to_actv[$activity[$i].$order_number_id]['hour_total'],
+                        'date_start' => $apv_id_to_actv[$activity[$i].$order_number_id]['date_start'],
+                        'date_finish' => $apv_id_to_actv[$activity[$i].$order_number_id]['date_finish']
                     );
                 }
             }
