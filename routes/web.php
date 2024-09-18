@@ -384,6 +384,7 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
 
 
     $router->get('/approval/filter-list-mtc_tech', 'ApprovalsController@filterListMtcTech');
+    $router->post('/approval/summary-mtc-tech-desktop-approvals', 'ApprovalsController@summaryMtcTechDesktopApproval');
 
 
     // $router->post('/approval/recent-approval', 'ApprovalsController@showRecentTable');
