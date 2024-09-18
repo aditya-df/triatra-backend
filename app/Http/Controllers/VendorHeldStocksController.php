@@ -956,7 +956,7 @@ class VendorHeldStocksController extends Controller
                     ]);
                     $c->close();
 
-                    if (!isset($result['WMDVEX'][0])) {
+                    if (!isset($result_status['WMDVEX'][0]['COM_QTY'])) {
                         $data['result'] = NULL;
                         $data['message'] = "Item $materialNumber not found in SAP";
                         return response()->json(['data' => $data], 400);
@@ -1492,7 +1492,7 @@ class VendorHeldStocksController extends Controller
                                 'STGE_LOC' => strval($customerStorage->storage_location)
                             ]);
 
-                            if (!isset($result['WMDVEX'][0])) {
+                            if (!isset($result['WMDVEX'][0]['COM_QTY'])) {
                                 $data['result'] = NULL;
                                 $data['message'] = "Item $item->part_number not found in SAP";
                                 return response()->json(['data' => $data], 400);
@@ -2333,7 +2333,7 @@ class VendorHeldStocksController extends Controller
                                         'STGE_LOC' => strval($customerStorage->storage_location)
                                     ]);
 
-                                    if (!isset($result['WMDVEX'][0])) {
+                                    if (!isset($result['WMDVEX'][0]['COM_QTY'])) {
                                         throw new \Exception("Item $item->part_number not found in SAP");
                                     }
 
@@ -2926,7 +2926,7 @@ class VendorHeldStocksController extends Controller
                                 'STGE_LOC' => strval($customerStorage->storage_location)
                             ]);
 
-                            if (!isset($result['WMDVEX'][0])) {
+                            if (!isset($result['WMDVEX'][0]['COM_QTY'])) {
                                 $data['result'] = NULL;
                                 $data['message'] = "Item $materialNumber not found in SAP";
                                 return response()->json(['data' => $data], 400);
