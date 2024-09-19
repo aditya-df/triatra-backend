@@ -1416,6 +1416,8 @@ class ApprovalsController extends BaseController
             'sum_rejected' => null,
             'count_canceled' => null,
             'sum_canceled' => null,
+            'nrp' => null,
+            'employee' => null
         ];
 
         $related = [];
@@ -1429,7 +1431,7 @@ class ApprovalsController extends BaseController
         
         $countQuery = "
             SELECT DISTINCT
-                ord_no.order_number, ord_no.order_type, ord_no.description, mtc_tech.id as mtc_tech_id
+                ord_no.order_number, ord_no.order_type, ord_no.description, mtc_tech.id as mtc_tech_id, mtc_tech.employee_id
             FROM
                 trx_approvals
             JOIN
@@ -1445,7 +1447,7 @@ class ApprovalsController extends BaseController
         // Build the custom SQL query for data retrieval
         $dataQuery = "
             SELECT DISTINCT
-                ord_no.order_number, ord_no.order_type, ord_no.description, mtc_tech.id as mtc_tech_id
+                ord_no.order_number, ord_no.order_type, ord_no.description, mtc_tech.id as mtc_tech_id, mtc_tech.employee_id
             FROM
                 trx_approvals
             JOIN
@@ -1500,6 +1502,8 @@ class ApprovalsController extends BaseController
                 $get_sum_canceled = $get_sum_canceled + $time->hours_duration;
             }
 
+            $employee = Employee::where('id', '=', $key->employee_id)->first();
+
 
             $return_values[] = array(
                 'order_number' => $key->order_number,
@@ -1513,7 +1517,9 @@ class ApprovalsController extends BaseController
                 'count_rejected' => count($get_data_rejected),
                 'sum_rejected' => $get_sum_rejected,
                 'count_canceled' => count($get_data_canceled),
-                'sum_canceled' => $get_sum_canceled
+                'sum_canceled' => $get_sum_canceled,
+                'nrp' => $employee->nrp,
+                'employee' => $employee->full_name
             );
         }
 
