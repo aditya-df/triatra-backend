@@ -1415,9 +1415,7 @@ class ApprovalsController extends BaseController
             'count_rejected' => null,
             'sum_rejected' => null,
             'count_canceled' => null,
-            'sum_canceled' => null,
-            'nrp' => null,
-            'employee' => null
+            'sum_canceled' => null
         ];
 
         $related = [];
@@ -1429,22 +1427,6 @@ class ApprovalsController extends BaseController
         }
 
         
-        $countQuery = "
-            SELECT DISTINCT
-                ord_no.order_number, ord_no.order_type, ord_no.description, mtc_tech.id as mtc_tech_id, mtc_tech.employee_id
-            FROM
-                trx_approvals
-            JOIN
-                `mtc-db`.trx_mtc_technical_details AS mtc_det ON trx_approvals.id = mtc_det.approval_id
-            JOIN
-                `mtc-db`.trx_mtc_technicals AS mtc_tech ON mtc_det.mtc_technical_id = mtc_tech.id
-            JOIN
-                `mtc-db`.trx_order_numbers AS ord_no ON mtc_tech.order_number_id = ord_no.id
-            WHERE 
-                mtc_det.status = 'Submitted' AND trx_approvals.flow_name = 'MTC TECHNICAL' AND trx_approvals.processed = 'waiting' AND trx_approvals.ora_id = " . $ora_id . ($whereCondition ? 'AND ' . $whereCondition : '') .";
-        ";
-        
-        // Build the custom SQL query for data retrieval
         $dataQuery = "
             SELECT DISTINCT
                 ord_no.order_number, ord_no.order_type, ord_no.description, mtc_tech.id as mtc_tech_id, mtc_tech.employee_id
@@ -1465,63 +1447,88 @@ class ApprovalsController extends BaseController
             OFFSET
                 $offset;
         ";
-        
-        // return $dataQuery;
 
         // Get the total count of records that match the filter criteria
-        $totalCount = count(DB::connection('main')->select($countQuery));
+        // $totalCount = count(DB::connection('main')->select($countQuery));
 
         // echo $findOra->id; exit();
-
         $data = DB::connection('main')->select($dataQuery);
+
+        $data_mtc_tech = array();
         $return_values = array();
         foreach ($data as $key) {
-            $get_data_pending = MtcTechnicalDetail::select('hours_duration')->where('mtc_technical_id', '=', $key->mtc_tech_id)->where('status', '=', 'Submitted')->get();
-            $get_data_posted = MtcTechnicalDetail::select('hours_duration')->where('mtc_technical_id', '=', $key->mtc_tech_id)->where('status', '=', 'Approved')->get();
-            $get_data_rejected = MtcTechnicalDetail::select('hours_duration')->where('mtc_technical_id', '=', $key->mtc_tech_id)->where('status', '=', 'Rejected')->get();
-            $get_data_canceled = MtcTechnicalDetail::select('hours_duration')->where('mtc_technical_id', '=', $key->mtc_tech_id)->where('status', '=', 'Canceled')->get();
-            
-            
-            $get_sum_pending = 0;
-            foreach ($get_data_pending as $time) {
-                $get_sum_pending = $get_sum_pending + $time->hours_duration;
+            if (!isset($data_mtc_tech[$key->order_number])) {
+                $get_data_pending = MtcTechnicalDetail::select('hours_duration')->where('mtc_technical_id', '=', $key->mtc_tech_id)->where('status', '=', 'Submitted')->get();
+                $get_data_posted = MtcTechnicalDetail::select('hours_duration')->where('mtc_technical_id', '=', $key->mtc_tech_id)->where('status', '=', 'Approved')->get();
+                $get_data_rejected = MtcTechnicalDetail::select('hours_duration')->where('mtc_technical_id', '=', $key->mtc_tech_id)->where('status', '=', 'Rejected')->get();
+                $get_data_canceled = MtcTechnicalDetail::select('hours_duration')->where('mtc_technical_id', '=', $key->mtc_tech_id)->where('status', '=', 'Canceled')->get();
+                
+                
+                $get_sum_pending = 0;
+                foreach ($get_data_pending as $time) {
+                    $get_sum_pending = $get_sum_pending + $time->hours_duration;
+                }
+    
+                $get_sum_posted = 0;
+                foreach ($get_data_posted as $time) {
+                    $get_sum_posted = $get_sum_posted + $time->hours_duration;
+                }
+    
+                $get_sum_rejected = 0;
+                foreach ($get_data_rejected as $time) {
+                    $get_sum_rejected = $get_sum_rejected + $time->hours_duration;
+                }
+    
+                $get_sum_canceled = 0;
+                foreach ($get_data_canceled as $time) {
+                    $get_sum_canceled = $get_sum_canceled + $time->hours_duration;
+                }
+    
+                $data_mtc_tech[$key->order_number][] = array(
+                    'order_number' => $key->order_number,
+                    'description' => $key->description,
+                    'order_type' => $key->order_type,
+                    'mtc_tech_id' => $key->mtc_tech_id,
+                    'count_pending' => count($get_data_pending),
+                    'sum_pending' => $get_sum_pending,
+                    'count_posted' => count($get_data_posted),
+                    'sum_posted' => $get_sum_posted,
+                    'count_rejected' => count($get_data_rejected),
+                    'sum_rejected' => $get_sum_rejected,
+                    'count_canceled' => count($get_data_canceled),
+                    'sum_canceled' => $get_sum_canceled
+                );
+            } else {
+                $data_mtc_tech[$key->order_number][0]['mtc_tech_id'] = $data_mtc_tech[$key->order_number][0]['mtc_tech_id'].','.$key->mtc_tech_id;
             }
 
-            $get_sum_posted = 0;
-            foreach ($get_data_posted as $time) {
-                $get_sum_posted = $get_sum_posted + $time->hours_duration;
-            }
+        }
 
-            $get_sum_rejected = 0;
-            foreach ($get_data_rejected as $time) {
-                $get_sum_rejected = $get_sum_rejected + $time->hours_duration;
-            }
+        return $data_mtc_tech;
 
-            $get_sum_canceled = 0;
-            foreach ($get_data_canceled as $time) {
-                $get_sum_canceled = $get_sum_canceled + $time->hours_duration;
-            }
+        $data_mtc_tech = array_values($data_mtc_tech);
 
-            $employee = Employee::where('id', '=', $key->employee_id)->first();
-
-
+        for ($i=0; $i < count($data_mtc_tech); $i++) { 
             $return_values[] = array(
-                'order_number' => $key->order_number,
-                'description' => $key->description,
-                'order_type' => $key->order_type,
-                'mtc_tech_id' => $key->mtc_tech_id,
-                'count_pending' => count($get_data_pending),
-                'sum_pending' => $get_sum_pending,
-                'count_posted' => count($get_data_posted),
-                'sum_posted' => $get_sum_posted,
-                'count_rejected' => count($get_data_rejected),
-                'sum_rejected' => $get_sum_rejected,
-                'count_canceled' => count($get_data_canceled),
-                'sum_canceled' => $get_sum_canceled,
-                'nrp' => $employee->nrp,
-                'employee' => $employee->full_name
+                'order_number' => $data_mtc_tech[$i]['order_number'],
+                'description' => $data_mtc_tech[$i]['description'],
+                'order_type' => $data_mtc_tech[$i]['order_type'],
+                'mtc_tech_id' => $data_mtc_tech[$i]['mtc_tech_id'],
+                'count_pending' => $data_mtc_tech[$i]['count_pending'],
+                'sum_pending' => $data_mtc_tech[$i]['sum_pending'],
+                'count_posted' => $data_mtc_tech[$i]['count_posted'],
+                'sum_posted' => $data_mtc_tech[$i]['sum_posted'],
+                'count_rejected' => $data_mtc_tech[$i]['count_rejected'],
+                'sum_rejected' => $data_mtc_tech[$i]['sum_rejected'],
+                'count_canceled' => $data_mtc_tech[$i]['count_canceled'],
+                'sum_canceled' => $data_mtc_tech[$i]['sum_canceled'],
+                'nrp' => $data_mtc_tech[$i]['nrp'],
+                'employee' => $data_mtc_tech[$i]['employee']
             );
         }
+
+        $totalCount = count($return_values);
+
 
         // $data harus dipecah dan disisipkan Work Start dan Work Stop
         $pagination = [
@@ -1620,11 +1627,7 @@ class ApprovalsController extends BaseController
             WHERE 
                 mtc_det.status = 'Submitted' AND mtc_tech.id IN (". $requestData['mtc_technical_id'] .") AND apv.flow_name = 'MTC TECHNICAL' AND apv.processed = 'waiting' AND apv.ora_id = " . $ora_id . ($whereCondition ? ' AND ' . $whereCondition : '') ."
             ORDER BY
-                $sortCol $sortVal
-            LIMIT
-                $pageSize
-            OFFSET
-                $offset;
+                $sortCol $sortVal;
         ";
         
         // return $dataQuery;
