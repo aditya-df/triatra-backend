@@ -1429,7 +1429,7 @@ class ApprovalsController extends BaseController
         if ($requestData['data_type'] == 'posting') {
             $dataQuery = "
                 SELECT DISTINCT
-                    ord_no.order_number, ord_no.order_type, ord_no.description, mtc_tech.id as mtc_tech_id, mtc_tech.employee_id
+                    ord_no.order_number, ord_no.order_type, ord_no.description, mtc_tech.id as mtc_tech_id, mtc_tech.order_number_id
                 FROM
                     trx_approvals
                 JOIN
@@ -1450,7 +1450,7 @@ class ApprovalsController extends BaseController
         } else {
             $dataQuery = "
                 SELECT DISTINCT
-                    ord_no.order_number, ord_no.order_type, ord_no.description, mtc_tech.id as mtc_tech_id, mtc_tech.employee_id
+                    ord_no.order_number, ord_no.order_type, ord_no.description, mtc_tech.id as mtc_tech_id, mtc_tech.order_number_id
                 FROM
                     trx_approvals
                 JOIN
@@ -1480,33 +1480,41 @@ class ApprovalsController extends BaseController
         $data_mtc_tech = array();
         $return_values = array();
         foreach ($data as $key) {
+            $get_data_pending = MtcTechnicalDetail::select('hours_duration')
+                                                  ->join('trx_mtc_technicals', 'trx_mtc_technical_details.mtc_technical_id', '=', 'trx_mtc_technicals.id')
+                                                  ->where('order_number_id', '=', $key->order_number_id)->where('status', '=', 'Submitted')->get();
+            $get_data_posted = MtcTechnicalDetail::select('hours_duration')
+                                                  ->join('trx_mtc_technicals', 'trx_mtc_technical_details.mtc_technical_id', '=', 'trx_mtc_technicals.id')
+                                                  ->where('order_number_id', '=', $key->order_number_id)->where('status', '=', 'Approved')->get();
+            $get_data_rejected = MtcTechnicalDetail::select('hours_duration')
+                                                  ->join('trx_mtc_technicals', 'trx_mtc_technical_details.mtc_technical_id', '=', 'trx_mtc_technicals.id')
+                                                  ->where('order_number_id', '=', $key->order_number_id)->where('status', '=', 'Rejected')->get();
+            $get_data_canceled = MtcTechnicalDetail::select('hours_duration')
+                                                  ->join('trx_mtc_technicals', 'trx_mtc_technical_details.mtc_technical_id', '=', 'trx_mtc_technicals.id')
+                                                  ->where('order_number_id', '=', $key->order_number_id)->where('status', '=', 'Canceled')->get();
+            
+            // return $get_data_pending;
+            $get_sum_pending = 0;
+            foreach ($get_data_pending as $time) {
+                $get_sum_pending = $get_sum_pending + $time->hours_duration;
+            }
+            
+            $get_sum_posted = 0;
+            foreach ($get_data_posted as $time) {
+                $get_sum_posted = $get_sum_posted + $time->hours_duration;
+            }
+            
+            $get_sum_rejected = 0;
+            foreach ($get_data_rejected as $time) {
+                $get_sum_rejected = $get_sum_rejected + $time->hours_duration;
+            }
+            
+            $get_sum_canceled = 0;
+            foreach ($get_data_canceled as $time) {
+                $get_sum_canceled = $get_sum_canceled + $time->hours_duration;
+            }
+            
             if (!isset($data_mtc_tech[$key->order_number])) {
-                $get_data_pending = MtcTechnicalDetail::select('hours_duration')->where('mtc_technical_id', '=', $key->mtc_tech_id)->where('status', '=', 'Submitted')->get();
-                $get_data_posted = MtcTechnicalDetail::select('hours_duration')->where('mtc_technical_id', '=', $key->mtc_tech_id)->where('status', '=', 'Approved')->get();
-                $get_data_rejected = MtcTechnicalDetail::select('hours_duration')->where('mtc_technical_id', '=', $key->mtc_tech_id)->where('status', '=', 'Rejected')->get();
-                $get_data_canceled = MtcTechnicalDetail::select('hours_duration')->where('mtc_technical_id', '=', $key->mtc_tech_id)->where('status', '=', 'Canceled')->get();
-                
-                
-                $get_sum_pending = 0;
-                foreach ($get_data_pending as $time) {
-                    $get_sum_pending = $get_sum_pending + $time->hours_duration;
-                }
-    
-                $get_sum_posted = 0;
-                foreach ($get_data_posted as $time) {
-                    $get_sum_posted = $get_sum_posted + $time->hours_duration;
-                }
-    
-                $get_sum_rejected = 0;
-                foreach ($get_data_rejected as $time) {
-                    $get_sum_rejected = $get_sum_rejected + $time->hours_duration;
-                }
-    
-                $get_sum_canceled = 0;
-                foreach ($get_data_canceled as $time) {
-                    $get_sum_canceled = $get_sum_canceled + $time->hours_duration;
-                }
-    
                 $data_mtc_tech[$key->order_number][] = array(
                     'order_number' => $key->order_number,
                     'description' => $key->description,
