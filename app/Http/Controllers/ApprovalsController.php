@@ -1426,27 +1426,50 @@ class ApprovalsController extends BaseController
             $whereCondition = $this->customWhereClauseMtcTech($filterObj);
         }
 
+        if ($requestData['data_type'] == 'posting') {
+            $dataQuery = "
+                SELECT DISTINCT
+                    ord_no.order_number, ord_no.order_type, ord_no.description, mtc_tech.id as mtc_tech_id, mtc_tech.employee_id
+                FROM
+                    trx_approvals
+                JOIN
+                    `mtc-db`.trx_mtc_technical_details AS mtc_det ON trx_approvals.id = mtc_det.approval_id
+                JOIN
+                    `mtc-db`.trx_mtc_technicals AS mtc_tech ON mtc_det.mtc_technical_id = mtc_tech.id
+                JOIN
+                    `mtc-db`.trx_order_numbers AS ord_no ON mtc_tech.order_number_id = ord_no.id
+                WHERE 
+                    mtc_det.status = 'Submitted' AND trx_approvals.flow_name = 'MTC TECHNICAL' AND trx_approvals.processed = 'waiting' AND trx_approvals.ora_id = " . $ora_id . ($whereCondition ? 'AND ' . $whereCondition : '') ."
+                ORDER BY
+                    $sortCol $sortVal
+                LIMIT
+                    $pageSize
+                OFFSET
+                    $offset;
+            ";
+        } else {
+            $dataQuery = "
+                SELECT DISTINCT
+                    ord_no.order_number, ord_no.order_type, ord_no.description, mtc_tech.id as mtc_tech_id, mtc_tech.employee_id
+                FROM
+                    trx_approvals
+                JOIN
+                    `mtc-db`.trx_mtc_technical_details AS mtc_det ON trx_approvals.id = mtc_det.approval_id
+                JOIN
+                    `mtc-db`.trx_mtc_technicals AS mtc_tech ON mtc_det.mtc_technical_id = mtc_tech.id
+                JOIN
+                    `mtc-db`.trx_order_numbers AS ord_no ON mtc_tech.order_number_id = ord_no.id
+                WHERE 
+                    mtc_det.status = 'Request Cancel' AND trx_approvals.flow_name = 'MTC TECHNICAL' AND trx_approvals.processed = 'waiting' AND trx_approvals.ora_id = " . $ora_id . ($whereCondition ? 'AND ' . $whereCondition : '') ."
+                ORDER BY
+                    $sortCol $sortVal
+                LIMIT
+                    $pageSize
+                OFFSET
+                    $offset;
+            ";
+        }
         
-        $dataQuery = "
-            SELECT DISTINCT
-                ord_no.order_number, ord_no.order_type, ord_no.description, mtc_tech.id as mtc_tech_id, mtc_tech.employee_id
-            FROM
-                trx_approvals
-            JOIN
-                `mtc-db`.trx_mtc_technical_details AS mtc_det ON trx_approvals.id = mtc_det.approval_id
-            JOIN
-                `mtc-db`.trx_mtc_technicals AS mtc_tech ON mtc_det.mtc_technical_id = mtc_tech.id
-            JOIN
-                `mtc-db`.trx_order_numbers AS ord_no ON mtc_tech.order_number_id = ord_no.id
-            WHERE 
-                mtc_det.status = 'Submitted' AND trx_approvals.flow_name = 'MTC TECHNICAL' AND trx_approvals.processed = 'waiting' AND trx_approvals.ora_id = " . $ora_id . ($whereCondition ? 'AND ' . $whereCondition : '') ."
-            ORDER BY
-                $sortCol $sortVal
-            LIMIT
-                $pageSize
-            OFFSET
-                $offset;
-        ";
 
         // Get the total count of records that match the filter criteria
         // $totalCount = count(DB::connection('main')->select($countQuery));
