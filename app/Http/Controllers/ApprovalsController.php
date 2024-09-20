@@ -1439,7 +1439,7 @@ class ApprovalsController extends BaseController
                 JOIN
                     `mtc-db`.trx_order_numbers AS ord_no ON mtc_tech.order_number_id = ord_no.id
                 WHERE 
-                    mtc_det.status = 'Submitted' AND trx_approvals.flow_name = 'MTC TECHNICAL' AND trx_approvals.processed = 'waiting' AND trx_approvals.ora_id = " . $ora_id . ($whereCondition ? 'AND ' . $whereCondition : '') ."
+                    mtc_det.status = 'Submitted' AND trx_approvals.flow_name = 'MTC TECHNICAL' AND trx_approvals.processed = 'waiting' AND trx_approvals.ora_id = " . $ora_id . ($whereCondition ? ' AND ' . $whereCondition : '') ."
                 ORDER BY
                     $sortCol $sortVal
                 LIMIT
@@ -1460,7 +1460,7 @@ class ApprovalsController extends BaseController
                 JOIN
                     `mtc-db`.trx_order_numbers AS ord_no ON mtc_tech.order_number_id = ord_no.id
                 WHERE 
-                    mtc_det.status = 'Request Cancel' AND trx_approvals.flow_name = 'MTC TECHNICAL' AND trx_approvals.processed = 'waiting' AND trx_approvals.ora_id = " . $ora_id . ($whereCondition ? 'AND ' . $whereCondition : '') ."
+                    mtc_det.status = 'Request Cancel' AND trx_approvals.flow_name = 'MTC TECHNICAL' AND trx_approvals.processed = 'waiting' AND trx_approvals.ora_id = " . $ora_id . ($whereCondition ? ' AND ' . $whereCondition : '') ."
                 ORDER BY
                     $sortCol $sortVal
                 LIMIT
