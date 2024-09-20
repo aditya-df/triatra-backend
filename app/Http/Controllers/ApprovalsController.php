@@ -1504,26 +1504,24 @@ class ApprovalsController extends BaseController
 
         }
 
-        return $data_mtc_tech;
-
+        
         $data_mtc_tech = array_values($data_mtc_tech);
+        // return $data_mtc_tech;
 
         for ($i=0; $i < count($data_mtc_tech); $i++) { 
             $return_values[] = array(
-                'order_number' => $data_mtc_tech[$i]['order_number'],
-                'description' => $data_mtc_tech[$i]['description'],
-                'order_type' => $data_mtc_tech[$i]['order_type'],
-                'mtc_tech_id' => $data_mtc_tech[$i]['mtc_tech_id'],
-                'count_pending' => $data_mtc_tech[$i]['count_pending'],
-                'sum_pending' => $data_mtc_tech[$i]['sum_pending'],
-                'count_posted' => $data_mtc_tech[$i]['count_posted'],
-                'sum_posted' => $data_mtc_tech[$i]['sum_posted'],
-                'count_rejected' => $data_mtc_tech[$i]['count_rejected'],
-                'sum_rejected' => $data_mtc_tech[$i]['sum_rejected'],
-                'count_canceled' => $data_mtc_tech[$i]['count_canceled'],
-                'sum_canceled' => $data_mtc_tech[$i]['sum_canceled'],
-                'nrp' => $data_mtc_tech[$i]['nrp'],
-                'employee' => $data_mtc_tech[$i]['employee']
+                'order_number' => $data_mtc_tech[$i][0]['order_number'],
+                'description' => $data_mtc_tech[$i][0]['description'],
+                'order_type' => $data_mtc_tech[$i][0]['order_type'],
+                'mtc_tech_id' => $data_mtc_tech[$i][0]['mtc_tech_id'],
+                'count_pending' => $data_mtc_tech[$i][0]['count_pending'],
+                'sum_pending' => $data_mtc_tech[$i][0]['sum_pending'],
+                'count_posted' => $data_mtc_tech[$i][0]['count_posted'],
+                'sum_posted' => $data_mtc_tech[$i][0]['sum_posted'],
+                'count_rejected' => $data_mtc_tech[$i][0]['count_rejected'],
+                'sum_rejected' => $data_mtc_tech[$i][0]['sum_rejected'],
+                'count_canceled' => $data_mtc_tech[$i][0]['count_canceled'],
+                'sum_canceled' => $data_mtc_tech[$i][0]['sum_canceled']
             );
         }
 
