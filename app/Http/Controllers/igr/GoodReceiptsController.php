@@ -264,7 +264,9 @@ class GoodReceiptsController extends BaseController
             to call data : $data_user['findEmp']->id
         */
         $data_user = $this->globalController->get_info_user($userId);
-
+        $user_location = $data_user['findOra']->work_location_id;
+        // $user_location = 27;
+        
         if ($data_user['status'] == 500) {
             return response()->json(['status' => 500, 'values' => $data_user['values']]);
         }
@@ -274,6 +276,15 @@ class GoodReceiptsController extends BaseController
         $sortCol = $requestData['sortCol'] ?? 'id';
         $sortVal = $requestData['sortVal'] ?? 'asc';
         $filters = $requestData['filters'] ?? null;
+        $location = $requestData['location'] ?? null;
+
+        switch($location) {
+            case 25:
+                $locationCondition = "";
+                break;
+            default:
+                $locationCondition = "work_location_id = '{$location}' or work_location_id IS null";
+        }
 
         $offset = ($page - 1) * $pageSize;
 
@@ -323,18 +334,20 @@ class GoodReceiptsController extends BaseController
             $whereCondition = $this->buildCustomWhereClause($filterObj);
         }
 
-
         // Build the custom SQL query for count
         $countQuery = "
             WITH max_id_per_po AS (
-                SELECT 
+                SELECT
                     no_po,
-                    MAX(trx_po_headers.id) AS max_id
-                FROM 
+                    MAX(trx_po_headers.id) AS max_id,
+                    (SELECT work_location_id FROM trx_po_gr_histories WHERE trx_po_gr_histories.po_no = trx_po_headers.no_po COLLATE utf8mb4_unicode_ci limit 1 ) as work_location_id
+                FROM
                     trx_po_headers
                 JOIN trx_po_invoices ON trx_po_invoices.trx_po_headers_id = trx_po_headers.id
-                GROUP BY 
-                    no_po, trx_po_invoices.consignment_no
+                GROUP BY
+                    no_po,
+                    trx_po_invoices.consignment_no
+                ". ($locationCondition ? 'HAVING ' . $locationCondition : '')  ."
             )
             SELECT
                 COUNT(*) AS total
@@ -354,14 +367,17 @@ class GoodReceiptsController extends BaseController
         // "id, no_po, vendor_name, po_date, total_po_item, consignment_no, status"
         $dataQuery = "
             WITH max_id_per_po AS (
-                SELECT 
+                SELECT
                     no_po,
-                    MAX(trx_po_headers.id) AS max_id
-                FROM 
+                    MAX(trx_po_headers.id) AS max_id,
+                    (SELECT work_location_id FROM trx_po_gr_histories WHERE trx_po_gr_histories.po_no = trx_po_headers.no_po COLLATE utf8mb4_unicode_ci limit 1 ) as work_location_id
+                FROM
                     trx_po_headers
                 JOIN trx_po_invoices ON trx_po_invoices.trx_po_headers_id = trx_po_headers.id
-                GROUP BY 
-                    no_po, trx_po_invoices.consignment_no
+                GROUP BY
+                    no_po,
+                    trx_po_invoices.consignment_no
+                ". ($locationCondition ? 'HAVING ' . $locationCondition : '')  ."
             )
             SELECT
                 trx_po_headers.id,
@@ -406,6 +422,12 @@ class GoodReceiptsController extends BaseController
             'totalRecord' => $totalCount,
         ];
 
+        
+        if($location == null || $location != strval($user_location) && $user_location != 25) {
+            $connectionRespond = ['data' => [$dataNull], 'pagination' => $paginationEmpty, 'related' => $related];
+            return response()->json(['status' => 200, 'values' => $connectionRespond]);
+        }
+
         if (count($data) > 0) {
             $connectionRespond = ['data' => $data, 'pagination' => $pagination, 'related' => $related];
             return response()->json(['status' => 200, 'values' => $connectionRespond]);
@@ -413,6 +435,67 @@ class GoodReceiptsController extends BaseController
             $connectionRespond = ['data' => [$dataNull], 'pagination' => $paginationEmpty, 'related' => $related];
             return response()->json(['status' => 200, 'values' => $connectionRespond]);
         }
+    }
+
+    public function getWorkLocation(Request $request){
+        // Extract request data
+        $requestData = $request->all();
+        $userId = $request->attributes->get('userAuth');
+        // $userId = 434;
+        
+        /*------------------------------------------------------------------*/
+        /* get info user login in Global 
+            findNrp -> data from table user
+            findEmp -> data from table Employee
+            findOra -> data from table OrganizationAssignment
+            findEwt -> data from table EmployeeWorktime
+            to call data : $data_user['findEmp']->id
+        */
+        $data_user = $this->globalController->get_info_user($userId);
+        $user_location =  $data_user['findOra']->work_location_id;
+        
+        if ($data_user['status'] == 500) {
+            return response()->json(['status' => 500, 'values' => $data_user['values']]);
+        }
+        /*------------------------------------------------------------------*/
+        switch($user_location) {
+            case 25:
+                $status = 200;
+                $locationCondition = [
+                    [
+                        'id'=> 15,
+                        'site_name' => "TIMIKA" 
+                    ],
+                    [
+                        'id'=> 13,
+                        'site_name' => "SANGATTA" 
+                    ],
+                ];
+                break;
+            case 15:
+                $status = 200;
+                $locationCondition = [
+                    [
+                        'id' => 15,
+                        'site_name' => "TIMIKA"
+                    ]
+                ];
+                break;
+            case 13:
+                $status = 200;
+                $locationCondition = [
+                    [
+                        'id' => 13,
+                        'site_name' => "SANGATTA"
+                    ]
+                ];
+                break;
+            default:
+                $status = 403;
+                $locationCondition = [];
+        }
+        return response()->json(['status' => $status, 'values' => $locationCondition]);
+        
     }
 
     public function getGRHistories(Request $request)
