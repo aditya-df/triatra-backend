@@ -268,6 +268,7 @@ class MtcTechnicalsController extends BaseController
         }
         /*------------------------------------------------------------------*/
 
+        /* dipake ketika ambil semua data work hour termasuk dibelakang yang sudah tersimpan
         $get_mtc_data = MtcTechnical::select('work_hour_detail_id')
                                     ->join('trx_mtc_technical_details', 'trx_mtc_technicals.id', '=', 'trx_mtc_technical_details.mtc_technical_id')
                                     ->join('trx_mtc_technical_work_hours', 'trx_mtc_technical_details.id', '=', 'trx_mtc_technical_work_hours.mtc_technical_detail_id')
@@ -287,7 +288,34 @@ class MtcTechnicalsController extends BaseController
                                  ->whereNotIn('trx_work_hour_details.id', $list_exclude)
                                  ->orderBy('trx_work_hour_details.time_start', 'asc')
                                  ->get()->toArray();
+        */
 
+        /* dipakai ketika hanya ambil work hour setelah dilakukan penyimpanan */
+        $get_mtc_data = MtcTechnical::select('work_hour_detail_id')
+                                    ->join('trx_mtc_technical_details', 'trx_mtc_technicals.id', '=', 'trx_mtc_technical_details.mtc_technical_id')
+                                    ->join('trx_mtc_technical_work_hours', 'trx_mtc_technical_details.id', '=', 'trx_mtc_technical_work_hours.mtc_technical_detail_id')
+                                    ->where('trx_mtc_technicals.ora_id', '=', $data_user['findOra']->id)
+                                    ->where('trx_mtc_technical_work_hours.actual_date', '=', date('Y-m-d', strtotime($data['date'])))
+                                    ->orderBy('work_hour_detail_id', 'asc')
+                                    ->get();
+
+        $list_exclude = '';
+        foreach ($get_mtc_data as $mtc_data) {
+            $list_exclude = $mtc_data->work_hour_detail_id;
+        }
+        
+        $get_work_hour = WorkHour::select('trx_work_hour_details.id', 'trx_work_hour_details.time_start','trx_work_hour_details.time_stop')
+                                 ->join('trx_work_hour_details', 'ms_work_hours.id', '=', 'trx_work_hour_details.work_hour_id')
+                                 ->where('ms_work_hours.type', '=', 'mtc')
+                                 ->where('work_location_id', '=', $data_user['findOra']->work_location_id);
+        if ($list_exclude != '') {
+            $find_work_hour = WorkHourDetail::find($list_exclude);
+            $get_work_hour = $get_work_hour->where('trx_work_hour_details.time_stop', '>', $find_work_hour->time_stop);
+        }
+
+        $get_work_hour = $get_work_hour->orderBy('trx_work_hour_details.time_start', 'asc')->get()->toArray();
+        /* -------------------------------------------------- */
+        
         // foreach ($get_work_hour as $key => $value) {
         //     $get_work_hour[$key]['date'] = $data['date'];
         // }
