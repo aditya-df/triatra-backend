@@ -1958,8 +1958,6 @@ class VendorHeldStocksController extends Controller
                     'FIELDS' => [
                         [
                             "FIELDNAME" => "LGNUM",
-                            "OFFSET" => "000000",
-                            "LENGTH" => "000003", //000000
                             "TYPE" => "C",
                             "FIELDTEXT" => "Warehouse Number / Warehouse Complex"
                         ],
@@ -2041,8 +2039,6 @@ class VendorHeldStocksController extends Controller
                 'FIELDS' => [
                     [
                         "FIELDNAME" => "PQUIT",
-                        "OFFSET" => "000000",
-                        "LENGTH" => "000001", //000000
                         "TYPE" => "C",
                         "FIELDTEXT" => "Indicator: confirmation complete"
                     ],
@@ -2153,8 +2149,6 @@ class VendorHeldStocksController extends Controller
                 'FIELDS' => [
                     [
                         "FIELDNAME" => "NETWR",
-                        "OFFSET" => "000000",
-                        "LENGTH" => "000015", //000000
                         "TYPE" => "C",
                         "FIELDTEXT" => "Net Value of the Sales Order in Document Currency"
                     ],
@@ -2571,8 +2565,6 @@ class VendorHeldStocksController extends Controller
                         'FIELDS' => [
                             [
                                 "FIELDNAME" => "LGNUM",
-                                "OFFSET" => "000000",
-                                "LENGTH" => "000003", //000000
                                 "TYPE" => "C",
                                 "FIELDTEXT" => "Warehouse Number / Warehouse Complex"
                             ],
@@ -2601,8 +2593,6 @@ class VendorHeldStocksController extends Controller
                         'FIELDS' => [
                             [
                                 "FIELDNAME" => "PQUIT",
-                                "OFFSET" => "000000",
-                                "LENGTH" => "000001", //000000
                                 "TYPE" => "C",
                                 "FIELDTEXT" => "Indicator: confirmation complete"
                             ],
@@ -3164,8 +3154,6 @@ class VendorHeldStocksController extends Controller
                                 'FIELDS' => [
                                     [
                                         "FIELDNAME" => "NETWR",
-                                        "OFFSET" => "000000",
-                                        "LENGTH" => "000015", //000000
                                         "TYPE" => "C",
                                         "FIELDTEXT" => "Net Value of the Sales Order in Document Currency"
                                     ],
@@ -3450,8 +3438,6 @@ class VendorHeldStocksController extends Controller
                                     'FIELDS' => [
                                         [
                                             "FIELDNAME" => "NETWR",
-                                            "OFFSET" => "000000",
-                                            "LENGTH" => "000015", //000000
                                             "TYPE" => "C",
                                             "FIELDTEXT" => "Net Value of the Sales Order in Document Currency"
                                         ],
