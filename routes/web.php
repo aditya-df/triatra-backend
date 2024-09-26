@@ -904,10 +904,7 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
         'uses' => 'igr\GoodReceiptsController@getGRData',
     ]);
 
-    $router->post('/igr/good-receipts/incoming-new-data', [
-        'middleware' => 'access:PURCHASE ORDER RECEIPT - CREATE', 
-        'uses' => 'igr\GoodReceiptsController@incomingNewData',
-    ]);
+    $router->post('/igr/good-receipts/incoming-new-data', 'igr\GoodReceiptsController@incomingNewData');
 
     $router->post('/igr/good-receipts/edit-po-number', [
         'middleware' => 'access:PURCHASE ORDER RECEIPT - UPDATE', 
