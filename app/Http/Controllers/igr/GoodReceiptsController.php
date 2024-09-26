@@ -1555,9 +1555,9 @@ class GoodReceiptsController extends BaseController
         $folderPath = 'public/uploads/igr';
 
         if ($file->move(app()->basePath($folderPath), $filename)) {
-            return response()->json(['status' => 200, 'values' => 'File saved', 'message' => "file " . $filename . " uploaded successfully"]);
+            return response()->json(['status' => 200, 'values' => 'File uploaded', 'message' => $filename]);
         } else {
-            return response()->json(['status' => 400, 'values' => 'File not saved', 'message' => "error"]);
+            return response()->json(['status' => 400, 'values' => 'File not not uploaded', 'message' => "error"]);
         }
     }
 
