@@ -177,3 +177,29 @@ NW RFC Library: SDK variant, Release 750 Patch Level 10, Compiled on Jun 11 2022
 2024-06-19 13:51:54.708311 [21836] >> Error entry
 	[Handle: 1800675692960	ConvID: 93561777	Target: utiprd.patria.co.id	SysID: UPI	SysNr: 00	User: 10117085	Mandant: 010	Language: E	Codepage: 4103]
 	RfcSystemException: Key: SAPSQL_PARSE_ERROR, Code: RFC_ABAP_RUNTIME_FAILURE, Message: An error has occurred while parsing a dynamic entry.
+
+**** Log file opened at 2024-09-25 14:09:24.477612 UTC+07:00 (SE Asia Standard Time), Encoding UTF-8
+NW RFC Library: SDK variant, Release 750 Patch Level 10, Compiled on Jun 11 2022 06:51:55
+ CPIC library: 753.2021.05.10 version 3, NI library: 40, Kernel Release: 753 Patch Level 1021
+ Current working directory: C:\xampp\htdocs\be-lumen-master, Program: php
+ Hardware: PC with Windows NT 12x AMD64 Level 6 (Mod 154 Step 4), Operating_system: Windows NT 10.0
+ Hostname: TSP-WIBBYBERNAL, IP address: 10.202.101.55, IPv6 address: 
+
+2024-09-25 14:09:24.478152 [27920] >> Error entry
+	Error in receive: 18, no SAP ErrInfo available, 301
+2024-09-25 14:09:24.482544 [27920] >> Error entry
+	[Handle: 2020887139744	ConvID: 76491273	Target: utiqas	SysID: UQI	SysNr: 02	User: IT_Support	Mandant: 120	Language: 	Codepage: 4103]
+	RfcABAPMessageException: Key: , Code: RFC_ABAP_MESSAGE, Message: Name or password is incorrect (repeat logon)
+
+**** Log file opened at 2024-09-25 14:10:09.811420 UTC+07:00 (SE Asia Standard Time), Encoding UTF-8
+NW RFC Library: SDK variant, Release 750 Patch Level 10, Compiled on Jun 11 2022 06:51:55
+ CPIC library: 753.2021.05.10 version 3, NI library: 40, Kernel Release: 753 Patch Level 1021
+ Current working directory: C:\xampp\htdocs\be-lumen-master, Program: php
+ Hardware: PC with Windows NT 12x AMD64 Level 6 (Mod 154 Step 4), Operating_system: Windows NT 10.0
+ Hostname: TSP-WIBBYBERNAL, IP address: 10.202.101.55, IPv6 address: 
+
+2024-09-25 14:10:09.811544 [27348] >> Error entry
+	Error in receive: 18, no SAP ErrInfo available, 301
+2024-09-25 14:10:09.811749 [27348] >> Error entry
+	[Handle: 1792666681936	ConvID: 76537675	Target: utiqas	SysID: UQI	SysNr: 02	User: IT_Support	Mandant: 120	Language: 	Codepage: 4103]
+	RfcABAPMessageException: Key: , Code: RFC_ABAP_MESSAGE, Message: Name or password is incorrect (repeat logon)

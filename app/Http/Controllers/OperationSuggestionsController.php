@@ -60,22 +60,16 @@
                         'FIELDS' => [
                             [
                                 "FIELDNAME" => "LTXA1",
-                                "OFFSET" => "000263",
-                                "LENGTH" => "000040",
                                 "TYPE" => "C",
                                 "FIELDTEXT" => "OPERATION SHORT TEXT"
                             ],
                             [
                                 "FIELDNAME" => "STEUS",
-                                "OFFSET" => "000236",
-                                "LENGTH" => "000004",
                                 "TYPE" => "C",
                                 "FIELDTEXT" => "CONTROL KEY"
                             ],
                             [
                                 "FIELDNAME" => "VORNR",
-                                "OFFSET" => "000231",
-                                "LENGTH" => "000004",
                                 "TYPE" => "C",
                                 "FIELDTEXT" => "OPERATION"
                             ]

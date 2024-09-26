@@ -42,6 +42,10 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
         'middleware' => 'access:BILLING MANAGEMENT - UPDATE',
         'uses' => 'VendorHeldStocksController@getEmployees',
     ]);
+    $router->get('/vhs/outstanding-release/employee/{nrp}', [
+        'middleware' => 'access:BILLING MANAGEMENT - UPDATE',
+        'uses' => 'VendorHeldStocksController@getEmployeeByNRP',
+    ]);
     $router->get('/vhs/outstanding-release/release-data/{id}', [
         'middleware' => 'access:BILLING MANAGEMENT - UPDATE',
         'uses' => 'VendorHeldStocksController@getReleaseData',
@@ -53,6 +57,10 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     $router->post('/vhs/outstanding-release/bulk-release', [
         'middleware' => 'access:BILLING MANAGEMENT - UPDATE',
         'uses' => 'VendorHeldStocksController@bulkRelease',
+    ]);
+    $router->get('/vhs/outstanding-release/release-step/{id}', [
+        'middleware' => 'access:BILLING MANAGEMENT - UPDATE',
+        'uses' => 'VendorHeldStocksController@getCurrentReleaseStep',
     ]);
     $router->post('/vhs/outstanding-release/upload-attachment/{id}', [
         'middleware' => 'access:BILLING MANAGEMENT - UPLOAD',
@@ -376,6 +384,7 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
 
 
     $router->get('/approval/filter-list-mtc_tech', 'ApprovalsController@filterListMtcTech');
+    $router->post('/approval/summary-mtc-tech-desktop-approvals', 'ApprovalsController@summaryMtcTechDesktopApproval');
 
 
     // $router->post('/approval/recent-approval', 'ApprovalsController@showRecentTable');
@@ -774,6 +783,7 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     // Start API CRM
 
     $router->get('/crm/opportunities-report/get-report/{month}/{year}', 'crm\OpportunitiesController@getReport');
+    $router->post('/crm/quotes/save-approval', 'crm\QuotesController@saveApprovalQuote');
 
     // End API CRM
 
@@ -846,32 +856,89 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
 
     // End MTC TECHNICAL
 
+    // Start Vendor Invoice 
+    $router->post('/vin/vendor-invoice/get-vendorinvoice-data', [
+        'middleware' => 'access:VENDOR INVOICE - INDEX', 
+        'uses' => 'vin\VendorInvoiceController@showAllTable',
+    ]);
+
+    $router->post('/vin/vendor-invoice/get-vendorinvoice-lines', [
+        'middleware' => 'access:VENDOR INVOICE - INDEX', 
+        'uses' => 'vin\VendorInvoiceController@getVinLines',
+    ]);
+
+    $router->post('/vin/vendor-invoice/get-count-invoicedata', [
+        'middleware' => 'access:VENDOR INVOICE - INDEX', 
+        'uses' => 'vin\VendorInvoiceController@countVendorInvoice',
+    ]);
+
+    $router->post('/vin/vendor-invoice/submit-vendorinvoice', [
+        'middleware' => 'access:VENDOR INVOICE - CREATE', 
+        'uses' => 'vin\VendorInvoiceController@submitVin',
+    ]);
+
+    $router->post('/vin/vendor-invoice/update-vendorinvoice-lines', [
+        'middleware' => 'access:VENDOR INVOICE - UPDATE', 
+        'uses' => 'vin\VendorInvoiceController@updateVendorInvoice',
+    ]);
+
+    $router->get('/vin/vendor-invoice/get-tabledatavin', [
+        'middleware' => 'access:VENDOR INVOICE - INDEX', 
+        'uses' => 'vin\VendorInvoiceController@tableDataVin',
+    ]);
+    // End Vendor Invoice
+
 
     // Start Integrated Good Receipt
-    //TODO: Middleware access
-    $router->post('/igr/good-receipts/table-all', 'igr\GoodReceiptsController@showAllTable');
-    $router->post('/igr/good-receipts/get-all', 'igr\GoodReceiptsController@search_gr');
-    $router->post('/igr/good-receipts/incoming-new-data', 'igr\GoodReceiptsController@incomingNewData');
-    $router->post('/igr/good-receipts/edit-po-number', 'igr\GoodReceiptsController@editPoNumber');
-    $router->post('/igr/good-receipts/get-gr-data', 'igr\GoodReceiptsController@getGRData');
-    $router->post('/igr/good-receipts/get-gr-data-histories', 'igr\GoodReceiptsController@getGRHistories');
-    $router->post('/igr/good-receipts/delete-gr-data', 'igr\GoodReceiptsController@deleteGR');
-    $router->post('/igr/good-receipts/export-data', 'igr\GoodReceiptsController@exportData');
-    $router->post('/igr/good-receipts/submit-gr', 'igr\GoodReceiptsController@submitGR');
+    $router->post('/igr/good-receipts/table-all', [
+        'middleware' => 'access:PURCHASE ORDER RECEIPT - INDEX', 
+        'uses' => 'igr\GoodReceiptsController@showAllTable',
+    ]);
+    $router->post('/igr/good-receipts/get-work-location', [
+        'middleware' => 'access:PURCHASE ORDER RECEIPT - INDEX', 
+        'uses' => 'igr\GoodReceiptsController@getWorkLocation',
+    ]);
+
+    $router->post('/igr/good-receipts/get-gr-data', [
+        'middleware' => 'access:PURCHASE ORDER RECEIPT - INDEX', 
+        'uses' => 'igr\GoodReceiptsController@getGRData',
+    ]);
+
+    $router->post('/igr/good-receipts/incoming-new-data', [
+        'middleware' => 'access:PURCHASE ORDER RECEIPT - CREATE', 
+        'uses' => 'igr\GoodReceiptsController@incomingNewData',
+    ]);
+
+    $router->post('/igr/good-receipts/edit-po-number', [
+        'middleware' => 'access:PURCHASE ORDER RECEIPT - UPDATE', 
+        'uses' => 'igr\GoodReceiptsController@editPoNumber',
+    ]);
+
+    $router->post('/igr/good-receipts/get-gr-data-histories', [
+        'middleware' => 'access:PURCHASE ORDER RECEIPT - INDEX', 
+        'uses' => 'igr\GoodReceiptsController@getGRHistories',
+    ]);
+
+    $router->post('/igr/good-receipts/delete-gr-data', [
+        'middleware' => 'access:PURCHASE ORDER RECEIPT - DELETE', 
+        'uses' => 'igr\GoodReceiptsController@deleteGR',
+    ]);
+
+    $router->post('/igr/good-receipts/export-data', [
+        'middleware' => 'access:PURCHASE ORDER RECEIPT - INDEX', 
+        'uses' => 'igr\GoodReceiptsController@exportData',
+    ]);
+
+    $router->post('/igr/good-receipts/submit-gr', [
+        'middleware' => 'access:PURCHASE ORDER RECEIPT - CREATE', 
+        'uses' => 'igr\GoodReceiptsController@submitGR',
+    ]);
+
+    $router->post('/igr/good-receipts/save-attachment-file', 'igr\GoodReceiptsController@saveAttachmentFile');
+    $router->get('/igr/good-receipts/attachments/{filename}', 'igr\GoodReceiptsController@getAttachments');
     // End Integrated Good Receipt
 
-
-    // Start Vendor Invoice 
-    //TODO: Middleware access
-    $router->post('/vin/vendor-invoice/get-vendorinvoice-data', 'vin\VendorInvoiceController@showAllTable');
-    $router->post('/vin/vendor-invoice/get-vendorinvoice-lines', 'vin\VendorInvoiceController@getVinLines');
-    $router->post('/vin/vendor-invoice/get-count-invoicedata', 'vin\VendorInvoiceController@countVendorInvoice');
-    $router->post('/vin/vendor-invoice/submit-vendorinvoice', 'vin\VendorInvoiceController@submitVin');
-    $router->get('/vin/vendor-invoice/get-tabledatavin', 'vin\VendorInvoiceController@tableDataVin');
-    $router->post('/vin/vendor-invoice/update-vendorinvoice-lines', 'vin\VendorInvoiceController@updateVendorInvoice');
-    
-
-    // End Vendor Invoice
+  
     // Start Back Date MTC Technical
 
     $router->get('/mtc/mtc-technicals/getAll-backdates', 'mtc\MtcTechnicalBackdatesController@getAll');

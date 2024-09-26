@@ -99,8 +99,6 @@ class CheckSnCreate extends Command
                     'FIELDS' => [
                         [
                             "FIELDNAME" => "BWKEY",
-                            "OFFSET" => "000004",
-                            "LENGTH" => "000004",
                             "TYPE" => "C",
                             "FIELDTEXT" => "Valuation area"
                         ]

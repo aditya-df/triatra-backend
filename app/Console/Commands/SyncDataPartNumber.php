@@ -72,53 +72,41 @@ class SyncDataPartNumber extends Command
                                     "TEXT" => "ERSDA = '$today' AND"
                                 ],
                                 [
-                                    "TEXT" => "(MTART = 'ZPRT' OR MTART = 'ZUNT' OR MTART = 'ZDCR' OR"
+                                    "TEXT" => "MTART IN ('ZPRT', 'ZUNT', 'ZDCR'"
                                 ],
                                 [
-                                    "TEXT" => "MTART = 'ZRCR' OR MTART = 'ZNCR')"
+                                    "TEXT" => ", 'ZRCR', 'ZNCR')"
 
                                 ]
                             ],
                             'FIELDS' => [
                                 [
                                     "FIELDNAME" => "MATNR",
-                                    "OFFSET" => "000004",
-                                    "LENGTH" => "000040",
                                     "TYPE" => "C",
                                     "FIELDTEXT" => "MATERIAL NUMBER"
                                 ],
                                 [
                                     "FIELDNAME" => "MTART",
-                                    "OFFSET" => "000130",
-                                    "LENGTH" => "000004",
                                     "TYPE" => "C",
                                     "FIELDTEXT" => "MATERIAL TYPE"
                                 ],
                                 [
                                     "FIELDNAME" => "PRDHA",
-                                    "OFFSET" => "000000",
-                                    "LENGTH" => "000000",
                                     "TYPE" => "",
                                     "FIELDTEXT" => ""
                                 ],
                                 [
                                     "FIELDNAME" => "MSTAE",
-                                    "OFFSET" => "000000",
-                                    "LENGTH" => "000000",
                                     "TYPE" => "",
                                     "FIELDTEXT" => ""
                                 ],
                                 [
                                     "FIELDNAME" => "MATKL",
-                                    "OFFSET" => "000137",
-                                    "LENGTH" => "000009",
                                     "TYPE" => "C",
                                     "FIELDTEXT" => "MATERIAL GROUP"
                                 ],
                                 [
                                     "FIELDNAME" => "MEINS",
-                                    "OFFSET" => "000188",
-                                    "LENGTH" => "000003",
                                     "TYPE" => "C",
                                     "FIELDTEXT" => "BASE UNIT OF MEASURE"
                                 ]
@@ -147,15 +135,11 @@ class SyncDataPartNumber extends Command
                                         'FIELDS' => [
                                             [
                                                 "FIELDNAME" => "MATNR",
-                                                "OFFSET" => "000004",
-                                                "LENGTH" => "000040",
                                                 "TYPE" => "C",
                                                 "FIELDTEXT" => "MATERIAL NUMBER"
                                             ],
                                             [
                                                 "FIELDNAME" => "MAKTG",
-                                                "OFFSET" => "000088",
-                                                "LENGTH" => "000040",
                                                 "TYPE" => "C",
                                                 "FIELDTEXT" => "Material Description in Uppercase for Matchcodes"
                                             ]

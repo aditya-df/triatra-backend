@@ -37,7 +37,7 @@ class Employee extends Model
     //     return $this->belongsTo(User::class, 'user_id');
     // }
     
-    public function organizationalassignments() {
-		return $this->hasMany(OrganizationalAssignment::class, 'employee_id');
+    public function organizationAssignments() {
+		return $this->hasMany(OrganizationAssignment::class, 'employee_id');
 	}
 }
