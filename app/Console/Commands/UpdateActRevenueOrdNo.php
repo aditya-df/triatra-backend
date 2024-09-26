@@ -78,9 +78,9 @@ class UpdateActRevenueOrdNo extends Command
                 
                 foreach ($get_order_number as $order_number) {
                     if (count($array_data) == 1) {
-                        $array_data[]['TEXT'] = "AND (OBJNR = '".$order_number->object_number."'";
+                        $array_data[]['TEXT'] = "AND OBJNR IN ('".$order_number->object_number;
                     } else {
-                        $array_data[]['TEXT'] = " OR OBJNR = '".$order_number->object_number."'";
+                        $array_data[]['TEXT'] = ", '".$order_number->object_number."'";
                     }
                         
                 }
