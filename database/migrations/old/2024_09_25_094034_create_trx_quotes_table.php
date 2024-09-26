@@ -36,11 +36,12 @@ return new class extends Migration
             $table->integer('work_location_id');
             $table->string('opportunity_id');
             $table->string('topic');
-            $table->string('matrix_approval');
+            $table->string('approval_process');
             $table->string('quote_status');
             $table->string('quote_status_reason');
             $table->string('latest_status');
             $table->decimal('total_gp_margin',15,2)->nullable();
+            $table->integer('approval_id')->nullable(); 
         });
     }
 
