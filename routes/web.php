@@ -783,6 +783,7 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     // Start API CRM
 
     $router->get('/crm/opportunities-report/get-report/{month}/{year}', 'crm\OpportunitiesController@getReport');
+    $router->post('/crm/quotes/save-approval', 'crm\QuotesController@saveApprovalQuote');
 
     // End API CRM
 
