@@ -40,23 +40,25 @@ class GoodReceiptsController extends BaseController
     public function incomingNewData(Request $request)
     {
         $requestData = $request->json()->all();
-        $userId = $request->attributes->get('userAuth');
-        // $userId = 434;
-        
-        /*------------------------------------------------------------------*/
-        /* get info user login in Global 
-            findNrp -> data from table user
-            findEmp -> data from table Employee
-            findOra -> data from table OrganizationAssignment
-            findEwt -> data from table EmployeeWorktime
-            to call data : $data_user['findEmp']->id
-        */
-        $data_user = $this->globalController->get_info_user($userId);
 
-        if ($data_user['status'] == 500) {
-            return response()->json(['status' => 500, 'values' => $data_user['values']]);
+        /*------------------------------------------------------------------*/
+        $bearerToken = $request->bearerToken();
+        $is_login = false;
+        if ($bearerToken != '' && $bearerToken != null) {
+            $auth = $this->globalController->auth($bearerToken);
+            if (!isset($auth->original['error']) && property_exists($auth, 'expiredAt')) {
+                $date = strtotime($auth->expiredAt);
+                $date_now = date('Ymd H:i:s');
+                if ($auth->nrp == 'ETS53QK9' && $date_now < date('Ymd H:i:s', $date)) {
+                    $is_login = true;
+                }
+            }
+        }
+        if ($is_login == false) {
+            return response()->json(['status' => 500, 'values' => "Token verification failed"]);
         }
         /*------------------------------------------------------------------*/
+
         $jsonOcrData = $requestData['data'];
         $sharepointLink = $requestData['sharepoint_link'];
         $vendor_name = $requestData['vendor_name'];
@@ -91,7 +93,7 @@ class GoodReceiptsController extends BaseController
         $requestData = $request->json()->all();
         $userId = $request->attributes->get('userAuth');
         // $userId = 434;
-        
+
         /*------------------------------------------------------------------*/
         /* get info user login in Global 
             findNrp -> data from table user
@@ -117,8 +119,8 @@ class GoodReceiptsController extends BaseController
 
         $headerData = Header::where('id', $header_id)->first();
         Invoice::where('po_no', $headerData->no_po)
-        ->where('trx_po_headers_id', $headerData->id)
-        ->update(['po_no' => $no_po, 'invoiced' => $invoice_date]);
+            ->where('trx_po_headers_id', $headerData->id)
+            ->update(['po_no' => $no_po, 'invoiced' => $invoice_date]);
         if ($headerData->no_po != $no_po) {
             try {
                 $result_get_po_sap = $this->getSapPoData($no_po);
@@ -147,7 +149,7 @@ class GoodReceiptsController extends BaseController
         }
 
 
-        $headerData->update(['invoice_date' => $invoice_date, 'updated_by'=> $userId, 'updated_at'=> date('Y-m-d H:i:s')]);
+        $headerData->update(['invoice_date' => $invoice_date, 'updated_by' => $userId, 'updated_at' => date('Y-m-d H:i:s')]);
         foreach ($lines as $line) {
             $lineData = Lines::where('id', $line['id'])->first();
             if ($lineData != null) {
@@ -170,7 +172,7 @@ class GoodReceiptsController extends BaseController
         $requestData = $request->json()->all();
         $userId = $request->attributes->get('userAuth');
         // $userId = 434;
-        
+
         /*------------------------------------------------------------------*/
         /* get info user login in Global 
             findNrp -> data from table user
@@ -254,7 +256,7 @@ class GoodReceiptsController extends BaseController
         $requestData = $request->all();
         $userId = $request->attributes->get('userAuth');
         // $userId = 434;
-        
+
         /*------------------------------------------------------------------*/
         /* get info user login in Global 
             findNrp -> data from table user
@@ -266,7 +268,7 @@ class GoodReceiptsController extends BaseController
         $data_user = $this->globalController->get_info_user($userId);
         $user_location = $data_user['findOra']->work_location_id;
         // $user_location = 27;
-        
+
         if ($data_user['status'] == 500) {
             return response()->json(['status' => 500, 'values' => $data_user['values']]);
         }
@@ -278,7 +280,7 @@ class GoodReceiptsController extends BaseController
         $filters = $requestData['filters'] ?? null;
         $location = $requestData['location'] ?? null;
 
-        switch($location) {
+        switch ($location) {
             case 25:
                 $locationCondition = "";
                 break;
@@ -347,7 +349,7 @@ class GoodReceiptsController extends BaseController
                 GROUP BY
                     no_po,
                     trx_po_invoices.consignment_no
-                ". ($locationCondition ? 'HAVING ' . $locationCondition : '')  ."
+                " . ($locationCondition ? 'HAVING ' . $locationCondition : '')  . "
             )
             SELECT
                 COUNT(*) AS total
@@ -377,7 +379,7 @@ class GoodReceiptsController extends BaseController
                 GROUP BY
                     no_po,
                     trx_po_invoices.consignment_no
-                ". ($locationCondition ? 'HAVING ' . $locationCondition : '')  ."
+                " . ($locationCondition ? 'HAVING ' . $locationCondition : '')  . "
             )
             SELECT
                 trx_po_headers.id,
@@ -422,8 +424,8 @@ class GoodReceiptsController extends BaseController
             'totalRecord' => $totalCount,
         ];
 
-        
-        if($location == null || $location != strval($user_location) && $user_location != 25) {
+
+        if ($location == null || $location != strval($user_location) && $user_location != 25) {
             $connectionRespond = ['data' => [$dataNull], 'pagination' => $paginationEmpty, 'related' => $related];
             return response()->json(['status' => 200, 'values' => $connectionRespond]);
         }
@@ -437,12 +439,13 @@ class GoodReceiptsController extends BaseController
         }
     }
 
-    public function getWorkLocation(Request $request){
+    public function getWorkLocation(Request $request)
+    {
         // Extract request data
         $requestData = $request->all();
         $userId = $request->attributes->get('userAuth');
         // $userId = 434;
-        
+
         /*------------------------------------------------------------------*/
         /* get info user login in Global 
             findNrp -> data from table user
@@ -453,22 +456,22 @@ class GoodReceiptsController extends BaseController
         */
         $data_user = $this->globalController->get_info_user($userId);
         $user_location =  $data_user['findOra']->work_location_id;
-        
+
         if ($data_user['status'] == 500) {
             return response()->json(['status' => 500, 'values' => $data_user['values']]);
         }
         /*------------------------------------------------------------------*/
-        switch($user_location) {
+        switch ($user_location) {
             case 25:
                 $status = 200;
                 $locationCondition = [
                     [
-                        'id'=> 15,
-                        'site_name' => "TIMIKA" 
+                        'id' => 15,
+                        'site_name' => "TIMIKA"
                     ],
                     [
-                        'id'=> 13,
-                        'site_name' => "SANGATTA" 
+                        'id' => 13,
+                        'site_name' => "SANGATTA"
                     ],
                 ];
                 break;
@@ -495,7 +498,6 @@ class GoodReceiptsController extends BaseController
                 $locationCondition = [];
         }
         return response()->json(['status' => $status, 'values' => $locationCondition]);
-        
     }
 
     public function getGRHistories(Request $request)
@@ -503,7 +505,7 @@ class GoodReceiptsController extends BaseController
         $requestData = $request->json()->all();
         $userId = $request->attributes->get('userAuth');
         // $userId = 434;
-        
+
         /*------------------------------------------------------------------*/
         /* get info user login in Global 
             findNrp -> data from table user
@@ -539,14 +541,14 @@ class GoodReceiptsController extends BaseController
             ->sum('qty_on_hand');
 
         $work_location = WorkLocation::where('id', $lineData->work_location_id)->first()->description;
-        $get_gr_histories = Lines::join('trx_po_headers', function($join) {
+        $get_gr_histories = Lines::join('trx_po_headers', function ($join) {
             $join->on(DB::raw('BINARY `trx_po_gr_histories`.`trx_po_headers_id`'), '=', DB::raw('BINARY `trx_po_headers`.`id`'));
         })
-        ->where('trx_po_gr_histories.po_no', $lineData->po_no)
-        ->where('trx_po_gr_histories.material_no', $lineData->material_no)
-        ->where('trx_po_headers.status', $status)
-        ->select('trx_po_gr_histories.id','trx_po_gr_histories.material_doc_no', 'trx_po_gr_histories.updated_at', 'trx_po_gr_histories.qty_on_hand')
-        ->get(); 
+            ->where('trx_po_gr_histories.po_no', $lineData->po_no)
+            ->where('trx_po_gr_histories.material_no', $lineData->material_no)
+            ->where('trx_po_headers.status', $status)
+            ->select('trx_po_gr_histories.id', 'trx_po_gr_histories.material_doc_no', 'trx_po_gr_histories.updated_at', 'trx_po_gr_histories.qty_on_hand')
+            ->get();
 
         $lines_history = [];
 
@@ -561,23 +563,25 @@ class GoodReceiptsController extends BaseController
 
         $historyAttachments = [];
         $get_all_attachments = Invoice::join('trx_po_gr_histories', 'trx_po_gr_histories.trx_po_headers_id', '=', 'trx_po_invoices.trx_po_headers_id')
-        ->join('trx_po_headers', 'trx_po_headers.id', '=', 'trx_po_invoices.trx_po_headers_id')
-        ->where('trx_po_invoices.po_no', $lineData->po_no)
-        ->select('trx_po_invoices.sharepoint_url', 
-                 'trx_po_invoices.invoice_no', 
-                 'trx_po_invoices.created_at', 
-                 'trx_po_gr_histories.material_doc_no', 
-                 'trx_po_invoices.consignment_no')
-        ->orderBy('trx_po_invoices.created_at', 'asc')
-        ->get();
-    
+            ->join('trx_po_headers', 'trx_po_headers.id', '=', 'trx_po_invoices.trx_po_headers_id')
+            ->where('trx_po_invoices.po_no', $lineData->po_no)
+            ->select(
+                'trx_po_invoices.sharepoint_url',
+                'trx_po_invoices.invoice_no',
+                'trx_po_invoices.created_at',
+                'trx_po_gr_histories.material_doc_no',
+                'trx_po_invoices.consignment_no'
+            )
+            ->orderBy('trx_po_invoices.created_at', 'asc')
+            ->get();
+
         foreach ($get_all_attachments as $attachment) {
             $historyAttachments[] = [
                 'sharepoint_url' => $attachment->sharepoint_url,
                 'invoice_no' => $attachment->invoice_no,
                 'received_date' => $attachment->created_at->format('d F Y'),
                 'no_gr' => !empty($attachment->material_doc_no) ? $attachment->material_doc_no : $attachment->consignment_no
-         ];
+            ];
         }
 
         return response()->json([
@@ -602,7 +606,7 @@ class GoodReceiptsController extends BaseController
         $requestData = $request->json()->all();
         $userId = $request->attributes->get('userAuth');
         // $userId = 434;
-        
+
         /*------------------------------------------------------------------*/
         /* get info user login in Global 
             findNrp -> data from table user
@@ -645,22 +649,22 @@ class GoodReceiptsController extends BaseController
     {
         try {
             $userId = $request->attributes->get('userAuth');
-        // $userId = 434;
-        
-        /*------------------------------------------------------------------*/
-        /* get info user login in Global 
+            // $userId = 434;
+
+            /*------------------------------------------------------------------*/
+            /* get info user login in Global 
             findNrp -> data from table user
             findEmp -> data from table Employee
             findOra -> data from table OrganizationAssignment
             findEwt -> data from table EmployeeWorktime
             to call data : $data_user['findEmp']->id
         */
-        $data_user = $this->globalController->get_info_user($userId);
+            $data_user = $this->globalController->get_info_user($userId);
 
-        if ($data_user['status'] == 500) {
-            return response()->json(['status' => 500, 'values' => $data_user['values']]);
-        }
-        /*------------------------------------------------------------------*/
+            if ($data_user['status'] == 500) {
+                return response()->json(['status' => 500, 'values' => $data_user['values']]);
+            }
+            /*------------------------------------------------------------------*/
             $pagination = $request->input('pagination');
             $columns = $pagination['columns'];
             $sortCol = $pagination['sortCol'] ?? 'id';
@@ -779,7 +783,7 @@ class GoodReceiptsController extends BaseController
         $find_user = User::where('id', $userId)->first();
         $username = substr($find_user->sname, 0, 25);
         // $userId = 434;
-        
+
         /*------------------------------------------------------------------*/
         /* get info user login in Global 
             findNrp -> data from table user
@@ -1327,7 +1331,7 @@ class GoodReceiptsController extends BaseController
 
         foreach ($jsonOcrData as $item) {
             $check_if_invoice_exist = Invoice::where('invoice_no', $item['INVOICE NUMBER'])
-            ->where('consignment_no', $item['CONSIGNMENT NOTE']);
+                ->where('consignment_no', $item['CONSIGNMENT NOTE']);
             $update_invoice = false;
             if ($check_if_invoice_exist->exists()) {
                 $this->updateInvoice($invoice_data, $item, $sharepointLink, $header_id);
@@ -1344,11 +1348,11 @@ class GoodReceiptsController extends BaseController
     private function insertPoHeaderData($jsonOcrData, $vendor_name, $result_get_po_sap, $headerStatus)
     {
         $header_data = Header::join("trx_po_invoices", "trx_po_headers.id", "=", "trx_po_invoices.trx_po_headers_id")
-                                ->where('no_po', $jsonOcrData['CUSTOMER ORDER NO'])
-                                ->where('status', Status::open)
-                                ->where('trx_po_invoices.consignment_no', $jsonOcrData['CONSIGNMENT NOTE'])
-                                ->select('trx_po_headers.*')
-                                ->first();
+            ->where('no_po', $jsonOcrData['CUSTOMER ORDER NO'])
+            ->where('status', Status::open)
+            ->where('trx_po_invoices.consignment_no', $jsonOcrData['CONSIGNMENT NOTE'])
+            ->select('trx_po_headers.*')
+            ->first();
         $userId = '1';
         if ($header_data !== null && $headerStatus == 'update') {
             $header_data->update([
@@ -1451,9 +1455,9 @@ class GoodReceiptsController extends BaseController
             $test = [];
             foreach ($result_get_po_sap['PO_ITEMS'] as $po_item) {
                 if ($jsonOcrData['PART NUMBER'] == trim($po_item['MATERIAL'])) {
-                    if($update_invoice == true){
+                    if ($update_invoice == true) {
                         $qty_gr = intval($jsonOcrData['QTY SUP']);
-                    }else{
+                    } else {
                         $qty_gr = intval($igr_lines->qty_gr) + intval($jsonOcrData['QTY SUP']);
                     }
                     $lineData = [
@@ -1533,16 +1537,17 @@ class GoodReceiptsController extends BaseController
         ]);
     }
 
-   public function saveAttachmentFile(Request $request){
+    public function saveAttachmentFile(Request $request)
+    {
         $file = $request->file('attachment');
         // $filename = $file->getClientOriginalName();
         $filename = '1-' . time() . '_' . uniqid() . '.' . $file->getClientOriginalName();
         $folderPath = 'public/uploads/igr';
-        
-        if($file->move(app()->basePath($folderPath), $filename)){
-            return response()->json(['status' => 200, 'values' => 'File saved', 'message' => "file ". $filename ." uploaded successfully"]);
-        }else{
-            return response()->json(['status' => 400, 'values' => 'File not saved', 'message' => "error"]);
+
+        if ($file->move(app()->basePath($folderPath), $filename)) {
+            return response()->json(['status' => 200, 'values' => 'File uploaded', 'message' => $filename]);
+        } else {
+            return response()->json(['status' => 400, 'values' => 'File not not uploaded', 'message' => "error"]);
         }
     }
 
