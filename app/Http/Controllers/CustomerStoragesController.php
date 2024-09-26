@@ -22,6 +22,8 @@ class CustomerStoragesController extends Controller
 {
     protected $globalController;
 
+    protected $emojiPattern = '/[\x{1F600}-\x{1F64F}|\x{1F300}-\x{1F5FF}|\x{1F680}-\x{1F6FF}|\x{1F700}-\x{1F77F}|\x{2600}-\x{26FF}|\x{2700}-\x{27BF}]/u';
+
     public function __construct(GlobalController $globalController)
     {
         $this->globalController = $globalController;
@@ -359,12 +361,18 @@ class CustomerStoragesController extends Controller
         $bearerToken = $request->bearerToken();
 
         if ($bearerToken != '' && $bearerToken != null) {
-            $auth = $this->globalController->auth($bearerToken);
+            $auth = (object) $this->globalController->auth($bearerToken);
             if (!isset($auth->original['error'])) {
                 $userId = $auth->userId;
                 $customerId = $parameter["customerId"];
                 $workLocationId = $parameter["workLocationId"];
                 $storageLocation = $parameter["storageLocation"];
+
+                if (preg_match($this->emojiPattern, $storageLocation)) {
+                    $data['result'] = NULL;
+                    $data['message'] = 'Storage location must not contain emoticons';
+                    return response()->json(['data' => $data], 400);
+                }
 
                 $customer = Customer::where("id", $customerId)->first();
 
@@ -416,7 +424,7 @@ class CustomerStoragesController extends Controller
         $bearerToken = $request->bearerToken();
 
         if ($bearerToken != '' && $bearerToken != null) {
-            $auth = $this->globalController->auth($bearerToken);
+            $auth = (object) $this->globalController->auth($bearerToken);
             if (!isset($auth->original['error'])) {
                 $userId = $auth->userId;
                 $customerId = $parameter["customerId"];
@@ -685,7 +693,7 @@ class CustomerStoragesController extends Controller
     {
         try {
             $bearerToken = $request->bearerToken();
-            $auth = $this->globalController->auth($bearerToken);
+            $auth = (object) $this->globalController->auth($bearerToken);
             $userId = $auth->userId;
             $date = date('Y-m-d H:i:s');
             $filePath = $request->file('file')->getRealPath();

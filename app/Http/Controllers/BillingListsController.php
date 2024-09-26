@@ -52,29 +52,21 @@
                     'FIELDS' => [
                         [
                             "FIELDNAME" => "VBELN",
-                            "OFFSET" => "000004",
-                            "LENGTH" => "000010",
                             "TYPE" => "C",
                             "FIELDTEXT" => "BILLING DOCUMENT"
                         ],
                         [
                             "FIELDNAME" => "FKART",
-                            "OFFSET" => "000015",
-                            "LENGTH" => "000004",
                             "TYPE" => "C",
                             "FIELDTEXT" => "BILLING TYPE"
                         ],
                         [
                             "FIELDNAME" => "ERDAT",
-                            "OFFSET" => "000295",
-                            "LENGTH" => "000008",
                             "TYPE" => "D",
                             "FIELDTEXT" => "DATE ON WHICH THE RECORD WAS CREATED"
                         ],
                         [
                             "FIELDNAME" => "VKORG",
-                            "OFFSET" => "000033",
-                            "LENGTH" => "000004",
                             "TYPE" => "C",
                             "FIELDTEXT" => "SALES ORGANIZATION"
                         ],
@@ -101,50 +93,36 @@
                         'FIELDS' => [
                             [
                                 "FIELDNAME" => "VBELN",
-                                "OFFSET" => "000004",
-                                "LENGTH" => "000010",
                                 "TYPE" => "C",
                                 "FIELDTEXT" => "BILLING DOCUMENT"
                             ],
                             [
                                 "FIELDNAME" => "AUBEL",
-                                "OFFSET" => "000251",
-                                "LENGTH" => "000010",
                                 "TYPE" => "C",
                                 "FIELDTEXT" => "SALES DOCUMENT"
                             ],
                             [
                                 "FIELDNAME" => "AUPOS",
-                                "OFFSET" => "000262",
-                                "LENGTH" => "000006",
                                 "TYPE" => "N",
                                 "FIELDTEXT" => "SALES DOCUMENT ITEM"
                             ],
                             [
                                 "FIELDNAME" => "MATNR",
-                                "OFFSET" => "000271",
-                                "LENGTH" => "000040",
                                 "TYPE" => "C",
                                 "FIELDTEXT" => "MATERIAL NUMBER"
                             ],
                             [
                                 "FIELDNAME" => "ARKTX",
-                                "OFFSET" => "000312",
-                                "LENGTH" => "000040",
                                 "TYPE" => "C",
                                 "FIELDTEXT" => "SHORT TEXT FOR SALES ORDER ITEM"
                             ],
                             [
                                 "FIELDNAME" => "WERKS",
-                                "OFFSET" => "000458",
-                                "LENGTH" => "000004",
                                 "TYPE" => "C",
                                 "FIELDTEXT" => "PLANT"
                             ],
                             [
                                 "FIELDNAME" => "NETWR",
-                                "OFFSET" => "000194",
-                                "LENGTH" => "000015",
                                 "TYPE" => "P",
                                 "FIELDTEXT" => "NET VALUE OF THE BILLING ITEM IN DOCUMENT CURRENCY"
                             ]
@@ -167,15 +145,11 @@
                             'FIELDS' => [
                                 [
                                     "FIELDNAME" => "VBELN",
-                                    "OFFSET" => "000004",
-                                    "LENGTH" => "000010",
                                     "TYPE" => "C",
                                     "FIELDTEXT" => "BILLING DOCUMENT"
                                 ],
                                 [
                                     "FIELDNAME" => "ERDAT",
-                                    "OFFSET" => "000015",
-                                    "LENGTH" => "000008",
                                     "TYPE" => "D",
                                     "FIELDTEXT" => "DATE ON WHICH THE RECORD WAS CREATED"
                                 ]

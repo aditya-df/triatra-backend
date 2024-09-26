@@ -17,6 +17,7 @@ use PhpOffice\PhpSpreadsheet\IOFactory;
 use App\Http\Models\Igr\{Header, Lines, Invoice, Vendor};
 use App\Http\Models\Vin\{VinHeader, VinLines};
 use App\Http\Models\WorkLocation;
+use App\Http\Models\User;
 
 class GoodReceiptsController extends BaseController
 {
@@ -39,6 +40,23 @@ class GoodReceiptsController extends BaseController
     public function incomingNewData(Request $request)
     {
         $requestData = $request->json()->all();
+        $userId = $request->attributes->get('userAuth');
+        // $userId = 434;
+        
+        /*------------------------------------------------------------------*/
+        /* get info user login in Global 
+            findNrp -> data from table user
+            findEmp -> data from table Employee
+            findOra -> data from table OrganizationAssignment
+            findEwt -> data from table EmployeeWorktime
+            to call data : $data_user['findEmp']->id
+        */
+        $data_user = $this->globalController->get_info_user($userId);
+
+        if ($data_user['status'] == 500) {
+            return response()->json(['status' => 500, 'values' => $data_user['values']]);
+        }
+        /*------------------------------------------------------------------*/
         $jsonOcrData = $requestData['data'];
         $sharepointLink = $requestData['sharepoint_link'];
         $vendor_name = $requestData['vendor_name'];
@@ -57,13 +75,10 @@ class GoodReceiptsController extends BaseController
         } catch (SapException $e) {
             return response()->json(['status' => 500, 'values' => 'SAP Exception', 'message' => $e->getMessage()]);
         }
-        // dd($jsonOcrData[0]);
 
-        // $invoice_data = Invoice::where('po_no', $jsonOcrData[0]['CUSTOMER ORDER NO'])->first();
         $invoice_data = Invoice::where('po_no', $jsonOcrData[0]['CUSTOMER ORDER NO'])
             ->where('consignment_no', $jsonOcrData[0]['CONSIGNMENT NOTE'])
             ->first();
-        // dd($invoice_data);
         if ($invoice_data === null) {
             return $this->handleNewInvoice($jsonOcrData, $vendor_name, $result_get_po_sap, $sharepointLink);
         } else {
@@ -74,6 +89,23 @@ class GoodReceiptsController extends BaseController
     public function editPoNumber(Request $request)
     {
         $requestData = $request->json()->all();
+        $userId = $request->attributes->get('userAuth');
+        // $userId = 434;
+        
+        /*------------------------------------------------------------------*/
+        /* get info user login in Global 
+            findNrp -> data from table user
+            findEmp -> data from table Employee
+            findOra -> data from table OrganizationAssignment
+            findEwt -> data from table EmployeeWorktime
+            to call data : $data_user['findEmp']->id
+        */
+        $data_user = $this->globalController->get_info_user($userId);
+
+        if ($data_user['status'] == 500) {
+            return response()->json(['status' => 500, 'values' => $data_user['values']]);
+        }
+        /*------------------------------------------------------------------*/
         $header_id = $requestData['id'];
         $invoice_date = $requestData['invoice_date'];
         $no_po = $requestData['no_po'];
@@ -84,7 +116,9 @@ class GoodReceiptsController extends BaseController
         }
 
         $headerData = Header::where('id', $header_id)->first();
-        Invoice::where('po_no', $headerData->no_po)->update(['po_no' => $no_po, 'invoiced' => $invoice_date]);
+        Invoice::where('po_no', $headerData->no_po)
+        ->where('trx_po_headers_id', $headerData->id)
+        ->update(['po_no' => $no_po, 'invoiced' => $invoice_date]);
         if ($headerData->no_po != $no_po) {
             try {
                 $result_get_po_sap = $this->getSapPoData($no_po);
@@ -113,7 +147,7 @@ class GoodReceiptsController extends BaseController
         }
 
 
-        $headerData->update(['invoice_date' => $invoice_date]);
+        $headerData->update(['invoice_date' => $invoice_date, 'updated_by'=> $userId, 'updated_at'=> date('Y-m-d H:i:s')]);
         foreach ($lines as $line) {
             $lineData = Lines::where('id', $line['id'])->first();
             if ($lineData != null) {
@@ -121,7 +155,9 @@ class GoodReceiptsController extends BaseController
                     return response()->json(['status' => 400, 'values' => 'Qty GR melebihi qty PO', 'message' => 'Qty GR melebihi qty PO!']);
                 }
                 $lineData->update([
-                    'qty_gr' => $line['qty_gr']
+                    'qty_gr' => $line['qty_gr'],
+                    'updated_by' => $userId,
+                    'updated_at' => date('Y-m-d H:i:s')
                 ]);
             }
         }
@@ -132,6 +168,24 @@ class GoodReceiptsController extends BaseController
     public function getGRData(Request $request)
     {
         $requestData = $request->json()->all();
+        $userId = $request->attributes->get('userAuth');
+        // $userId = 434;
+        
+        /*------------------------------------------------------------------*/
+        /* get info user login in Global 
+            findNrp -> data from table user
+            findEmp -> data from table Employee
+            findOra -> data from table OrganizationAssignment
+            findEwt -> data from table EmployeeWorktime
+            to call data : $data_user['findEmp']->id
+        */
+        $data_user = $this->globalController->get_info_user($userId);
+
+        if ($data_user['status'] == 500) {
+            return response()->json(['status' => 500, 'values' => $data_user['values']]);
+        }
+        /*------------------------------------------------------------------*/
+
         $header_id = $requestData['id'];
 
         $headerData = Header::where('id', $header_id)->first();
@@ -163,8 +217,8 @@ class GoodReceiptsController extends BaseController
             foreach ($linesDataUpdated as $line) {
                 $work_location = WorkLocation::where('id', $line->work_location_id)->first()->description;
                 $total_qty_on_hand = Lines::whereNotNull('trx_po_headers_id')
-                                        ->where('po_no', $headerData->no_po)
-                                        ->where('material_no', $line->material_no)->sum('qty_on_hand');
+                    ->where('po_no', $headerData->no_po)
+                    ->where('material_no', $line->material_no)->sum('qty_on_hand');
                 $lines[] = [
                     'id' => $line->id,
                     'po_item' => $line->po_item,
@@ -186,9 +240,9 @@ class GoodReceiptsController extends BaseController
             'id' => $header_id,
             'no_po' => $headerData->no_po,
             'nama_vendor' => $vendorName,
-            'po_date' => DateTime::createFromFormat('Y-m-d H:i:s', $headerData->po_date)->format('Y-m-d'),
-            'invoice_date' => DateTime::createFromFormat('Y-m-d H:i:s', $headerData->invoice_date)->format('Y-m-d'),
-            'received_date' => DateTime::createFromFormat('Y-m-d H:i:s', $headerData->received_date)->format('Y-m-d'),
+            'po_date' => DateTime::createFromFormat('Y-m-d H:i:s', $headerData->po_date)->format('d F Y'),
+            'invoice_date' => DateTime::createFromFormat('Y-m-d H:i:s', $headerData->invoice_date)->format('d F Y'),
+            'received_date' => DateTime::createFromFormat('Y-m-d H:i:s', $headerData->received_date)->format('d F Y'),
             'status_gr' => $headerData->status,
             'lines' => $lines
         ]);
@@ -198,11 +252,39 @@ class GoodReceiptsController extends BaseController
     {
         // Extract request data
         $requestData = $request->all();
+        $userId = $request->attributes->get('userAuth');
+        // $userId = 434;
+        
+        /*------------------------------------------------------------------*/
+        /* get info user login in Global 
+            findNrp -> data from table user
+            findEmp -> data from table Employee
+            findOra -> data from table OrganizationAssignment
+            findEwt -> data from table EmployeeWorktime
+            to call data : $data_user['findEmp']->id
+        */
+        $data_user = $this->globalController->get_info_user($userId);
+        $user_location = $data_user['findOra']->work_location_id;
+        // $user_location = 27;
+        
+        if ($data_user['status'] == 500) {
+            return response()->json(['status' => 500, 'values' => $data_user['values']]);
+        }
+        /*------------------------------------------------------------------*/
         $page = $requestData['page'] ? $requestData['page'] : 1;
         $pageSize = $requestData['pageSize'] ??  10;
         $sortCol = $requestData['sortCol'] ?? 'id';
         $sortVal = $requestData['sortVal'] ?? 'asc';
         $filters = $requestData['filters'] ?? null;
+        $location = $requestData['location'] ?? null;
+
+        switch($location) {
+            case 25:
+                $locationCondition = "";
+                break;
+            default:
+                $locationCondition = "work_location_id = '{$location}' or work_location_id IS null";
+        }
 
         $offset = ($page - 1) * $pageSize;
 
@@ -222,7 +304,7 @@ class GoodReceiptsController extends BaseController
             'updated_by' => null,
             'vendor_name' => null,
             'po_date' => null,
-            'total_po_item' => null,
+            'po_item' => null,
             "consignment_no" => null,
             "status" => null
         ];
@@ -235,6 +317,14 @@ class GoodReceiptsController extends BaseController
             [
                 'model' => 'invoice',
                 'fields' => ['consignment_no'],
+            ],
+            [
+                'model' => 'header',
+                'fields' => ['status']
+            ],
+            [
+                'model' => 'header',
+                'fields' => ['po_item']
             ]
         ];
 
@@ -244,18 +334,31 @@ class GoodReceiptsController extends BaseController
             $whereCondition = $this->buildCustomWhereClause($filterObj);
         }
 
-
         // Build the custom SQL query for count
         $countQuery = "
+            WITH max_id_per_po AS (
+                SELECT
+                    no_po,
+                    MAX(trx_po_headers.id) AS max_id,
+                    (SELECT work_location_id FROM trx_po_gr_histories WHERE trx_po_gr_histories.po_no = trx_po_headers.no_po COLLATE utf8mb4_unicode_ci limit 1 ) as work_location_id
+                FROM
+                    trx_po_headers
+                JOIN trx_po_invoices ON trx_po_invoices.trx_po_headers_id = trx_po_headers.id
+                GROUP BY
+                    no_po,
+                    trx_po_invoices.consignment_no
+                ". ($locationCondition ? 'HAVING ' . $locationCondition : '')  ."
+            )
             SELECT
                 COUNT(*) AS total
             FROM
-                trx_po_headers
+                max_id_per_po
+            JOIN
+                trx_po_headers ON max_id_per_po.max_id = trx_po_headers.id
             LEFT JOIN 
                 ms_vendors AS vendor ON trx_po_headers.vendor_id = vendor.id
-            LEFT JOIN 
-                trx_po_invoices AS invoice ON trx_po_headers.id = invoice.trx_po_headers_id
-            " . ($whereCondition ? 'WHERE ' . $whereCondition : '') . " AND movement_type = '107';";
+            " . ($whereCondition ? 'WHERE ' . $whereCondition : '') . ";
+        ";
 
         // Get the total count of records that match the filter criteria
         $totalCount = DB::connection('vicon')->select($countQuery)[0]->total;
@@ -264,27 +367,30 @@ class GoodReceiptsController extends BaseController
         // "id, no_po, vendor_name, po_date, total_po_item, consignment_no, status"
         $dataQuery = "
             WITH max_id_per_po AS (
-                SELECT 
+                SELECT
                     no_po,
-                    MAX(trx_po_headers.id) AS max_id
-                FROM 
+                    MAX(trx_po_headers.id) AS max_id,
+                    (SELECT work_location_id FROM trx_po_gr_histories WHERE trx_po_gr_histories.po_no = trx_po_headers.no_po COLLATE utf8mb4_unicode_ci limit 1 ) as work_location_id
+                FROM
                     trx_po_headers
                 JOIN trx_po_invoices ON trx_po_invoices.trx_po_headers_id = trx_po_headers.id
-                GROUP BY 
-                    no_po, trx_po_invoices.consignment_no
+                GROUP BY
+                    no_po,
+                    trx_po_invoices.consignment_no
+                ". ($locationCondition ? 'HAVING ' . $locationCondition : '')  ."
             )
             SELECT
                 trx_po_headers.id,
-                trx_po_headers.no_po,
+                trx_po_headers.no_po as no_po,
                 trx_po_headers.created_at,
                 trx_po_headers.created_by,
                 trx_po_headers.updated_at,
                 trx_po_headers.updated_by,
                 vendor.vendor_name AS vendor_name,
-                DATE(trx_po_headers.po_date) as po_date,
+                DATE_FORMAT(trx_po_headers.po_date, '%d %M %Y') AS po_date,
                 (SELECT COUNT(id) 
                 FROM trx_po_gr_histories 
-                WHERE trx_po_headers_id = trx_po_headers.id) AS total_po_item,
+                WHERE trx_po_headers_id = trx_po_headers.id) as po_item,
                 trx_po_headers.status,
                 (select consignment_no from trx_po_invoices where trx_po_invoices.trx_po_headers_id = max_id_per_po.max_id limit 1 ) as consignment_no
             FROM
@@ -316,6 +422,12 @@ class GoodReceiptsController extends BaseController
             'totalRecord' => $totalCount,
         ];
 
+        
+        if($location == null || $location != strval($user_location) && $user_location != 25) {
+            $connectionRespond = ['data' => [$dataNull], 'pagination' => $paginationEmpty, 'related' => $related];
+            return response()->json(['status' => 200, 'values' => $connectionRespond]);
+        }
+
         if (count($data) > 0) {
             $connectionRespond = ['data' => $data, 'pagination' => $pagination, 'related' => $related];
             return response()->json(['status' => 200, 'values' => $connectionRespond]);
@@ -325,90 +437,149 @@ class GoodReceiptsController extends BaseController
         }
     }
 
+    public function getWorkLocation(Request $request){
+        // Extract request data
+        $requestData = $request->all();
+        $userId = $request->attributes->get('userAuth');
+        // $userId = 434;
+        
+        /*------------------------------------------------------------------*/
+        /* get info user login in Global 
+            findNrp -> data from table user
+            findEmp -> data from table Employee
+            findOra -> data from table OrganizationAssignment
+            findEwt -> data from table EmployeeWorktime
+            to call data : $data_user['findEmp']->id
+        */
+        $data_user = $this->globalController->get_info_user($userId);
+        $user_location =  $data_user['findOra']->work_location_id;
+        
+        if ($data_user['status'] == 500) {
+            return response()->json(['status' => 500, 'values' => $data_user['values']]);
+        }
+        /*------------------------------------------------------------------*/
+        switch($user_location) {
+            case 25:
+                $status = 200;
+                $locationCondition = [
+                    [
+                        'id'=> 15,
+                        'site_name' => "TIMIKA" 
+                    ],
+                    [
+                        'id'=> 13,
+                        'site_name' => "SANGATTA" 
+                    ],
+                ];
+                break;
+            case 15:
+                $status = 200;
+                $locationCondition = [
+                    [
+                        'id' => 15,
+                        'site_name' => "TIMIKA"
+                    ]
+                ];
+                break;
+            case 13:
+                $status = 200;
+                $locationCondition = [
+                    [
+                        'id' => 13,
+                        'site_name' => "SANGATTA"
+                    ]
+                ];
+                break;
+            default:
+                $status = 403;
+                $locationCondition = [];
+        }
+        return response()->json(['status' => $status, 'values' => $locationCondition]);
+        
+    }
+
     public function getGRHistories(Request $request)
     {
         $requestData = $request->json()->all();
+        $userId = $request->attributes->get('userAuth');
+        // $userId = 434;
+        
+        /*------------------------------------------------------------------*/
+        /* get info user login in Global 
+            findNrp -> data from table user
+            findEmp -> data from table Employee
+            findOra -> data from table OrganizationAssignment
+            findEwt -> data from table EmployeeWorktime
+            to call data : $data_user['findEmp']->id
+        */
+        $data_user = $this->globalController->get_info_user($userId);
+
+        if ($data_user['status'] == 500) {
+            return response()->json(['status' => 500, 'values' => $data_user['values']]);
+        }
+        /*------------------------------------------------------------------*/
         $lineId = $requestData['id'];
         $status = Status::submit;
 
-        $lineData = Lines::leftJoin('trx_po_headers', 'trx_po_headers.id', '=', 'trx_po_gr_histories.trx_po_headers_id')
-            ->where('trx_po_gr_histories.id', $lineId)
+        $lineData = Lines::where('id', $lineId)
             ->select(
-                'trx_po_gr_histories.material_no as material_no',
-                'trx_po_gr_histories.po_no as po_no',
-                'trx_po_gr_histories.po_item as po_item',
-                'trx_po_gr_histories.work_location_id as work_location_id',
-                'trx_po_gr_histories.material_doc_no as material_doc_no',
-                'trx_po_gr_histories.qty_po as qty_po',
-                'trx_po_gr_histories.qty_gr as qty_gr',
-                'trx_po_gr_histories.qty_on_hand as qty_on_hand',
-                'trx_po_gr_histories.material_desc as material_desc',
-                'trx_po_gr_histories.uom as uom'
+                'po_no',
+                'material_desc',
+                'qty_po',
+                'qty_gr',
+                'qty_on_hand',
+                'uom',
+                'work_location_id',
+                'material_no'
             )
             ->first();
         $total_qty_on_hand = Lines::whereNotNull('trx_po_headers_id')
             ->where('po_no', $lineData->po_no)
-            ->where('material_no', $lineData->material_no)->sum('qty_on_hand');
-
-        $materialno = $lineData->material_no;
-        $pono = $lineData->po_no;
-        $poitem = $lineData->po_item;
+            ->where('material_no', $lineData->material_no)
+            ->sum('qty_on_hand');
 
         $work_location = WorkLocation::where('id', $lineData->work_location_id)->first()->description;
-
-        // $no_gr = $lineData->material_doc_no;
-
-        if ($lineData == null) {
-            return response()->json(['status' => 400, 'values' => 'Data tidak ditemukan', 'message' => 'ID Invalid!']);
-        }
-
-        $lines_history = [];
-        $invoices = Lines::leftJoin('trx_po_headers as header', function ($join) {
-            $join->on('header.id', '=', 'trx_po_gr_histories.trx_po_headers_id');
+        $get_gr_histories = Lines::join('trx_po_headers', function($join) {
+            $join->on(DB::raw('BINARY `trx_po_gr_histories`.`trx_po_headers_id`'), '=', DB::raw('BINARY `trx_po_headers`.`id`'));
         })
-            ->leftJoin('trx_po_invoices as invoice', function ($join) {
-                $join->on('header.id', '=', 'invoice.trx_po_headers_id');
-            })
-            ->where('trx_po_gr_histories.material_no', $materialno)
-            ->where('trx_po_gr_histories.po_no', $pono)
-            ->where('trx_po_gr_histories.po_item', $poitem)
-            ->where('header.status', $status)
-            ->orderBy('id_lines', 'asc')
-            ->get([
-                'trx_po_gr_histories.id as id_lines',
-                'trx_po_gr_histories.qty_gr',
-                'trx_po_gr_histories.qty_on_hand',
-                'trx_po_gr_histories.material_doc_no',
-                'trx_po_gr_histories.created_at',
-                'header.id',
-                'invoice.sharepoint_url'
-            ]);
-
+        ->where('trx_po_gr_histories.po_no', $lineData->po_no)
+        ->where('trx_po_gr_histories.material_no', $lineData->material_no)
+        ->where('trx_po_headers.status', $status)
+        ->select('trx_po_gr_histories.id','trx_po_gr_histories.material_doc_no', 'trx_po_gr_histories.updated_at', 'trx_po_gr_histories.qty_on_hand')
+        ->get(); 
 
         $lines_history = [];
-        foreach ($invoices as $invoice) {
+
+        foreach ($get_gr_histories as $history) {
             $lines_history[] = [
-                'id' => $invoice->id_lines,
-                'no_gr' => $invoice->material_doc_no,
-                'qty_gr' => $invoice->qty_on_hand,
-                'date' => $invoice->created_at->format('d-m-Y'),
-                'sharepoint_url' => $invoice->sharepoint_url
+                'id' => $history->id,
+                'no_gr' => $history->material_doc_no,
+                'qty_gr' => $history->qty_on_hand,
+                'date' => $history->updated_at->format('d F Y'),
             ];
         }
 
         $historyAttachments = [];
-        $attachments = Invoice::leftJoin('trx_po_headers', 'trx_po_headers.id', '=', 'trx_po_invoices.trx_po_headers_id')
-            ->where('trx_po_invoices.material_number', $lineData->material_no)
-            ->where('trx_po_headers.status', '!=', $status)
-            ->get();
-
-        foreach ($attachments as $attachment) {
+        $get_all_attachments = Invoice::join('trx_po_gr_histories', 'trx_po_gr_histories.trx_po_headers_id', '=', 'trx_po_invoices.trx_po_headers_id')
+        ->join('trx_po_headers', 'trx_po_headers.id', '=', 'trx_po_invoices.trx_po_headers_id')
+        ->where('trx_po_invoices.po_no', $lineData->po_no)
+        ->select('trx_po_invoices.sharepoint_url', 
+                 'trx_po_invoices.invoice_no', 
+                 'trx_po_invoices.created_at', 
+                 'trx_po_gr_histories.material_doc_no', 
+                 'trx_po_invoices.consignment_no')
+        ->orderBy('trx_po_invoices.created_at', 'asc')
+        ->get();
+    
+        foreach ($get_all_attachments as $attachment) {
             $historyAttachments[] = [
                 'sharepoint_url' => $attachment->sharepoint_url,
                 'invoice_no' => $attachment->invoice_no,
-                'received_date' => $attachment->created_at->format('d-m-Y'),
-            ];
+                'received_date' => $attachment->created_at->format('d F Y'),
+                'no_gr' => !empty($attachment->material_doc_no) ? $attachment->material_doc_no : $attachment->consignment_no
+         ];
         }
+
         return response()->json([
             'status' => 200,
             'id' => $lineId,
@@ -429,6 +600,23 @@ class GoodReceiptsController extends BaseController
     public function deleteGR(Request $request)
     {
         $requestData = $request->json()->all();
+        $userId = $request->attributes->get('userAuth');
+        // $userId = 434;
+        
+        /*------------------------------------------------------------------*/
+        /* get info user login in Global 
+            findNrp -> data from table user
+            findEmp -> data from table Employee
+            findOra -> data from table OrganizationAssignment
+            findEwt -> data from table EmployeeWorktime
+            to call data : $data_user['findEmp']->id
+        */
+        $data_user = $this->globalController->get_info_user($userId);
+
+        if ($data_user['status'] == 500) {
+            return response()->json(['status' => 500, 'values' => $data_user['values']]);
+        }
+        /*------------------------------------------------------------------*/
         $poId = $requestData['id'];
         $status = Status::submit;
 
@@ -457,6 +645,22 @@ class GoodReceiptsController extends BaseController
     {
         try {
             $userId = $request->attributes->get('userAuth');
+        // $userId = 434;
+        
+        /*------------------------------------------------------------------*/
+        /* get info user login in Global 
+            findNrp -> data from table user
+            findEmp -> data from table Employee
+            findOra -> data from table OrganizationAssignment
+            findEwt -> data from table EmployeeWorktime
+            to call data : $data_user['findEmp']->id
+        */
+        $data_user = $this->globalController->get_info_user($userId);
+
+        if ($data_user['status'] == 500) {
+            return response()->json(['status' => 500, 'values' => $data_user['values']]);
+        }
+        /*------------------------------------------------------------------*/
             $pagination = $request->input('pagination');
             $columns = $pagination['columns'];
             $sortCol = $pagination['sortCol'] ?? 'id';
@@ -564,14 +768,32 @@ class GoodReceiptsController extends BaseController
     {
         ini_set('max_execution_time', 300);
         $requestData = $request->json()->all();
-        $userId = 1; // hapus ini ketika sudah ada middlewarenya
-        $username = "testing"; // hapus ini ketika sudah ada middlewarenya
+        // $userId = 1; // hapus ini ketika sudah ada middlewarenya
+        // $username = "testing"; // hapus ini ketika sudah ada middlewarenya
 
         // Uncomment yang dibawah ini ketika ada middlewarenya
         // $userId = $request->attributes->get('userAuth');
         // $find_user = User::where('id', $userId)->first();
         // $username = substr($find_user->sname, 0, 25);
+        $userId = $request->attributes->get('userAuth');
+        $find_user = User::where('id', $userId)->first();
+        $username = substr($find_user->sname, 0, 25);
+        // $userId = 434;
+        
+        /*------------------------------------------------------------------*/
+        /* get info user login in Global 
+            findNrp -> data from table user
+            findEmp -> data from table Employee
+            findOra -> data from table OrganizationAssignment
+            findEwt -> data from table EmployeeWorktime
+            to call data : $data_user['findEmp']->id
+        */
+        $data_user = $this->globalController->get_info_user($userId);
 
+        if ($data_user['status'] == 500) {
+            return response()->json(['status' => 500, 'values' => $data_user['values']]);
+        }
+        /*------------------------------------------------------------------*/
         $allHeaderId = $requestData['id'];
         $allHeaderData = [];
         $allConsignmentNote = [];
@@ -693,14 +915,15 @@ class GoodReceiptsController extends BaseController
                         foreach ($all_data_good_item_gr as $keys => $value) {
                             $headerId = array_keys($value)[0];
                             foreach ($value as $data_gr) {
-                                $headerData = Header::join("trx_po_invoices", "trx_po_headers.id", "=", "trx_po_invoices.trx_po_headers_id")
+                                $headerDatas = Header::join("trx_po_invoices", "trx_po_headers.id", "=", "trx_po_invoices.trx_po_headers_id")
                                     ->where('trx_po_headers.id', $headerId)
                                     ->select('trx_po_headers.id as header_id', 'trx_po_invoices.id as invoice_id', 'trx_po_headers.*', 'trx_po_invoices.*')
-                                    ->first();
+                                    ->get();
+                                // ->first();
 
-                                $no_po = $headerData['no_po'];
+                                $no_po = $headerDatas[0]['no_po'];
                                 try {
-                                    sleep(1);
+                                    sleep(2);
                                     $data_ekbe = $this->getDataEkbe($no_po, $materialDoc);
                                     for ($i = 0; $i < count($data_gr["good_item_gr"]); $i++) {
                                         if (intval($data_gr["good_item_gr"][$i]['qty_gr']) > 0) {
@@ -721,35 +944,37 @@ class GoodReceiptsController extends BaseController
                                                 'delivery_inbound_item' => $data_gr["good_item_gr"][$i]['deliv_item_to_search'],
                                             ]);
 
-                                            $vinHeaderData = VinHeader::firstOrCreate([
-                                                'created_by' => $userId,
-                                                'no_po' => $no_po,
-                                                'po_date' => $headerData['po_date'],
-                                                'invoice_date' => $headerData['invoice_date'],
-                                                'received_date' => $headerData['received_date'],
-                                                'no_invoice' => $headerData['invoice_no'],
-                                                'bus_area' => '0001',
-                                                'status' => Status::open,
-                                                'tax' => 'M0',
-                                                'vendor_id' => $headerData['vendor_id'],
-                                                'currency' => "USD",
-                                                'trx_po_headers_id' => $headerData['header_id'],
-                                                'posting_date' => date("Y-m-d")
-                                            ]);
+                                            foreach ($headerDatas as $headerData) {
+                                                $vinHeaderData = VinHeader::firstOrCreate([
+                                                    'created_by' => $userId,
+                                                    'no_po' => $no_po,
+                                                    'po_date' => $headerData['po_date'],
+                                                    'invoice_date' => $headerData['invoice_date'],
+                                                    'received_date' => $headerData['received_date'],
+                                                    'no_invoice' => $headerData['invoice_no'],
+                                                    'bus_area' => '0001',
+                                                    'status' => Status::open,
+                                                    'tax' => 'M0',
+                                                    'vendor_id' => $headerData['vendor_id'],
+                                                    'currency' => "USD",
+                                                    'trx_po_headers_id' => $headerData['header_id'],
+                                                    'posting_date' => date("Y-m-d")
+                                                ]);
 
-                                            $invoice = Invoice::where('trx_po_headers_id', $headerData['header_id'])->first();
-                                            VinLines::create([
-                                                'created_by' => $userId,
-                                                'trx_vin_headers_id' => $vinHeaderData->id,
-                                                'qty' => $gr_history->qty_on_hand,
-                                                'qty_on_hand' => 0,
-                                                'uom' => $gr_history->uom,
-                                                'amount' => $invoice->total_price,
-                                                'material_no' => $gr_history->material_no,
-                                                'reference' => $materialDoc,
-                                                'ref_doc_item' => $ref_doc_item,
-                                                'tax' => "M0"
-                                            ]);
+                                                // $invoice = Invoice::where('trx_po_headers_id', $headerData['header_id'])->first();
+                                                VinLines::create([
+                                                    'created_by' => $userId,
+                                                    'trx_vin_headers_id' => $vinHeaderData->id,
+                                                    'qty' => $headerData['qty_supp'],
+                                                    'qty_on_hand' => 0,
+                                                    'uom' => $gr_history->uom,
+                                                    'amount' => $headerData['total_price'],
+                                                    'material_no' => $gr_history->material_no,
+                                                    'reference' => $materialDoc,
+                                                    'ref_doc_item' => $ref_doc_item,
+                                                    'tax' => "M0"
+                                                ]);
+                                            }
                                         }
                                     }
                                     Header::where('id', $headerId)->update([
@@ -880,36 +1105,26 @@ class GoodReceiptsController extends BaseController
                 'FIELDS' => [
                     [
                         "FIELDNAME" => "EBELP",
-                        "OFFSET" => "000000",
-                        "LENGTH" => "000005",
                         "TYPE" => "N",
                         "FIELDTEXT" => "Item Number of Purchasing Document"
                     ],
                     [
                         "FIELDNAME" => "EBELN",
-                        "OFFSET" => "000027",
-                        "LENGTH" => "000010",
                         "TYPE" => "C",
                         "FIELDTEXT" => "Purchasing Document Number"
                     ],
                     [
                         "FIELDNAME" => "BELNR",
-                        "OFFSET" => "000016",
-                        "LENGTH" => "000010",
                         "TYPE" => "C",
                         "FIELDTEXT" => "Number of Material Document"
                     ],
                     [
                         "FIELDNAME" => "CHARG",
-                        "OFFSET" => "000005",
-                        "LENGTH" => "000010",
                         "TYPE" => "C",
                         "FIELDTEXT" => "Batch Number"
                     ],
                     [
                         "FIELDNAME" => "BUZEI",
-                        "OFFSET" => "000000",
-                        "LENGTH" => "000004",
                         "TYPE" => "N",
                         "FIELDTEXT" => "Item in Material Document"
                     ]
@@ -1087,7 +1302,7 @@ class GoodReceiptsController extends BaseController
                 if ($invoice === null) {
                     $this->createInvoice($item, $sharepointLink, $header['id']);
                 }
-                $this->updatePoLinesData($item, $header['id'], $result_get_po_sap);
+                $this->updatePoLinesData($item, $header['id'], $result_get_po_sap, false);
             }
         }
 
@@ -1109,9 +1324,18 @@ class GoodReceiptsController extends BaseController
             ->where('status', Status::open)
             ->first()->id;
 
+
         foreach ($jsonOcrData as $item) {
-            $this->updateInvoice($invoice_data, $item, $sharepointLink, $header_id);
-            $this->updatePoLinesData($item, $header_id, $result_get_po_sap);
+            $check_if_invoice_exist = Invoice::where('invoice_no', $item['INVOICE NUMBER'])
+            ->where('consignment_no', $item['CONSIGNMENT NOTE']);
+            $update_invoice = false;
+            if ($check_if_invoice_exist->exists()) {
+                $this->updateInvoice($invoice_data, $item, $sharepointLink, $header_id);
+                $update_invoice = true;
+            } else {
+                $this->createInvoice($item, $sharepointLink, $header_id);
+            }
+            $this->updatePoLinesData($item, $header_id, $result_get_po_sap, $update_invoice);
         }
 
         return response()->json(['status' => 200, 'values' => 'Data updated successfully', 'message' => 'Data PO Header and PO Lines updated successfully']);
@@ -1119,11 +1343,16 @@ class GoodReceiptsController extends BaseController
 
     private function insertPoHeaderData($jsonOcrData, $vendor_name, $result_get_po_sap, $headerStatus)
     {
-        $header_data = Header::where('no_po', $jsonOcrData['CUSTOMER ORDER NO'])->where('status', Status::open)->first();
-
+        $header_data = Header::join("trx_po_invoices", "trx_po_headers.id", "=", "trx_po_invoices.trx_po_headers_id")
+                                ->where('no_po', $jsonOcrData['CUSTOMER ORDER NO'])
+                                ->where('status', Status::open)
+                                ->where('trx_po_invoices.consignment_no', $jsonOcrData['CONSIGNMENT NOTE'])
+                                ->select('trx_po_headers.*')
+                                ->first();
+        $userId = '1';
         if ($header_data !== null && $headerStatus == 'update') {
             $header_data->update([
-                'updated_by' => '1',
+                'updated_by' => $userId,
                 'no_po' => $jsonOcrData['CUSTOMER ORDER NO'],
                 'po_date' => DateTime::createFromFormat('d/m/y', $jsonOcrData['ISSUED']),
                 'vendor_id' => $this->getVendorId($vendor_name),
@@ -1134,7 +1363,7 @@ class GoodReceiptsController extends BaseController
         } else {
             if ($headerStatus == 'invalid') {
                 $new_header = Header::create([
-                    'created_by' => '1',
+                    'created_by' => $userId,
                     'no_po' => $jsonOcrData['CUSTOMER ORDER NO'],
                     'po_date' => DateTime::createFromFormat('d/m/y', $jsonOcrData['ISSUED']),
                     'vendor_id' => $this->getVendorId($vendor_name),
@@ -1146,7 +1375,7 @@ class GoodReceiptsController extends BaseController
                 ]);
             } else {
                 $new_header = Header::create([
-                    'created_by' => '1',
+                    'created_by' => $userId,
                     'no_po' => $jsonOcrData['CUSTOMER ORDER NO'],
                     'vendor_id' => $this->getVendorId($vendor_name),
                     'po_date' => DateTime::createFromFormat('d/m/y', $jsonOcrData['ISSUED']),
@@ -1164,10 +1393,11 @@ class GoodReceiptsController extends BaseController
     }
     private function insertPOLinesData($po_item, $header_id, $jsonOcrDatas)
     {
+        $userId = '1';
         $work_location_id = WorkLocation::select('id')->where('sname', 'LIKE', trim($po_item['PLANT']) . '%')->first()->id;
         $no_po = $jsonOcrDatas[0]['CUSTOMER ORDER NO'];
         $new_igr_lines = new Lines();
-        $new_igr_lines->created_by = '1';
+        $new_igr_lines->created_by = $userId;
         $new_igr_lines->trx_po_headers_id = $header_id;
         $new_igr_lines->po_no = $no_po;
         $new_igr_lines->po_item = intval($po_item['PO_ITEM']);
@@ -1178,12 +1408,13 @@ class GoodReceiptsController extends BaseController
         $new_igr_lines->qty_po = intval($po_item['DISP_QUAN']);
 
         #gr histories join header check status = sumbit dicocokin po no material 
-        $check_on_hand = Lines::join("trx_po_headers", "trx_po_gr_histories.trx_po_headers_id", "=", "trx_po_headers.id")
-                                ->where("status", Status::submit)
-                                ->where('po_no', $no_po)
-                                ->where('material_no', trim($po_item['MATERIAL']))
-                                ->max("qty_on_hand");
-            // ->sum("qty_gr");
+        // $check_on_hand = Lines::join("trx_po_headers", "trx_po_gr_histories.trx_po_headers_id", "=", "trx_po_headers.id")
+        //                         ->where("status", Status::submit)
+        //                         ->where('po_no', $no_po)
+        //                         ->where('material_no', trim($po_item['MATERIAL']))
+        //                         ->max("qty_on_hand");
+        // ->sum("qty_gr");
+        $check_on_hand = "0";
         $check_queue = Lines::join("trx_po_headers", "trx_po_gr_histories.trx_po_headers_id", "=", "trx_po_headers.id")
             ->where("status", Status::submit)
             ->where('po_no', $no_po)
@@ -1209,8 +1440,9 @@ class GoodReceiptsController extends BaseController
         $new_igr_lines->save();
     }
 
-    private function updatePoLinesData($jsonOcrData, $header_id, $result_get_po_sap)
+    private function updatePoLinesData($jsonOcrData, $header_id, $result_get_po_sap, $update_invoice)
     {
+        $userId = '1';
         $igr_lines = Lines::where('trx_po_headers_id', $header_id)
             ->where('material_no', $jsonOcrData['PART NUMBER'])
             ->first();
@@ -1219,11 +1451,16 @@ class GoodReceiptsController extends BaseController
             $test = [];
             foreach ($result_get_po_sap['PO_ITEMS'] as $po_item) {
                 if ($jsonOcrData['PART NUMBER'] == trim($po_item['MATERIAL'])) {
+                    if($update_invoice == true){
+                        $qty_gr = intval($jsonOcrData['QTY SUP']);
+                    }else{
+                        $qty_gr = intval($igr_lines->qty_gr) + intval($jsonOcrData['QTY SUP']);
+                    }
                     $lineData = [
-                        'updated_by' => '1',
+                        'updated_by' => $userId,
                         'po_item' => intval($po_item['PO_ITEM']),
                         'qty_po' => intval($po_item['DISP_QUAN']),
-                        'qty_gr' => intval($igr_lines->qty_gr) + intval($jsonOcrData['QTY SUP']),
+                        'qty_gr' => $qty_gr,
                     ];
                     $igr_lines->update($lineData);
                 }
@@ -1234,9 +1471,10 @@ class GoodReceiptsController extends BaseController
 
     private function getVendorId($vendor_name)
     {
+        $userId = '1';
         return Vendor::firstOrCreate(
             ['vendor_name' => $vendor_name],
-            ['created_by' => '1']
+            ['created_by' => $userId]
         )->id;
     }
 
@@ -1251,8 +1489,9 @@ class GoodReceiptsController extends BaseController
 
     private function createInvoice($item, $sharepointLink, $headerId)
     {
+        $userId = '1';
         Invoice::create([
-            'created_by' => '1',
+            'created_by' => $userId,
             'sharepoint_url' => $sharepointLink,
             'po_no' => $item['CUSTOMER ORDER NO'],
             'invoice_no' => $item['INVOICE NUMBER'],
@@ -1273,8 +1512,9 @@ class GoodReceiptsController extends BaseController
 
     private function updateInvoice($invoice_data, $item, $sharepointLink, $headerId)
     {
+        $userId = '1';
         $invoice_data->update([
-            'updated_by' => '1',
+            'updated_by' => $userId,
             'sharepoint_url' => $sharepointLink,
             'po_no' => $item['CUSTOMER ORDER NO'],
             'invoice_no' => $item['INVOICE NUMBER'],
@@ -1291,5 +1531,33 @@ class GoodReceiptsController extends BaseController
             'filename' => "invoice.pdf",
             'trx_po_headers_id' => $headerId
         ]);
+    }
+
+   public function saveAttachmentFile(Request $request){
+        $file = $request->file('attachment');
+        // $filename = $file->getClientOriginalName();
+        $filename = '1-' . time() . '_' . uniqid() . '.' . $file->getClientOriginalName();
+        $folderPath = 'public/uploads/igr';
+        
+        if($file->move(app()->basePath($folderPath), $filename)){
+            return response()->json(['status' => 200, 'values' => 'File saved', 'message' => "file ". $filename ." uploaded successfully"]);
+        }else{
+            return response()->json(['status' => 400, 'values' => 'File not saved', 'message' => "error"]);
+        }
+    }
+
+    public function getAttachments($filename)
+    {
+        $path = app()->basePath('public/uploads/igr') . '/' . $filename;
+
+        if (file_exists($path)) {
+            $file = file_get_contents($path);
+            $type = mime_content_type($path);
+
+            return response($file)->header('Content-Type', $type);
+        } else {
+            // Handle cases where the image does not exist
+            abort(404);
+        }
     }
 }
