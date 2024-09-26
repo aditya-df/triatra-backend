@@ -954,4 +954,10 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
  
     // End Back Date MTC Technical 
 
+    // FCM TOKEN
+
+    $router->get('/send_notification', ['uses' => 'NotificationController@sendPushNotification']);
+
+    // END FCM TOKEN
+
 });
