@@ -38,6 +38,8 @@ use App\Http\Models\MtcTechnicalWorkHour;
 use App\Http\Controllers\TransactionApprovalTrait;
 use App\Http\Models\EmailQueue;
 use App\Http\Controllers\GlobalController;
+use App\Http\Models\Crm\Quote;
+use App\Http\Models\Crm\QuoteProduct;
 
 class ApprovalsController extends BaseController
 {
@@ -2654,4 +2656,113 @@ class ApprovalsController extends BaseController
 
         return $return_values;
     }
+
+/* function for Approval Sales Price CRM */
+
+    public function approveSalesPrice(Request $request) {
+        $data = $request->all();
+        $result_values['message'] = 'start_program';
+        $data_for_error = array();
+
+        $userId = $request->attributes->get('userAuth');
+        // $userId = 2965;
+        
+        /*------------------------------------------------------------------*/
+        /* get info user login in Global 
+            findNrp -> data from table user
+            findEmp -> data from table Employee
+            findOra -> data from table OrganizationAssignment
+            findEwt -> data from table EmployeeWorktime
+            to call data : $data_user['findEmp']->id
+        */
+        $data_user = $this->globalController->get_info_user($userId);
+
+        if ($data_user['status'] == 500) {
+            return response()->json(['status' => 500, 'values' => $data_user['values']]);
+        }
+        /*------------------------------------------------------------------*/
+
+        $approval_id = explode(",",  $data['approval_id']);
+
+        for ($i=0; $i < count($approval_id); $i++) { 
+            $data_sales_price = Quote::where('approval_id', '=', $approval_id[$i])->first();
+            $check_apv_process = count(explode(',', $data_sales_price->approval_process));
+            
+            switch ($data_sales_price->latest_status) {
+                case 'Submitted':
+                    $count_for_apv = 1;
+                    $next_status = 'Approved Site Mng';
+                    break;
+                case 'Approved Site Mng':
+                    $count_for_apv = 2;
+                    $next_status = 'Approved Sales Mng';
+                    break;
+                case 'Approved Sales Mng':
+                    $count_for_apv = 3;
+                    $next_status = 'Approved Mkt Mng';
+                    break;
+                case 'Approved Mkt Mng':
+                    $count_for_apv = 4;
+                    $next_status = 'Approved Mkt Div';
+                    break;
+                case 'Approved Mkt Div':
+                    $count_for_apv = 5;
+                    $next_status = 'Fully Approved';
+                    break;
+                default:
+                    $count_for_apv = 0;
+                    $next_status = 'Fully Approved';
+                    break;
+            }
+
+            if ($check_apv_process == $count_for_apv) {
+                $next_status = 'Fully Approved';
+            }
+
+            $update_approval = Approval::find($approval_id[$i]);
+            $update_approval->processed = 'approved';
+            $update_approval->updated_by = $userId;
+            if($update_approval->save()){
+                $update_quote = Quote::find($data_sales_price->id);
+                $update_quote->latest_status = $next_status;
+                $update_quote->updated_by = $userId;
+                if ($update_quote->save()) {
+                    if ($next_status != 'Fully Approved') {
+                        $bodyMail = "
+                                <div " . 'style="margin: 20px"' . ">
+                                Dengan hormat,
+                                <br>
+                                <br>
+                                <strong>".$data_sales_price->created_by." </strong> telah mengajukan permintaan persetujuan Sales Price
+                                </p>
+                                <br>
+                                <br> 
+                                Terima kasih dan Salam Hormat,
+                                <br>
+                                </div>
+                            ";
+
+                        $count_for_apv = $count_for_apv + 1;
+                        $san = $this->addnewApproval('Sales Price Direct Component', $data_sales_price->created_by, $data_sales_price->created_by,  $data_sales_price->employee_id, 25, date('Y-m-d'), $data_sales_price->id, $count_for_apv, $bodyMail);
+                        
+                        if (!$san['status']) {
+                            return response()->json(['status' => 500, 'values' => $san]);
+                        }
+
+                        $existingData = Quote::findOrFail($data_sales_price->id);
+                        $existingData->approval_id = $san['values']->id;
+                        $existingData->save();
+                    }
+                    
+                    return response()->json(['status' => 200, 'values' => array('message' => "Successfully processed!")]);
+                } else {
+                    return response()->json(['status' => 200, 'values' => array('message' => 'Error to Save MTC')]);
+                }                          
+            } else {
+                return response()->json(['status' => 200, 'values' => array('message' => 'Error to Save Approval')]);
+            }
+        }
+
+    }
+/* --------------------------------------*/
 }
