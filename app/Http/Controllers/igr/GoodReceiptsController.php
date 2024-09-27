@@ -1298,14 +1298,7 @@ class GoodReceiptsController extends BaseController
             }
         } else if ($header['create'] == true && $headerStatus == 'invalid') {
             foreach ($jsonOcrData as $item) {
-                $invoice = Invoice::where('po_no', $item['CUSTOMER ORDER NO'])
-                    ->where('invoice_no', $item['INVOICE NUMBER'])
-                    ->where('material_number', $item['PART NUMBER'])
-                    ->where('consignment_no', $item['CONSIGNMENT NOTE'])
-                    ->first();
-                if ($invoice === null) {
-                    $this->createInvoice($item, $sharepointLink, $header['id']);
-                }
+                $this->createInvoice($item, $sharepointLink, $header['id']);
             }
         } else {
             foreach ($jsonOcrData as $item) {
@@ -1333,7 +1326,6 @@ class GoodReceiptsController extends BaseController
         }
 
         $this->insertPoHeaderData($jsonOcrData[0], $vendor_name, $result_get_po_sap, 'update');
-        // $header_id = Header::where('no_po', $jsonOcrData[0]['CUSTOMER ORDER NO'])
         $header_id = Header::where('id', $invoice_data->trx_po_headers_id)
             ->where('status', Status::open)
             ->first()->id;
@@ -1341,10 +1333,12 @@ class GoodReceiptsController extends BaseController
 
         foreach ($jsonOcrData as $item) {
             $check_if_invoice_exist = Invoice::where('invoice_no', $item['INVOICE NUMBER'])
+                ->where('material_number', $item['PART NUMBER'])
+                ->where('invoice_no', $item['INVOICE NUMBER'])
                 ->where('consignment_no', $item['CONSIGNMENT NOTE']);
             $update_invoice = false;
             if ($check_if_invoice_exist->exists()) {
-                $this->updateInvoice($invoice_data, $item, $sharepointLink, $header_id);
+                $this->updateInvoice($check_if_invoice_exist, $item, $sharepointLink, $header_id, false);
                 $update_invoice = true;
             } else {
                 $this->createInvoice($item, $sharepointLink, $header_id);
@@ -1415,19 +1409,11 @@ class GoodReceiptsController extends BaseController
         $new_igr_lines->trx_po_headers_id = $header_id;
         $new_igr_lines->po_no = $no_po;
         $new_igr_lines->po_item = intval($po_item['PO_ITEM']);
-        // $new_igr_lines->work_location_id = 15; // Timika
         $new_igr_lines->work_location_id = $work_location_id;
         $new_igr_lines->material_desc = trim($po_item['SHORT_TEXT']);
         $new_igr_lines->material_no = trim($po_item['MATERIAL']);
         $new_igr_lines->qty_po = intval($po_item['DISP_QUAN']);
 
-        #gr histories join header check status = sumbit dicocokin po no material 
-        // $check_on_hand = Lines::join("trx_po_headers", "trx_po_gr_histories.trx_po_headers_id", "=", "trx_po_headers.id")
-        //                         ->where("status", Status::submit)
-        //                         ->where('po_no', $no_po)
-        //                         ->where('material_no', trim($po_item['MATERIAL']))
-        //                         ->max("qty_on_hand");
-        // ->sum("qty_gr");
         $check_on_hand = "0";
         $check_queue = Lines::join("trx_po_headers", "trx_po_gr_histories.trx_po_headers_id", "=", "trx_po_headers.id")
             ->where("status", Status::submit)
@@ -1444,7 +1430,13 @@ class GoodReceiptsController extends BaseController
         $new_igr_lines->queue = $check_queue;
         foreach ($jsonOcrDatas as $jsonOcrData) {
             if ($jsonOcrData['PART NUMBER'] == trim($po_item['MATERIAL'])) {
-                $new_igr_lines->qty_gr = $jsonOcrData['QTY SUP'];
+                // $new_igr_lines->qty_gr = $jsonOcrData['QTY SUP'];
+                $data_qty_invoice = Invoice::where('po_no', $no_po)
+                                            ->where('material_number', trim($po_item['MATERIAL']))
+                                            ->where('invoice_no', $jsonOcrData['INVOICE NUMBER'])
+                                            ->first()
+                                            ->qty_supp;
+                $new_igr_lines->qty_gr = $data_qty_invoice; 
             }
         }
         $conv_data = ['uom' => trim($po_item['UNIT'])];
@@ -1504,30 +1496,38 @@ class GoodReceiptsController extends BaseController
     private function createInvoice($item, $sharepointLink, $headerId)
     {
         $userId = '1';
-        Invoice::create([
-            'created_by' => $userId,
-            'sharepoint_url' => $sharepointLink,
-            'po_no' => $item['CUSTOMER ORDER NO'],
-            'invoice_no' => $item['INVOICE NUMBER'],
-            'issued' => $item['ISSUED'],
-            'consignment_no' => $item['CONSIGNMENT NOTE'],
-            'material_number' => $item['PART NUMBER'],
-            'description' => $item['DESCRIPTION'],
-            'uom' => $item['UOM'],
-            'qty_order' => $item['QTY ORD'],
-            'qty_supp' => $item['QTY SUP'],
-            'unit_price' => $item['UNIT PRICE'],
-            'sales_type' => $item['SALE TYPE'],
-            'total_price' => $item['TOTAL PRICE'],
-            'filename' => "invoice.pdf",
-            'trx_po_headers_id' => $headerId
-        ]);
+        $data_invoice = Invoice::where('po_no', $item['CUSTOMER ORDER NO'])
+                                ->where('material_number', $item['PART NUMBER'])
+                                ->where('invoice_no', $item['INVOICE NUMBER'])
+                                ->first();
+        if($data_invoice === null){
+            Invoice::create([
+                'created_by' => $userId,
+                'sharepoint_url' => $sharepointLink,
+                'po_no' => $item['CUSTOMER ORDER NO'],
+                'invoice_no' => $item['INVOICE NUMBER'],
+                'issued' => $item['ISSUED'],
+                'consignment_no' => $item['CONSIGNMENT NOTE'],
+                'material_number' => $item['PART NUMBER'],
+                'description' => $item['DESCRIPTION'],
+                'uom' => $item['UOM'],
+                'qty_order' => $item['QTY ORD'],
+                'qty_supp' => $item['QTY SUP'],
+                'unit_price' => $item['UNIT PRICE'],
+                'sales_type' => $item['SALE TYPE'],
+                'total_price' => $item['TOTAL PRICE'],
+                'filename' => "invoice.pdf",
+                'trx_po_headers_id' => $headerId
+            ]);
+        }else{
+            $this->updateInvoice($data_invoice, $item, $sharepointLink, $headerId, true);
+        }
     }
 
-    private function updateInvoice($invoice_data, $item, $sharepointLink, $headerId)
+    private function updateInvoice($invoice_data, $item, $sharepointLink, $headerId, $same_invoice_po_material)
     {
         $userId = '1';
-        $invoice_data->update([
+        $updateData = [
             'updated_by' => $userId,
             'sharepoint_url' => $sharepointLink,
             'po_no' => $item['CUSTOMER ORDER NO'],
@@ -1538,13 +1538,21 @@ class GoodReceiptsController extends BaseController
             'description' => $item['DESCRIPTION'],
             'uom' => $item['UOM'],
             'qty_order' => $item['QTY ORD'],
-            'qty_supp' => $item['QTY SUP'],
             'unit_price' => $item['UNIT PRICE'],
             'sales_type' => $item['SALE TYPE'],
-            'total_price' => $item['TOTAL PRICE'],
             'filename' => "invoice.pdf",
             'trx_po_headers_id' => $headerId
-        ]);
+        ];
+
+        if ($same_invoice_po_material) {
+            $updateData['qty_supp'] = $invoice_data->qty_supp + $item['QTY SUP'];
+            $updateData['total_price'] = $invoice_data->total_price + $item['TOTAL PRICE'];
+        } else {
+            $updateData['qty_supp'] = $item['QTY SUP'];
+            $updateData['total_price'] = $item['TOTAL PRICE'];
+        }
+
+        $invoice_data->update($updateData);
     }
 
     public function saveAttachmentFile(Request $request)
