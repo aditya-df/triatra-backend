@@ -772,17 +772,9 @@ class GoodReceiptsController extends BaseController
     {
         ini_set('max_execution_time', 300);
         $requestData = $request->json()->all();
-        // $userId = 1; // hapus ini ketika sudah ada middlewarenya
-        // $username = "testing"; // hapus ini ketika sudah ada middlewarenya
-
-        // Uncomment yang dibawah ini ketika ada middlewarenya
-        // $userId = $request->attributes->get('userAuth');
-        // $find_user = User::where('id', $userId)->first();
-        // $username = substr($find_user->sname, 0, 25);
         $userId = $request->attributes->get('userAuth');
         $find_user = User::where('id', $userId)->first();
         $username = substr($find_user->sname, 0, 25);
-        // $userId = 434;
 
         /*------------------------------------------------------------------*/
         /* get info user login in Global 
@@ -919,13 +911,7 @@ class GoodReceiptsController extends BaseController
                         foreach ($all_data_good_item_gr as $keys => $value) {
                             $headerId = array_keys($value)[0];
                             foreach ($value as $data_gr) {
-                                $headerDatas = Header::join("trx_po_invoices", "trx_po_headers.id", "=", "trx_po_invoices.trx_po_headers_id")
-                                    ->where('trx_po_headers.id', $headerId)
-                                    ->select('trx_po_headers.id as header_id', 'trx_po_invoices.id as invoice_id', 'trx_po_headers.*', 'trx_po_invoices.*')
-                                    ->get();
-                                // ->first();
-
-                                $no_po = $headerDatas[0]['no_po'];
+                                $no_po = Header::where('id', $headerId)->first()->no_po;
                                 try {
                                     sleep(2);
                                     $data_ekbe = $this->getDataEkbe($no_po, $materialDoc);
@@ -948,37 +934,40 @@ class GoodReceiptsController extends BaseController
                                                 'delivery_inbound_item' => $data_gr["good_item_gr"][$i]['deliv_item_to_search'],
                                             ]);
 
-                                            foreach ($headerDatas as $headerData) {
-                                                $vinHeaderData = VinHeader::firstOrCreate([
-                                                    'created_by' => $userId,
-                                                    'no_po' => $no_po,
-                                                    'po_date' => $headerData['po_date'],
-                                                    'invoice_date' => $headerData['invoice_date'],
-                                                    'received_date' => $headerData['received_date'],
-                                                    'no_invoice' => $headerData['invoice_no'],
-                                                    'bus_area' => '0001',
-                                                    'status' => Status::open,
-                                                    'tax' => 'M0',
-                                                    'vendor_id' => $headerData['vendor_id'],
-                                                    'currency' => "USD",
-                                                    'trx_po_headers_id' => $headerData['header_id'],
-                                                    'posting_date' => date("Y-m-d")
-                                                ]);
+                                            $headerData = Header::join("trx_po_invoices", "trx_po_headers.id", "=", "trx_po_invoices.trx_po_headers_id")
+                                                ->where('trx_po_headers.id', $gr_history->trx_po_headers_id)
+                                                ->where('trx_po_invoices.material_number', $gr_history->material_no)
+                                                ->select('trx_po_headers.id as header_id', 'trx_po_invoices.id as invoice_id', 'trx_po_headers.*', 'trx_po_invoices.*')
+                                                ->first();
 
-                                                // $invoice = Invoice::where('trx_po_headers_id', $headerData['header_id'])->first();
-                                                VinLines::create([
-                                                    'created_by' => $userId,
-                                                    'trx_vin_headers_id' => $vinHeaderData->id,
-                                                    'qty' => $headerData['qty_supp'],
-                                                    'qty_on_hand' => 0,
-                                                    'uom' => $gr_history->uom,
-                                                    'amount' => $headerData['total_price'],
-                                                    'material_no' => $gr_history->material_no,
-                                                    'reference' => $materialDoc,
-                                                    'ref_doc_item' => $ref_doc_item,
-                                                    'tax' => "M0"
-                                                ]);
-                                            }
+                                            $vinHeaderData = VinHeader::firstOrCreate([
+                                                'created_by' => $userId,
+                                                'no_po' => $no_po,
+                                                'po_date' => $headerData['po_date'],
+                                                'invoice_date' => $headerData['invoice_date'],
+                                                'received_date' => $headerData['received_date'],
+                                                'no_invoice' => $headerData['invoice_no'],
+                                                'bus_area' => '0001',
+                                                'status' => Status::open,
+                                                'tax' => 'M0',
+                                                'vendor_id' => $headerData['vendor_id'],
+                                                'currency' => "USD",
+                                                'trx_po_headers_id' => $headerData['header_id'],
+                                                'posting_date' => date("Y-m-d")
+                                            ]);
+
+                                            VinLines::create([
+                                                'created_by' => $userId,
+                                                'trx_vin_headers_id' => $vinHeaderData->id,
+                                                'qty' => $headerData['qty_supp'],
+                                                'qty_on_hand' => 0,
+                                                'uom' => $gr_history->uom,
+                                                'amount' => $headerData['total_price'],
+                                                'material_no' => $gr_history->material_no,
+                                                'reference' => $materialDoc,
+                                                'ref_doc_item' => $ref_doc_item,
+                                                'tax' => "M0"
+                                            ]);
                                         }
                                     }
                                     Header::where('id', $headerId)->update([
@@ -1422,11 +1411,11 @@ class GoodReceiptsController extends BaseController
             if ($jsonOcrData['PART NUMBER'] == trim($po_item['MATERIAL'])) {
                 // $new_igr_lines->qty_gr = $jsonOcrData['QTY SUP'];
                 $data_qty_invoice = Invoice::where('po_no', $no_po)
-                                            ->where('material_number', trim($po_item['MATERIAL']))
-                                            ->where('invoice_no', $jsonOcrData['INVOICE NUMBER'])
-                                            ->first()
-                                            ->qty_supp;
-                $new_igr_lines->qty_gr = $data_qty_invoice; 
+                    ->where('material_number', trim($po_item['MATERIAL']))
+                    ->where('invoice_no', $jsonOcrData['INVOICE NUMBER'])
+                    ->first()
+                    ->qty_supp;
+                $new_igr_lines->qty_gr = $data_qty_invoice;
             }
         }
         $conv_data = ['uom' => trim($po_item['UNIT'])];
@@ -1487,10 +1476,10 @@ class GoodReceiptsController extends BaseController
     {
         $userId = '1';
         $data_invoice = Invoice::where('po_no', $item['CUSTOMER ORDER NO'])
-                                ->where('material_number', $item['PART NUMBER'])
-                                ->where('invoice_no', $item['INVOICE NUMBER'])
-                                ->first();
-        if($data_invoice === null){
+            ->where('material_number', $item['PART NUMBER'])
+            ->where('invoice_no', $item['INVOICE NUMBER'])
+            ->first();
+        if ($data_invoice === null) {
             Invoice::create([
                 'created_by' => $userId,
                 'sharepoint_url' => $sharepointLink,
@@ -1509,7 +1498,7 @@ class GoodReceiptsController extends BaseController
                 'filename' => "invoice.pdf",
                 'trx_po_headers_id' => $headerId
             ]);
-        }else{
+        } else {
             $this->updateInvoice($data_invoice, $item, $sharepointLink, $headerId, true);
         }
     }
@@ -1528,7 +1517,6 @@ class GoodReceiptsController extends BaseController
             'description' => $item['DESCRIPTION'],
             'uom' => $item['UOM'],
             'qty_order' => $item['QTY ORD'],
-            'unit_price' => $item['UNIT PRICE'],
             'sales_type' => $item['SALE TYPE'],
             'filename' => "invoice.pdf",
             'trx_po_headers_id' => $headerId
@@ -1536,9 +1524,11 @@ class GoodReceiptsController extends BaseController
 
         if ($same_invoice_po_material) {
             $updateData['qty_supp'] = $invoice_data->qty_supp + $item['QTY SUP'];
+            $updateData['unit_price'] = $invoice_data->unit_price + $item['UNIT PRICE'];
             $updateData['total_price'] = $invoice_data->total_price + $item['TOTAL PRICE'];
         } else {
             $updateData['qty_supp'] = $item['QTY SUP'];
+            $updateData['unit_price'] = $item['UNIT PRICE'];
             $updateData['total_price'] = $item['TOTAL PRICE'];
         }
 
