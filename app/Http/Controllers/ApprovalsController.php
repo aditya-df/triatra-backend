@@ -2764,5 +2764,57 @@ class ApprovalsController extends BaseController
         }
 
     }
+
+    public function listPendingApvSalesPrice(Request $request) {
+        $data = $request->all();
+        $userId = $request->attributes->get('userAuth');
+        // $userId = 2965;
+        
+        /*------------------------------------------------------------------*/
+        /* get info user login in Global 
+            findNrp -> data from table user
+            findEmp -> data from table Employee
+            findOra -> data from table OrganizationAssignment
+            findEwt -> data from table EmployeeWorktime
+            to call data : $data_user['findEmp']->id
+        */
+        $data_user = $this->globalController->get_info_user($userId);
+
+        if ($data_user['status'] == 500) {
+            return response()->json(['status' => 500, 'values' => $data_user['values']]);
+        }
+        /*------------------------------------------------------------------*/
+        $ora_id = $data_user['findOra']->id;
+        
+        // $ora_id = 3548;
+
+        
+        $query = "SELECT q.*
+                    FROM `crm-db`.trx_quotes as q
+                    JOIN `main-db`.trx_approvals as a on q.approval_id = a.id
+                    WHERE a.processed = 'waiting' AND a.ora_id = $ora_id
+                    ORDER BY a.id DESC";
+        
+        $data_approvals = DB::connection('main')->select($query);
+         
+
+        return response()->json(['status' => 200, 'values' => $data_approvals]);
+    }
+    
+    public function detailSalesPrice(Request $request) {
+        $data = $request->all();
+        
+        $quote_id = explode(",", $data['quote_id']);
+        
+        $query = Quote::whereIn('id', $quote_id)->get()->toArray();
+
+        for ($i=0; $i < count($query); $i++) { 
+            $data_detail = QuoteProduct::where('quote_id', '=', $query[$i]['id'])->get()->toArray();
+            $query[$i]['products'] = $data_detail;
+        }
+        
+
+        return response()->json(['status' => 200, 'values' => $query]);
+    }
 /* --------------------------------------*/
 }
