@@ -161,6 +161,14 @@ class GoodReceiptsController extends BaseController
                     'updated_by' => $userId,
                     'updated_at' => date('Y-m-d H:i:s')
                 ]);
+                Invoice::where('trx_po_headers_id', $lineData->trx_po_headers_id)
+                    ->where('material_number', $lineData->material_no)
+                    ->update([
+                        'qty_supp' => $line['qty_gr'],
+                        'updated_by' => $userId,
+                        'updated_at' => date('Y-m-d H:i:s')
+                    ]);
+
             }
         }
 
