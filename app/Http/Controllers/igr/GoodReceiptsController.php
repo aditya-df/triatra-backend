@@ -570,9 +570,11 @@ class GoodReceiptsController extends BaseController
         }
 
         $historyAttachments = [];
-        $get_all_attachments = Invoice::join('trx_po_gr_histories', 'trx_po_gr_histories.trx_po_headers_id', '=', 'trx_po_invoices.trx_po_headers_id')
-            ->join('trx_po_headers', 'trx_po_headers.id', '=', 'trx_po_invoices.trx_po_headers_id')
+        $get_all_attachments = Invoice::join('trx_po_headers', 'trx_po_headers.id', '=', 'trx_po_invoices.trx_po_headers_id')
+            // ->join('trx_po_gr_histories', 'trx_po_gr_histories.trx_po_headers_id', '=', 'trx_po_invoices.trx_po_headers_id')
+            ->join('trx_po_gr_histories', DB::raw('trx_po_invoices.material_number COLLATE utf8mb4_unicode_ci'), '=', DB::raw('trx_po_gr_histories.material_no COLLATE utf8mb4_unicode_ci'))
             ->where('trx_po_invoices.po_no', $lineData->po_no)
+            ->where('trx_po_invoices.material_number', $lineData->material_no)
             ->select(
                 'trx_po_invoices.sharepoint_url',
                 'trx_po_invoices.invoice_no',
@@ -582,7 +584,6 @@ class GoodReceiptsController extends BaseController
             )
             ->orderBy('trx_po_invoices.created_at', 'asc')
             ->get();
-
         foreach ($get_all_attachments as $attachment) {
             $historyAttachments[] = [
                 'sharepoint_url' => $attachment->sharepoint_url,
@@ -827,6 +828,11 @@ class GoodReceiptsController extends BaseController
                     $uom_send = $this->globalController->conversion($conv_data);
 
                     if (intval($line['qty_gr']) > 0) {
+                        if(intval($line['qty_gr']) > intval($line['qty_po'])) {
+                            $result['data'] = 'Error Qty GR melebihi Qty PO!';
+                            $result['message'] = 'error';
+                            return response()->json(['status' => 200, 'values' => $result]);
+                        }
                         $deliv_item = $deliv_item + 10;
                         $all_data_good_item[] = array(
                             "MATERIAL" => $line['material_no'],
