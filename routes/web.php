@@ -381,7 +381,7 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
         'uses' => 'ApprovalsController@rejectCancelMtcTechnical',
     ]);
 
-    $router->get('/approval/list-pending-approval-sales-price', [
+    $router->post('/approval/list-pending-approval-sales-price', [
         'middleware' => 'access:APPROVAL MONITORING - INDEX', 
         'uses' => 'ApprovalsController@listPendingApvSalesPrice',
     ]);
@@ -395,6 +395,8 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
 
     $router->get('/approval/filter-list-mtc_tech', 'ApprovalsController@filterListMtcTech');
     $router->post('/approval/summary-mtc-tech-desktop-approvals', 'ApprovalsController@summaryMtcTechDesktopApproval');
+
+    $router->get('/approval/list-type-sales-price', 'ApprovalsController@listTypeSalesPrice');
     $router->post('/approval/detail-sales-price', 'ApprovalsController@detailSalesPrice');
 
 

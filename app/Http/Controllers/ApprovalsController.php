@@ -2659,6 +2659,13 @@ class ApprovalsController extends BaseController
 
 /* function for Approval Sales Price CRM */
 
+    public function listTypeSalesPrice(Request $request) {
+        $get_list = SystemConfig::where('id', '=', 67)->first();
+        $return_values = explode(',', str_replace("_", " ", $get_list->value));
+
+        return response()->json(['status' => 200, 'values' => $return_values]);
+
+    }
     public function approveSalesPrice(Request $request) {
         $data = $request->all();
         $result_values['message'] = 'start_program';
@@ -2792,7 +2799,7 @@ class ApprovalsController extends BaseController
         $query = "SELECT q.*
                     FROM `crm-db`.trx_quotes as q
                     JOIN `main-db`.trx_approvals as a on q.approval_id = a.id
-                    WHERE a.processed = 'waiting' AND a.ora_id = $ora_id
+                    WHERE a.processed = 'waiting' AND a.ora_id = $ora_id AND lower(q.transaction_type) = '".strtolower($data['transaction_type'])."'
                     ORDER BY a.id DESC";
         
         $data_approvals = DB::connection('main')->select($query);
