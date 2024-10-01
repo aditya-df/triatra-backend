@@ -45,7 +45,7 @@ class QuotesController extends BaseController
                     if ($auth->nrp == 'E0000001' || $auth->nrp == 'EKT7A5XZ') {
                         if ($date_now < date('Ymd H:i:s', $date)) {
                             $quote_number_id = $parameter["quote_number_id"];
-                            $quote_id = $parameter["quote_id"];
+                            $quote_crm_id = $parameter["quote_id"];
                             $quote_number = $parameter["quote_number"];
                             $name = $parameter["name"];
                             $business_type = $parameter["business_type"];
@@ -62,14 +62,14 @@ class QuotesController extends BaseController
                             $site = $parameter["site"];
                             $opportunity_id = $parameter["opportunity_id"];
                             $topic = $parameter["topic"];
-                            $approval_process = $parameter["approval_process"];
+                            $approval_process = strtoupper($parameter["approval_process"]);
                             $quote_status = $parameter["quote_status"];
                             $quote_status_reason = $parameter["quote_status_reason"];
                             $total_gp_margin = $parameter["total_gp_margin"];
 
                             $save_quote = new Quote;
                             $save_quote->quote_number_id = $quote_number_id;
-                            $save_quote->quote_id = $quote_id;
+                            $save_quote->quote_crm_id = $quote_crm_id;
                             $save_quote->quote_number = $quote_number;
                             $save_quote->name = $name;
                             $save_quote->business_type = $business_type;
