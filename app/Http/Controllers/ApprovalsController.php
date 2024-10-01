@@ -40,6 +40,9 @@ use App\Http\Models\EmailQueue;
 use App\Http\Controllers\GlobalController;
 use App\Http\Models\Crm\Quote;
 use App\Http\Models\Crm\QuoteProduct;
+use Kreait\Firebase\Factory;
+use Kreait\Firebase\Messaging\CloudMessage;
+use Illuminate\Support\Facades\Log;
 
 class ApprovalsController extends BaseController
 {
