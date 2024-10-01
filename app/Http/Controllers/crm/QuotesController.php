@@ -215,7 +215,14 @@ class QuotesController extends BaseController
 
         for ($i=0; $i < count($query); $i++) { 
             $data_detail = QuoteProduct::where('quote_id', '=', $query[$i]['id'])->get()->toArray();
+            $owner = Employee::select('nrp', 'full_name')->where('id', '=', $query[$i]['employee_id'])->get()->toArray();
+            $site = WorkLocation::select('sname')->where('id', '=', $query[$i]['work_location_id'])->get()->toArray();
+            $customer = Customer::select('company_name')->where('id', '=', $query[$i]['customer_id'])->get()->toArray();
+
             $query[$i]['products'] = $data_detail;
+            $query[$i]['owner'] = $owner;
+            $query[$i]['site'] = $site;
+            $query[$i]['customer'] = $customer;
         }
         
 
