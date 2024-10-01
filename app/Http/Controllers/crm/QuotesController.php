@@ -145,6 +145,7 @@ class QuotesController extends BaseController
                                     $cogs = $item_product[$i]["cogs"];
                                     $bottom_price = $item_product[$i]["bottom_price"];
                                     $pricing_date = $item_product[$i]["pricing_date"];
+                                    $gp_margin = $item_product[$i]["gp_margin"];
 
                                     $save_quote_product = new QuoteProduct;
                                     $save_quote_product->quote_id = $save_quote->id;
@@ -166,6 +167,7 @@ class QuotesController extends BaseController
                                     $save_quote_product->cogs = $cogs;
                                     $save_quote_product->bottom_price = $bottom_price;
                                     $save_quote_product->pricing_date = $pricing_date;
+                                    $save_quote_product->gp_margin = $gp_margin;
                                     $save_quote_product->created_by = $save_quote->created_by;
                                     $save_quote_product->save();
                                 }
