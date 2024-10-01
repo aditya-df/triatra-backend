@@ -66,6 +66,7 @@ class QuotesController extends BaseController
                             $quote_status = $parameter["quote_status"];
                             $quote_status_reason = $parameter["quote_status_reason"];
                             $total_gp_margin = $parameter["total_gp_margin"];
+                            $total_bottom_price = $parameter["total_bottom_price"];
 
                             $save_quote = new Quote;
                             $save_quote->quote_number_id = $quote_number_id;
@@ -81,6 +82,7 @@ class QuotesController extends BaseController
                             $save_quote->total_cogs = $total_cogs;
                             $save_quote->total_tax = $total_tax;
                             $save_quote->total_amount = $total_amount;
+                            $save_quote->total_bottom_price = $total_bottom_price;
 
                             $get_emp = Employee::where('nrp', '=', $owner)->first();
                             $save_quote->employee_id = $get_emp->id;
