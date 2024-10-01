@@ -2693,22 +2693,36 @@ class ApprovalsController extends BaseController
 
         for ($i=0; $i < count($approval_id); $i++) { 
             $data_sales_price = Quote::where('approval_id', '=', $approval_id[$i])->first();
-            $check_apv_process = count(explode(',', $data_sales_price->approval_process));
+            $exp_apv_process = explode(',', $data_sales_price->approval_process);
+            $check_apv_process = count($exp_apv_process);
             
             switch ($data_sales_price->latest_status) {
-                case 'Submitted':
+                case 'Submitted':  // proses approval di Site Manager
                     $count_for_apv = 1;
                     $next_status = 'Approved Site Mng';
+                    
+                    $get_data_workflow = WorkflowDetail::join('ms_workflows', 'ms_workflow_details.workflow_id', '=', 'ms_workflows.id')
+                                                       ->join('ms_positions', 'ms_workflow_details.position_id_included', '=', 'ms_positions.id')
+                                                       ->where('ms_workflows.work_location_id', '=', 25)
+                                                       ->where('ms_positions.sname', '=', trim($exp_apv_process[1]))
+                                                       ->first();
+
+                    $level_apv_ho = $get_data_workflow->level;
+
                     break;
-                case 'Approved Site Mng':
+                case 'Approved Site Mng': // proses approval di Sales Manager HO
                     $count_for_apv = 2;
                     $next_status = 'Approved Sales Mng';
+                    
+                    $level_apv_ho = 6;
                     break;
-                case 'Approved Sales Mng':
+                case 'Approved Sales Mng': // proses approval di Mkt Manager HO
                     $count_for_apv = 3;
                     $next_status = 'Approved Mkt Mng';
+
+                    $level_apv_ho = 7;
                     break;
-                case 'Approved Mkt Mng':
+                case 'Approved Mkt Mng': // proses approval di Mkt Div Head HO
                     $count_for_apv = 4;
                     $next_status = 'Approved Mkt Div';
                     break;
@@ -2722,8 +2736,34 @@ class ApprovalsController extends BaseController
                     break;
             }
 
+            // return $count_for_apv;
+
             if ($check_apv_process == $count_for_apv) {
                 $next_status = 'Fully Approved';
+            } else {
+                $bodyMail = "
+                        <div " . 'style="margin: 20px"' . ">
+                        Dengan hormat,
+                        <br>
+                        <br>
+                        <strong>".$data_sales_price->created_by." </strong> telah mengajukan permintaan persetujuan Sales Price
+                        </p>
+                        <br>
+                        <br> 
+                        Terima kasih dan Salam Hormat,
+                        <br>
+                        </div>
+                    ";
+
+                $san = $this->addnewApproval('Sales Price Direct Component', $data_sales_price->created_by, $data_sales_price->created_by,  $data_sales_price->employee_id, 25, date('Y-m-d'), $data_sales_price->id, $level_apv_ho, $bodyMail);
+                
+                if (!$san['status']) {
+                    return response()->json(['status' => 500, 'values' => $san]);
+                }
+
+                $existingData = Quote::findOrFail($data_sales_price->id);
+                $existingData->approval_id = $san['values']->id;
+                $existingData->save();
             }
 
             $update_approval = Approval::find($approval_id[$i]);
@@ -2734,33 +2774,6 @@ class ApprovalsController extends BaseController
                 $update_quote->latest_status = $next_status;
                 $update_quote->updated_by = $userId;
                 if ($update_quote->save()) {
-                    if ($next_status != 'Fully Approved') {
-                        $bodyMail = "
-                                <div " . 'style="margin: 20px"' . ">
-                                Dengan hormat,
-                                <br>
-                                <br>
-                                <strong>".$data_sales_price->created_by." </strong> telah mengajukan permintaan persetujuan Sales Price
-                                </p>
-                                <br>
-                                <br> 
-                                Terima kasih dan Salam Hormat,
-                                <br>
-                                </div>
-                            ";
-
-                        $count_for_apv = $count_for_apv + 1;
-                        $san = $this->addnewApproval('Sales Price Direct Component', $data_sales_price->created_by, $data_sales_price->created_by,  $data_sales_price->employee_id, 25, date('Y-m-d'), $data_sales_price->id, $count_for_apv, $bodyMail);
-                        
-                        if (!$san['status']) {
-                            return response()->json(['status' => 500, 'values' => $san]);
-                        }
-
-                        $existingData = Quote::findOrFail($data_sales_price->id);
-                        $existingData->approval_id = $san['values']->id;
-                        $existingData->save();
-                    }
-                    
                     return response()->json(['status' => 200, 'values' => array('message' => "Successfully processed!")]);
                 } else {
                     return response()->json(['status' => 200, 'values' => array('message' => 'Error to Save MTC')]);
@@ -2793,14 +2806,29 @@ class ApprovalsController extends BaseController
         /*------------------------------------------------------------------*/
         $ora_id = $data_user['findOra']->id;
         
-        // $ora_id = 3548;
+        $ora_id = 3546;
 
         
-        $query = "SELECT q.*
+        $query = "SELECT e.nrp, e.full_name, q.*
                     FROM `crm-db`.trx_quotes as q
                     JOIN `main-db`.trx_approvals as a on q.approval_id = a.id
-                    WHERE a.processed = 'waiting' AND a.ora_id = $ora_id AND lower(q.transaction_type) = '".strtolower($data['transaction_type'])."'
-                    ORDER BY a.id DESC";
+                    JOIN `main-db`.ms_employees as e on q.employee_id = e.id
+                    WHERE a.processed = 'waiting' AND a.ora_id = $ora_id AND lower(q.transaction_type) = '".strtolower($data['transaction_type'])."'";
+        
+        if (isset($data['search'])) {
+            $query = $query." AND (lower(q.quote_number) LIKE '%".$data['search']."%' OR lower(q.transaction_type) LIKE '%".$data['search']."%' OR lower(e.full_name) LIKE '%".$data['search']."%' OR lower(q.topic) LIKE '%".$data['search']."%')";
+        }
+
+        if (isset($data['filter'])) {
+            if($data['filter'] != 0){
+                $filter_start = date("Y-m-d", strtotime($data['filter']."-01 00:00:00"));
+                $filter_stop = date('Y-m-d', strtotime($filter_start.'last day of this month'));
+    
+                $query = $query." AND q.created_at >= '".$filter_start."' AND q.created_at <= '".$filter_stop." 23:59:59'";
+            }
+        }
+
+        $query = $query." ORDER BY a.id DESC";
         
         $data_approvals = DB::connection('main')->select($query);
          
