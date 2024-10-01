@@ -206,5 +206,29 @@ class QuotesController extends BaseController
 
     }
 
+    public function detailSalesPrice(Request $request) {
+        $data = $request->all();
+        
+        $quote_id = explode(",", $data['quote_id']);
+        
+        $query = Quote::whereIn('id', $quote_id)->get()->toArray();
+
+        for ($i=0; $i < count($query); $i++) { 
+            $data_detail = QuoteProduct::where('quote_id', '=', $query[$i]['id'])->get()->toArray();
+            $query[$i]['products'] = $data_detail;
+        }
+        
+
+        return response()->json(['status' => 200, 'values' => $query]);
+    }
+
+    public function detailProductSalesPrice(Request $request) {
+        $data = $request->all();
+        
+        $query = QuoteProduct::where('id', '=', $data['quote_product_id'])->get()->toArray();
+
+        return response()->json(['status' => 200, 'values' => $query]);
+    }
+
     
 }

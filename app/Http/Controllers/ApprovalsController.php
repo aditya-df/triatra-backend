@@ -2835,21 +2835,71 @@ class ApprovalsController extends BaseController
 
         return response()->json(['status' => 200, 'values' => $data_approvals]);
     }
-    
-    public function detailSalesPrice(Request $request) {
+
+    public function rejectSalesPrice(Request $request) {
         $data = $request->all();
-        
-        $quote_id = explode(",", $data['quote_id']);
-        
-        $query = Quote::whereIn('id', $quote_id)->get()->toArray();
+        $result_values['message'] = 'start_program';
+        $data_for_error = array();
 
-        for ($i=0; $i < count($query); $i++) { 
-            $data_detail = QuoteProduct::where('quote_id', '=', $query[$i]['id'])->get()->toArray();
-            $query[$i]['products'] = $data_detail;
+        $userId = $request->attributes->get('userAuth');
+        // $userId = 2965;
+        
+        /*------------------------------------------------------------------*/
+        /* get info user login in Global 
+            findNrp -> data from table user
+            findEmp -> data from table Employee
+            findOra -> data from table OrganizationAssignment
+            findEwt -> data from table EmployeeWorktime
+            to call data : $data_user['findEmp']->id
+        */
+        $data_user = $this->globalController->get_info_user($userId);
+
+        if ($data_user['status'] == 500) {
+            return response()->json(['status' => 500, 'values' => $data_user['values']]);
         }
-        
+        /*------------------------------------------------------------------*/
 
-        return response()->json(['status' => 200, 'values' => $query]);
+        $approval_id = explode(",",  $data['approval_id']);
+
+        for ($i=0; $i < count($approval_id); $i++) { 
+            $data_sales_price = Quote::where('approval_id', '=', $approval_id[$i])->first();
+             
+            switch ($data_sales_price->latest_status) {
+                case 'Submitted':  // proses rejected di Site Manager
+                    $next_status = 'Reject Site Mng';
+                    break;
+                case 'Approved Site Mng': // proses rejected di Sales Manager HO
+                    $next_status = 'Reject Sales Mng';
+                    break;
+                case 'Approved Sales Mng': // proses rejected di Mkt Manager HO
+                    $next_status = 'Rejected Mkt Mng';
+                    break;
+                case 'Approved Mkt Mng': // proses rejected di Mkt Div Head HO
+                    $next_status = 'Rejected Mkt Div';
+                    break;
+                default:
+                    $next_status = 'Rejected';
+                    break;
+            }
+
+            $update_approval = Approval::find($approval_id[$i]);
+            $update_approval->processed = 'rejected';
+            $update_approval->updated_by = $userId;
+            if($update_approval->save()){
+                $update_quote = Quote::find($data_sales_price->id);
+                $update_quote->latest_status = $next_status;
+                $update_quote->updated_by = $userId;
+                if ($update_quote->save()) {
+                    return response()->json(['status' => 200, 'values' => array('message' => "Successfully processed!")]);
+                } else {
+                    return response()->json(['status' => 200, 'values' => array('message' => 'Error to Save MTC')]);
+                }                          
+            } else {
+                return response()->json(['status' => 200, 'values' => array('message' => 'Error to Save Approval')]);
+            }
+        }
+
     }
+    
 /* --------------------------------------*/
 }
