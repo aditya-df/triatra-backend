@@ -2666,38 +2666,43 @@ class ApprovalsController extends BaseController
         return response()->json(['status' => 200, 'values' => $return_values]);
 
     }
+
+
     public function approveSalesPrice(Request $request) {
         $data = $request->all();
         $result_values['message'] = 'start_program';
         $data_for_error = array();
-
+    
         $userId = $request->attributes->get('userAuth');
         // $userId = 2965;
-        
-        /*------------------------------------------------------------------*/
-        /* get info user login in Global 
-            findNrp -> data from table user
-            findEmp -> data from table Employee
-            findOra -> data from table OrganizationAssignment
-            findEwt -> data from table EmployeeWorktime
-            to call data : $data_user['findEmp']->id
-        */
+            
+            /*------------------------------------------------------------------*/
+            /* get info user login in Global 
+                findNrp -> data from table user
+                findEmp -> data from table Employee
+                findOra -> data from table OrganizationAssignment
+                findEwt -> data from table EmployeeWorktime
+                to call data : $data_user['findEmp']->id
+            */
         $data_user = $this->globalController->get_info_user($userId);
-
+    
         if ($data_user['status'] == 500) {
             return response()->json(['status' => 500, 'values' => $data_user['values']]);
         }
         /*------------------------------------------------------------------*/
-
+    
         $approval_id = explode(",",  $data['approval_id']);
-
-        for ($i=0; $i < count($approval_id); $i++) { 
+    
+        for ($i = 0; $i < count($approval_id); $i++) { 
             $data_sales_price = Quote::where('approval_id', '=', $approval_id[$i])->first();
             $exp_apv_process = explode(',', $data_sales_price->approval_process);
             $check_apv_process = count($exp_apv_process);
             
+            $message = '';
+            $fcm_token = $data_user['findEmp']->fcm_token; 
+    
             switch ($data_sales_price->latest_status) {
-                case 'Submitted':  // proses approval di Site Manager
+                case 'Submitted': 
                     $count_for_apv = 1;
                     $next_status = 'Approved Site Mng';
                     
@@ -2706,70 +2711,96 @@ class ApprovalsController extends BaseController
                                                        ->where('ms_workflows.work_location_id', '=', 25)
                                                        ->where('ms_positions.sname', '=', trim($exp_apv_process[1]))
                                                        ->first();
-
+    
                     $level_apv_ho = $get_data_workflow->level;
-
+    
+                    // Set notification message
+                    $message = 'Sales Price approval needed at Site Manager level.';
+                    $this->sendFCMNotification($fcm_token, $message); 
                     break;
+    
                 case 'Approved Site Mng': // proses approval di Sales Manager HO
                     $count_for_apv = 2;
                     $next_status = 'Approved Sales Mng';
                     
                     $level_apv_ho = 6;
+    
+                    // Set notification message
+                    $message = 'Sales Price approval needed at Sales Manager level.';
+                    $this->sendFCMNotification($fcm_token, $message); 
                     break;
+    
                 case 'Approved Sales Mng': // proses approval di Mkt Manager HO
                     $count_for_apv = 3;
                     $next_status = 'Approved Mkt Mng';
-
+    
                     $level_apv_ho = 7;
+    
+                    $message = 'Sales Price approval needed at Marketing Manager level.';
+                    $this->sendFCMNotification($fcm_token, $message); 
                     break;
+    
                 case 'Approved Mkt Mng': // proses approval di Mkt Div Head HO
                     $count_for_apv = 4;
                     $next_status = 'Approved Mkt Div';
+    
+                    // Set notification message
+                    $message = 'Sales Price approval needed at Marketing Division Head level.';
+                    $this->sendFCMNotification($fcm_token, $message); 
                     break;
+    
                 case 'Approved Mkt Div':
                     $count_for_apv = 5;
                     $next_status = 'Fully Approved';
+    
+                    // Set notification message
+                    $message = 'Sales Price has been fully approved.';
+                    $this->sendFCMNotification($fcm_token, $message); 
                     break;
+    
                 default:
                     $count_for_apv = 0;
                     $next_status = 'Fully Approved';
+    
+                    // Set default notification message
+                    $message = 'Sales Price has been fully approved.';
+                    $this->sendFCMNotification($fcm_token, $message); 
                     break;
             }
-
-            // return $count_for_apv;
-
+    
             if ($check_apv_process == $count_for_apv) {
                 $next_status = 'Fully Approved';
             } else {
                 $bodyMail = "
-                        <div " . 'style="margin: 20px"' . ">
-                        Dengan hormat,
-                        <br>
-                        <br>
-                        <strong>".$data_sales_price->created_by." </strong> telah mengajukan permintaan persetujuan Sales Price
-                        </p>
-                        <br>
-                        <br> 
-                        Terima kasih dan Salam Hormat,
-                        <br>
-                        </div>
-                    ";
-
+                    <div " . 'style="margin: 20px"' . ">
+                    Dengan hormat,
+                    <br>
+                    <br>
+                    <strong>".$data_sales_price->created_by." </strong> telah mengajukan permintaan persetujuan Sales Price
+                    </p>
+                    <br>
+                    <br> 
+                    Terima kasih dan Salam Hormat,
+                    <br>
+                    </div>
+                ";
+    
                 $san = $this->addnewApproval('Sales Price Direct Component', $data_sales_price->created_by, $data_sales_price->created_by,  $data_sales_price->employee_id, 25, date('Y-m-d'), $data_sales_price->id, $level_apv_ho, $bodyMail);
                 
                 if (!$san['status']) {
                     return response()->json(['status' => 500, 'values' => $san]);
                 }
-
+    
                 $existingData = Quote::findOrFail($data_sales_price->id);
                 $existingData->approval_id = $san['values']->id;
                 $existingData->save();
             }
-
+    
             $update_approval = Approval::find($approval_id[$i]);
             $update_approval->processed = 'approved';
             $update_approval->updated_by = $userId;
-            if($update_approval->save()){
+    
+            if ($update_approval->save()) {
                 $update_quote = Quote::find($data_sales_price->id);
                 $update_quote->latest_status = $next_status;
                 $update_quote->updated_by = $userId;
@@ -2782,8 +2813,38 @@ class ApprovalsController extends BaseController
                 return response()->json(['status' => 200, 'values' => array('message' => 'Error to Save Approval')]);
             }
         }
-
     }
+    
+    // Fungsi untuk mengirim notifikasi FCM
+    private function sendFCMNotification($token, $message)
+    {
+        try {
+            $firebase = (new Factory)
+                ->withServiceAccount(base_path('firebase_credentials.json')) 
+                ->createMessaging();
+            
+            $notification = [
+                'title' => 'Approval Request',
+                'body' => strip_tags($message), 
+            ];
+    
+            $cloudMessage = CloudMessage::withTarget('token', $token)
+                ->withNotification($notification)
+                ->withData([
+                    'click_action' => 'FLUTTER_NOTIFICATION_CLICK',  
+                    'link' => 'https://dikantor-mobile.triatra.co.id/'  
+                ]);
+    
+            $response = $firebase->send($cloudMessage);
+    
+            return $response;
+            
+        } catch (\Exception $e) {
+            Log::error('Notification Error: ' . $e->getMessage());
+            return false;
+        }
+    }
+    
 
     public function listPendingApvSalesPrice(Request $request) {
         $data = $request->all();
