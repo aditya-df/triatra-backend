@@ -974,7 +974,12 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     $router->post('/crm/quotes/detail-sales-price', 'crm\QuotesController@detailSalesPrice');
     $router->post('/crm/quotes/detail-product-sales-price', 'crm\QuotesController@detailProductSalesPrice');
 
-
     // End Quote
+
+    // FCM TOKEN
+
+    $router->get('/send_notification', ['uses' => 'NotificationController@sendPushNotification']);
+
+    // END FCM TOKEN
 
 });
