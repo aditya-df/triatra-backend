@@ -957,7 +957,9 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
 
     // FCM TOKEN
 
-    $router->get('/send_notification', ['uses' => 'NotificationController@sendPushNotification']);
+    $router->post('/send-approval-notification/{flowName}', 'NotificationController@sendApprovalNotification');
+
+
 
     // END FCM TOKEN
 
