@@ -38,6 +38,8 @@ use App\Http\Models\MtcTechnicalWorkHour;
 use App\Http\Controllers\TransactionApprovalTrait;
 use App\Http\Models\EmailQueue;
 use App\Http\Controllers\GlobalController;
+use App\Http\Models\Crm\Quote;
+use App\Http\Models\Crm\QuoteProduct;
 
 class ApprovalsController extends BaseController
 {
@@ -2654,4 +2656,200 @@ class ApprovalsController extends BaseController
 
         return $return_values;
     }
+
+/* function for Approval Sales Price CRM */
+
+    public function listTypeSalesPrice(Request $request) {
+        $get_list = SystemConfig::where('id', '=', 67)->first();
+        $return_values = explode(',', str_replace("_", " ", $get_list->value));
+
+        return response()->json(['status' => 200, 'values' => $return_values]);
+
+    }
+    public function approveSalesPrice(Request $request) {
+        $data = $request->all();
+        $result_values['message'] = 'start_program';
+        $data_for_error = array();
+
+        $userId = $request->attributes->get('userAuth');
+        // $userId = 2965;
+        
+        /*------------------------------------------------------------------*/
+        /* get info user login in Global 
+            findNrp -> data from table user
+            findEmp -> data from table Employee
+            findOra -> data from table OrganizationAssignment
+            findEwt -> data from table EmployeeWorktime
+            to call data : $data_user['findEmp']->id
+        */
+        $data_user = $this->globalController->get_info_user($userId);
+
+        if ($data_user['status'] == 500) {
+            return response()->json(['status' => 500, 'values' => $data_user['values']]);
+        }
+        /*------------------------------------------------------------------*/
+
+        $approval_id = explode(",",  $data['approval_id']);
+
+        for ($i=0; $i < count($approval_id); $i++) { 
+            $data_sales_price = Quote::where('approval_id', '=', $approval_id[$i])->first();
+            $exp_apv_process = explode(',', $data_sales_price->approval_process);
+            $check_apv_process = count($exp_apv_process);
+            
+            switch ($data_sales_price->latest_status) {
+                case 'Submitted':  // proses approval di Site Manager
+                    $count_for_apv = 1;
+                    $next_status = 'Approved Site Mng';
+                    
+                    $get_data_workflow = WorkflowDetail::join('ms_workflows', 'ms_workflow_details.workflow_id', '=', 'ms_workflows.id')
+                                                       ->join('ms_positions', 'ms_workflow_details.position_id_included', '=', 'ms_positions.id')
+                                                       ->where('ms_workflows.work_location_id', '=', 25)
+                                                       ->where('ms_positions.sname', '=', trim($exp_apv_process[1]))
+                                                       ->first();
+
+                    $level_apv_ho = $get_data_workflow->level;
+
+                    break;
+                case 'Approved Site Mng': // proses approval di Sales Manager HO
+                    $count_for_apv = 2;
+                    $next_status = 'Approved Sales Mng';
+                    
+                    $level_apv_ho = 6;
+                    break;
+                case 'Approved Sales Mng': // proses approval di Mkt Manager HO
+                    $count_for_apv = 3;
+                    $next_status = 'Approved Mkt Mng';
+
+                    $level_apv_ho = 7;
+                    break;
+                case 'Approved Mkt Mng': // proses approval di Mkt Div Head HO
+                    $count_for_apv = 4;
+                    $next_status = 'Approved Mkt Div';
+                    break;
+                case 'Approved Mkt Div':
+                    $count_for_apv = 5;
+                    $next_status = 'Fully Approved';
+                    break;
+                default:
+                    $count_for_apv = 0;
+                    $next_status = 'Fully Approved';
+                    break;
+            }
+
+            // return $count_for_apv;
+
+            if ($check_apv_process == $count_for_apv) {
+                $next_status = 'Fully Approved';
+            } else {
+                $bodyMail = "
+                        <div " . 'style="margin: 20px"' . ">
+                        Dengan hormat,
+                        <br>
+                        <br>
+                        <strong>".$data_sales_price->created_by." </strong> telah mengajukan permintaan persetujuan Sales Price
+                        </p>
+                        <br>
+                        <br> 
+                        Terima kasih dan Salam Hormat,
+                        <br>
+                        </div>
+                    ";
+
+                $san = $this->addnewApproval('Sales Price Direct Component', $data_sales_price->created_by, $data_sales_price->created_by,  $data_sales_price->employee_id, 25, date('Y-m-d'), $data_sales_price->id, $level_apv_ho, $bodyMail);
+                
+                if (!$san['status']) {
+                    return response()->json(['status' => 500, 'values' => $san]);
+                }
+
+                $existingData = Quote::findOrFail($data_sales_price->id);
+                $existingData->approval_id = $san['values']->id;
+                $existingData->save();
+            }
+
+            $update_approval = Approval::find($approval_id[$i]);
+            $update_approval->processed = 'approved';
+            $update_approval->updated_by = $userId;
+            if($update_approval->save()){
+                $update_quote = Quote::find($data_sales_price->id);
+                $update_quote->latest_status = $next_status;
+                $update_quote->updated_by = $userId;
+                if ($update_quote->save()) {
+                    return response()->json(['status' => 200, 'values' => array('message' => "Successfully processed!")]);
+                } else {
+                    return response()->json(['status' => 200, 'values' => array('message' => 'Error to Save MTC')]);
+                }                          
+            } else {
+                return response()->json(['status' => 200, 'values' => array('message' => 'Error to Save Approval')]);
+            }
+        }
+
+    }
+
+    public function listPendingApvSalesPrice(Request $request) {
+        $data = $request->all();
+        $userId = $request->attributes->get('userAuth');
+        // $userId = 2965;
+        
+        /*------------------------------------------------------------------*/
+        /* get info user login in Global 
+            findNrp -> data from table user
+            findEmp -> data from table Employee
+            findOra -> data from table OrganizationAssignment
+            findEwt -> data from table EmployeeWorktime
+            to call data : $data_user['findEmp']->id
+        */
+        $data_user = $this->globalController->get_info_user($userId);
+
+        if ($data_user['status'] == 500) {
+            return response()->json(['status' => 500, 'values' => $data_user['values']]);
+        }
+        /*------------------------------------------------------------------*/
+        $ora_id = $data_user['findOra']->id;
+        
+        $ora_id = 3546;
+
+        
+        $query = "SELECT e.nrp, e.full_name, q.*
+                    FROM `crm-db`.trx_quotes as q
+                    JOIN `main-db`.trx_approvals as a on q.approval_id = a.id
+                    JOIN `main-db`.ms_employees as e on q.employee_id = e.id
+                    WHERE a.processed = 'waiting' AND a.ora_id = $ora_id AND lower(q.transaction_type) = '".strtolower($data['transaction_type'])."'";
+        
+        if (isset($data['search'])) {
+            $query = $query." AND (lower(q.quote_number) LIKE '%".$data['search']."%' OR lower(q.transaction_type) LIKE '%".$data['search']."%' OR lower(e.full_name) LIKE '%".$data['search']."%' OR lower(q.topic) LIKE '%".$data['search']."%')";
+        }
+
+        if (isset($data['filter'])) {
+            if($data['filter'] != 0){
+                $filter_start = date("Y-m-d", strtotime($data['filter']."-01 00:00:00"));
+                $filter_stop = date('Y-m-d', strtotime($filter_start.'last day of this month'));
+    
+                $query = $query." AND q.created_at >= '".$filter_start."' AND q.created_at <= '".$filter_stop." 23:59:59'";
+            }
+        }
+
+        $query = $query." ORDER BY a.id DESC";
+        
+        $data_approvals = DB::connection('main')->select($query);
+         
+
+        return response()->json(['status' => 200, 'values' => $data_approvals]);
+    }
+    
+    public function detailSalesPrice(Request $request) {
+        $data = $request->all();
+        
+        $quote_id = explode(",", $data['quote_id']);
+        
+        $query = Quote::whereIn('id', $quote_id)->get()->toArray();
+
+        for ($i=0; $i < count($query); $i++) { 
+            $data_detail = QuoteProduct::where('quote_id', '=', $query[$i]['id'])->get()->toArray();
+            $query[$i]['products'] = $data_detail;
+        }
+        
+
+        return response()->json(['status' => 200, 'values' => $query]);
+    }
+/* --------------------------------------*/
 }

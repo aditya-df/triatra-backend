@@ -21,6 +21,7 @@ return new class extends Migration
             $table->unsignedInteger('quote_id');
             $table->foreign('quote_id')->references('id')->on('trx_quotes');
             $table->string('product_name');
+            $table->string('part_number');
             $table->string('material_type');
             $table->string('storage_location');
             $table->string('customer_material_number');
@@ -33,10 +34,11 @@ return new class extends Migration
             $table->decimal('tax',15,2);
             $table->decimal('extended_amount',15,2);
             $table->decimal('standard_prices',15,2);
-            $table->float('discount');
+            $table->double('discount');
             $table->decimal('cogs',15,2);
             $table->decimal('bottom_price',15,2);
             $table->datetime('pricing_date');
+            $table->double('gp_margin');
         });
     }
 

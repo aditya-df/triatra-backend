@@ -381,10 +381,23 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
         'uses' => 'ApprovalsController@rejectCancelMtcTechnical',
     ]);
 
+    $router->post('/approval/list-pending-approval-sales-price', [
+        'middleware' => 'access:APPROVAL MONITORING - INDEX', 
+        'uses' => 'ApprovalsController@listPendingApvSalesPrice',
+    ]);
+
+    $router->post('/approval/approve-sales-price', [
+        'middleware' => 'access:APPROVAL MONITORING - INDEX', 
+        'uses' => 'ApprovalsController@approveSalesPrice',
+    ]);
+
 
 
     $router->get('/approval/filter-list-mtc_tech', 'ApprovalsController@filterListMtcTech');
     $router->post('/approval/summary-mtc-tech-desktop-approvals', 'ApprovalsController@summaryMtcTechDesktopApproval');
+
+    $router->get('/approval/list-type-sales-price', 'ApprovalsController@listTypeSalesPrice');
+    $router->post('/approval/detail-sales-price', 'ApprovalsController@detailSalesPrice');
 
 
     // $router->post('/approval/recent-approval', 'ApprovalsController@showRecentTable');
@@ -904,10 +917,7 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
         'uses' => 'igr\GoodReceiptsController@getGRData',
     ]);
 
-    $router->post('/igr/good-receipts/incoming-new-data', [
-        'middleware' => 'access:PURCHASE ORDER RECEIPT - CREATE', 
-        'uses' => 'igr\GoodReceiptsController@incomingNewData',
-    ]);
+    $router->post('/igr/good-receipts/incoming-new-data', 'igr\GoodReceiptsController@incomingNewData');
 
     $router->post('/igr/good-receipts/edit-po-number', [
         'middleware' => 'access:PURCHASE ORDER RECEIPT - UPDATE', 

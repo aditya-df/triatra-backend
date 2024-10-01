@@ -10,13 +10,18 @@ use Laravel\Lumen\Routing\Controller as BaseController;
 use Illuminate\Http\Request;
 use App\Http\Middleware\VerifyTokenMiddleware;
 use App\Http\Controllers\GlobalController;
+use App\Http\Controllers\TransactionApprovalTrait;
 use App\Models\SystemConfig;
 use App\Http\Models\Crm\Quote;
 use App\Http\Models\Crm\QuoteProduct;
+use App\Http\Models\Employee;
+use App\Http\Models\WorkLocation;
+use App\Http\Models\Customer;
 
 class QuotesController extends BaseController
 {
     protected $globalController;
+    use TransactionApprovalTrait;
 
     public function __construct(GlobalController $globalController) {
         $this->globalController = $globalController;
@@ -39,11 +44,141 @@ class QuotesController extends BaseController
 
                     if ($auth->nrp == 'E0000001' || $auth->nrp == 'EKT7A5XZ') {
                         if ($date_now < date('Ymd H:i:s', $date)) {
-                            
-                            return $parameter;
+                            $quote_number_id = $parameter["quote_number_id"];
+                            $quote_crm_id = $parameter["quote_id"];
+                            $quote_number = $parameter["quote_number"];
+                            $name = $parameter["name"];
+                            $business_type = $parameter["business_type"];
+                            $transaction_type = $parameter["transaction_type"];
+                            $transaction_sub_type = $parameter["transaction_sub_type"];
+                            $total_sales_price = $parameter["total_sales_price"];
+                            $total_standard_price = $parameter["total_standard_price"];
+                            $total_discount = $parameter["total_discount"];
+                            $total_cogs = $parameter["total_cogs"];
+                            $total_tax = $parameter["total_tax"];
+                            $total_amount = $parameter["total_amount"];
+                            $owner = $parameter["owner"];
+                            $sold_to_party = $parameter["sold_to_party"];
+                            $site = $parameter["site"];
+                            $opportunity_id = $parameter["opportunity_id"];
+                            $topic = $parameter["topic"];
+                            $approval_process = strtoupper($parameter["approval_process"]);
+                            $quote_status = $parameter["quote_status"];
+                            $quote_status_reason = $parameter["quote_status_reason"];
+                            $total_gp_margin = $parameter["total_gp_margin"];
 
-                            $data['result'] = $result;
-                            $data['message'] = 'Successfully processed!';
+                            $save_quote = new Quote;
+                            $save_quote->quote_number_id = $quote_number_id;
+                            $save_quote->quote_crm_id = $quote_crm_id;
+                            $save_quote->quote_number = $quote_number;
+                            $save_quote->name = $name;
+                            $save_quote->business_type = $business_type;
+                            $save_quote->transaction_type = $transaction_type;
+                            $save_quote->transaction_sub_type = $transaction_sub_type;
+                            $save_quote->total_sales_price = $total_sales_price;
+                            $save_quote->total_standard_price = $total_standard_price;
+                            $save_quote->total_discount = $total_discount;
+                            $save_quote->total_cogs = $total_cogs;
+                            $save_quote->total_tax = $total_tax;
+                            $save_quote->total_amount = $total_amount;
+
+                            $get_emp = Employee::where('nrp', '=', $owner)->first();
+                            $save_quote->employee_id = $get_emp->id;
+                            $save_quote->created_by = $get_emp->user_id;
+
+                            $get_cus = Customer::where('code', '=', $sold_to_party)->first();
+                            $save_quote->customer_id = $get_cus->id;
+
+                            $get_work_loc = WorkLocation::where('sname', 'LIKE', $site.'%')->first();
+                            $save_quote->work_location_id = $get_work_loc->id;
+
+                            $save_quote->opportunity_id = $opportunity_id;
+                            $save_quote->topic = $topic;
+                            $save_quote->approval_process = $approval_process;
+                            $save_quote->quote_status = $quote_status;
+                            $save_quote->quote_status_reason = $quote_status_reason;
+                            $save_quote->latest_status = "Submitted";
+                            $save_quote->total_gp_margin = $total_gp_margin;
+                            if($save_quote->save()){
+                                $bodyMail = "
+                                        <div " . 'style="margin: 20px"' . ">
+                                        Dengan hormat,
+                                        <br>
+                                        <br>
+                                        <strong>".$get_emp->full_name." </strong> telah mengajukan permintaan persetujuan Sales Price
+                                        </p>
+                                        <br>
+                                        <br> 
+                                        Terima kasih dan Salam Hormat,
+                                        <br>
+                                        </div>
+                                    ";
+
+                                $san = $this->addnewApproval('Sales Price Direct Component', $get_emp->user_id, $get_emp->user_id,  $get_emp->id, $get_work_loc->id, date('Y-m-d'), $save_quote->id, 1, $bodyMail);
+                                
+                                if (!$san['status']) {
+                                    Quote::find($save_quote->id)->delete();
+                                    return response()->json(['status' => 500, 'values' => $san]);
+                                }
+
+                                $existingData = Quote::findOrFail($save_quote->id);
+                                $existingData->approval_id = $san['values']->id;
+                                $existingData->save();
+
+                                $item_product = $parameter["items"];
+                                for ($i=0; $i < count($item_product); $i++) { 
+                                    $product_name = $item_product[$i]["product_name"];
+                                    $part_number = $item_product[$i]["part_number"];
+                                    $material_type = $item_product[$i]["material_type"];
+                                    $storage_location = $item_product[$i]["storage_location"];
+                                    $customer_material_number = $item_product[$i]["customer_material_number"];
+                                    $description = $item_product[$i]["description"];
+                                    $quote_product_id = $item_product[$i]["quote_product_id"];
+                                    $quote_product_reference = $item_product[$i]["quote_product_reference"];
+                                    $sales_price = $item_product[$i]["sales_price"];
+                                    $quantity = $item_product[$i]["quantity"];
+                                    $amount = $item_product[$i]["amount"];
+                                    $tax = $item_product[$i]["tax"];
+                                    $extended_amount = $item_product[$i]["extended_amount"];
+                                    $standard_prices = $item_product[$i]["standard_prices"];
+                                    $discount = $item_product[$i]["discount"];
+                                    $cogs = $item_product[$i]["cogs"];
+                                    $bottom_price = $item_product[$i]["bottom_price"];
+                                    $pricing_date = $item_product[$i]["pricing_date"];
+                                    $gp_margin = $item_product[$i]["gp_margin"];
+
+                                    $save_quote_product = new QuoteProduct;
+                                    $save_quote_product->quote_id = $save_quote->id;
+                                    $save_quote_product->product_name = $product_name;
+                                    $save_quote_product->part_number = $part_number;
+                                    $save_quote_product->material_type = $material_type;
+                                    $save_quote_product->storage_location = $storage_location;
+                                    $save_quote_product->customer_material_number = $customer_material_number;
+                                    $save_quote_product->description = $description;
+                                    $save_quote_product->quote_product_id = $quote_product_id;
+                                    $save_quote_product->quote_product_reference = $quote_product_reference;
+                                    $save_quote_product->sales_price = $sales_price;
+                                    $save_quote_product->quantity = $quantity;
+                                    $save_quote_product->amount = $amount;
+                                    $save_quote_product->tax = $tax;
+                                    $save_quote_product->extended_amount = $extended_amount;
+                                    $save_quote_product->standard_prices = $standard_prices;
+                                    $save_quote_product->discount = $discount;
+                                    $save_quote_product->cogs = $cogs;
+                                    $save_quote_product->bottom_price = $bottom_price;
+                                    $save_quote_product->pricing_date = $pricing_date;
+                                    $save_quote_product->gp_margin = $gp_margin;
+                                    $save_quote_product->created_by = $save_quote->created_by;
+                                    $save_quote_product->save();
+                                }
+
+                                $data['result'] = $save_quote->id;
+                                $data['message'] = 'Successfully processed!';
+                            } else {
+                                $data['result'] = NULL;
+                                $data['message'] = 'Somethings error to save data!';
+                            }
+
                         } else {
                             $data['result'] = NULL;
                             $data['message'] = 'Token Expired!';
@@ -71,103 +206,5 @@ class QuotesController extends BaseController
 
     }
 
-    public function get_fullname($array, $owner_id) {
-        // Menggunakan array_filter untuk memfilter array berdasarkan owner_id
-        $filteredArray = array_filter($array, function($item) use ($owner_id) {
-            return $item['owner_id'] === $owner_id;
-        });
-
-        // Mengembalikan fullname jika ditemukan, atau null jika tidak ditemukan
-        if (!empty($filteredArray)) {
-            $filteredItem = array_shift($filteredArray); // Mengambil elemen pertama dari hasil filter
-            return $filteredItem;
-        }
-        return null;
-    }
-
-    public function get_owner($token) {
-        $url_get_owner_oppty = SystemConfig::where('id', '49')->first()->value; //dev&prod
-        
-        $ch = curl_init();
-
-        curl_setopt($ch, CURLOPT_URL, $url_get_owner_oppty);
-        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-        curl_setopt($ch, CURLOPT_HTTPGET, true);
-        curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
-        curl_setopt($ch, CURLOPT_HTTPHEADER, array(
-            'Content-type: application/json',
-            'Authorization: Bearer '.$token
-        ));
-
-        $response2 = curl_exec($ch);
-        if (curl_errno($ch)) {
-            echo 'cURL error: ' . curl_error($ch);
-        }
-
-        curl_close($ch);
-        $decode2 = json_decode($response2);
-
-        $data_manager = $this->get_data_manager($token);
-
-        $queue = 0;
-        $result = array();
-        foreach ($decode2->value as $value) {
-            $result[$queue]['owner_id'] = $value->ownerid;
-            $result[$queue]['fullname'] = $value->fullname;
-
-            $result[$queue]['sales_manager'] = $this->get_manager($data_manager, $value->_kre_salesmanagerpic_value);
-
-            $queue++;
-        }
-
-        return $result;
-    }
-
-    public function get_manager($array, $employee_id) {
-        // Menggunakan array_filter untuk memfilter array berdasarkan owner_id
-        $filteredArray = array_filter($array, function($item) use ($employee_id) {
-            return $item['employee_id'] === $employee_id;
-        });
-
-        // Mengembalikan fullname jika ditemukan, atau null jika tidak ditemukan
-        if (!empty($filteredArray)) {
-            $filteredItem = array_shift($filteredArray); // Mengambil elemen pertama dari hasil filter
-            return $filteredItem['nrp'].' - '.$filteredItem['fullname'];
-        }
-        return null;
-    }
-
-    public function get_data_manager($token) {
-        $url_get_owner_oppty = SystemConfig::where('id', '50')->first()->value; //dev&prod
-        
-        $ch = curl_init();
-
-        curl_setopt($ch, CURLOPT_URL, $url_get_owner_oppty);
-        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-        curl_setopt($ch, CURLOPT_HTTPGET, true);
-        curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
-        curl_setopt($ch, CURLOPT_HTTPHEADER, array(
-            'Content-type: application/json',
-            'Authorization: Bearer '.$token
-        ));
-
-        $response2 = curl_exec($ch);
-        if (curl_errno($ch)) {
-            echo 'cURL error: ' . curl_error($ch);
-        }
-
-        curl_close($ch);
-        $decode2 = json_decode($response2);
-
-        $queue = 0;
-        $result = array();
-        foreach ($decode2->value as $value) {
-            $result[$queue]['employee_id'] = $value->kre_employeeid;
-            $result[$queue]['fullname'] = $value->kre_nrp;
-            $result[$queue]['nrp'] = $value->kre_fullname;
-            $queue++;
-        }
-
-        return $result;
-    }
+    
 }

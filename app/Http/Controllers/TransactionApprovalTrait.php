@@ -222,6 +222,9 @@ trait TransactionApprovalTrait
                 case 'MTC TECHNICAL':
                     $subject = 'Approval Form MTC Technical';
                     break;
+                case 'Sales Price Direct Component':
+                    $subject = 'Approval Form Sales Price Direct Component';
+                    break;
                 default:
                     $subject = '';
                     break;
