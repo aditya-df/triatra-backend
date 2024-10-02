@@ -468,13 +468,14 @@ class VendorInvoiceController extends BaseController
         ];
         $sapHeaderDataLine = [];
 
+        $invoice_doc_item = 1;
         foreach ($submitData as $submitDatas) {
             $conv_data = array(
                 'uom' => $submitDatas->uom
             );
             $uom_send = $this->globalController->conversion($conv_data);
             $sapHeaderDataLine[] = [
-                'INVOICE_DOC_ITEM' => '0001',
+                'INVOICE_DOC_ITEM' => str_pad($invoice_doc_item, 4, '0', STR_PAD_LEFT),# '0001',
                 'PO_NUMBER' => $submitDatas->no_po,
                 'PO_ITEM' => $submitDatas->po_item,
                 'REF_DOC' => $submitDatas->no_gr,
@@ -485,6 +486,7 @@ class VendorInvoiceController extends BaseController
                 'PO_UNIT' => $uom_send["uom"],
                 'QUANTITY' => $submitDatas->item_quantity
             ];
+            $invoice_doc_item++;
         }
         try {
 
