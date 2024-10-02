@@ -401,7 +401,6 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     $router->get('/approval/filter-list-mtc_tech', 'ApprovalsController@filterListMtcTech');
     $router->post('/approval/summary-mtc-tech-desktop-approvals', 'ApprovalsController@summaryMtcTechDesktopApproval');
 
-    $router->get('/approval/list-type-sales-price', 'ApprovalsController@listTypeSalesPrice');
 
 
     // $router->post('/approval/recent-approval', 'ApprovalsController@showRecentTable');
@@ -970,6 +969,14 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     // End Back Date MTC Technical 
 
     // Start Quote
+    
+    $router->get('/crm/quotes/list-type-sales-price', [
+        'middleware' => 'access:EMPLOYEE TIME CARDS - INDEX', 
+        'uses' => 'crm\QuotesController@listTypeSalesPrice',
+    ]);
+
+    // $router->get('/crm/quotes/list-type-sales-price', 'crm\QuotesController@listTypeSalesPrice');
+
 
     $router->post('/crm/quotes/detail-sales-price', 'crm\QuotesController@detailSalesPrice');
     $router->post('/crm/quotes/detail-product-sales-price', 'crm\QuotesController@detailProductSalesPrice');

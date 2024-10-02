@@ -224,6 +224,59 @@ class QuotesController extends BaseController
 
     }
 
+    public function listTypeSalesPrice(Request $request) {
+        $data = $request->all();
+        $result_values['message'] = 'start_program';
+        $data_for_error = array();
+    
+        $userId = $request->attributes->get('userAuth');
+        // $userId = 2965;
+            
+            /*------------------------------------------------------------------*/
+            /* get info user login in Global 
+                findNrp -> data from table user
+                findEmp -> data from table Employee
+                findOra -> data from table OrganizationAssignment
+                findEwt -> data from table EmployeeWorktime
+                to call data : $data_user['findEmp']->id
+            */
+        $data_user = $this->globalController->get_info_user($userId);
+    
+        if ($data_user['status'] == 500) {
+            return response()->json(['status' => 500, 'values' => $data_user['values']]);
+        }
+        /*------------------------------------------------------------------*/
+        
+        $ora_id = $data_user['findOra']->id;
+        
+        $ora_id = 3546;
+
+        $get_list = SystemConfig::where('id', '=', 67)->first();
+        $exp_datas = explode(',', str_replace("_", " ", $get_list->value));
+        $return_values = array();
+        for ($i=0; $i < count($exp_datas); $i++) { 
+            $data = explode('~', $exp_datas[$i]);
+
+
+            $query = "SELECT count(*) as total
+                        FROM `crm-db`.trx_quotes as q
+                        JOIN `main-db`.trx_approvals as a on q.approval_id = a.id
+                        WHERE a.processed = 'waiting' AND a.ora_id = $ora_id AND lower(q.transaction_type) = '$data[1]'";
+
+            $count_data = DB::connection('main')->select($query);
+
+            $return_values[] = array(
+                'label' => $data[1],
+                'url' => $data[0],
+                'count' => $count_data[0]->total
+            );
+        }
+
+        return response()->json(['status' => 200, 'values' => $return_values]);
+
+    }
+
+
     public function detailSalesPrice(Request $request) {
         $data = $request->all();
         
