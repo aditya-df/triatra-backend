@@ -103,17 +103,67 @@ class QuotesController extends BaseController
                             $save_quote->total_gp_margin = $total_gp_margin;
                             if($save_quote->save()){
                                 $bodyMail = "
-                                        <div " . 'style="margin: 20px"' . ">
-                                        Dengan hormat,
-                                        <br>
-                                        <br>
-                                        <strong>".$get_emp->full_name." </strong> telah mengajukan permintaan persetujuan Sales Price
-                                        </p>
-                                        <br>
-                                        <br> 
-                                        Terima kasih dan Salam Hormat,
-                                        <br>
-                                        </div>
+                                                <div style='margin: 20px; font-family: Arial, sans-serif;'>
+                                                <p>Dear " . $data_sales_price->approval->employee->full_name . ",</p>
+                                                <p>Please review and approve the sales price for the following quote, as the sales price is below the standard:</p>
+                                                
+                                                <h3>Request Detail:</h3>
+                                                <table style='width: 100%; border-collapse: collapse;'>
+                                                   <tr>
+                                                        <th style='background-color: #f2f2f2; text-align: left; padding: 8px;'>Quote</th>
+                                                        <td style='border: 1px solid #ddd; padding: 8px;'>" . $data_sales_price->quote_number . "</td>
+                                                    </tr>
+                                                    <tr>
+                                                        <th style='background-color: #f2f2f2; text-align: left; padding: 8px;'>Requester</th>
+                                                        <td style='border: 1px solid #ddd; padding: 8px;'>" . $data_sales_price->employee_id->full_name . "</td>
+                                                    </tr>
+                                                    <tr>
+                                                        <th style='background-color: #f2f2f2; text-align: left; padding: 8px;'>Datetime</th>
+                                                        <td style='border: 1px solid #ddd; padding: 8px;'>" .$data_sales_price->created_at . "</td>
+                                                    </tr>
+                                                    <tr>
+                                                        <th style='background-color: #f2f2f2; text-align: left; padding: 8px;'>Transaction Type</th>
+                                                        <td style='border: 1px solid #ddd; padding: 8px;'>" . $data_sales_price->transaction_type . "</td>
+                                                    </tr>
+                                                    <tr>
+                                                        <th style='background-color: #f2f2f2; text-align: left; padding: 8px;'>Opportunity Topic</th>
+                                                        <td style='border: 1px solid #ddd; padding: 8px;'>" . $data_sales_price->topic . "</td>
+                                                    </tr>
+                                                    <tr>
+                                                        <th style='background-color: #f2f2f2; text-align: left; padding: 8px;'>Sold to Party</th>
+                                                        <td style='border: 1px solid #ddd; padding: 8px;'>" . $data_sales_price->customer_id->company_name. "</td>
+                                                    </tr>
+                                                    <tr>
+                                                        <th style='background-color: #f2f2f2; text-align: left; padding: 8px;'>Site Triatra</th>
+                                                        <td style='border: 1px solid #ddd; padding: 8px;'>" . $data_sales_price->workLocation->snam . "</td>
+                                                    </tr>
+                                                    <tr>
+                                                        <th style='background-color: #f2f2f2; text-align: left; padding: 8px;'>Sales Price Overall</th>
+                                                        <td style='border: 1px solid #ddd; padding: 8px;'>" . number_format($data_sales_price->total_sales_price, 2) . "</td>
+                                                    </tr>
+                                                    <tr>
+                                                        <th style='background-color: #f2f2f2; text-align: left; padding: 8px;'>%Discount</th>
+                                                        <td style='border: 1px solid #ddd; padding: 8px;'>" . number_format($data_sales_price->total_discount, 2) . "</td>
+                                                    </tr>
+                                                    <tr>
+                                                        <th style='background-color: #f2f2f2; text-align: left; padding: 8px;'>%GP Sales Price Overall</th>
+                                                        <td style='border: 1px solid #ddd; padding: 8px;'>" . number_format($data_sales_price->total_gp_margin, 2) . "%</td>
+                                                    </tr>
+                                                    <tr>
+                                                        <th style='background-color: #f2f2f2; text-align: left; padding: 8px;'>Standard Price Overall</th>
+                                                        <td style='border: 1px solid #ddd; padding: 8px;'>" . number_format($data_sales_price->total_standard_price, 2) . "</td>
+                                                    </tr>
+                                                    <tr>
+                                                        <th style='background-color: #f2f2f2; text-align: left; padding: 8px;'>%GP Standard Price</th>
+                                                        <td style='border: 1px solid #ddd; padding: 8px;'>" . number_format($data_sales_price->gp_standard_price, 2) . "%</td>
+                                                    </tr>
+                                                </table>
+                                                
+                                                <p>Approval is required before proceeding. Thank you for your prompt attention to this matter.</p>
+                                                
+                                                <p>Thank you!</p>
+                                                <p>Best regards,<br>Sales Division<br>PT Triatra Sinergia Pratama</p>
+                                            </div>
                                     ";
 
                                 $san = $this->addnewApproval('Sales Price Direct Component', $get_emp->user_id, $get_emp->user_id,  $get_emp->id, $get_work_loc->id, date('Y-m-d'), $save_quote->id, 1, $bodyMail);

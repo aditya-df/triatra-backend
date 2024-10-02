@@ -2702,8 +2702,7 @@ class ApprovalsController extends BaseController
             $check_apv_process = count($exp_apv_process);
             
             $message = '';
-            $fcm_token = $data_user['findEmp']->fcm_token; 
-    
+            $fcm_token = $userId->fcm_token; 
             switch ($data_sales_price->latest_status) {
                 case 'Submitted': 
                     $count_for_apv = 1;
@@ -2775,18 +2774,69 @@ class ApprovalsController extends BaseController
                 $next_status = 'Fully Approved';
             } else {
                 $bodyMail = "
-                    <div " . 'style="margin: 20px"' . ">
-                    Dengan hormat,
+                <div style='margin: 20px; font-family: Arial, sans-serif;'>
+                    <p>Dear " . $data_sales_price->approval->employee->full_name . ",</p>
+                    <p>We are pleased to inform you that the sales price for the following quote has been approved:</p>
+                     <h3>Request Detail:</h3>
+                    <table style='width: 100%; border-collapse: collapse;'>
+                        <tr>
+                            <th style='background-color: #f2f2f2; text-align: left; padding: 8px;'>Approver</th>
+                            <td style='border: 1px solid #ddd; padding: 8px;'>" . $data_sales_price->employee_id->full_name . "</td>
+                        </tr>
+                        <tr>
+                            <th style='background-color: #f2f2f2; text-align: left; padding: 8px;'>Datetime Approval</th>
+                            <td style='border: 1px solid #ddd; padding: 8px;'>" .$data_sales_price->created_at . "</td>
+                        </tr>
+                        <tr>
+                            <th style='background-color: #f2f2f2; text-align: left; padding: 8px;'>Approval Step</th>
+                            <td style='border: 1px solid #ddd; padding: 8px;'>" . $data_sales_price->approval_process . "</td>
+                        </tr>
+                    </table>
                     <br>
                     <br>
-                    <strong>".$data_sales_price->created_by." </strong> telah mengajukan permintaan persetujuan Sales Price
-                    </p>
-                    <br>
-                    <br> 
-                    Terima kasih dan Salam Hormat,
-                    <br>
-                    </div>
-                ";
+                    <h3>Request Detail:</h3>
+                    <table style='width: 100%; border-collapse: collapse;'>
+                        <tr>
+                            <th style='background-color: #f2f2f2; text-align: left; padding: 8px;'>Quote</th>
+                            <td style='border: 1px solid #ddd; padding: 8px;'>" . $data_sales_price->quote_number . "</td>
+                        </tr>
+                        <tr>
+                            <th style='background-color: #f2f2f2; text-align: left; padding: 8px;'>Requester</th>
+                            <td style='border: 1px solid #ddd; padding: 8px;'>" .$data_sales_price->approval->employee->full_name . "</td>
+                        </tr>
+                        <tr>
+                            <th style='background-color: #f2f2f2; text-align: left; padding: 8px;'>Datetime</th>
+                            <td style='border: 1px solid #ddd; padding: 8px;'>" . $data_sales_price->created_at . "</td>
+                        </tr>
+                        <tr>
+                            <th style='background-color: #f2f2f2; text-align: left; padding: 8px;'>Transaction Type </th>
+                            <td style='border: 1px solid #ddd; padding: 8px;'>" . $data_sales_price->transaction_typetopic . "</td>
+                        </tr>
+                        <tr>
+                            <th style='background-color: #f2f2f2; text-align: left; padding: 8px;'>Opportunity Topic</th>
+                            <td style='border: 1px solid #ddd; padding: 8px;'>" . $data_sales_price->topic. "</td>
+                        </tr>
+                        <tr>
+                            <th style='background-color: #f2f2f2; text-align: left; padding: 8px;'>Site Triatra</th>
+                            <td style='border: 1px solid #ddd; padding: 8px;'>" . $data_sales_price->workLocation->sname. "</td>
+                        </tr>
+                        <tr>
+                            <th style='background-color: #f2f2f2; text-align: left; padding: 8px;'>Total Sales Price</th>
+                            <td style='border: 1px solid #ddd; padding: 8px;'>" . $data_sales_price->total_sales_price . "</td>
+                        </tr>
+                        <tr>
+                            <th style='background-color: #f2f2f2; text-align: left; padding: 8px;'>Total Standard Price</th>
+                            <td style='border: 1px solid #ddd; padding: 8px;'>" . number_format($data_sales_price->total_standard_price, 2) . "</td>
+                        </tr>
+                    </table>
+                    
+                    <p>You can now proceed with the next steps in the process.</p>
+                    
+                    <p>Thank you!</p>
+                    <p>Best regards,<br>Sales Division<br>PT Triatra Sinergia Pratama</p>
+                </div>
+            ";
+            
     
                 $san = $this->addnewApproval('Sales Price Direct Component', $data_sales_price->created_by, $data_sales_price->created_by,  $data_sales_price->employee_id, 25, date('Y-m-d'), $data_sales_price->id, $level_apv_ho, $bodyMail);
                 
@@ -2862,6 +2912,7 @@ class ApprovalsController extends BaseController
             findEwt -> data from table EmployeeWorktime
             to call data : $data_user['findEmp']->id
         */
+        
         $data_user = $this->globalController->get_info_user($userId);
 
         if ($data_user['status'] == 500) {
@@ -2904,10 +2955,10 @@ class ApprovalsController extends BaseController
         $data = $request->all();
         $result_values['message'] = 'start_program';
         $data_for_error = array();
-
+    
         $userId = $request->attributes->get('userAuth');
         // $userId = 2965;
-        
+            
         /*------------------------------------------------------------------*/
         /* get info user login in Global 
             findNrp -> data from table user
@@ -2917,53 +2968,111 @@ class ApprovalsController extends BaseController
             to call data : $data_user['findEmp']->id
         */
         $data_user = $this->globalController->get_info_user($userId);
-
+    
         if ($data_user['status'] == 500) {
             return response()->json(['status' => 500, 'values' => $data_user['values']]);
         }
-        /*------------------------------------------------------------------*/
-
+    
         $approval_id = explode(",",  $data['approval_id']);
-
-        for ($i=0; $i < count($approval_id); $i++) { 
+    
+        for ($i = 0; $i < count($approval_id); $i++) { 
             $data_sales_price = Quote::where('approval_id', '=', $approval_id[$i])->first();
-             
-            switch ($data_sales_price->latest_status) {
-                case 'Submitted':  // proses rejected di Site Manager
-                    $next_status = 'Reject Site Mng';
-                    break;
-                case 'Approved Site Mng': // proses rejected di Sales Manager HO
-                    $next_status = 'Reject Sales Mng';
-                    break;
-                case 'Approved Sales Mng': // proses rejected di Mkt Manager HO
-                    $next_status = 'Rejected Mkt Mng';
-                    break;
-                case 'Approved Mkt Mng': // proses rejected di Mkt Div Head HO
-                    $next_status = 'Rejected Mkt Div';
-                    break;
-                default:
-                    $next_status = 'Rejected';
-                    break;
-            }
+            
+            $next_status = 'Rejected';
+            $level_rejected = 0; 
+    
+            $fcm_token = $userId->fcm_token;
+            
+            $message = 'Sales Price has been rejected.';
+            $this->sendFCMNotification($fcm_token, $message);
+    
+            $bodyMail = "
+                <div style='margin: 20px; font-family: Arial, sans-serif;'>
+                    <p>Dear " . $data_sales_price->approval->employee->full_name . ",</p>
+                    <p>We regret to inform you that the sales price for the following quote has been rejected:</p>
+                    
+                    <h3>Approval Detail:</h3>
+                    <table style='width: 100%; border-collapse: collapse;'>
+                        <tr>
+                            <th style='background-color: #f2f2f2; text-align: left; padding: 8px;'>Approver</th>
+                            <td style='border: 1px solid #ddd; padding: 8px;'>" . $data_sales_price->employee_id->full_name . "</td>
+                        </tr>
+                        <tr>
+                            <th style='background-color: #f2f2f2; text-align: left; padding: 8px;'>Datetime Approval</th>
+                            <td style='border: 1px solid #ddd; padding: 8px;'>" .$data_sales_price->created_at . "</td>
+                        </tr>
+                        <tr>
+                            <th style='background-color: #f2f2f2; text-align: left; padding: 8px;'>Transaction Type</th>
+                            <td style='border: 1px solid #ddd; padding: 8px;'>" . $data_sales_price->remark . "</td>
+                        </tr>
+                        <tr>
+                            <th style='background-color: #f2f2f2; text-align: left; padding: 8px;'>Opportunity Topic</th>
+                            <td style='border: 1px solid #ddd; padding: 8px;'>" . $data_sales_price->approval_step . "</td>
+                        </tr>
+                    </table>
+                    <br>
+                    <br>
+                    <h3>Request Detail:</h3>
+                    <table style='width: 100%; border-collapse: collapse;'>
+                       <tr>
+                            <th style='background-color: #f2f2f2; text-align: left; padding: 8px;'>Quote</th>
+                            <td style='border: 1px solid #ddd; padding: 8px;'>" . $data_sales_price->quote_number . "</td>
+                        </tr>
+                        <tr>
+                            <th style='background-color: #f2f2f2; text-align: left; padding: 8px;'>Requester</th>
+                            <td style='border: 1px solid #ddd; padding: 8px;'>" .$data_sales_price->approval->employee->full_name . "</td>
+                        </tr>
+                        <tr>
+                            <th style='background-color: #f2f2f2; text-align: left; padding: 8px;'>Datetime</th>
+                            <td style='border: 1px solid #ddd; padding: 8px;'>" . $data_sales_price->created_at . "</td>
+                        </tr>
+                        <tr>
+                            <th style='background-color: #f2f2f2; text-align: left; padding: 8px;'>Transaction Type</th>
+                            <td style='border: 1px solid #ddd; padding: 8px;'>" . $data_sales_price->transaction_type . "</td>
+                        </tr>
+                        <tr>
+                            <th style='background-color: #f2f2f2; text-align: left; padding: 8px;'>Opportunity Topic</th>
+                            <td style='border: 1px solid #ddd; padding: 8px;'>" . $data_sales_price->topic . "</td>
+                        </tr>
+                        <tr>
+                            <th style='background-color: #f2f2f2; text-align: left; padding: 8px;'>Site Triatra</th>
+                            <td style='border: 1px solid #ddd; padding: 8px;'>" . $data_sales_price->workLocation->sname. "</td>
+                        </tr>
+                        <tr>
+                            <th style='background-color: #f2f2f2; text-align: left; padding: 8px;'>Total Sales Price</th>
+                            <td style='border: 1px solid #ddd; padding: 8px;'>" . $data_sales_price->total_sales_price . "</td>
+                        </tr>
+                        <tr>
+                            <th style='background-color: #f2f2f2; text-align: left; padding: 8px;'>Total Standard Price</th>
+                            <td style='border: 1px solid #ddd; padding: 8px;'>" . $data_sales_price->total_standard_price . "</td>
+                        </tr>
+                    </table>
+                    
+                    <p>Please review the feedback and revise the sales price accordingly. Thank you for your prompt attention to this matter.</p>
 
+                    <p>Thank you!</p>
+                    
+                    <p>Best regards,<br>Sales Division<br>PT Triatra Sinergia Pratama</p>
+                </div>
+            ";
+    
+            $existingData = Quote::findOrFail($data_sales_price->id);
+            $existingData->approval_id = $approval_id[$i];
+            $existingData->latest_status = $next_status;
+            $existingData->save();
+    
             $update_approval = Approval::find($approval_id[$i]);
             $update_approval->processed = 'rejected';
             $update_approval->updated_by = $userId;
-            if($update_approval->save()){
-                $update_quote = Quote::find($data_sales_price->id);
-                $update_quote->latest_status = $next_status;
-                $update_quote->updated_by = $userId;
-                if ($update_quote->save()) {
-                    return response()->json(['status' => 200, 'values' => array('message' => "Successfully processed!")]);
-                } else {
-                    return response()->json(['status' => 200, 'values' => array('message' => 'Error to Save MTC')]);
-                }                          
+    
+            if ($update_approval->save()) {
+                return response()->json(['status' => 200, 'values' => array('message' => "Successfully rejected!")]);
             } else {
-                return response()->json(['status' => 200, 'values' => array('message' => 'Error to Save Approval')]);
+                return response()->json(['status' => 500, 'values' => array('message' => 'Error to Save Rejection')]);
             }
         }
-
     }
+    
     
 /* --------------------------------------*/
 }

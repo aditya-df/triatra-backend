@@ -40,6 +40,21 @@ class Quote extends Model
 
     protected $connection = 'crm';
 
+    public function approval()
+    {
+        return $this->belongsTo(Approval::class, 'approval_id', 'id');
+    }
+
+    public function workLocation()
+    {
+        return $this->belongsTo(WorkLocation::class, 'work_locations_id', 'id');
+    }
+
+    public function employee()
+    {
+        return $this->belongsTo(Employee::class, 'employee_id', 'id');
+    }
+
     // // assosiation
     // public function user()
     // {

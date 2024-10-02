@@ -40,4 +40,10 @@ class Employee extends Model
     public function organizationAssignments() {
 		return $this->hasMany(OrganizationAssignment::class, 'employee_id');
 	}
+
+    public function employee()
+    {
+        return $this->belongsTo(Employee::class, 'employee_id', 'id');
+    }
+
 }
