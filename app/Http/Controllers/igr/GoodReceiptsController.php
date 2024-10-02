@@ -18,6 +18,7 @@ use App\Http\Models\Igr\{Header, Lines, Invoice, Vendor};
 use App\Http\Models\Vin\{VinHeader, VinLines};
 use App\Http\Models\WorkLocation;
 use App\Http\Models\User;
+use Exception;
 
 class GoodReceiptsController extends BaseController
 {
@@ -370,8 +371,13 @@ class GoodReceiptsController extends BaseController
             " . ($whereCondition ? 'WHERE ' . $whereCondition : '') . ";
         ";
 
-        // Get the total count of records that match the filter criteria
-        $totalCount = DB::connection('vicon')->select($countQuery)[0]->total;
+        try{
+            // Get the total count of records that match the filter criteria
+            $totalCount = DB::connection('vicon')->select($countQuery)[0]->total;
+        }catch(Exception $e){
+            $totalCount = 0;
+        }
+
 
         // Build the custom SQL query for data retrieval
         // "id, no_po, vendor_name, po_date, total_po_item, consignment_no, status"
@@ -423,7 +429,11 @@ class GoodReceiptsController extends BaseController
             OFFSET
                 $offset;";
 
-        $data = DB::connection('vicon')->select($dataQuery);
+        try{
+            $data = DB::connection('vicon')->select($dataQuery);
+        }catch(Exception $e){
+            $data = [];
+        }
 
         $pagination = [
             'currentPage' => $page,
