@@ -34,11 +34,14 @@ return new class extends Migration
             $table->decimal('tax',15,2);
             $table->decimal('extended_amount',15,2);
             $table->decimal('standard_prices',15,2);
-            $table->double('discount');
+            $table->float('discount');
             $table->decimal('cogs',15,2);
             $table->decimal('bottom_price',15,2);
             $table->datetime('pricing_date');
-            $table->double('gp_margin');
+            $table->float('gp_margin_sales_price');
+            $table->float('gp_margin_standard_price');
+            $table->float('gp_margin_bottom_price');
+            $table->string('material_group_product')->nullable(); 
         });
     }
 

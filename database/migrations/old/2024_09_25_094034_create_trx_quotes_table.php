@@ -19,7 +19,7 @@ return new class extends Migration
             $table->integer('updated_by')->nullable();
             $table->timestamps(); //otomatis buat created_at dan updated_at
             $table->string('quote_number_id');
-            $table->string('quote_id');
+            $table->string('quote_crm_id');
             $table->string('quote_number');
             $table->string('name');
             $table->string('business_type');
@@ -40,7 +40,10 @@ return new class extends Migration
             $table->string('quote_status');
             $table->string('quote_status_reason');
             $table->string('latest_status');
-            $table->decimal('total_gp_margin',15,2)->nullable();
+            $table->float('total_gp_margin_sales_price');
+            $table->float('total_gp_margin_standard_price');
+            $table->float('total_gp_margin_bottom_price');
+            $table->string('material_group')->nullable(); 
             $table->integer('approval_id')->nullable(); 
         });
     }

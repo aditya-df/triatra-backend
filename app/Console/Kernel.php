@@ -46,4 +46,14 @@ class Kernel extends ConsoleKernel
         $schedule->command('TicketNumber:data-change')->everyMinute();
         $schedule->command('Etc:delete-photo')->daily();
     }
+
+    protected function commands()
+    {
+        parent::commands();
+
+        // Disable migrate:fresh command
+        Artisan::command('migrate:fresh', function () {
+            $this->error('Command "migrate:fresh" is disabled.');
+        })->describe('Disabled command');
+    }
 }
