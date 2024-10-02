@@ -65,8 +65,9 @@ class QuotesController extends BaseController
                             $approval_process = strtoupper($parameter["approval_process"]);
                             $quote_status = $parameter["quote_status"];
                             $quote_status_reason = $parameter["quote_status_reason"];
-                            $total_gp_margin = $parameter["total_gp_margin"];
-                            $total_bottom_price = $parameter["total_bottom_price"];
+                            $total_gp_margin_sales_price = $parameter["total_gp_margin_sales_price"];
+                            $total_gp_margin_standard_price = $parameter["total_gp_margin_standard_price"];
+                            $total_gp_margin_bottom_price = $parameter["total_gp_margin_bottom_price"];
 
                             $save_quote = new Quote;
                             $save_quote->quote_number_id = $quote_number_id;
@@ -82,7 +83,7 @@ class QuotesController extends BaseController
                             $save_quote->total_cogs = $total_cogs;
                             $save_quote->total_tax = $total_tax;
                             $save_quote->total_amount = $total_amount;
-                            $save_quote->total_bottom_price = $total_bottom_price;
+                            $save_quote->total_gp_margin_bottom_price = $total_gp_margin_bottom_price;
 
                             $get_emp = Employee::where('nrp', '=', $owner)->first();
                             $save_quote->employee_id = $get_emp->id;
@@ -100,7 +101,13 @@ class QuotesController extends BaseController
                             $save_quote->quote_status = $quote_status;
                             $save_quote->quote_status_reason = $quote_status_reason;
                             $save_quote->latest_status = "Submitted";
-                            $save_quote->total_gp_margin = $total_gp_margin;
+                            $save_quote->total_gp_margin_sales_price = $total_gp_margin_sales_price;
+                            $save_quote->total_gp_margin_standard_price = $total_gp_margin_standard_price;
+                            
+                            if (isset($parameter["material_group"])) {
+                                $save_quote->material_group = $parameter["material_group"];
+                            }
+
                             if($save_quote->save()){
                                 $bodyMail = "
                                                 <div style='margin: 20px; font-family: Arial, sans-serif;'>
@@ -197,7 +204,9 @@ class QuotesController extends BaseController
                                     $cogs = $item_product[$i]["cogs"];
                                     $bottom_price = $item_product[$i]["bottom_price"];
                                     $pricing_date = $item_product[$i]["pricing_date"];
-                                    $gp_margin = $item_product[$i]["gp_margin"];
+                                    $gp_margin_sales_price = $item_product[$i]["gp_margin_sales_price"];
+                                    $gp_margin_standard_price = $item_product[$i]["gp_margin_standard_price"];
+                                    $gp_margin_bottom_price = $item_product[$i]["gp_margin_bottom_price"];
 
                                     $save_quote_product = new QuoteProduct;
                                     $save_quote_product->quote_id = $save_quote->id;
@@ -219,7 +228,14 @@ class QuotesController extends BaseController
                                     $save_quote_product->cogs = $cogs;
                                     $save_quote_product->bottom_price = $bottom_price;
                                     $save_quote_product->pricing_date = $pricing_date;
-                                    $save_quote_product->gp_margin = $gp_margin;
+                                    $save_quote_product->gp_margin_sales_price = $gp_margin_sales_price;
+                                    $save_quote_product->gp_margin_standard_price = $gp_margin_standard_price;
+                                    $save_quote_product->gp_margin_bottom_price = $gp_margin_bottom_price;
+
+                                    if (isset($item_product[$i]["material_group_product"])) {
+                                        $save_quote->material_group_product = $item_product[$i]["material_group_product"];
+                                    }
+
                                     $save_quote_product->created_by = $save_quote->created_by;
                                     $save_quote_product->save();
                                 }
@@ -257,6 +273,59 @@ class QuotesController extends BaseController
         ], 200);
 
     }
+
+    public function listTypeSalesPrice(Request $request) {
+        $data = $request->all();
+        $result_values['message'] = 'start_program';
+        $data_for_error = array();
+    
+        $userId = $request->attributes->get('userAuth');
+        // $userId = 2965;
+            
+            /*------------------------------------------------------------------*/
+            /* get info user login in Global 
+                findNrp -> data from table user
+                findEmp -> data from table Employee
+                findOra -> data from table OrganizationAssignment
+                findEwt -> data from table EmployeeWorktime
+                to call data : $data_user['findEmp']->id
+            */
+        $data_user = $this->globalController->get_info_user($userId);
+    
+        if ($data_user['status'] == 500) {
+            return response()->json(['status' => 500, 'values' => $data_user['values']]);
+        }
+        /*------------------------------------------------------------------*/
+        
+        $ora_id = $data_user['findOra']->id;
+        
+        $ora_id = 3546;
+
+        $get_list = SystemConfig::where('id', '=', 67)->first();
+        $exp_datas = explode(',', str_replace("_", " ", $get_list->value));
+        $return_values = array();
+        for ($i=0; $i < count($exp_datas); $i++) { 
+            $data = explode('~', $exp_datas[$i]);
+
+
+            $query = "SELECT count(*) as total
+                        FROM `crm-db`.trx_quotes as q
+                        JOIN `main-db`.trx_approvals as a on q.approval_id = a.id
+                        WHERE a.processed = 'waiting' AND a.ora_id = $ora_id AND lower(q.transaction_type) = '$data[1]'";
+
+            $count_data = DB::connection('main')->select($query);
+
+            $return_values[] = array(
+                'label' => $data[1],
+                'url' => $data[0],
+                'count' => $count_data[0]->total
+            );
+        }
+
+        return response()->json(['status' => 200, 'values' => $return_values]);
+
+    }
+
 
     public function detailSalesPrice(Request $request) {
         $data = $request->all();
