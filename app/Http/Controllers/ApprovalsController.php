@@ -2662,15 +2662,6 @@ class ApprovalsController extends BaseController
 
 /* function for Approval Sales Price CRM */
 
-    public function listTypeSalesPrice(Request $request) {
-        $get_list = SystemConfig::where('id', '=', 67)->first();
-        $return_values = explode(',', str_replace("_", " ", $get_list->value));
-
-        return response()->json(['status' => 200, 'values' => $return_values]);
-
-    }
-
-
     public function approveSalesPrice(Request $request) {
         $data = $request->all();
         $result_values['message'] = 'start_program';
@@ -2870,7 +2861,7 @@ class ApprovalsController extends BaseController
         /*------------------------------------------------------------------*/
         $ora_id = $data_user['findOra']->id;
         
-        $ora_id = 3546;
+        // $ora_id = 3546;
 
         
         $query = "SELECT e.nrp, e.full_name, q.*
