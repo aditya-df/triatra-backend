@@ -69,6 +69,7 @@ class QuotesController extends BaseController
                             $total_gp_margin_sales_price = $parameter["total_gp_margin_sales_price"];
                             $total_gp_margin_standard_price = $parameter["total_gp_margin_standard_price"];
                             $total_gp_margin_bottom_price = $parameter["total_gp_margin_bottom_price"];
+                            $currency = $parameter["currency"];
 
                             $save_quote = new Quote;
                             $save_quote->quote_number_id = $quote_number_id;
@@ -116,6 +117,7 @@ class QuotesController extends BaseController
                             $save_quote->latest_status = "Submitted";
                             $save_quote->total_gp_margin_sales_price = $total_gp_margin_sales_price;
                             $save_quote->total_gp_margin_standard_price = $total_gp_margin_standard_price;
+                            $save_quote->currency = $currency;
 
                             
                             if (isset($parameter["material_group"])) {
@@ -232,7 +234,8 @@ class QuotesController extends BaseController
                                     $pricing_date = $item_product[$i]["pricing_date"];
                                     $gp_margin_sales_price = $item_product[$i]["gp_margin_sales_price"];
                                     $gp_margin_standard_price = $item_product[$i]["gp_margin_standard_price"];
-                                    $gp_margin_bottom_price = $item_product[$i]["gp_margin_bottom_price"];
+                                    $gp_margin_bottom_price = $item_product[$i]["gp_margin_bottom_price"];  
+                                    $currency_product = $item_product[$i]["currency_product"];  
 
                                     $save_quote_product = new QuoteProduct;
                                     $save_quote_product->quote_id = $save_quote->id;
@@ -257,6 +260,7 @@ class QuotesController extends BaseController
                                     $save_quote_product->gp_margin_sales_price = $gp_margin_sales_price;
                                     $save_quote_product->gp_margin_standard_price = $gp_margin_standard_price;
                                     $save_quote_product->gp_margin_bottom_price = $gp_margin_bottom_price;
+                                    $save_quote_product->currency_product = $currency_product;
 
                                     if (isset($item_product[$i]["material_group_product"])) {
                                         $save_quote_product->material_group_product = $item_product[$i]["material_group_product"];
