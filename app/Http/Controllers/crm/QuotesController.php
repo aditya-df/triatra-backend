@@ -17,6 +17,7 @@ use App\Http\Models\Crm\QuoteProduct;
 use App\Http\Models\Employee;
 use App\Http\Models\WorkLocation;
 use App\Http\Models\Customer;
+use Kreait\Firebase\Factory;
 
 class QuotesController extends BaseController
 {
@@ -111,7 +112,7 @@ class QuotesController extends BaseController
 
                             if ($save_quote->save()) {
                                 // Send FCM Push Notification
-                                $this->sendPushNotification($get_emp->fcm_token, [
+                                $this->sendFCMNotification($get_emp->fcm_token, [
                                     'title' => 'Approval Request',
                                     'body' => 'Please review and approve the sales price for quote ' . $quote_number,
                                     'data' => [
@@ -370,33 +371,37 @@ class QuotesController extends BaseController
     }
 
     private function sendFCMNotification($token, $message)
-{
-    try {
-        $firebase = (new Factory)
-            ->withServiceAccount(base_path('firebase_credentials.json')) 
-            ->createMessaging();
-        
-        $notification = [
-            'title' => 'Approval Request',
-            'body' => strip_tags($message), 
-        ];
-
-        $cloudMessage = CloudMessage::withTarget('token', $token)
-            ->withNotification($notification)
-            ->withData([
-                'click_action' => 'FLUTTER_NOTIFICATION_CLICK',  
-                'link' => 'https://dikantor-mobile.triatra.co.id/'  
-            ]);
-
-        $response = $firebase->send($cloudMessage);
-
-        return $response;
-        
-    } catch (\Exception $e) {
-        Log::error('Notification Error: ' . $e->getMessage());
-        return false;
+    {
+        if (is_null($token) || empty($token) || !is_string($token)) {
+            return false; 
+        }
+    
+        try {
+            $firebase = (new Factory)
+                ->withServiceAccount(base_path('firebase_credentials.json')) 
+                ->createMessaging();
+            
+            $notification = [
+                'title' => 'Approval Request',
+                'body' => strip_tags($message), 
+            ];
+    
+            $cloudMessage = CloudMessage::withTarget('token', $token) // Hanya jika $token valid
+                ->withNotification($notification)
+                ->withData([
+                    'click_action' => 'NOTIFICATION_CLICK',  
+                    'link' => 'https://dikantor-mobile.triatra.co.id/'  
+                ]);
+    
+            $response = $firebase->send($cloudMessage);
+    
+            return $response;
+            
+        } catch (\Exception $e) {
+            Log::error('Notification Error: ' . $e->getMessage());
+            return false; 
+        }
     }
-}
 
     
 }
