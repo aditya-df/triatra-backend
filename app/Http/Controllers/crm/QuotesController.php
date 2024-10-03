@@ -244,7 +244,7 @@ class QuotesController extends BaseController
                                     $save_quote_product->gp_margin_bottom_price = $gp_margin_bottom_price;
 
                                     if (isset($item_product[$i]["material_group_product"])) {
-                                        $save_quote->material_group_product = $item_product[$i]["material_group_product"];
+                                        $save_quote_product->material_group_product = $item_product[$i]["material_group_product"];
                                     }
 
                                     $save_quote_product->created_by = $save_quote->created_by;

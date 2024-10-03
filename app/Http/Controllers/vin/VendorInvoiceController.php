@@ -15,7 +15,8 @@ use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 
 use App\Http\Models\Igr\{Header, Lines, Invoice, Vendor, Status};
 use App\Http\Models\Vin\{VinHeader, VinLines};
-    use App\Http\Models\User;
+use App\Http\Models\User;
+use Exception;
 
 class VendorInvoiceController extends BaseController
 {
@@ -120,17 +121,43 @@ class VendorInvoiceController extends BaseController
         }
 
         // Build the custom SQL query for count
-        $countQuery = "
+        $countQuery = "SELECT COUNT(*) as total
+        FROM (
             SELECT
-                COUNT(*) AS total
+                trx_vin_headers.id,
+                trx_vin_headers.no_po,
+                DATE_FORMAT(trx_vin_headers.created_at, '%Y-%m-%d') as created_at,
+                trx_vin_headers.created_by,
+                DATE_FORMAT(trx_vin_headers.updated_at, '%Y-%m-%d') as updated_at,
+                trx_vin_headers.updated_by,
+                COALESCE(ms_vendors.vendor_name, '') AS vendor_name,
+                trx_vin_headers.status,
+                trx_vin_headers.bus_area,
+                trx_vin_headers.no_invoice, 
+                DATE_FORMAT(trx_vin_headers.posting_date, '%Y-%m-%d') as posting_date,
+                trx_vin_headers.no_document,
+                DATE_FORMAT(trx_vin_headers.invoice_date, '%d %M %Y') as invoice_date,
+                DATE_FORMAT(trx_vin_headers.received_date, '%d %M %Y') as received_date,
+                SUM(COALESCE(trx_vin_lines.amount, 0)) as total_amount
             FROM
-                trx_vin_headers
+                trx_vin_headers 
+            LEFT JOIN
+                trx_vin_lines ON trx_vin_headers.id = trx_vin_lines.trx_vin_headers_id         
             LEFT JOIN 
-                trx_po_invoices AS invoices ON trx_vin_headers.no_po = invoices.po_no
-                and trx_vin_headers.no_invoice = invoices.invoice_no
-            " . ($whereCondition ? 'WHERE ' . $whereCondition : '') . "";
+                ms_vendors ON trx_vin_headers.vendor_id = ms_vendors.id
+            LEFT JOIN 
+                trx_po_invoices ON trx_vin_headers.no_po = trx_po_invoices.po_no AND trx_vin_headers.no_invoice = trx_po_invoices.invoice_no
+            " . ($whereCondition ? 'WHERE ' . $whereCondition : '') . "
+            GROUP BY
+                trx_vin_headers.id
+            ) AS subquery;";
 
-        $totalCount = DB::connection('vicon')->select($countQuery)[0]->total;
+        try{
+            // Get the total count of records that match the filter criteria
+            $totalCount = DB::connection('vicon')->select($countQuery)[0]->total;
+        }catch(Exception $e){
+            $totalCount = 0;
+        }
         $dataQuery = "
         SELECT
             trx_vin_headers.id,
@@ -180,7 +207,11 @@ class VendorInvoiceController extends BaseController
         OFFSET
             $offset;
         ";
-        $data = DB::connection('vicon')->select($dataQuery);
+        try{
+            $data = DB::connection('vicon')->select($dataQuery);
+        }catch(Exception $e){
+            $data = [];
+        }
 
         $pagination = [
             'currentPage' => $page,
