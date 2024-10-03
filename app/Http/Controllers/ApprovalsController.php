@@ -2684,6 +2684,8 @@ class ApprovalsController extends BaseController
             return response()->json(['status' => 500, 'values' => $data_user['values']]);
         }
         /*------------------------------------------------------------------*/
+
+         $user = User::find($userId);
     
         $approval_id = explode(",",  $data['approval_id']);
     
@@ -2693,7 +2695,7 @@ class ApprovalsController extends BaseController
             $check_apv_process = count($exp_apv_process);
             
             $message = '';
-            $fcm_token = $userId->fcm_token; 
+            $fcm_token = $user->fcm_token; 
             switch ($data_sales_price->latest_status) {
                 case 'Submitted': 
                     $count_for_apv = 1;
@@ -2759,6 +2761,14 @@ class ApprovalsController extends BaseController
                     $message = 'Sales Price has been fully approved.';
                     $this->sendFCMNotification($fcm_token, $message); 
                     break;
+            }
+
+            if (!is_null($fcm_token) && !empty($fcm_token) && is_string($fcm_token)) {
+                try {
+                    $this->sendFCMNotification($fcm_token, $message);
+                } catch (\Exception $e) {
+                    //   
+                }
             }
     
             if ($check_apv_process == $count_for_apv) {
@@ -2864,6 +2874,10 @@ class ApprovalsController extends BaseController
     // Fungsi untuk mengirim notifikasi FCM
     private function sendFCMNotification($token, $message)
     {
+        if (is_null($token) || empty($token) || !is_string($token)) {
+            return false; 
+        }
+    
         try {
             $firebase = (new Factory)
                 ->withServiceAccount(base_path('firebase_credentials.json')) 
@@ -2874,7 +2888,7 @@ class ApprovalsController extends BaseController
                 'body' => strip_tags($message), 
             ];
     
-            $cloudMessage = CloudMessage::withTarget('token', $token)
+            $cloudMessage = CloudMessage::withTarget('token', $token) // Hanya jika $token valid
                 ->withNotification($notification)
                 ->withData([
                     'click_action' => 'FLUTTER_NOTIFICATION_CLICK',  
@@ -2887,9 +2901,10 @@ class ApprovalsController extends BaseController
             
         } catch (\Exception $e) {
             Log::error('Notification Error: ' . $e->getMessage());
-            return false;
+            return false; 
         }
     }
+    
     
 
     public function listPendingApvSalesPrice(Request $request) {
