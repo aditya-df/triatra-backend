@@ -299,7 +299,7 @@ class QuotesController extends BaseController
         
         $ora_id = $data_user['findOra']->id;
         
-        $ora_id = 3546;
+        // $ora_id = 3546;
 
         $get_list = SystemConfig::where('id', '=', 67)->first();
         $exp_datas = explode(',', str_replace("_", " ", $get_list->value));
