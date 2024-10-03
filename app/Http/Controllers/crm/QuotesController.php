@@ -177,11 +177,13 @@ class QuotesController extends BaseController
                                                         <td style='border: 1px solid #ddd; padding: 8px;'>" . number_format($save_quote->gp_standard_price, 2) . "%</td>
                                                     </tr>
                                                 </table>
-                                                
+                                                <br>
+                                                <br> 
                                                 <p>Approval is required before proceeding. Thank you for your prompt attention to this matter.</p>
-                                                
+                                                <br>
+                                                <br>
                                                 <p>Thank you!</p>
-                                                <p>Best regards,<br>Sales Division<br>PT Triatra Sinergia Pratama</p>
+                                                <strong><p>Best regards,<br>Sales Division<br>PT Triatra Sinergia Pratama</p></strong>
                                             </div>
                                     ";
 
