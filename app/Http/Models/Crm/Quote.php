@@ -35,7 +35,8 @@ class Quote extends Model
         'quote_status',
         'quote_status_reason',
         'latest_status',
-        'total_gp_margin'
+        'total_gp_margin',
+        'approval_id'
     ];
 
     protected $connection = 'crm';
