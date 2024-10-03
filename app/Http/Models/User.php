@@ -2,6 +2,7 @@
 namespace App\Http\Models;
 
 use Illuminate\database\Eloquent\Model;
+use App\Http\Models\Employee;
 
 class User extends Model
 {
@@ -23,8 +24,8 @@ class User extends Model
     protected $connection = 'main';
 
     // // assosiation
-    // public function user()
-    // {
-    //     return $this->belongsTo(User::class, 'user_id');
-    // }
+    public function employee()
+    {
+        return $this->belongsTo(Employee::class, 'user_id');
+    }
 }

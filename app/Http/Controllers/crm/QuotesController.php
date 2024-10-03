@@ -103,65 +103,76 @@ class QuotesController extends BaseController
                             $save_quote->latest_status = "Submitted";
                             $save_quote->total_gp_margin_sales_price = $total_gp_margin_sales_price;
                             $save_quote->total_gp_margin_standard_price = $total_gp_margin_standard_price;
+
                             
                             if (isset($parameter["material_group"])) {
                                 $save_quote->material_group = $parameter["material_group"];
                             }
 
-                            if($save_quote->save()){
+                            if ($save_quote->save()) {
+                                // Send FCM Push Notification
+                                $this->sendPushNotification($get_emp->fcm_token, [
+                                    'title' => 'Approval Request',
+                                    'body' => 'Please review and approve the sales price for quote ' . $quote_number,
+                                    'data' => [
+                                        'quote_id' => $save_quote->id,
+                                        'quote_number' => $quote_number,
+                                    ],
+                                ]);
+                                
                                 $bodyMail = "
-                                                <div style='margin: 20px; font-family: Arial, sans-serif;'>
-                                                <p>Dear " . $save_quote->approval_id . ",</p>
+                                              <div style='margin: 20px; font-family: Arial, sans-serif;'>
+                                                <p>Dear " . $save_quote->approval->employee->full_name . ",</p>
                                                 <p>Please review and approve the sales price for the following quote, as the sales price is below the standard:</p>
                                                 
                                                 <h3>Request Detail:</h3>
                                                 <table style='width: 100%; border-collapse: collapse;'>
-                                                   <tr>
-                                                        <th style='background-color: #f2f2f2; text-align: left; padding: 8px;'>Quote</th>
+                                                    <tr>
+                                                        <th style='text-align: left; padding: 8px;'>Quote</th>
                                                         <td style='border: 1px solid #ddd; padding: 8px;'>" . $save_quote->quote_number . "</td>
                                                     </tr>
                                                     <tr>
-                                                        <th style='background-color: #f2f2f2; text-align: left; padding: 8px;'>Requester</th>
-                                                        <td style='border: 1px solid #ddd; padding: 8px;'>" . $save_quote->employee_id . "</td>
+                                                        <th style='text-align: left; padding: 8px;'>Requester</th>
+                                                        <td style='border: 1px solid #ddd; padding: 8px;'>" . $save_quote->employee->full_name . "</td>
                                                     </tr>
                                                     <tr>
-                                                        <th style='background-color: #f2f2f2; text-align: left; padding: 8px;'>Datetime</th>
-                                                        <td style='border: 1px solid #ddd; padding: 8px;'>" .$save_quote->created_at . "</td>
+                                                        <th style='text-align: left; padding: 8px;'>Datetime</th>
+                                                        <td style='border: 1px solid #ddd; padding: 8px;'>" . $save_quote->created_at . "</td>
                                                     </tr>
                                                     <tr>
-                                                        <th style='background-color: #f2f2f2; text-align: left; padding: 8px;'>Transaction Type</th>
+                                                        <th style='text-align: left; padding: 8px;'>Transaction Type</th>
                                                         <td style='border: 1px solid #ddd; padding: 8px;'>" . $save_quote->transaction_type . "</td>
                                                     </tr>
                                                     <tr>
-                                                        <th style='background-color: #f2f2f2; text-align: left; padding: 8px;'>Opportunity Topic</th>
+                                                        <th style='text-align: left; padding: 8px;'>Opportunity Topic</th>
                                                         <td style='border: 1px solid #ddd; padding: 8px;'>" . $save_quote->topic . "</td>
                                                     </tr>
                                                     <tr>
-                                                        <th style='background-color: #f2f2f2; text-align: left; padding: 8px;'>Sold to Party</th>
-                                                        <td style='border: 1px solid #ddd; padding: 8px;'>" . $save_quote->customer_id. "</td>
+                                                        <th style='text-align: left; padding: 8px;'>Sold to Party</th>
+                                                        <td style='border: 1px solid #ddd; padding: 8px;'>" . $save_quote->customer->company_name . "</td>
                                                     </tr>
                                                     <tr>
-                                                        <th style='background-color: #f2f2f2; text-align: left; padding: 8px;'>Site Triatra</th>
-                                                        <td style='border: 1px solid #ddd; padding: 8px;'>" . $save_quote->work_location_id . "</td>
+                                                        <th style='text-align: left; padding: 8px;'>Site Triatra</th>
+                                                        <td style='border: 1px solid #ddd; padding: 8px;'>" . $save_quote->workLocation->sname . "</td>
                                                     </tr>
                                                     <tr>
-                                                        <th style='background-color: #f2f2f2; text-align: left; padding: 8px;'>Sales Price Overall</th>
+                                                        <th style='text-align: left; padding: 8px;'>Sales Price Overall</th>
                                                         <td style='border: 1px solid #ddd; padding: 8px;'>" . number_format($save_quote->total_sales_price, 2) . "</td>
                                                     </tr>
                                                     <tr>
-                                                        <th style='background-color: #f2f2f2; text-align: left; padding: 8px;'>%Discount</th>
+                                                        <th style='text-align: left; padding: 8px;'>%Discount</th>
                                                         <td style='border: 1px solid #ddd; padding: 8px;'>" . number_format($save_quote->total_discount, 2) . "</td>
                                                     </tr>
                                                     <tr>
-                                                        <th style='background-color: #f2f2f2; text-align: left; padding: 8px;'>%GP Sales Price Overall</th>
+                                                        <th style='text-align: left; padding: 8px;'>%GP Sales Price Overall</th>
                                                         <td style='border: 1px solid #ddd; padding: 8px;'>" . number_format($save_quote->total_gp_margin, 2) . "%</td>
                                                     </tr>
                                                     <tr>
-                                                        <th style='background-color: #f2f2f2; text-align: left; padding: 8px;'>Standard Price Overall</th>
+                                                        <th style='text-align: left; padding: 8px;'>Standard Price Overall</th>
                                                         <td style='border: 1px solid #ddd; padding: 8px;'>" . number_format($save_quote->total_standard_price, 2) . "</td>
                                                     </tr>
                                                     <tr>
-                                                        <th style='background-color: #f2f2f2; text-align: left; padding: 8px;'>%GP Standard Price</th>
+                                                        <th style='text-align: left; padding: 8px;'>%GP Standard Price</th>
                                                         <td style='border: 1px solid #ddd; padding: 8px;'>" . number_format($save_quote->gp_standard_price, 2) . "%</td>
                                                     </tr>
                                                 </table>
@@ -357,6 +368,35 @@ class QuotesController extends BaseController
 
         return response()->json(['status' => 200, 'values' => $query]);
     }
+
+    private function sendFCMNotification($token, $message)
+{
+    try {
+        $firebase = (new Factory)
+            ->withServiceAccount(base_path('firebase_credentials.json')) 
+            ->createMessaging();
+        
+        $notification = [
+            'title' => 'Approval Request',
+            'body' => strip_tags($message), 
+        ];
+
+        $cloudMessage = CloudMessage::withTarget('token', $token)
+            ->withNotification($notification)
+            ->withData([
+                'click_action' => 'FLUTTER_NOTIFICATION_CLICK',  
+                'link' => 'https://dikantor-mobile.triatra.co.id/'  
+            ]);
+
+        $response = $firebase->send($cloudMessage);
+
+        return $response;
+        
+    } catch (\Exception $e) {
+        Log::error('Notification Error: ' . $e->getMessage());
+        return false;
+    }
+}
 
     
 }
