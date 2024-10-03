@@ -2,6 +2,9 @@
 namespace App\Http\Models\Crm;
 
 use Illuminate\database\Eloquent\Model;
+use App\Http\Models\Approval;
+use App\Http\Models\WorkLocation;
+use App\Http\Models\Employee;
 
 class Quote extends Model
 {
@@ -35,7 +38,8 @@ class Quote extends Model
         'quote_status',
         'quote_status_reason',
         'latest_status',
-        'total_gp_margin'
+        'total_gp_margin',
+        'total_gp_margin_sales_price'
     ];
 
     protected $connection = 'crm';
@@ -53,6 +57,11 @@ class Quote extends Model
     public function employee()
     {
         return $this->belongsTo(Employee::class, 'employee_id', 'id');
+    }
+
+    public function customer()
+    {
+        return $this->belonsTo(Customer::class, 'customer_id', 'id');
     }
 
     // // assosiation

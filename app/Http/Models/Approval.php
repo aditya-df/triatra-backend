@@ -24,12 +24,11 @@ class Approval extends Model
 
     protected $connection = 'main';
 
-    public function approval()
+    public function employee()
     {
-        return $this->belongsTo(Approval::class, 'approval_id', 'id');
+        return $this->belongsTo(Employee::class, 'employee_id', 'id');
     }
-
-
+    
     // // assosiation
     // public function user()
     // {
