@@ -41,6 +41,7 @@ return new class extends Migration
             $table->float('gp_margin_sales_price');
             $table->float('gp_margin_standard_price');
             $table->float('gp_margin_bottom_price');
+            $table->string('currency_product'); 
             $table->string('material_group_product')->nullable(); 
         });
     }

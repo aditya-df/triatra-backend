@@ -69,6 +69,7 @@ class QuotesController extends BaseController
                             $total_gp_margin_sales_price = $parameter["total_gp_margin_sales_price"];
                             $total_gp_margin_standard_price = $parameter["total_gp_margin_standard_price"];
                             $total_gp_margin_bottom_price = $parameter["total_gp_margin_bottom_price"];
+                            $currency = $parameter["currency"];
 
                             $save_quote = new Quote;
                             $save_quote->quote_number_id = $quote_number_id;
@@ -87,14 +88,26 @@ class QuotesController extends BaseController
                             $save_quote->total_gp_margin_bottom_price = $total_gp_margin_bottom_price;
 
                             $get_emp = Employee::where('nrp', '=', $owner)->first();
-                            $save_quote->employee_id = $get_emp->id;
-                            $save_quote->created_by = $get_emp->user_id;
+                            if ($get_emp) {
+                                $save_quote->employee_id = $get_emp->id;
+                                $save_quote->created_by = $get_emp->user_id;
+                            } else {
+                                return response()->json(['status' => 500, 'values' => "Employee not found!, please check owner input"]);
+                            }
 
                             $get_cus = Customer::where('code', '=', $sold_to_party)->first();
-                            $save_quote->customer_id = $get_cus->id;
+                            if ($get_cus) {
+                                $save_quote->customer_id = $get_cus->id;
+                            } else {
+                                return response()->json(['status' => 500, 'values' => "Customer not found!, please check sold_to_party input"]);
+                            }
 
                             $get_work_loc = WorkLocation::where('sname', 'LIKE', $site.'%')->first();
-                            $save_quote->work_location_id = $get_work_loc->id;
+                            if ($get_work_loc) {
+                                $save_quote->work_location_id = $get_work_loc->id;
+                            } else {
+                                return response()->json(['status' => 500, 'values' => "Work Location not found!, please check site input"]);
+                            }
 
                             $save_quote->opportunity_id = $opportunity_id;
                             $save_quote->topic = $topic;
@@ -104,6 +117,7 @@ class QuotesController extends BaseController
                             $save_quote->latest_status = "Submitted";
                             $save_quote->total_gp_margin_sales_price = $total_gp_margin_sales_price;
                             $save_quote->total_gp_margin_standard_price = $total_gp_margin_standard_price;
+                            $save_quote->currency = $currency;
 
                             
                             if (isset($parameter["material_group"])) {
@@ -220,7 +234,8 @@ class QuotesController extends BaseController
                                     $pricing_date = $item_product[$i]["pricing_date"];
                                     $gp_margin_sales_price = $item_product[$i]["gp_margin_sales_price"];
                                     $gp_margin_standard_price = $item_product[$i]["gp_margin_standard_price"];
-                                    $gp_margin_bottom_price = $item_product[$i]["gp_margin_bottom_price"];
+                                    $gp_margin_bottom_price = $item_product[$i]["gp_margin_bottom_price"];  
+                                    $currency_product = $item_product[$i]["currency_product"];  
 
                                     $save_quote_product = new QuoteProduct;
                                     $save_quote_product->quote_id = $save_quote->id;
@@ -245,6 +260,7 @@ class QuotesController extends BaseController
                                     $save_quote_product->gp_margin_sales_price = $gp_margin_sales_price;
                                     $save_quote_product->gp_margin_standard_price = $gp_margin_standard_price;
                                     $save_quote_product->gp_margin_bottom_price = $gp_margin_bottom_price;
+                                    $save_quote_product->currency_product = $currency_product;
 
                                     if (isset($item_product[$i]["material_group_product"])) {
                                         $save_quote_product->material_group_product = $item_product[$i]["material_group_product"];
@@ -313,7 +329,7 @@ class QuotesController extends BaseController
         
         $ora_id = $data_user['findOra']->id;
         
-        $ora_id = 3546;
+        // $ora_id = 3546;
 
         $get_list = SystemConfig::where('id', '=', 67)->first();
         $exp_datas = explode(',', str_replace("_", " ", $get_list->value));

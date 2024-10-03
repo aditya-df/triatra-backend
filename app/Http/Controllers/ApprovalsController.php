@@ -2754,7 +2754,7 @@ class ApprovalsController extends BaseController
                     break;
     
                 default:
-                    $count_for_apv = 0;
+                    $count_for_apv = $check_apv_process;
                     $next_status = 'Fully Approved';
     
                     // Set default notification message
@@ -2773,6 +2773,62 @@ class ApprovalsController extends BaseController
     
             if ($check_apv_process == $count_for_apv) {
                 $next_status = 'Fully Approved';
+
+                $status_token = 'on_process';
+                $limit_loop = 0;
+                while ($status_token == 'on_process' && $limit_loop < 10) {
+                    $get_token_crm = $this->globalController->get_token_crm_triatra();
+                    if ($get_token_crm != 'failed get token') {
+                        $status_token = 'finish';
+                        // break;
+                    }
+                    $limit_loop++;
+                }
+
+                // return $get_token_crm;
+                // exit();
+
+                if ($status_token == 'finish') {
+                    // Do something with the response (e.g., display or process it)
+                    $token = $get_token_crm;
+                    $data = array(
+                        "statuscode" => "168500001", // Proposed
+                        "statecode" => "1" // Active
+                    );
+
+                    $url_update_sales_price_before = SystemConfig::where('id', '72')->first()->value; //dev&prod
+                    $url_update_sales_price = str_replace("<quote_crm_id>", $data_sales_price->quote_number_id, $url_update_sales_price_before);
+                    $ch = curl_init();
+                    $payload = json_encode($data);
+
+                    curl_setopt($ch, CURLOPT_URL, $url_update_sales_price);
+                    curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+                    curl_setopt($ch, CURLOPT_CUSTOMREQUEST, 'PATCH');
+                    curl_setopt($ch, CURLOPT_POSTFIELDS, $payload);
+                    curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+                    curl_setopt($ch, CURLOPT_HTTPHEADER, array(
+                        'Content-type: application/json',
+                        'Authorization: Bearer '.$token
+                    ));
+
+                    $response3 = curl_exec($ch);
+                    if (curl_errno($ch)) {
+                        return response()->json(['status' => 200, 'values' => 'cURL error: ' . curl_error($ch)]);
+
+                    }
+
+                    curl_close($ch);
+                    $decode3 = json_decode($response3);
+
+                    if (isset($decode3->error)) {
+                        // Handle the case where the cURL request failed
+                        // echo "Failed to send the request (Update SRO Status - Oppty)".$decode2->value[$i]->kre_sronosap.").\r\n";
+                        // print_r($decode3->error);
+                        return response()->json(['status' => 200, 'message' => "error crm", 'values' => $decode3->error]);
+                    }else{
+                        return response()->json(['status' => 200, 'values' => "Success Update Data $data_sales_price->quote_number on CRM"]);
+                    }
+                }
             } else {
                 $bodyMail = "
                                             <div style='margin: 20px; font-family: Arial, sans-serif;'>
@@ -2990,8 +3046,6 @@ class ApprovalsController extends BaseController
         }
     }
     
-    
-
     public function listPendingApvSalesPrice(Request $request) {
         $data = $request->all();
         $userId = $request->attributes->get('userAuth');
