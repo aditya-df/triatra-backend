@@ -3044,7 +3044,7 @@ class ApprovalsController extends BaseController
 
                         curl_setopt($ch, CURLOPT_URL, $url_update_sales_price);
                         curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-                        curl_setopt($ch, CURLOPT_CUSTOMREQUEST, 'PATCH');
+                        curl_setopt($ch, CURLOPT_CUSTOMREQUEST, 'POST');
                         curl_setopt($ch, CURLOPT_POSTFIELDS, $payload);
                         curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
                         curl_setopt($ch, CURLOPT_HTTPHEADER, array(
@@ -3407,7 +3407,7 @@ class ApprovalsController extends BaseController
 
                                 curl_setopt($ch, CURLOPT_URL, $url_update_sales_price);
                                 curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-                                curl_setopt($ch, CURLOPT_CUSTOMREQUEST, 'PATCH');
+                                curl_setopt($ch, CURLOPT_CUSTOMREQUEST, 'POST');
                                 curl_setopt($ch, CURLOPT_POSTFIELDS, $payload);
                                 curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
                                 curl_setopt($ch, CURLOPT_HTTPHEADER, array(
