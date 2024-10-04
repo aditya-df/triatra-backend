@@ -3033,7 +3033,7 @@ class ApprovalsController extends BaseController
                         $data = array(
                             "subject"=> $next_status_for_crm,
                             "isdocument"=> false,
-                            "notetext"=> "Quote Approval Process for ".$data_sales_price->quote_number_id." has been ".$next_status_for_crm,
+                            "notetext"=> "Quote Approval Process for ".$data_sales_price->quote_number." has been ".$next_status_for_crm,
                             "objectid_quote@odata.bind"=> "/quotes(kre_quote_id='".$data_sales_price->quote_number_id."')",
                             "objecttypecode"=> "quote"
                         );
@@ -3396,7 +3396,7 @@ class ApprovalsController extends BaseController
                                 $data = array(
                                     "subject"=> $next_status,
                                     "isdocument"=> false,
-                                    "notetext"=> "Quote Approval Process for ".$data_sales_price->quote_number_id." has been ".$next_status,
+                                    "notetext"=> "Quote Approval Process for ".$data_sales_price->quote_number." has been ".$next_status,
                                     "objectid_quote@odata.bind"=> "/quotes(kre_quote_id='".$data_sales_price->quote_number_id."')",
                                     "objecttypecode"=> "quote"
                                 );
