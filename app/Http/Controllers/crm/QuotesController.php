@@ -18,6 +18,7 @@ use App\Http\Models\Employee;
 use App\Http\Models\WorkLocation;
 use App\Http\Models\Customer;
 use Kreait\Firebase\Factory;
+use Kreait\Firebase\Messaging\CloudMessage;
 
 class QuotesController extends BaseController
 {
@@ -118,17 +119,18 @@ class QuotesController extends BaseController
                             $save_quote->total_gp_margin_sales_price = $total_gp_margin_sales_price;
                             $save_quote->total_gp_margin_standard_price = $total_gp_margin_standard_price;
                             $save_quote->currency = $currency;
-
                             
                             if (isset($parameter["material_group"])) {
                                 $save_quote->material_group = $parameter["material_group"];
                             }
 
                             if ($save_quote->save()) {
+                                $position_name = explode(', ', $approval_process);
+                                $position = $position_name[0];
                                 
                                 $bodyMail = "
                                               <div style='margin: 20px; font-family: Arial, sans-serif;'>
-                                                <p>Dear,</p>
+                                                <p>Dear, ".$position."</p>
                                                 <p>Please review and approve the sales price for the following quote, as the sales price is below the standard:</p>
                                                 
                                                 <h3>Request Detail:</h3>
@@ -162,7 +164,7 @@ class QuotesController extends BaseController
                                                         <td style='border: 1px solid #ddd; padding: 8px;'>" . $save_quote->workLocation->sname . "</td>
                                                     </tr>
                                                     <tr>
-                                                        <th style='text-align: left; padding: 8px;'>Sales Price Overall</th>
+                                                        <th style='text-align: left; padding: 8px;'>Total Sales Price</th>
                                                         <td style='border: 1px solid #ddd; padding: 8px;'>" . number_format($save_quote->total_sales_price, 2) . "</td>
                                                     </tr>
                                                     <tr>
@@ -170,11 +172,11 @@ class QuotesController extends BaseController
                                                         <td style='border: 1px solid #ddd; padding: 8px;'>" . number_format($save_quote->total_discount, 2) . "</td>
                                                     </tr>
                                                     <tr>
-                                                        <th style='text-align: left; padding: 8px;'>%GP Sales Price Overall</th>
+                                                        <th style='text-align: left; padding: 8px;'>Total %GP Sales Price</th>
                                                         <td style='border: 1px solid #ddd; padding: 8px;'>" . number_format($save_quote->total_gp_margin, 2) . "%</td>
                                                     </tr>
                                                     <tr>
-                                                        <th style='text-align: left; padding: 8px;'>Standard Price Overall</th>
+                                                        <th style='text-align: left; padding: 8px;'>Total Standard Price</th>
                                                         <td style='border: 1px solid #ddd; padding: 8px;'>" . number_format($save_quote->total_standard_price, 2) . "</td>
                                                     </tr>
                                                     <tr>
@@ -182,6 +184,8 @@ class QuotesController extends BaseController
                                                         <td style='border: 1px solid #ddd; padding: 8px;'>" . number_format($save_quote->gp_standard_price, 2) . "%</td>
                                                     </tr>
                                                 </table>
+                                                <br>
+                                                <p><a href='https://dikantor-desktop.triatra.co.id/' target='_blank'>Click here to access</a></p>
                                                 <br>
                                                 <br> 
                                                 <p>Approval is required before proceeding. Thank you for your prompt attention to this matter.</p>
@@ -202,15 +206,11 @@ class QuotesController extends BaseController
                                 $existingData = Quote::findOrFail($save_quote->id);
                                 $existingData->approval_id = $san['values']->id;
 
-                                   // Send FCM Push Notification
-                                //    $this->sendFCMNotification($existingData->approval->employee->user->fcm_token, [
-                                //     'title' => 'Approval Request',
-                                //     'body' => 'Please review and approve the sales price for quote ' . $quote_number,
-                                //     'data' => [
-                                //         'quote_id' => $save_quote->id,
-                                //         'quote_number' => $quote_number,
-                                //     ],
-                                // ]);
+                                // Kirim notifikasi
+                                $this->sendFCMNotification(
+                                    $existingData->approval->employee->user->fcm_token, 
+                                    'Please review and approve the sales price for quote ' . $save_quote->quote_number
+                                );
 
                                 $existingData->save();
 

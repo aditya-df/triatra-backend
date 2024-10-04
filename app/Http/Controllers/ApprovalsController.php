@@ -2693,7 +2693,7 @@ class ApprovalsController extends BaseController
             $exp_apv_process = explode(',', $data_sales_price->approval_process);
             $check_apv_process = count($exp_apv_process);
             
-            $message = '';
+            $message = 'Request Approval';
             $user = User::find($userId);
             $fcm_token = $user->fcm_token; 
             switch ($data_sales_price->latest_status) {
@@ -2711,7 +2711,7 @@ class ApprovalsController extends BaseController
                     $level_apv_ho = $get_data_workflow->level;
     
                     // Set notification message
-                    $message = 'Sales Price approval needed at Site Manager level.';
+                    $message = 'Sales Price approval.';
                     $this->sendFCMNotification($fcm_token, $message); 
                     break;
     
@@ -2723,25 +2723,25 @@ class ApprovalsController extends BaseController
                     $level_apv_ho = 6;
     
                     // Set notification message
-                    $message = 'Sales Price approval needed at Sales Manager level.';
+                    $message = 'Sales Price approval needed at Site Manager level.';
                     $this->sendFCMNotification($fcm_token, $message); 
                     break;
     
                 case 'Approved Sales Mng': // proses approval di Mkt Manager HO
                     $count_for_apv = 3;
                     $next_status = 'Approved Mkt Mng';
-                    $next_status_for_crm = 'Approved by Marketing Manager';
+                    $next_status_for_crm = 'Approved by Sales Manager';
     
                     $level_apv_ho = 7;
     
-                    $message = 'Sales Price approval needed at Marketing Manager level.';
+                    $message = 'Sales Price approval needed at Sales Manager level.';
                     $this->sendFCMNotification($fcm_token, $message); 
                     break;
     
                 case 'Approved Mkt Mng': // proses approval di Mkt Div Head HO
                     $count_for_apv = 4;
                     $next_status = 'Approved Mkt Div';
-                    $next_status_for_crm = 'Approved by Marketing General Manager';
+                    $next_status_for_crm = 'Approved by Marketing Manager';
     
                     // Set notification message
                     $message = 'Sales Price approval needed at Marketing Division Head level.';
@@ -2781,7 +2781,7 @@ class ApprovalsController extends BaseController
             } else {
                 $bodyMail = "
                                             <div style='margin: 20px; font-family: Arial, sans-serif;'>
-                                                <p>Dear " . $data_sales_price->approval->employee->full_name . ",</p>
+                                                <p>Dear " . $data_sales_price->approval->organization->position->sname . ",</p>
                                                 <p>Please review and approve the sales price for the following quote, as the sales price is below the standard:</p>
                                                 
                                                 <h3>Request Detail:</h3>
@@ -2815,7 +2815,7 @@ class ApprovalsController extends BaseController
                                                         <td style='border: 1px solid #ddd; padding: 8px;'>" . $data_sales_price->workLocation->sname . "</td>
                                                     </tr>
                                                     <tr>
-                                                        <th style='text-align: left; padding: 8px;'>Sales Price Overall</th>
+                                                        <th style='text-align: left; padding: 8px;'>Total Sales Price</th>
                                                         <td style='border: 1px solid #ddd; padding: 8px;'>" . number_format($data_sales_price->total_sales_price, 2) . "</td>
                                                     </tr>
                                                     <tr>
@@ -2823,11 +2823,11 @@ class ApprovalsController extends BaseController
                                                         <td style='border: 1px solid #ddd; padding: 8px;'>" . number_format($data_sales_price->total_discount, 2) . "</td>
                                                     </tr>
                                                     <tr>
-                                                        <th style='text-align: left; padding: 8px;'>%GP Sales Price Overall</th>
+                                                        <th style='text-align: left; padding: 8px;'>Total %GP Sales Price</th>
                                                         <td style='border: 1px solid #ddd; padding: 8px;'>" . number_format($data_sales_price->total_gp_margin, 2) . "%</td>
                                                     </tr>
                                                     <tr>
-                                                        <th style='text-align: left; padding: 8px;'>Standard Price Overall</th>
+                                                        <th style='text-align: left; padding: 8px;'>Total Standard Price</th>
                                                         <td style='border: 1px solid #ddd; padding: 8px;'>" . number_format($data_sales_price->total_standard_price, 2) . "</td>
                                                     </tr>
                                                     <tr>
@@ -2871,13 +2871,13 @@ class ApprovalsController extends BaseController
 
                     $bodyMail = "
                     <div style='margin: 20px; font-family: Arial, sans-serif;'>
-                        <p>Dear " . $data_sales_price->approval->employee->full_name . ",</p>
+                        <p>Dear " . $data_sales_price->approval->organization->position->sname . ",</p>
                         <p>We are pleased to inform you that the sales price for the following quote has been approved:</p>
                         <h3>Request Detail:</h3>
                         <table style='width: 100%; border-collapse: collapse;'>
                             <tr>
                                 <th style='text-align: left; padding: 8px;'>Approver</th>
-                                <td style='border: 1px solid #ddd; padding: 8px;'>" . $data_sales_price->employee->full_name . "</td>
+                                <td style='border: 1px solid #ddd; padding: 8px;'>" . $data_sales_price->approval->employee->full_name . "</td>
                             </tr>
                             <tr>
                                 <th style='text-align: left; padding: 8px;'>Datetime Approval</th>
@@ -2900,7 +2900,7 @@ class ApprovalsController extends BaseController
                             </tr>
                             <tr>
                                 <th style='text-align: left; padding: 8px;'>Requester</th>
-                                <td style='border: 1px solid #ddd; padding: 8px;'>" . $data_sales_price->approval->employee->full_name . "</td>
+                                <td style='border: 1px solid #ddd; padding: 8px;'>" . $data_sales_price->employee->full_name . "</td>
                             </tr>
                             <tr>
                                 <th style='text-align: left; padding: 8px;'>Datetime</th>
@@ -2908,7 +2908,7 @@ class ApprovalsController extends BaseController
                             </tr>
                             <tr>
                                 <th style='text-align: left; padding: 8px;'>Transaction Type</th>
-                                <td style='border: 1px solid #ddd; padding: 8px;'>" . $data_sales_price->transaction_typetopic . "</td>
+                                <td style='border: 1px solid #ddd; padding: 8px;'>" . $data_sales_price->transaction_type . "</td>
                             </tr>
                             <tr>
                                 <th style='text-align: left; padding: 8px;'>Opportunity Topic</th>
@@ -2927,11 +2927,15 @@ class ApprovalsController extends BaseController
                                 <td style='border: 1px solid #ddd; padding: 8px;'>" . number_format($data_sales_price->total_standard_price, 2) . "</td>
                             </tr>
                         </table>
-                        
+                        <br>
+                        <p><a href='https://dikantor-desktop.triatra.co.id/' target='_blank'>Click here to access</a></p>
+                        <br>
+                        <br>
                         <p>You can now proceed with the next steps in the process.</p>
-                        
+                        <br>
+                        <br>
                         <p>Thank you!</p>
-                        <p>Best regards,<br>Sales Division<br>PT Triatra Sinergia Pratama</p>
+                        <strong><p>Best regards,<br>Sales Division<br>PT Triatra Sinergia Pratama</p></strong>
                     </div>
                 ";
 
@@ -3082,7 +3086,7 @@ class ApprovalsController extends BaseController
     }
     
     // Fungsi untuk mengirim notifikasi FCM
-    private function sendFCMNotification($token, $message)
+    private function sendFCMNotification($token, $message, $title = 'Approval Request', $data = [])
     {
         if (is_null($token) || empty($token) || !is_string($token)) {
             return false; 
@@ -3090,28 +3094,28 @@ class ApprovalsController extends BaseController
     
         try {
             $firebase = (new Factory)
-                ->withServiceAccount(base_path('firebase_credentials.json')) 
+                ->withServiceAccount(base_path('firebase_credentials.json'))
                 ->createMessaging();
-            
+    
             $notification = [
-                'title' => 'Approval Request',
+                'title' => $title,
                 'body' => strip_tags($message), 
             ];
     
-            $cloudMessage = CloudMessage::withTarget('token', $token) // Hanya jika $token valid
+            $cloudMessage = CloudMessage::withTarget('token', $token)
                 ->withNotification($notification)
-                ->withData([
-                    'click_action' => 'FLUTTER_NOTIFICATION_CLICK',  
-                    'link' => 'https://dikantor-mobile.triatra.co.id/'  
-                ]);
+                ->withData(array_merge($data, [
+                    'click_action' => 'NOTIFICATION_CLICK',
+                    'link' => 'https://dikantor-mobile.triatra.co.id/'
+                ]));
     
             $response = $firebase->send($cloudMessage);
     
             return $response;
-            
+    
         } catch (\Exception $e) {
             Log::error('Notification Error: ' . $e->getMessage());
-            return false; 
+            return false;
         }
     }
     
@@ -3214,6 +3218,9 @@ class ApprovalsController extends BaseController
                     break;
             }
 
+            
+            $fcm_token = $user->fcm_token;
+            
             if (!is_null($fcm_token) && !empty($fcm_token) && is_string($fcm_token)) {
                 try {
                     $this->sendFCMNotification($fcm_token, $message);
@@ -3221,34 +3228,32 @@ class ApprovalsController extends BaseController
                     //   
                 }
             }
-    
-            $fcm_token = $user->fcm_token;
-            
+
             $message = 'Sales Price has been rejected.';
             $this->sendFCMNotification($fcm_token, $message);
     
             $bodyMail = "
                         <div style='margin: 20px; font-family: Arial, sans-serif;'>
-                        <p>Dear <?php echo $data_sales_price->approval->employee->full_name; ?>,</p>
+                        <p>Dear ".$data_sales_price->approval->employee->full_name."</p>
                         <p>We regret to inform you that the sales price for the following quote has been rejected:</p>
                         
                         <h3>Approval Detail:</h3>
                         <table style='width: 100%; border-collapse: collapse;'>
                             <tr>
                                 <th style=' text-align: left; padding: 8px;'>Approver</th>
-                                <td style='border: 1px solid #ddd; padding: 8px;'><?php echo $data_sales_price->employee->full_name; ?></td>
+                                <td style='border: 1px solid #ddd; padding: 8px;'>". $data_sales_price->employee->full_name."</td>
                             </tr>
                             <tr>
                                 <th style=' text-align: left; padding: 8px;'>Datetime Approval</th>
-                                <td style='border: 1px solid #ddd; padding: 8px;'><?php echo $data_sales_price->created_at; ?></td>
+                                <td style='border: 1px solid #ddd; padding: 8px;'>".$data_sales_price->created_at."</td>
                             </tr>
                             <tr>
                                 <th style=' text-align: left; padding: 8px;'>Transaction Type</th>
-                                <td style='border: 1px solid #ddd; padding: 8px;'><?php echo $data_sales_price->remark; ?></td>
+                                <td style='border: 1px solid #ddd; padding: 8px;'>". $data_sales_price->remark."</td>
                             </tr>
                             <tr>
                                 <th style=' text-align: left; padding: 8px;'>Opportunity Topic</th>
-                                <td style='border: 1px solid #ddd; padding: 8px;'><?php echo $data_sales_price->approval_step; ?></td>
+                                <td style='border: 1px solid #ddd; padding: 8px;'>".$data_sales_price->approval_step."</td>
                             </tr>
                         </table>
                         <br><br>
@@ -3256,43 +3261,43 @@ class ApprovalsController extends BaseController
                         <table style='width: 100%; border-collapse: collapse;'>
                             <tr>
                                 <th style=' text-align: left; padding: 8px;'>Quote</th>
-                                <td style='border: 1px solid #ddd; padding: 8px;'><?php echo $data_sales_price->quote_number; ?></td>
+                                <td style='border: 1px solid #ddd; padding: 8px;'>". $data_sales_price->quote_number."</td>
                             </tr>
                             <tr>
                                 <th style=' text-align: left; padding: 8px;'>Requester</th>
-                                <td style='border: 1px solid #ddd; padding: 8px;'><?php echo $data_sales_price->approval->employee->full_name; ?></td>
+                                <td style='border: 1px solid #ddd; padding: 8px;'>". $data_sales_price->approval->employee->full_name."</td>
                             </tr>
                             <tr>
                                 <th style=' text-align: left; padding: 8px;'>Datetime</th>
-                                <td style='border: 1px solid #ddd; padding: 8px;'><?php echo $data_sales_price->created_at; ?></td>
+                                <td style='border: 1px solid #ddd; padding: 8px;'>". $data_sales_price->created_at."</td>
                             </tr>
                             <tr>
                                 <th style=' text-align: left; padding: 8px;'>Transaction Type</th>
-                                <td style='border: 1px solid #ddd; padding: 8px;'><?php echo $data_sales_price->transaction_type; ?></td>
+                                <td style='border: 1px solid #ddd; padding: 8px;'>". $data_sales_price->transaction_type."</td>
                             </tr>
                             <tr>
                                 <th style=' text-align: left; padding: 8px;'>Opportunity Topic</th>
-                                <td style='border: 1px solid #ddd; padding: 8px;'><?php echo $data_sales_price->topic; ?></td>
+                                <td style='border: 1px solid #ddd; padding: 8px;'>". $data_sales_price->topic."</td>
                             </tr>
                             <tr>
                                 <th style=' text-align: left; padding: 8px;'>Site Triatra</th>
-                                <td style='border: 1px solid #ddd; padding: 8px;'><?php echo $data_sales_price->workLocation->sname; ?></td>
+                                <td style='border: 1px solid #ddd; padding: 8px;'>". $data_sales_price->workLocation->sname."</td>
                             </tr>
                             <tr>
                                 <th style=' text-align: left; padding: 8px;'>Total Sales Price</th>
-                                <td style='border: 1px solid #ddd; padding: 8px;'><?php echo $data_sales_price->total_sales_price; ?></td>
+                                <td style='border: 1px solid #ddd; padding: 8px;'>". $data_sales_price->total_sales_price."</td>
                             </tr>
                             <tr>
                                 <th style=' text-align: left; padding: 8px;'>Total Standard Price</th>
-                                <td style='border: 1px solid #ddd; padding: 8px;'><?php echo $data_sales_price->total_standard_price; ?></td>
+                                <td style='border: 1px solid #ddd; padding: 8px;'>". $data_sales_price->total_standard_price."</td>
                             </tr>
                         </table>
-                        
+                        <br>
                         <p>Please review the feedback and revise the sales price accordingly. Thank you for your prompt attention to this matter.</p>
-
+                        <br>
                         <p>Thank you!</p>
-                        
-                        <p>Best regards,<br>Sales Division<br>PT Triatra Sinergia Pratama</p>
+                        <br>
+                        <strong><p>Best regards,<br>Sales Division<br>PT Triatra Sinergia Pratama</p></strong>
                     </div>
             ";
 
@@ -3407,7 +3412,7 @@ class ApprovalsController extends BaseController
 
                                 curl_setopt($ch, CURLOPT_URL, $url_update_sales_price);
                                 curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-                                curl_setopt($ch, CURLOPT_CUSTOMREQUEST, 'PATCH');
+                                curl_setopt($ch, CURLOPT_CUSTOMREQUEST, 'POST');
                                 curl_setopt($ch, CURLOPT_POSTFIELDS, $payload);
                                 curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
                                 curl_setopt($ch, CURLOPT_HTTPHEADER, array(
