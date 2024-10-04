@@ -5,6 +5,7 @@ use Illuminate\database\Eloquent\Model;
 use App\Http\Models\Approval;
 use App\Http\Models\WorkLocation;
 use App\Http\Models\Employee;
+use App\Http\Models\Customer;
 
 class Quote extends Model
 {
@@ -53,7 +54,7 @@ class Quote extends Model
 
     public function workLocation()
     {
-        return $this->belongsTo(WorkLocation::class, 'work_locations_id', 'id');
+        return $this->belongsTo(WorkLocation::class, 'work_location_id', 'id');
     }
 
     public function employee()
@@ -63,7 +64,7 @@ class Quote extends Model
 
     public function customer()
     {
-        return $this->belonsTo(Customer::class, 'customer_id', 'id');
+        return $this->belongsTo(Customer::class, 'customer_id', 'id');
     }
 
     // // assosiation
