@@ -125,19 +125,10 @@ class QuotesController extends BaseController
                             }
 
                             if ($save_quote->save()) {
-                                // Send FCM Push Notification
-                                $this->sendFCMNotification($get_emp->fcm_token, [
-                                    'title' => 'Approval Request',
-                                    'body' => 'Please review and approve the sales price for quote ' . $quote_number,
-                                    'data' => [
-                                        'quote_id' => $save_quote->id,
-                                        'quote_number' => $quote_number,
-                                    ],
-                                ]);
                                 
                                 $bodyMail = "
                                               <div style='margin: 20px; font-family: Arial, sans-serif;'>
-                                                <p>Dear " . $save_quote->approval->employee->full_name . ",</p>
+                                                <p>Dear,</p>
                                                 <p>Please review and approve the sales price for the following quote, as the sales price is below the standard:</p>
                                                 
                                                 <h3>Request Detail:</h3>
@@ -210,6 +201,17 @@ class QuotesController extends BaseController
 
                                 $existingData = Quote::findOrFail($save_quote->id);
                                 $existingData->approval_id = $san['values']->id;
+
+                                   // Send FCM Push Notification
+                                //    $this->sendFCMNotification($existingData->approval->employee->user->fcm_token, [
+                                //     'title' => 'Approval Request',
+                                //     'body' => 'Please review and approve the sales price for quote ' . $quote_number,
+                                //     'data' => [
+                                //         'quote_id' => $save_quote->id,
+                                //         'quote_number' => $quote_number,
+                                //     ],
+                                // ]);
+
                                 $existingData->save();
 
                                 $item_product = $parameter["items"];
