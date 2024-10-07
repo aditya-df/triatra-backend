@@ -2665,7 +2665,11 @@ class ApprovalsController extends BaseController
     public function approveSalesPrice(Request $request) {
         $data = $request->all();
         $result_values['message'] = 'start_program';
-        $data_for_error = array();
+        
+        $data_result = array();
+        $data_result['error_process'] = array();
+        $data_result['success_process'] = array();
+        $count_error = 0;
     
         $userId = $request->attributes->get('userAuth');
         // $userId = 2965;
@@ -3015,9 +3019,11 @@ class ApprovalsController extends BaseController
                                 // Handle the case where the cURL request failed
                                 // echo "Failed to send the request (Update SRO Status - Oppty)".$decode2->value[$i]->kre_sronosap.").\r\n";
                                 // print_r($decode3->error);
-                                return response()->json(['status' => 200, 'message' => "error crm", 'values' => $decode3->error]);
+                                $data_result['error_process'][] = array('message' => "error quote crm : ".$decode3->error);
+                                $count_error++;
                             }else{
                                 // return response()->json(['status' => 200, 'values' => "Success Update Data $data_sales_price->quote_number on CRM"]);
+                                // $data['success_process'][] = array('message' => "Success Update Data $data_sales_price->quote_number on CRM");
                             }
                         }
                     }
@@ -3042,7 +3048,7 @@ class ApprovalsController extends BaseController
                         $data = array(
                             "subject"=> $next_status_for_crm,
                             "isdocument"=> false,
-                            "notetext"=> "Quote Approval Process for ".$data_sales_price->quote_number_id." has been ".$next_status_for_crm,
+                            "notetext"=> "Quote Approval Process for ".$data_sales_price->quote_number." has been ".$next_status_for_crm,
                             "objectid_quote@odata.bind"=> "/quotes(kre_quote_id='".$data_sales_price->quote_number_id."')",
                             "objecttypecode"=> "quote"
                         );
@@ -3053,7 +3059,7 @@ class ApprovalsController extends BaseController
 
                         curl_setopt($ch, CURLOPT_URL, $url_update_sales_price);
                         curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-                        curl_setopt($ch, CURLOPT_CUSTOMREQUEST, 'PATCH');
+                        curl_setopt($ch, CURLOPT_CUSTOMREQUEST, 'POST');
                         curl_setopt($ch, CURLOPT_POSTFIELDS, $payload);
                         curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
                         curl_setopt($ch, CURLOPT_HTTPHEADER, array(
@@ -3074,19 +3080,26 @@ class ApprovalsController extends BaseController
                             // Handle the case where the cURL request failed
                             // echo "Failed to send the request (Update SRO Status - Oppty)".$decode2->value[$i]->kre_sronosap.").\r\n";
                             // print_r($decode3->error);
-                            return response()->json(['status' => 200, 'message' => "error crm", 'values' => $decode3->error]);
+                            $data_result['error_process'][] = array('message' => "error log crm : ".$decode3->error);
+                            $count_error++;
                         }else{
-                            return response()->json(['status' => 200, 'values' => "Success Update Data $data_sales_price->quote_number on CRM"]);
+                            $data_result['success_process'][] = array('message' => "Success Update Data $data_sales_price->quote_number on CRM");
                         }
                     }
-                    return response()->json(['status' => 200, 'values' => array('message' => "Successfully processed!")]);
-
                 } else {
-                    return response()->json(['status' => 200, 'values' => array('message' => 'Error to Save MTC')]);
+                    $data_result['error_process'][] = array('message' => "Error to Update Quote");
+                    $count_error++;
                 }                          
             } else {
-                return response()->json(['status' => 200, 'values' => array('message' => 'Error to Save Approval')]);
+                $data_result['error_process'][] = array('message' => "Error to Update Approval");
+                $count_error++;
             }
+        }
+
+        if ($count_error > 0) {
+            return response()->json(['status' => 200, 'count_error' => $count_error, 'values' => $data_result['error_process']]);
+        } else {
+            return response()->json(['status' => 200, 'count_error' => $count_error, 'values' => $data_result['success_process']]);
         }
     }
     
@@ -3179,7 +3192,11 @@ class ApprovalsController extends BaseController
     public function rejectSalesPrice(Request $request) {
         $data = $request->all();
         $result_values['message'] = 'start_program';
-        $data_for_error = array();
+        
+        $data_result = array();
+        $data_result['error_process'] = array();
+        $data_result['success_process'] = array();
+        $count_error = 0;
     
         $userId = $request->attributes->get('userAuth');
         // $userId = 2965;
@@ -3393,7 +3410,8 @@ class ApprovalsController extends BaseController
                             // Handle the case where the cURL request failed
                             // echo "Failed to send the request (Update SRO Status - Oppty)".$decode2->value[$i]->kre_sronosap.").\r\n";
                             // print_r($decode3->error);
-                            return response()->json(['status' => 200, 'message' => "error crm", 'values' => $decode3->error]);
+                            $data_result['error_process'][] = array('message' => "error quote crm : ".$decode3->error);
+                            $count_error++;
                         } else {
                             $status_token = 'on_process';
                             $limit_loop = 0;
@@ -3415,7 +3433,7 @@ class ApprovalsController extends BaseController
                                 $data = array(
                                     "subject"=> $next_status,
                                     "isdocument"=> false,
-                                    "notetext"=> "Quote Approval Process for ".$data_sales_price->quote_number_id." has been ".$next_status,
+                                    "notetext"=> "Quote Approval Process for ".$data_sales_price->quote_number." has been ".$next_status,
                                     "objectid_quote@odata.bind"=> "/quotes(kre_quote_id='".$data_sales_price->quote_number_id."')",
                                     "objecttypecode"=> "quote"
                                 );
@@ -3447,23 +3465,30 @@ class ApprovalsController extends BaseController
                                     // Handle the case where the cURL request failed
                                     // echo "Failed to send the request (Update SRO Status - Oppty)".$decode2->value[$i]->kre_sronosap.").\r\n";
                                     // print_r($decode3->error);
-                                    return response()->json(['status' => 200, 'message' => "error crm", 'values' => $decode3->error]);
+                                    $data_result['error_process'][] = array('message' => "error log crm : ".$decode3->error);
+                                    $count_error++;
                                 }else{
-                                    return response()->json(['status' => 200, 'values' => "Success Update Data $data_sales_price->quote_number on CRM"]);
+                                    $data_result['success_process'][] = array('message' => "Success Update Data $data_sales_price->quote_number on CRM");
                                 }
                             }
                         }
-
-
                     }
-                    return response()->json(['status' => 200, 'values' => array('message' => "Successfully processed!")]);
+                } else {
+                    $data_result['error_process'][] = array('message' => "Error to Update Quote");
+                    $count_error++;
+                }
             } else {
-                    return response()->json(['status' => 200, 'values' => array('message' => 'Error to Save MTC')]);
+                $data_result['error_process'][] = array('message' => "Error to Update Approval");
+                $count_error++;
             }
+        }
+
+        if ($count_error > 0) {
+            return response()->json(['status' => 200, 'count_error' => $count_error, 'values' => $data_result['error_process']]);
         } else {
-            return response()->json(['status' => 200, 'values' => array('message' => 'Error to Save Approval')]);
+            return response()->json(['status' => 200, 'count_error' => $count_error, 'values' => $data_result['success_process']]);
         }
-        }
+        
     }
     
     

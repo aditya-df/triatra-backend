@@ -93,21 +93,30 @@ class QuotesController extends BaseController
                                 $save_quote->employee_id = $get_emp->id;
                                 $save_quote->created_by = $get_emp->user_id;
                             } else {
-                                return response()->json(['status' => 500, 'values' => "Employee not found!, please check owner input"]);
+                                $data['result'] = 'error';
+                                $data['message'] = "Employee not found!, please check owner input";
+                                
+                                return response()->json(['data' => $data], 200);
                             }
 
                             $get_cus = Customer::where('code', '=', $sold_to_party)->first();
                             if ($get_cus) {
                                 $save_quote->customer_id = $get_cus->id;
                             } else {
-                                return response()->json(['status' => 500, 'values' => "Customer not found!, please check sold_to_party input"]);
+                                $data['result'] = 'error';
+                                $data['message'] = "Customer not found!, please check sold_to_party input";
+                                
+                                return response()->json(['data' => $data], 200);
                             }
 
                             $get_work_loc = WorkLocation::where('sname', 'LIKE', $site.'%')->first();
                             if ($get_work_loc) {
                                 $save_quote->work_location_id = $get_work_loc->id;
                             } else {
-                                return response()->json(['status' => 500, 'values' => "Work Location not found!, please check site input"]);
+                                $data['result'] = 'error';
+                                $data['message'] = "Work Location not found!, please check site input";
+                                
+                                return response()->json(['data' => $data], 200);
                             }
 
                             $save_quote->opportunity_id = $opportunity_id;
@@ -200,7 +209,12 @@ class QuotesController extends BaseController
                                 
                                 if (!$san['status']) {
                                     Quote::find($save_quote->id)->delete();
-                                    return response()->json(['status' => 500, 'values' => $san]);
+                                    // return response()->json(['status' => 500, 'values' => $san]);
+                                    
+                                    $data['result'] = 'error';
+                                    $data['message'] = $san['values'];
+                                    
+                                    return response()->json(['data' => $data], 200);
                                 }
 
                                 $existingData = Quote::findOrFail($save_quote->id);
@@ -275,28 +289,28 @@ class QuotesController extends BaseController
                                 $data['result'] = $save_quote->id;
                                 $data['message'] = 'Successfully processed!';
                             } else {
-                                $data['result'] = NULL;
+                                $data['result'] = 'error';
                                 $data['message'] = 'Somethings error to save data!';
                             }
 
                         } else {
-                            $data['result'] = NULL;
+                            $data['result'] = 'error';
                             $data['message'] = 'Token Expired!';
                         }
                     } else {
-                        $data['result'] = NULL;
+                        $data['result'] = 'error';
                         $data['message'] = 'Access Denied!';
                     }
                 } else {
-                    $data['result'] = NULL;
+                    $data['result'] = 'error';
                     $data['message'] = 'Token verification is wrong!';
                 }
             } else {
-                $data['result'] = NULL;
+                $data['result'] = 'error';
                 $data['message'] = 'Token verification failed!';
             }
         } else {
-            $data['result'] = NULL;
+            $data['result'] = 'error';
             $data['message'] = 'Authorization Required!';
         }
 
