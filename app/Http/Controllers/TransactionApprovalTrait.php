@@ -6,6 +6,7 @@ use Carbon\Carbon;
 use Laravel\Lumen\Routing\Controller as BaseController;
 use Illuminate\Http\Request;
 use App\Http\Models\Presence;
+use App\Http\Models\Crm\Quote;
 use App\Http\Models\Employee;
 use App\Http\Models\Position;
 use App\Http\Models\OrganizationAssignment;
@@ -206,7 +207,13 @@ trait TransactionApprovalTrait
         $newApproval->created_by = $userId;
         $newApproval->created_at = $currentDateTime;
         $newApproval->updated_at = $currentDateTime;
-
+        $Quote = Quote::find($trxId);
+        $QuoteNumber = $Quote->quote_number;
+        $SalesName = $Quote->employee->full_name;
+        $nameExplode = explode(' ', $SalesName);
+        $SalesName = $nameExplode[0];
+        $Type = $Quote->transaction_type;
+        
         DB::beginTransaction();
 
         try {
@@ -223,7 +230,7 @@ trait TransactionApprovalTrait
                     $subject = 'Approval Form MTC Technical';
                     break;
                 case 'Sales Price Direct Component':
-                    $subject = 'Approval Form Sales Price Direct Component';
+                    $subject = 'Request Approval – Sales Price –' .$QuoteNumber. '_' .$SalesName. '_' .$Type;
                     break;
                 default:
                     $subject = '';

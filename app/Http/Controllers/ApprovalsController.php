@@ -2701,6 +2701,7 @@ class ApprovalsController extends BaseController
                     $count_for_apv = 1;
                     $next_status = 'Approved Site Mng';
                     $next_status_for_crm = 'Approved by Site Manager';
+                    $position = $exp_apv_process[1];
                     
                     $get_data_workflow = WorkflowDetail::join('ms_workflows', 'ms_workflow_details.workflow_id', '=', 'ms_workflows.id')
                                                        ->join('ms_positions', 'ms_workflow_details.position_id_included', '=', 'ms_positions.id')
@@ -2719,7 +2720,8 @@ class ApprovalsController extends BaseController
                     $count_for_apv = 2;
                     $next_status = 'Approved Sales Mng';
                     $next_status_for_crm = 'Approved by Sales Manager';
-                    
+                    $position = $exp_apv_process[2];
+
                     $level_apv_ho = 6;
     
                     // Set notification message
@@ -2730,7 +2732,8 @@ class ApprovalsController extends BaseController
                 case 'Approved Sales Mng': // proses approval di Mkt Manager HO
                     $count_for_apv = 3;
                     $next_status = 'Approved Mkt Mng';
-                    $next_status_for_crm = 'Approved by Sales Manager';
+                    $next_status_for_crm = 'Approved by Markting Manager';
+                    $position = $exp_apv_process[3];
     
                     $level_apv_ho = 7;
     
@@ -2741,7 +2744,7 @@ class ApprovalsController extends BaseController
                 case 'Approved Mkt Mng': // proses approval di Mkt Div Head HO
                     $count_for_apv = 4;
                     $next_status = 'Approved Mkt Div';
-                    $next_status_for_crm = 'Approved by Marketing Manager';
+                    $next_status_for_crm = 'Approved by Marketing Division';
     
                     // Set notification message
                     $message = 'Sales Price approval needed at Marketing Division Head level.';
@@ -2781,7 +2784,7 @@ class ApprovalsController extends BaseController
             } else {
                 $bodyMail = "
                                             <div style='margin: 20px; font-family: Arial, sans-serif;'>
-                                                <p>Dear " . $data_sales_price->approval->organization->position->sname . ",</p>
+                                                <p>Dear " . $position . ",</p>
                                                 <p>Please review and approve the sales price for the following quote, as the sales price is below the standard:</p>
                                                 
                                                 <h3>Request Detail:</h3>
@@ -2835,16 +2838,15 @@ class ApprovalsController extends BaseController
                                                         <td style='border: 1px solid #ddd; padding: 8px;'>" . number_format($data_sales_price->gp_standard_price, 2) . "%</td>
                                                     </tr>
                                                 </table>
+                                               <br>
+                                                <p><a href='https://dikantor-mobile.triatra.co.id/' target='_blank'>Click here to access</a></p>
                                                 <br>
-                                                <br> 
                                                 <p>Approval is required before proceeding. Thank you for your prompt attention to this matter.</p>
-                                                <br>
                                                 <br>
                                                 <p>Thank you!</p>
                                                 <strong><p>Best regards,<br>Sales Division<br>PT Triatra Sinergia Pratama</p></strong>
                                             </div>
                 ";
-            
     
                 $san = $this->addnewApproval('Sales Price Direct Component', $data_sales_price->created_by, $data_sales_price->created_by,  $data_sales_price->employee_id, 25, date('Y-m-d'), $data_sales_price->id, $level_apv_ho, $bodyMail);
                 
@@ -2854,12 +2856,14 @@ class ApprovalsController extends BaseController
     
                 $existingData = Quote::findOrFail($data_sales_price->id);
                 $existingData->approval_id = $san['values']->id;
+                
                 $existingData->save();
             }
     
             $update_approval = Approval::find($approval_id[$i]);
             $update_approval->processed = 'approved';
             $update_approval->updated_by = $userId;
+            $update_approval->status;
     
             if ($update_approval->save()) {
                 $update_quote = Quote::find($data_sales_price->id);
@@ -2868,16 +2872,15 @@ class ApprovalsController extends BaseController
                 if ($update_quote->save()) {
 
                     // --------------------------------------------
-
                     $bodyMail = "
                     <div style='margin: 20px; font-family: Arial, sans-serif;'>
-                        <p>Dear " . $data_sales_price->approval->organization->position->sname . ",</p>
+                        <p>Dear " . $data_sales_price->employee->full_name . ",</p>
                         <p>We are pleased to inform you that the sales price for the following quote has been approved:</p>
-                        <h3>Request Detail:</h3>
+                        <h3>Approval Detail:</h3>
                         <table style='width: 100%; border-collapse: collapse;'>
                             <tr>
                                 <th style='text-align: left; padding: 8px;'>Approver</th>
-                                <td style='border: 1px solid #ddd; padding: 8px;'>" . $data_sales_price->approval->employee->full_name . "</td>
+                                <td style='border: 1px solid #ddd; padding: 8px;'>" . $data_sales_price->approval->employee->full_name . " - ".$data_sales_price->approval->organization->position->sname."</td>
                             </tr>
                             <tr>
                                 <th style='text-align: left; padding: 8px;'>Datetime Approval</th>
@@ -2903,60 +2906,62 @@ class ApprovalsController extends BaseController
                                 <td style='border: 1px solid #ddd; padding: 8px;'>" . $data_sales_price->employee->full_name . "</td>
                             </tr>
                             <tr>
-                                <th style='text-align: left; padding: 8px;'>Datetime</th>
-                                <td style='border: 1px solid #ddd; padding: 8px;'>" . $data_sales_price->created_at . "</td>
+                            <th style='text-align: left; padding: 8px;'>Datetime</th>
+                            <td style='border: 1px solid #ddd; padding: 8px;'>" . $data_sales_price->created_at . "</td>
                             </tr>
                             <tr>
-                                <th style='text-align: left; padding: 8px;'>Transaction Type</th>
-                                <td style='border: 1px solid #ddd; padding: 8px;'>" . $data_sales_price->transaction_type . "</td>
+                            <th style='text-align: left; padding: 8px;'>Transaction Type</th>
+                            <td style='border: 1px solid #ddd; padding: 8px;'>" . $data_sales_price->transaction_type . "</td>
                             </tr>
                             <tr>
                                 <th style='text-align: left; padding: 8px;'>Opportunity Topic</th>
                                 <td style='border: 1px solid #ddd; padding: 8px;'>" . $data_sales_price->topic . "</td>
                             </tr>
                             <tr>
-                                <th style='text-align: left; padding: 8px;'>Site Triatra</th>
-                                <td style='border: 1px solid #ddd; padding: 8px;'>" . $data_sales_price->workLocation->sname . "</td>
+                            <th style='text-align: left; padding: 8px;'>Site Triatra</th>
+                            <td style='border: 1px solid #ddd; padding: 8px;'>" . $data_sales_price->workLocation->sname . "</td>
                             </tr>
                             <tr>
-                                <th style='text-align: left; padding: 8px;'>Total Sales Price</th>
-                                <td style='border: 1px solid #ddd; padding: 8px;'>" . $data_sales_price->total_sales_price . "</td>
+                            <th style='text-align: left; padding: 8px;'>Total Sales Price</th>
+                            <td style='border: 1px solid #ddd; padding: 8px;'>" . $data_sales_price->total_sales_price . "</td>
                             </tr>
                             <tr>
                                 <th style='text-align: left; padding: 8px;'>Total Standard Price</th>
                                 <td style='border: 1px solid #ddd; padding: 8px;'>" . number_format($data_sales_price->total_standard_price, 2) . "</td>
-                            </tr>
-                        </table>
-                        <br>
-                        <p><a href='https://dikantor-desktop.triatra.co.id/' target='_blank'>Click here to access</a></p>
-                        <br>
-                        <br>
-                        <p>You can now proceed with the next steps in the process.</p>
-                        <br>
-                        <br>
-                        <p>Thank you!</p>
-                        <strong><p>Best regards,<br>Sales Division<br>PT Triatra Sinergia Pratama</p></strong>
-                    </div>
-                ";
-
-                    $currentDateTime = date('Y-m-d H:i:s');
-                    $findEmployee = Employee::where('id', $data_sales_price->employee_id)->first();
-                    // send mail
-                    $newMail = new EmailQueue;
-                    $newMail->recipient_email = $findEmployee->office_email;
-                    $newMail->user_id_target = $findEmployee->user_id;
-                    $newMail->subject = 'Approval Sales Price';
-                    $newMail->email_body_custom = $bodyMail;
-                    $newMail->action_from = 'approval';
-                    $newMail->status_send = false;
-                    $newMail->created_by = $userId;
-                    $newMail->created_at = $currentDateTime;
-                    $newMail->updated_at = $currentDateTime;
-                
-                    $newMail->save();
-
-                    // ---------------------------------------------
-
+                                </tr>
+                                </table>
+                                <br>
+                                <p>You can now proceed with the next steps in the process.</p>
+                                <br>
+                                <p>Thank you!</p>
+                                <strong><p>Best regards,<br>Sales Division<br>PT Triatra Sinergia Pratama</p></strong>
+                                </div>
+                                ";
+                            
+                                $currentDateTime = date('Y-m-d H:i:s');
+                                $Quote = $data_sales_price->quote_number;
+                                $SalesName = $data_sales_price->employee->full_name;
+                                $nameExplode = explode(' ', $SalesName);
+                                $name = $nameExplode[0];
+                                $type = $data_sales_price->transaction_type;
+                                
+                                $findEmployee = Employee::where('id', $data_sales_price->employee_id)->first();
+                                // send mail
+                                $newMail = new EmailQueue;
+                                $newMail->recipient_email = $findEmployee->office_email;
+                                $newMail->user_id_target = $findEmployee->user_id;
+                                $newMail->subject = 'Approval - Sales Price' . $Quote . '_' . $name . '_' . $type;
+                                $newMail->email_body_custom = $bodyMail;
+                                $newMail->action_from = 'approval';
+                                $newMail->status_send = false;
+                                $newMail->created_by = $userId;
+                                $newMail->created_at = $currentDateTime;
+                                $newMail->updated_at = $currentDateTime;
+                                
+                                $newMail->save();
+                                
+                                // ---------------------------------------------
+                                
 
                     if ($next_status == 'Fully Approved') {
                         
@@ -3199,19 +3204,25 @@ class ApprovalsController extends BaseController
     
         for ($i = 0; $i < count($approval_id); $i++) { 
             $data_sales_price = Quote::where('approval_id', '=', $approval_id[$i])->first();
+            $SalesName = $data_sales_price->employee->full_name;
+            $nameExplode = explode(' ', $SalesName);
 
             switch ($data_sales_price->latest_status) {
                 case 'Submitted':  // proses rejected di Site Manager
                     $next_status = 'Reject Site Mng';
+                    $name = $nameExplode[0];
                     break;
                 case 'Approved Site Mng': // proses rejected di Sales Manager HO
                     $next_status = 'Reject Sales Mng';
+                    $name = $nameExplode[0];
                     break;
                 case 'Approved Sales Mng': // proses rejected di Mkt Manager HO
                     $next_status = 'Rejected Mkt Mng';
+                    $name = $nameExplode[0];
                     break;
                 case 'Approved Mkt Mng': // proses rejected di Mkt Div Head HO
                     $next_status = 'Rejected Mkt Div';
+                    $name = $nameExplode[0];
                     break;
                 default:
                     $next_status = 'Rejected';
@@ -3305,9 +3316,12 @@ class ApprovalsController extends BaseController
             $findEmployee = Employee::where('id', $data_sales_price->employee_id)->first();
             
             $currentDateTime = date('Y-m-d H:i:s');
+            $Quote = $data_sales_price->quote_number;
+            $type = $data_sales_price->transaction_type;
+
             $newMail = new EmailQueue;
             $newMail->recipient_email = $findEmployee->office_email;
-            $newMail->subject = 'Form E-SPB (Rejected)';
+            $newMail->subject = 'Rejected-Sales Price_'.$Quote. '_' .$name. '_' .$type;
             $newMail->user_id_target = $findEmployee->user_id;
             $newMail->email_body_custom = $bodyMail;
             $newMail->action_from = 'approval';
