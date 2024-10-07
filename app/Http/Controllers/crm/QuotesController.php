@@ -194,7 +194,7 @@ class QuotesController extends BaseController
                                                     </tr>
                                                 </table>
                                                 <br>
-                                                <p><a href='https://dikantor-desktop.triatra.co.id/' target='_blank'>Click here to access</a></p>
+                                                   <p><a href='https://dikantor-mobile.triatra.co.id/' target='_blank'>Click here to access</a></p>
                                                 <br>
                                                 <br> 
                                                 <p>Approval is required before proceeding. Thank you for your prompt attention to this matter.</p>
