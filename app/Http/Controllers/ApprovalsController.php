@@ -581,7 +581,7 @@ class ApprovalsController extends BaseController
                     break;
 
             }
-            
+
 
             // update aproval_id
             $existingData = Approval::findOrFail($approvalId);
@@ -2968,7 +2968,7 @@ class ApprovalsController extends BaseController
                                 $newMail = new EmailQueue;
                                 $newMail->recipient_email = $findEmployee->office_email;
                                 $newMail->user_id_target = $findEmployee->user_id;
-                                $newMail->subject = 'Approval - Sales Price - ' . $Quote . '_' . $name . '_' . $type;
+                                $newMail->subject = 'Approval-SalesPrice-' . $Quote . '-' . $name . '-' . $type;
                                 $newMail->email_body_custom = $bodyMail;
                                 $newMail->action_from = 'approval';
                                 $newMail->status_send = false;
@@ -3348,7 +3348,7 @@ class ApprovalsController extends BaseController
 
             $newMail = new EmailQueue;
             $newMail->recipient_email = $findEmployee->office_email;
-            $newMail->subject = 'Rejected-Sales Price_'.$Quote. '_' .$name. '_' .$type;
+            $newMail->subject = 'Rejected-SalesPrice-'.$Quote. '-' .$name. '-' .$type;
             $newMail->user_id_target = $findEmployee->user_id;
             $newMail->email_body_custom = $bodyMail;
             $newMail->action_from = 'approval';
