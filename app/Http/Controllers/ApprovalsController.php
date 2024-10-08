@@ -2777,6 +2777,8 @@ class ApprovalsController extends BaseController
                 }
             } else {
                 $count_for_apv = 1;
+                $next_status = 'Fully Approved';
+                $next_status_for_crm = 'Approved by Site Manager';
             }
 
             if (!is_null($fcm_token) && !empty($fcm_token) && is_string($fcm_token)) {
