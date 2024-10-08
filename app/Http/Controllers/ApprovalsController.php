@@ -2717,7 +2717,7 @@ class ApprovalsController extends BaseController
                         $level_apv_ho = $get_data_workflow->level;
         
                         // Set notification message
-                        $message = 'Sales Price approval.';
+                        $message = 'Sales Price approval needed at Site Manager level.';
                         $this->sendFCMNotification($fcm_token, $message); 
                         break;
         
@@ -2725,25 +2725,30 @@ class ApprovalsController extends BaseController
                         $count_for_apv = 2;
                         $next_status = 'Approved Sales Mng';
                         $next_status_for_crm = 'Approved by Sales Manager';
-                        $position = $exp_apv_process[2];
-
+                        
                         $level_apv_ho = 6;
-        
+                        
                         // Set notification message
-                        $message = 'Sales Price approval needed at Site Manager level.';
+                        $message = 'Sales Price approval needed at Sales Manager level.';
                         $this->sendFCMNotification($fcm_token, $message); 
+                        
+                        if ($check_apv_process > $count_for_apv) {
+                            $position = $exp_apv_process[2];
+                        }
                         break;
         
                     case 'Approved Sales Mng': // proses approval di Mkt Manager HO
                         $count_for_apv = 3;
                         $next_status = 'Approved Mkt Mng';
                         $next_status_for_crm = 'Approved by Markting Manager';
-                        $position = $exp_apv_process[3];
-        
+                        
                         $level_apv_ho = 7;
-        
-                        $message = 'Sales Price approval needed at Sales Manager level.';
+                        
+                        $message = 'Sales Price approval needed at Marketing Division Head level.';
                         $this->sendFCMNotification($fcm_token, $message); 
+                        if ($check_apv_process > $count_for_apv) {
+                            $position = $exp_apv_process[3];
+                        }
                         break;
         
                     case 'Approved Mkt Mng': // proses approval di Mkt Div Head HO
@@ -2752,8 +2757,11 @@ class ApprovalsController extends BaseController
                         $next_status_for_crm = 'Approved by Marketing Division';
         
                         // Set notification message
-                        $message = 'Sales Price approval needed at Marketing Division Head level.';
+                        $message = 'Sales Price approval needed at Marketing Director level.';
                         $this->sendFCMNotification($fcm_token, $message); 
+                        if ($check_apv_process > $count_for_apv) {
+                            $position = $exp_apv_process[4];
+                        }
                         break;
         
                     case 'Approved Mkt Div':
