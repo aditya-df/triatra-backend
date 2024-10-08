@@ -230,7 +230,7 @@ trait TransactionApprovalTrait
                     $subject = 'Approval Form MTC Technical';
                     break;
                 case 'Sales Price Direct Component':
-                    $subject = 'Request Approval – Sales Price –' .$QuoteNumber. '_' .$SalesName. '_' .$Type;
+                    $subject = 'Request Approval - Sales Price - ' .$QuoteNumber. '_' .$SalesName. '_' .$Type;
                     break;
                 default:
                     $subject = '';
