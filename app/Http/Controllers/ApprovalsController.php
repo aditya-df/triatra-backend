@@ -2775,6 +2775,8 @@ class ApprovalsController extends BaseController
                         $this->sendFCMNotification($fcm_token, $message); 
                         break;
                 }
+            } else {
+                $count_for_apv = 1;
             }
 
             if (!is_null($fcm_token) && !empty($fcm_token) && is_string($fcm_token)) {
