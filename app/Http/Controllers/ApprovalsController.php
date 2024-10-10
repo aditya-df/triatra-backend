@@ -581,7 +581,7 @@ class ApprovalsController extends BaseController
                     break;
 
             }
-            
+
 
             // update aproval_id
             $existingData = Approval::findOrFail($approvalId);
@@ -2968,7 +2968,7 @@ class ApprovalsController extends BaseController
                                 $newMail = new EmailQueue;
                                 $newMail->recipient_email = $findEmployee->office_email;
                                 $newMail->user_id_target = $findEmployee->user_id;
-                                $newMail->subject = 'Approval - Sales Price' . $Quote . '_' . $name . '_' . $type;
+                                $newMail->subject = 'Approval-SalesPrice-' . $Quote . '-' . $name . '-' . $type;
                                 $newMail->email_body_custom = $bodyMail;
                                 $newMail->action_from = 'approval';
                                 $newMail->status_send = false;
@@ -3273,29 +3273,25 @@ class ApprovalsController extends BaseController
 
             $message = 'Sales Price has been rejected.';
             $this->sendFCMNotification($fcm_token, $message);
-    
+            
             $bodyMail = "
                         <div style='margin: 20px; font-family: Arial, sans-serif;'>
-                        <p>Dear ".$data_sales_price->approval->employee->full_name."</p>
+                        <p>Dear ".$data_sales_price->employee->full_name."</p>
                         <p>We regret to inform you that the sales price for the following quote has been rejected:</p>
                         
                         <h3>Approval Detail:</h3>
                         <table style='width: 100%; border-collapse: collapse;'>
                             <tr>
                                 <th style=' text-align: left; padding: 8px;'>Approver</th>
-                                <td style='border: 1px solid #ddd; padding: 8px;'>". $data_sales_price->employee->full_name."</td>
+                                <td style='border: 1px solid #ddd; padding: 8px;'>". $data_sales_price->approval->employee->full_name."</td>
                             </tr>
                             <tr>
                                 <th style=' text-align: left; padding: 8px;'>Datetime Approval</th>
                                 <td style='border: 1px solid #ddd; padding: 8px;'>".$data_sales_price->created_at."</td>
                             </tr>
                             <tr>
-                                <th style=' text-align: left; padding: 8px;'>Transaction Type</th>
-                                <td style='border: 1px solid #ddd; padding: 8px;'>". $data_sales_price->remark."</td>
-                            </tr>
-                            <tr>
-                                <th style=' text-align: left; padding: 8px;'>Opportunity Topic</th>
-                                <td style='border: 1px solid #ddd; padding: 8px;'>".$data_sales_price->approval_step."</td>
+                                <th style=' text-align: left; padding: 8px;'>Approval Step</th>
+                                <td style='border: 1px solid #ddd; padding: 8px;'>".$data_sales_price->approval_process."</td>
                             </tr>
                         </table>
                         <br><br>
@@ -3307,7 +3303,7 @@ class ApprovalsController extends BaseController
                             </tr>
                             <tr>
                                 <th style=' text-align: left; padding: 8px;'>Requester</th>
-                                <td style='border: 1px solid #ddd; padding: 8px;'>". $data_sales_price->approval->employee->full_name."</td>
+                                <td style='border: 1px solid #ddd; padding: 8px;'>". $data_sales_price->employee->full_name."</td>
                             </tr>
                             <tr>
                                 <th style=' text-align: left; padding: 8px;'>Datetime</th>
@@ -3352,7 +3348,7 @@ class ApprovalsController extends BaseController
 
             $newMail = new EmailQueue;
             $newMail->recipient_email = $findEmployee->office_email;
-            $newMail->subject = 'Rejected-Sales Price_'.$Quote. '_' .$name. '_' .$type;
+            $newMail->subject = 'Rejected-SalesPrice-'.$Quote. '-' .$name. '-' .$type;
             $newMail->user_id_target = $findEmployee->user_id;
             $newMail->email_body_custom = $bodyMail;
             $newMail->action_from = 'approval';
