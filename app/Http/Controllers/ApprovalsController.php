@@ -2836,28 +2836,28 @@ class ApprovalsController extends BaseController
                                                         <td style='border: 1px solid #ddd; padding: 8px;'>" . $data_sales_price->workLocation->sname . "</td>
                                                     </tr>
                                                     <tr>
-                                                        <th style='text-align: left; padding: 8px;'>Total Sales Price</th>
-                                                        <td style='border: 1px solid #ddd; padding: 8px;'>" . number_format($data_sales_price->total_sales_price, 2) . "</td>
+                                                        <th style='text-align: left; padding: 8px;'>Total Standard Price</th>
+                                                        // <td style='border: 1px solid #ddd; padding: 8px;'>". $data_sales_price->currency ." " . number_format($data_sales_price->total_standard_price, 2) . "</td> curency
                                                     </tr>
                                                     <tr>
-                                                        <th style='text-align: left; padding: 8px;'>%Discount</th>
+                                                        <th style='text-align: left; padding: 8px;'>Total Sales Price</th>
+                                                        <td style='border: 1px solid #ddd; padding: 8px;'>". $data_sales_price->currency ." " . number_format($data_sales_price->total_sales_price, 2) . "</td>
+                                                    </tr>
+                                                    <tr>
+                                                        <th style='text-align: left; padding: 8px;'>Total %GP Standard Price</th>
+                                                        <td style='border: 1px solid #ddd; padding: 8px;'>" . number_format($data_sales_price->total_gp_margin_standard_price, 2) . "%</td>
+                                                    </tr>
+                                                    <tr>
+                                                        <th style='text-align: left; padding: 8px;'>Total %Discount</th>
                                                         <td style='border: 1px solid #ddd; padding: 8px;'>" . number_format($data_sales_price->total_discount, 2) . "</td>
                                                     </tr>
                                                     <tr>
                                                         <th style='text-align: left; padding: 8px;'>Total %GP Sales Price</th>
-                                                        <td style='border: 1px solid #ddd; padding: 8px;'>" . number_format($data_sales_price->total_gp_margin, 2) . "%</td>
-                                                    </tr>
-                                                    <tr>
-                                                        <th style='text-align: left; padding: 8px;'>Total Standard Price</th>
-                                                        <td style='border: 1px solid #ddd; padding: 8px;'>" . number_format($data_sales_price->total_standard_price, 2) . "</td>
-                                                    </tr>
-                                                    <tr>
-                                                        <th style='text-align: left; padding: 8px;'>%GP Standard Price</th>
-                                                        <td style='border: 1px solid #ddd; padding: 8px;'>" . number_format($data_sales_price->gp_standard_price, 2) . "%</td>
+                                                        <td style='border: 1px solid #ddd; padding: 8px;'>" . number_format($data_sales_price->total_gp_margin_sales_price, 2) . "%</td>
                                                     </tr>
                                                 </table>
                                                <br>
-                                                <p><a href='https://dikantor-mobile.triatra.co.id/' target='_blank'>Click here to access</a></p>
+                                                <p><a href='https://dikantor-mobile-dev.triatra.co.id/approval-sales-price/' target='_blank'>Click here to access</a></p>
                                                 <br>
                                                 <p>Approval is required before proceeding. Thank you for your prompt attention to this matter.</p>
                                                 <br>
