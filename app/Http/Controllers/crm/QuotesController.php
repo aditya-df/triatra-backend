@@ -139,7 +139,7 @@ class QuotesController extends BaseController
                                 
                                 $bodyMail = "
                                               <div style='margin: 20px; font-family: Arial, sans-serif;'>
-                                                <p>Dear, ".$position."</p>
+                                                 <p>Dear " . $position . ",</p>
                                                 <p>Please review and approve the sales price for the following quote, as the sales price is below the standard:</p>
                                                 
                                                 <h3>Request Detail:</h3>
