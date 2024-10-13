@@ -3,6 +3,9 @@ namespace App\Http\Models;
 
 use Illuminate\database\Eloquent\Model;
 
+use App\Http\Models\Position;
+use App\Http\Models\Employee;
+
 class OrganizationAssignment extends Model
 {
     // Define your model properties and relationships here.
@@ -37,6 +40,11 @@ class OrganizationAssignment extends Model
     public function employee() {
 		return $this->belongsTo(Employee::class, 'employee_id');
 	}
+
+    public function position()
+    {
+        return $this->belongsTo(Position::class, 'position_id', 'id');
+    }
 
     public function childrenRecursive(){
         return $this->hasMany(OrganizationAssignment::class, 'superior_id')->with('childrenRecursive');

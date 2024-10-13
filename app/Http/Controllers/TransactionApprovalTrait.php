@@ -6,6 +6,7 @@ use Carbon\Carbon;
 use Laravel\Lumen\Routing\Controller as BaseController;
 use Illuminate\Http\Request;
 use App\Http\Models\Presence;
+use App\Http\Models\Crm\Quote;
 use App\Http\Models\Employee;
 use App\Http\Models\Position;
 use App\Http\Models\OrganizationAssignment;
@@ -27,7 +28,7 @@ trait TransactionApprovalTrait
         $flow = Flow::where('flow_name', $type)->first();
 
         if (!$flow) {
-            return ['status' => true, 'values' => '... contact IT now!', 'cek' => $type];
+            return ['status' => true, 'values' => '... contact IT now!', 'workflow' => $type];
         }
 
         $workflowHead = Workflow::where(['flow_id' => $flow->id, 'work_location_id' => $locationId])
@@ -41,7 +42,7 @@ trait TransactionApprovalTrait
             ->where('valid_to', '>=', $dateProcess)
             ->first();
             if (!$workflowHead) {
-                return ['status' => false, 'values' => 'Your location is not yet maintained for workflow!', 'cek' => $type];
+                return ['status' => false, 'values' => 'Your location is not yet maintained for workflow!', 'workflow' => $type];
             }
         }
         
@@ -82,7 +83,7 @@ trait TransactionApprovalTrait
             
 
             if (!$workflow) {
-                return ['status' => true, 'finish' => true, 'values' => 'Done approve', 'cek' => $type, 'notes' => 'at select workflow'];
+                return ['status' => true, 'finish' => true, 'values' => 'Done approve', 'workflow' => $type, 'notes' => 'at select workflow'];
             } else {
                 $approverList = explode(',', $workflow->position_id_included);
                 $FirstApprover = explode('-', $approverList[0]);
@@ -191,7 +192,7 @@ trait TransactionApprovalTrait
         }
 
         if ($levelProcess > $maxLevel) {
-            return ['status' => true, 'finish' => true, 'values' => 'Done approve', 'cek' => $type, 'notes' => 'at '.$notes];
+            return ['status' => true, 'finish' => true, 'values' => 'Done approve', 'workflow' => $type, 'notes' => 'at '.$notes];
         }
 
         $currentDateTime = date('Y-m-d H:i:s');
@@ -206,7 +207,13 @@ trait TransactionApprovalTrait
         $newApproval->created_by = $userId;
         $newApproval->created_at = $currentDateTime;
         $newApproval->updated_at = $currentDateTime;
-
+        $Quote = Quote::find($trxId);
+        $QuoteNumber = $Quote->quote_number;
+        $SalesName = $Quote->employee->full_name;
+        $nameExplode = explode(' ', $SalesName);
+        $SalesName = $nameExplode[0];
+        $Type = $Quote->transaction_type;
+        
         DB::beginTransaction();
 
         try {
@@ -221,6 +228,9 @@ trait TransactionApprovalTrait
                     break;
                 case 'MTC TECHNICAL':
                     $subject = 'Approval Form MTC Technical';
+                    break;
+                case 'Sales Price Direct Component':
+                    $subject = 'RequestApproval-SalesPrice-' .$QuoteNumber. '-' .$SalesName. '-' .$Type;
                     break;
                 default:
                     $subject = '';

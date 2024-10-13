@@ -15,6 +15,8 @@ use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 
 use App\Http\Models\Igr\{Header, Lines, Invoice, Vendor, Status};
 use App\Http\Models\Vin\{VinHeader, VinLines};
+use App\Http\Models\User;
+use Exception;
 
 class VendorInvoiceController extends BaseController
 {
@@ -37,6 +39,24 @@ class VendorInvoiceController extends BaseController
     public function showAllTable(Request $request)
     {
         $requestData = $request->all();
+
+        $userId = $request->attributes->get('userAuth');
+        // $userId = 434;
+        
+        /*------------------------------------------------------------------*/
+        /* get info user login in Global 
+            findNrp -> data from table user
+            findEmp -> data from table Employee
+            findOra -> data from table OrganizationAssignment
+            findEwt -> data from table EmployeeWorktime
+            to call data : $data_user['findEmp']->id
+        */
+        $data_user = $this->globalController->get_info_user($userId);
+        if ($data_user['status'] == 500) {
+            return response()->json(['status' => 500, 'values' => $data_user['values']]);
+        }
+        /*------------------------------------------------------------------*/
+        
         $page = $requestData['page'] ? $requestData['page'] : 1;
         $pageSize = $requestData['pageSize'] ?? 10;
         $sortCol = $requestData['sortCol'] ?? 'id';
@@ -73,6 +93,18 @@ class VendorInvoiceController extends BaseController
             [
                 'model' => 'vendor',
                 'fields' => ['vendor_name'],
+            ],
+            [
+                'model' => 'line',
+                'fields' => ['total_amount'],
+            ],
+            [
+                'model' => 'header',
+                'fields' => ['no_document']
+            ],
+            [
+                'model' => 'header',
+                'fields' => ['posting_date']
             ]
             // Add more related models and fields as needed
         ];
@@ -89,17 +121,43 @@ class VendorInvoiceController extends BaseController
         }
 
         // Build the custom SQL query for count
-        $countQuery = "
+        $countQuery = "SELECT COUNT(*) as total
+        FROM (
             SELECT
-                COUNT(*) AS total
+                trx_vin_headers.id,
+                trx_vin_headers.no_po,
+                DATE_FORMAT(trx_vin_headers.created_at, '%Y-%m-%d') as created_at,
+                trx_vin_headers.created_by,
+                DATE_FORMAT(trx_vin_headers.updated_at, '%Y-%m-%d') as updated_at,
+                trx_vin_headers.updated_by,
+                COALESCE(ms_vendors.vendor_name, '') AS vendor_name,
+                trx_vin_headers.status,
+                trx_vin_headers.bus_area,
+                trx_vin_headers.no_invoice, 
+                DATE_FORMAT(trx_vin_headers.posting_date, '%Y-%m-%d') as posting_date,
+                trx_vin_headers.no_document,
+                DATE_FORMAT(trx_vin_headers.invoice_date, '%d %M %Y') as invoice_date,
+                DATE_FORMAT(trx_vin_headers.received_date, '%d %M %Y') as received_date,
+                SUM(COALESCE(trx_vin_lines.amount, 0)) as total_amount
             FROM
-                trx_vin_headers
+                trx_vin_headers 
+            LEFT JOIN
+                trx_vin_lines ON trx_vin_headers.id = trx_vin_lines.trx_vin_headers_id         
             LEFT JOIN 
-                trx_po_invoices AS invoices ON trx_vin_headers.no_po = invoices.po_no
-                and trx_vin_headers.no_invoice = invoices.invoice_no
-            " . ($whereCondition ? 'WHERE ' . $whereCondition : '') . "";
+                ms_vendors ON trx_vin_headers.vendor_id = ms_vendors.id
+            LEFT JOIN 
+                trx_po_invoices ON trx_vin_headers.no_po = trx_po_invoices.po_no AND trx_vin_headers.no_invoice = trx_po_invoices.invoice_no
+            " . ($whereCondition ? 'WHERE ' . $whereCondition : '') . "
+            GROUP BY
+                trx_vin_headers.id
+            ) AS subquery;";
 
-        $totalCount = DB::connection('vicon')->select($countQuery)[0]->total;
+        try{
+            // Get the total count of records that match the filter criteria
+            $totalCount = DB::connection('vicon')->select($countQuery)[0]->total;
+        }catch(Exception $e){
+            $totalCount = 0;
+        }
         $dataQuery = "
         SELECT
             trx_vin_headers.id,
@@ -114,8 +172,8 @@ class VendorInvoiceController extends BaseController
             trx_vin_headers.no_invoice as no_invoice, 
             DATE_FORMAT(trx_vin_headers.posting_date, '%Y-%m-%d') as posting_date,
             trx_vin_headers.no_document,
-            DATE_FORMAT(trx_vin_headers.invoice_date, '%Y-%m-%d') as invoice_date,
-            DATE_FORMAT(trx_vin_headers.received_date, '%Y-%m-%d') as received_date,
+            DATE_FORMAT(trx_vin_headers.invoice_date, '%d %M %Y') as invoice_date,
+            DATE_FORMAT(trx_vin_headers.received_date, '%d %M %Y') as received_date,
             SUM(trx_vin_lines.amount) as total_amount
         FROM
             trx_vin_headers
@@ -149,7 +207,11 @@ class VendorInvoiceController extends BaseController
         OFFSET
             $offset;
         ";
-        $data = DB::connection('vicon')->select($dataQuery);
+        try{
+            $data = DB::connection('vicon')->select($dataQuery);
+        }catch(Exception $e){
+            $data = [];
+        }
 
         $pagination = [
             'currentPage' => $page,
@@ -169,6 +231,25 @@ class VendorInvoiceController extends BaseController
     public function getVinLines(Request $request)
     {
         $requestData = $request->all();
+
+        $userId = $request->attributes->get('userAuth');
+        // $userId = 434;
+        
+        /*------------------------------------------------------------------*/
+        /* get info user login in Global 
+            findNrp -> data from table user
+            findEmp -> data from table Employee
+            findOra -> data from table OrganizationAssignment
+            findEwt -> data from table EmployeeWorktime
+            to call data : $data_user['findEmp']->id
+        */
+        $data_user = $this->globalController->get_info_user($userId);
+
+        if ($data_user['status'] == 500) {
+            return response()->json(['status' => 500, 'values' => $data_user['values']]);
+        }
+        /*------------------------------------------------------------------*/
+
         $header_Id = $requestData['id'];
 
         $header_Data = VinHeader::where('id', $header_Id)
@@ -225,7 +306,8 @@ class VendorInvoiceController extends BaseController
                 'trx_vin_lines.qty as qty_open',
                 'trx_po_gr_histories.qty_po as qty_po',
                 'trx_vin_lines.qty_on_hand as qty_on_hand',
-                'trx_vin_headers.tax as tax'
+                'trx_vin_headers.tax as tax',
+                'trx_vin_lines.tax as tax_line'
             ]);
 
         $lineData = [];
@@ -244,7 +326,7 @@ class VendorInvoiceController extends BaseController
                 'qty_po' => $lineDatas->qty_po,
                 'uom' => $lineDatas->uom,
                 'reference' => $lineDatas->reference,
-                'tax' => $lineDatas->tax,
+                'tax' => $lineDatas->tax_line,
                 'total_qty_on_hand' => intval($total_qty_on_hand)
             ];
         }
@@ -253,14 +335,14 @@ class VendorInvoiceController extends BaseController
             'bus_area' => $header_Data->bus_area,
             'currency' => $header_Data->currency,
             'id' => $header_Data->id,
-            'invoice_date' => DateTime::createFromFormat('Y-m-d H:i:s', $header_Data->invoice_date)->format('Y-m-d'),
+            'invoice_date' => DateTime::createFromFormat('Y-m-d H:i:s', $header_Data->invoice_date)->format('d F Y'),
             'lines' => $lineData,
             'nama_vendor' => $vendor_name,
             'no_invoice' => $header_Data->no_invoice,
             'no_po' => $header_Data->no_po,
-            'po_date' => DateTime::createFromFormat('Y-m-d H:i:s', $header_Data->po_date)->format('Y-m-d'),
+            'po_date' => DateTime::createFromFormat('Y-m-d H:i:s', $header_Data->po_date)->format('d F Y'),
             'po_header_id' => $header_Data->po_header_id,
-            'received_date' => DateTime::createFromFormat('Y-m-d H:i:s', $header_Data->received_date)->format('Y-m-d'),
+            'received_date' => DateTime::createFromFormat('Y-m-d H:i:s', $header_Data->received_date)->format('d F Y'),
             'status' => 200,
             'status_vin' => $header_Data->status_vin,
             'tax' => $header_Data->tax,
@@ -268,12 +350,31 @@ class VendorInvoiceController extends BaseController
             'sharepoint_url' => $sharepoint_url->sharepoint_url
         ]);
     }
-    public function countVendorInvoice()
+    public function countVendorInvoice(Request $request)
     {
+        $requestData = $request->all();
+
+        $userId = $request->attributes->get('userAuth');
+        // $userId = 434;
+        
+        /*------------------------------------------------------------------*/
+        /* get info user login in Global 
+            findNrp -> data from table user
+            findEmp -> data from table Employee
+            findOra -> data from table OrganizationAssignment
+            findEwt -> data from table EmployeeWorktime
+            to call data : $data_user['findEmp']->id
+        */
+        $data_user = $this->globalController->get_info_user($userId);
+
+        if ($data_user['status'] == 500) {
+            return response()->json(['status' => 500, 'values' => $data_user['values']]);
+        }
+        /*------------------------------------------------------------------*/
         // Raw query to count invoices based on status and total count
         $statusOpen = Status::open;
         $statusSubmit = Status::submit;
-
+        
         $dataQuery = "
             SELECT
                 COUNT(CASE WHEN status = '$statusSubmit' THEN 1 END) as submit_count,
@@ -301,6 +402,25 @@ class VendorInvoiceController extends BaseController
     public function submitVin(Request $request)
     {
         $requestData = $request->all();
+
+        $userId = $request->attributes->get('userAuth');
+        // $userId = 434;
+        
+        /*------------------------------------------------------------------*/
+        /* get info user login in Global 
+            findNrp -> data from table user
+            findEmp -> data from table Employee
+            findOra -> data from table OrganizationAssignment
+            findEwt -> data from table EmployeeWorktime
+            to call data : $data_user['findEmp']->id
+        */
+        $data_user = $this->globalController->get_info_user($userId);
+
+        if ($data_user['status'] == 500) {
+            return response()->json(['status' => 500, 'values' => $data_user['values']]);
+        }
+        /*------------------------------------------------------------------*/
+
         $header_Id = $requestData['id'];
 
         $headerData = VinHeader::where('id', $header_Id)->first();
@@ -379,13 +499,14 @@ class VendorInvoiceController extends BaseController
         ];
         $sapHeaderDataLine = [];
 
+        $invoice_doc_item = 1;
         foreach ($submitData as $submitDatas) {
             $conv_data = array(
                 'uom' => $submitDatas->uom
             );
             $uom_send = $this->globalController->conversion($conv_data);
             $sapHeaderDataLine[] = [
-                'INVOICE_DOC_ITEM' => '0001',
+                'INVOICE_DOC_ITEM' => str_pad($invoice_doc_item, 4, '0', STR_PAD_LEFT),# '0001',
                 'PO_NUMBER' => $submitDatas->no_po,
                 'PO_ITEM' => $submitDatas->po_item,
                 'REF_DOC' => $submitDatas->no_gr,
@@ -396,6 +517,7 @@ class VendorInvoiceController extends BaseController
                 'PO_UNIT' => $uom_send["uom"],
                 'QUANTITY' => $submitDatas->item_quantity
             ];
+            $invoice_doc_item++;
         }
         try {
 
@@ -449,6 +571,24 @@ class VendorInvoiceController extends BaseController
 
     public function tableDataVin(Request $request)
     {
+        $userId = $request->attributes->get('userAuth');
+        // $userId = 434;
+        
+        /*------------------------------------------------------------------*/
+        /* get info user login in Global 
+            findNrp -> data from table user
+            findEmp -> data from table Employee
+            findOra -> data from table OrganizationAssignment
+            findEwt -> data from table EmployeeWorktime
+            to call data : $data_user['findEmp']->id
+        */
+        $data_user = $this->globalController->get_info_user($userId);
+
+        if ($data_user['status'] == 500) {
+            return response()->json(['status' => 500, 'values' => $data_user['values']]);
+        }
+        /*------------------------------------------------------------------*/
+
         $status = $request->query('status');
 
         if (!$status) {
@@ -476,7 +616,7 @@ class VendorInvoiceController extends BaseController
                         "type" => "Private",
                         "updated_at" => "2024-05-17T02:20:00.000Z",
                         "updated_by" => 56,
-                        "user_id" => null
+                        "user_id" => $userId
                     ]
                 ]
             ]);
@@ -498,7 +638,7 @@ class VendorInvoiceController extends BaseController
                         "type" => "Private",
                         "updated_at" => "2024-05-17T02:20:00.000Z",
                         "updated_by" => 56,
-                        "user_id" => null
+                        "user_id" => $userId
                     ]
                 ]
             ]);
@@ -513,41 +653,82 @@ class VendorInvoiceController extends BaseController
     public function updateVendorInvoice(Request $request)
     {
         $requestData = $request->all();
+        $userId = $request->attributes->get('userAuth');
+        // $userId = 434;
+        
+        /*------------------------------------------------------------------*/
+        /* get info user login in Global 
+            findNrp -> data from table user
+            findEmp -> data from table Employee
+            findOra -> data from table OrganizationAssignment
+            findEwt -> data from table EmployeeWorktime
+            to call data : $data_user['findEmp']->id
+        */
+        $data_user = $this->globalController->get_info_user($userId);
+
+        if ($data_user['status'] == 500) {
+            return response()->json(['status' => 500, 'values' => $data_user['values']]);
+        }
+        /*------------------------------------------------------------------*/
+
         $header_Id = $requestData["id"];
         $currency = $requestData["currency"];
-        $tax_Code = $requestData["tax_code"];
+        $tax_Code = $requestData["tax"];
         $bus_Code = $requestData["bus_area"];
-        $lines = $requestData["lines"];
-
+        $lines = $requestData["lines"] ?? []; // Default to empty array if not provided
+    
+        // Update header
         $table_Header = VinHeader::where('id', $header_Id)->first();
-
+    
         if (!empty($table_Header)) {
             $table_Header->currency = $currency;
             $table_Header->bus_area = $bus_Code;
             $table_Header->tax = $tax_Code;
+            $table_Header->updated_by = $userId;
             $table_Header->save();
         } else {
-            response('Data Header Tidak Ditemukan', 404);
+            return response('Data Header Tidak Ditemukan', 404);
         }
-
-        foreach ($lines as $line) {
-            $line_Id = $line["id"];
-            $table_Line = VinLines::where('id', $line_Id)->first();
-
-            if ($table_Line) {
-                $table_Line->amount = $line["amount"];
-                $table_Line->tax = $line["tax_code"];
-                $table_Line->save();
-            } else {
-                return response()->json(['message' => 'Data Line Tidak Ditemukan: ' . $line_Id], 404);
+    
+        if (!empty($lines)) {
+            foreach ($lines as $line) {
+                $line_Id = $line["id"];
+                $table_Line = VinLines::where('id', $line_Id)->first();
+    
+                if ($table_Line) {
+                    $table_Line->amount = $line["amount"];
+                    $table_Line->tax = $line["tax"];
+                    $table_Line->updated_by = $userId;
+                    $table_Line->save();
+                } else {
+                    return response()->json(['message' => 'Data Line Tidak Ditemukan: ' . $line_Id], 404);
+                }
             }
         }
+    
         return response()->json(['message' => 'Data has been successfully updated'], 200);
     }
-
+    
     public function exportDatatoExcel(Request $request)
     {
         // $requestData = $request->all();
+        $userId = $request->attributes->get('userAuth');
+        // $userId = 434;
+        
+        /*------------------------------------------------------------------*/
+        /* get info user login in Global 
+            findNrp -> data from table user
+            findEmp -> data from table Employee
+            findOra -> data from table OrganizationAssignment
+            findEwt -> data from table EmployeeWorktime
+            to call data : $data_user['findEmp']->id
+        */
+        $data_user = $this->globalController->get_info_user($userId);
+
+        if ($data_user['status'] == 500) {
+            return response()->json(['status' => 500, 'values' => $data_user['values']]);
+        }
+        /*------------------------------------------------------------------*/
         $pagination = $request->input('pagination');
         $columns = $pagination['columns'];
         $sortCol = $pagination['sortCol'] ?? 'id';

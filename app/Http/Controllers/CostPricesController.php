@@ -82,22 +82,16 @@
                                     'FIELDS' => [
                                         [
                                             "FIELDNAME" => "MATNR",
-                                            "OFFSET" => "000004",
-                                            "LENGTH" => "000040",
                                             "TYPE" => "C",
                                             "FIELDTEXT" => "Material Number"
                                         ],
                                         [
                                             "FIELDNAME" => "BWKEY",
-                                            "OFFSET" => "000045",
-                                            "LENGTH" => "000004",
                                             "TYPE" => "C",
                                             "FIELDTEXT" => "Valuation area"
                                         ],
                                         [
                                             "FIELDNAME" => "VERPR",
-                                            "OFFSET" => "000093",
-                                            "LENGTH" => "000011",
                                             "TYPE" => "P",
                                             "FIELDTEXT" => "Moving Average Price/Periodic Unit Price"
                                         ]
@@ -107,7 +101,7 @@
                                 if (count($result_query['DATA']) > 0) {
                                     $exp_result = explode('|',$result_query['DATA'][0]['WA']);
                                     $price = floatval($exp_result[2]);
-                                    $data['result'] = $price;
+                                    $data['result'] = $price*100;
                                     $data['message'] = 'Successfully processed!';
                                 } else {
                                     $data['result'] = 'Cost Price Not Found';
