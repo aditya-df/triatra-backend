@@ -1873,8 +1873,6 @@ class VendorHeldStocksController extends Controller
                     'FIELDS' => [
                         [
                             "FIELDNAME" => "LGNUM",
-                            "OFFSET" => "000000",
-                            "LENGTH" => "000003", //000000
                             "TYPE" => "C",
                             "FIELDTEXT" => "Warehouse Number / Warehouse Complex"
                         ],
@@ -1956,8 +1954,6 @@ class VendorHeldStocksController extends Controller
                 'FIELDS' => [
                     [
                         "FIELDNAME" => "PQUIT",
-                        "OFFSET" => "000000",
-                        "LENGTH" => "000001", //000000
                         "TYPE" => "C",
                         "FIELDTEXT" => "Indicator: confirmation complete"
                     ],
@@ -2068,8 +2064,6 @@ class VendorHeldStocksController extends Controller
                 'FIELDS' => [
                     [
                         "FIELDNAME" => "NETWR",
-                        "OFFSET" => "000000",
-                        "LENGTH" => "000015", //000000
                         "TYPE" => "C",
                         "FIELDTEXT" => "Net Value of the Sales Order in Document Currency"
                     ],
@@ -2459,27 +2453,25 @@ class VendorHeldStocksController extends Controller
             $options = ['use_function_desc_cache' => false];
             $c = new SapConnection($config, $options);
 
-            // Untuk mendapatkan warehouse number (LGNUM)
-            $error_log = "error:processing results (Get Warehouse Number)";
-            $f_likp = $c->getFunction('RFC_READ_TABLE');
-            $result_likp = $f_likp->invoke([
-                'QUERY_TABLE' => 'LIKP',
-                'DELIMITER' => '|',
-                'OPTIONS' => [
-                    [
-                        "TEXT" => "VBELN = '$deliveryOrder'"
-                    ]
-                ],
-                'FIELDS' => [
-                    [
-                        "FIELDNAME" => "LGNUM",
-                        "OFFSET" => "000000",
-                        "LENGTH" => "000003", //000000
-                        "TYPE" => "C",
-                        "FIELDTEXT" => "Warehouse Number / Warehouse Complex"
-                    ],
-                ]
-            ]);
+                    // Untuk mendapatkan warehouse number (LGNUM)
+                    $error_log = "error:processing results (Get Warehouse Number)";
+                    $f_likp = $c->getFunction('RFC_READ_TABLE');
+                    $result_likp = $f_likp->invoke([
+                        'QUERY_TABLE' => 'LIKP',
+                        'DELIMITER' => '|',
+                        'OPTIONS' => [
+                            [
+                                "TEXT" => "VBELN = '$deliveryOrder'"
+                            ]
+                        ],
+                        'FIELDS' => [
+                            [
+                                "FIELDNAME" => "LGNUM",
+                                "TYPE" => "C",
+                                "FIELDTEXT" => "Warehouse Number / Warehouse Complex"
+                            ],
+                        ]
+                    ]);
 
             if (count($result_likp['DATA']) == 0) {
                 $data['result'] = "Warehouse number not found";
@@ -2489,27 +2481,25 @@ class VendorHeldStocksController extends Controller
 
             $warehouseNumber = trim($result_likp['DATA'][0]["WA"]);
 
-            // Untuk mengecek apakah sudah Confirm TO
-            $error_log = "error:processing results (Check Confirm TO)";
-            $f_ltap = $c->getFunction('RFC_READ_TABLE');
-            $result_ltap = $f_ltap->invoke([
-                'QUERY_TABLE' => 'LTAP',
-                'DELIMITER' => '|',
-                'OPTIONS' => [
-                    [
-                        "TEXT" => "LGNUM = '$warehouseNumber' AND TANUM = '$transferOrder'"
-                    ]
-                ],
-                'FIELDS' => [
-                    [
-                        "FIELDNAME" => "PQUIT",
-                        "OFFSET" => "000000",
-                        "LENGTH" => "000001", //000000
-                        "TYPE" => "C",
-                        "FIELDTEXT" => "Indicator: confirmation complete"
-                    ],
-                ]
-            ]);
+                    // Untuk mengecek apakah sudah Confirm TO
+                    $error_log = "error:processing results (Check Confirm TO)";
+                    $f_ltap = $c->getFunction('RFC_READ_TABLE');
+                    $result_ltap = $f_ltap->invoke([
+                        'QUERY_TABLE' => 'LTAP',
+                        'DELIMITER' => '|',
+                        'OPTIONS' => [
+                            [
+                                "TEXT" => "LGNUM = '$warehouseNumber' AND TANUM = '$transferOrder'"
+                            ]
+                        ],
+                        'FIELDS' => [
+                            [
+                                "FIELDNAME" => "PQUIT",
+                                "TYPE" => "C",
+                                "FIELDTEXT" => "Indicator: confirmation complete"
+                            ],
+                        ]
+                    ]);
 
             $checkConfirmTO = trim($result_ltap['DATA'][0]["WA"]);
 
@@ -2995,27 +2985,25 @@ class VendorHeldStocksController extends Controller
                     $options = ['use_function_desc_cache' => false];
                     $c = new SapConnection($config, $options);
 
-                    $error_log = "error:access function SAP";
-                    // Get amount
-                    $f_vbak = $c->getFunction('RFC_READ_TABLE');
-                    $result_vbak = $f_vbak->invoke([
-                        'QUERY_TABLE' => 'VBAK',
-                        'DELIMITER' => '|',
-                        'OPTIONS' => [
-                            [
-                                "TEXT" => "VBELN = '$vhsRequest->sales_order'"
-                            ]
-                        ],
-                        'FIELDS' => [
-                            [
-                                "FIELDNAME" => "NETWR",
-                                "OFFSET" => "000000",
-                                "LENGTH" => "000015", //000000
-                                "TYPE" => "C",
-                                "FIELDTEXT" => "Net Value of the Sales Order in Document Currency"
-                            ],
-                        ]
-                    ]);
+                            $error_log = "error:access function SAP";
+                            // Get amount
+                            $f_vbak = $c->getFunction('RFC_READ_TABLE');
+                            $result_vbak = $f_vbak->invoke([
+                                'QUERY_TABLE' => 'VBAK',
+                                'DELIMITER' => '|',
+                                'OPTIONS' => [
+                                    [
+                                        "TEXT" => "VBELN = '$vhsRequest->sales_order'"
+                                    ]
+                                ],
+                                'FIELDS' => [
+                                    [
+                                        "FIELDNAME" => "NETWR",
+                                        "TYPE" => "C",
+                                        "FIELDTEXT" => "Net Value of the Sales Order in Document Currency"
+                                    ],
+                                ]
+                            ]);
 
                     $amount = trim($result_vbak['DATA'][0]["WA"]) * 100;
 
@@ -3250,25 +3238,23 @@ class VendorHeldStocksController extends Controller
                             throw new \Exception("$error_log : $errorDetails");
                         }
 
-                        $f_vbak = $c->getFunction('RFC_READ_TABLE');
-                        $result_vbak = $f_vbak->invoke([
-                            'QUERY_TABLE' => 'VBAK',
-                            'DELIMITER' => '|',
-                            'OPTIONS' => [
-                                [
-                                    "TEXT" => "VBELN = '$vhsRequest->sales_order'"
-                                ]
-                            ],
-                            'FIELDS' => [
-                                [
-                                    "FIELDNAME" => "NETWR",
-                                    "OFFSET" => "000000",
-                                    "LENGTH" => "000015", //000000
-                                    "TYPE" => "C",
-                                    "FIELDTEXT" => "Net Value of the Sales Order in Document Currency"
-                                ],
-                            ]
-                        ]);
+                                $f_vbak = $c->getFunction('RFC_READ_TABLE');
+                                $result_vbak = $f_vbak->invoke([
+                                    'QUERY_TABLE' => 'VBAK',
+                                    'DELIMITER' => '|',
+                                    'OPTIONS' => [
+                                        [
+                                            "TEXT" => "VBELN = '$vhsRequest->sales_order'"
+                                        ]
+                                    ],
+                                    'FIELDS' => [
+                                        [
+                                            "FIELDNAME" => "NETWR",
+                                            "TYPE" => "C",
+                                            "FIELDTEXT" => "Net Value of the Sales Order in Document Currency"
+                                        ],
+                                    ]
+                                ]);
 
                         $amount = trim($result_vbak['DATA'][0]["WA"]) * 100;
 
