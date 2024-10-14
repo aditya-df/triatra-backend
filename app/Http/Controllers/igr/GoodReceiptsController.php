@@ -848,7 +848,8 @@ class GoodReceiptsController extends BaseController
                             "MATERIAL" => $line['material_no'],
                             "MATL_DESC" => $line['material_desc'],
                             "PO_NUMBER" => $line['po_no'],
-                            "PO_ITEM" => $line['po_item'],
+                            // "PO_ITEM" => $line['po_item'],
+                            "PO_ITEM" => $deliv_item,
                             "DELIV_QTY" => $line['qty_gr'],
                             "UNIT" => $uom_send["uom"]
                         );
@@ -1012,6 +1013,7 @@ class GoodReceiptsController extends BaseController
                         }
                         $result['data'] = $error_message;
                         $result['message'] = 'Exception 2';
+                        $result['values'] = $error_message;
                     }
                 } else {
                     $result['data'] = 'No item selected or Qty GR 0';
