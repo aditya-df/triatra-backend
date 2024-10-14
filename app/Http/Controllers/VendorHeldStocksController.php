@@ -246,12 +246,19 @@ class VendorHeldStocksController extends Controller
                 $workLocation = $data_user['findOra']->work_location_id;
                 $seeAllDataLocation = SystemConfig::where('id', 26)->first();
 
-                $month = $parameter['month'];
-                $year = $parameter['year'];
+                $month = $parameter['month'] ?? null;
+                $year = $parameter['year'] ?? null;
                 $availableStatus = $parameter['availableStatus'] ?? null;
 
-                $query = VHSRequest::whereMonth('trx_vhs_requests.created_at', $month)
-                    ->whereYear('trx_vhs_requests.created_at', $year);
+                $query = VHSRequest::query();
+
+                if ($month) {
+                    $query->whereMonth('trx_vhs_requests.created_at', $month);
+                }
+
+                if ($year) {
+                    $query->whereYear('trx_vhs_requests.created_at', $year);
+                }
 
                 if ($availableStatus) {
                     $query->where('available_status', $availableStatus);
@@ -652,16 +659,16 @@ class VendorHeldStocksController extends Controller
                     ->where('id', $id)
                     ->first();
 
-                if ($workLocation != $seeAllDataLocation->value && $workLocation != $vhsRequest->work_location_id) {
-                    $data['result'] = NULL;
-                    $data['message'] = 'You are not allowed to access this data';
-                    return response()->json(['data' => $data], 403);
-                }
-
                 if (!$vhsRequest) {
                     $data['result'] = NULL;
                     $data['message'] = 'No request found!';
                     return response()->json(['data' => $data], 404);
+                }
+
+                if ($workLocation != $seeAllDataLocation->value && $workLocation != $vhsRequest->work_location_id) {
+                    $data['result'] = NULL;
+                    $data['message'] = 'You are not allowed to access this data';
+                    return response()->json(['data' => $data], 403);
                 }
 
                 $combinedDetails = [];
@@ -707,134 +714,121 @@ class VendorHeldStocksController extends Controller
         $bearerToken = $request->bearerToken();
         $parameter = $request->all();
 
-        if ($bearerToken != '' && $bearerToken != null) {
-            $auth = (object) $this->globalController->auth($bearerToken);
+        $userId = $request->attributes->get('userAuth');
+        $data_user = $this->globalController->get_info_user($userId);
 
-            if (!isset($auth->original['error'])) {
-                $data_user = $this->globalController->get_info_user($auth->userId);
+        if ($data_user['status'] == 500) {
+            return response()->json(['status' => 500, 'values' => $data_user['values']]);
+        }
 
-                if ($data_user['status'] == 500) {
-                    return response()->json(['status' => 500, 'values' => $data_user['values']]);
-                }
+        // Check organization assignments
+        $workLocation = $data_user['findOra']->work_location_id;
+        $seeAllDataLocation = SystemConfig::where('id', 26)->first();
 
-                // Check organization assignments
-                $workLocation = $data_user['findOra']->work_location_id;
-                $seeAllDataLocation = SystemConfig::where('id', 26)->first();
+        $perPage = $parameter['perPage'] ?? 5;
+        $page = $parameter['page'] ?? 1;
+        $status = $parameter['status'];
+        $requestReference = $parameter['requestReference'] ?? null;
+        $isAvailable = $parameter['isAvailable'] ?? null;
+        $requestBy = $parameter['requestBy'] ?? null;
+        $vhsNumber = $parameter['vhsNumber'] ?? null;
+        $requestDate = $parameter['requestDate'] ?? null;
+        $salesOrder = $parameter['salesOrder'] ?? null;
+        $deliveryOrder = $parameter['deliveryOrder'] ?? null;
+        $transferOrder = $parameter['transferOrder'] ?? null;
+        $billingDoc = $parameter['billingDoc'] ?? null;
+        $billingDate = $parameter['billingDate'] ?? null;
 
-                $perPage = $parameter['perPage'] ?? 5;
-                $page = $parameter['page'] ?? 1;
-                $status = $parameter['status'];
-                $requestReference = $parameter['requestReference'] ?? null;
-                $isAvailable = $parameter['isAvailable'] ?? null;
-                $requestBy = $parameter['requestBy'] ?? null;
-                $vhsNumber = $parameter['vhsNumber'] ?? null;
-                $requestDate = $parameter['requestDate'] ?? null;
-                $salesOrder = $parameter['salesOrder'] ?? null;
-                $deliveryOrder = $parameter['deliveryOrder'] ?? null;
-                $transferOrder = $parameter['transferOrder'] ?? null;
-                $billingDoc = $parameter['billingDoc'] ?? null;
-                $billingDate = $parameter['billingDate'] ?? null;
+        if ($status != "Submitted" && $status != "Released" && $status != "Reconsilled") {
+            $data['result'] = NULL;
+            $data['message'] = 'Invalid status!';
+            return response()->json(['data' => $data], 200);
+        }
 
-                if ($status != "Submitted" && $status != "Released" && $status != "Reconsilled") {
-                    $data['result'] = NULL;
-                    $data['message'] = 'Invalid status!';
-                    return response()->json(['data' => $data], 200);
-                }
+        $query = VHSRequest::with([
+            'details',
+            'customer'
+        ])
+            ->where('latest_status', $status);
 
-                $query = VHSRequest::with([
-                    'details',
-                    'customer'
-                ])
-                    ->where('latest_status', $status);
+        if ($workLocation != $seeAllDataLocation->value) {
+            $query->where('work_location_id', $workLocation);
+        }
 
-                if ($workLocation != $seeAllDataLocation->value) {
-                    $query->where('work_location_id', $workLocation);
-                }
+        if ($requestReference) {
+            $query->where('request_reference', 'like', "%$requestReference%");
+        }
+        if ($isAvailable) {
+            $query->where('available_status', $isAvailable);
+        }
+        if ($requestBy) {
+            $query->where('request_by', 'like', "%$requestBy%");
+        }
+        if ($vhsNumber) {
+            $query->where('vhs_number', 'like', "%$vhsNumber%");
+        }
+        if ($requestDate) {
+            $query->whereDate('request_date', $requestDate);
+        }
+        if ($salesOrder) {
+            $query->where('sales_order', 'like', "%$salesOrder%");
+        }
+        if ($deliveryOrder) {
+            $query->where('delivery_order', 'like', "%$deliveryOrder%");
+        }
+        if ($transferOrder) {
+            $query->where('transfer_order', 'like', "%$transferOrder%");
+        }
+        if ($billingDoc) {
+            $query->where('biling_doc', 'like', "%$billingDoc%");
+        }
+        if ($billingDate) {
+            $query->whereDate('billing_date', $billingDate);
+        }
 
-                if ($requestReference) {
-                    $query->where('request_reference', 'like', "%$requestReference%");
-                }
-                if ($isAvailable) {
-                    $query->where('available_status', $isAvailable);
-                }
-                if ($requestBy) {
-                    $query->where('request_by', 'like', "%$requestBy%");
-                }
-                if ($vhsNumber) {
-                    $query->where('vhs_number', 'like', "%$vhsNumber%");
-                }
-                if ($requestDate) {
-                    $query->whereDate('request_date', $requestDate);
-                }
-                if ($salesOrder) {
-                    $query->where('sales_order', 'like', "%$salesOrder%");
-                }
-                if ($deliveryOrder) {
-                    $query->where('delivery_order', 'like', "%$deliveryOrder%");
-                }
-                if ($transferOrder) {
-                    $query->where('transfer_order', 'like', "%$transferOrder%");
-                }
-                if ($billingDoc) {
-                    $query->where('biling_doc', 'like', "%$billingDoc%");
-                }
-                if ($billingDate) {
-                    $query->whereDate('billing_date', $billingDate);
-                }
+        $subquery = VHSRequest::select('request_reference')
+            ->groupBy('request_reference')
+            ->havingRaw('COUNT(*) > 1');
 
-                $subquery = VHSRequest::select('request_reference')
-                    ->groupBy('request_reference')
-                    ->havingRaw('COUNT(*) > 1');
-
-                $query->orderBy("request_date", "desc")
-                    ->orderByRaw("CASE 
+        $query->orderBy("request_date", "desc")
+            ->orderByRaw("CASE 
                                 WHEN request_reference IN (SELECT request_reference FROM ({$subquery->toSql()}) AS subquery) THEN 1 
                                 ELSE 2 
                                 END")
-                    ->orderBy("created_at", "desc")
-                    ->orderBy("available_status", "desc");
+            ->orderBy("created_at", "desc")
+            ->orderBy("available_status", "desc");
 
-                $data = $query->paginate($perPage, ['*'], 'page', $page);
+        $data = $query->paginate($perPage, ['*'], 'page', $page);
 
-                // Rename to camel case
-                $data->through(function ($item) {
-                    $itemArray = $item->toArray(); // Convert model to array
+        // Rename to camel case
+        $data->through(function ($item) {
+            $itemArray = $item->toArray(); // Convert model to array
 
-                    $itemArray['releaseBody'] = array(
-                        // Rename the desired fields
-                        'custReferenceDate' => $itemArray['cust_reference_date'],
-                        'reqDeliveryDate' => $itemArray['req_delivery_date'],
-                        'salesEmployee' => $itemArray['sales_employee'],
-                        'salesEmployee2' => $itemArray['sales_employee_2'],
-                        'marketingRepresentative' => $itemArray['marketing_representative'],
-                    );
+            $itemArray['releaseBody'] = array(
+                // Rename the desired fields
+                'custReferenceDate' => $itemArray['cust_reference_date'],
+                'reqDeliveryDate' => $itemArray['req_delivery_date'],
+                'salesEmployee' => $itemArray['sales_employee'],
+                'salesEmployee2' => $itemArray['sales_employee_2'],
+                'marketingRepresentative' => $itemArray['marketing_representative'],
+            );
 
-                    // Remove the original snake case fields
-                    unset(
-                        $itemArray['cust_reference_date'],
-                        $itemArray['req_delivery_date'],
-                        $itemArray['sales_employee'],
-                        $itemArray['sales_employee_2'],
-                        $itemArray['marketing_representative']
-                    );
+            // Remove the original snake case fields
+            unset(
+                $itemArray['cust_reference_date'],
+                $itemArray['req_delivery_date'],
+                $itemArray['sales_employee'],
+                $itemArray['sales_employee_2'],
+                $itemArray['marketing_representative']
+            );
 
-                    return $itemArray; // Return modified array
-                });
+            return $itemArray; // Return modified array
+        });
 
-                if ($data->isEmpty()) {
-                    $data['result'] = NULL;
-                    $data['message'] = 'No requests found!';
-                    return response()->json(['data' => $data], 200);
-                }
-            } else {
-                $data['result'] = NULL;
-                $data['message'] = 'Token verification failed!';
-                return response()->json(['data' => $data], 401);
-            }
-        } else {
+        if ($data->isEmpty()) {
             $data['result'] = NULL;
-            $data['message'] = 'Authorization Required!';
-            return response()->json(['data' => $data], 401);
+            $data['message'] = 'No requests found!';
+            return response()->json(['data' => $data], 200);
         }
         return response()->json(['data' => $data], 200);
     }
@@ -846,244 +840,229 @@ class VendorHeldStocksController extends Controller
         $bearerToken = $request->bearerToken();
         $parameter = $request->all();
 
-        if ($bearerToken != '' && $bearerToken != null) {
-            $auth = (object) $this->globalController->auth($bearerToken);
+        $userId = $request->attributes->get('userAuth');
+        $data_user = $this->globalController->get_info_user($userId);
 
-            if (!isset($auth->original['error'])) {
-                $userId = $auth->userId;
+        if ($data_user['status'] == 500) {
+            return response()->json(['status' => 500, 'values' => $data_user['values']]);
+        }
 
-                $data_user = $this->globalController->get_info_user($auth->userId);
+        // Check organization assignments
+        $workLocation = $data_user['findOra']->work_location_id;
 
-                if ($data_user['status'] == 500) {
-                    return response()->json(['status' => 500, 'values' => $data_user['values']]);
-                }
+        $newQty = $parameter['newQty'];
 
-                // Check organization assignments
-                $workLocation = $data_user['findOra']->work_location_id;
+        if (preg_match($this->emojiPattern, $newQty)) {
+            $data['result'] = NULL;
+            $data['message'] = 'New qty must not contain emoticons';
+            return response()->json(['data' => $data], 400);
+        }
 
-                $newQty = $parameter['newQty'];
+        if ($newQty < 1) {
+            $data['result'] = NULL;
+            $data['message'] = 'New qty can not be less than 1!';
+            return response()->json(['data' => $data], 400);
+        }
 
-                if (preg_match($this->emojiPattern, $newQty)) {
-                    $data['result'] = NULL;
-                    $data['message'] = 'New qty must not contain emoticons';
-                    return response()->json(['data' => $data], 400);
-                }
+        $detail = VHSRequestDetail::where('id', $id)->first();
 
-                if ($newQty < 1) {
-                    $data['result'] = NULL;
-                    $data['message'] = 'New qty can not be less than 1!';
-                    return response()->json(['data' => $data], 400);
-                }
+        if (!$detail) {
+            $data['result'] = NULL;
+            $data['message'] = 'Request Detail not found!';
+            return response()->json(['data' => $data], 404);
+        }
 
-                $detail = VHSRequestDetail::where('id', $id)->first();
+        $request = VHSRequest::where('id', $detail->vhs_request_id)
+            ->where('latest_status', 'Submitted')
+            ->first();
 
-                if (!$detail) {
-                    $data['result'] = NULL;
-                    $data['message'] = 'Request Detail not found!';
-                    return response()->json(['data' => $data], 404);
-                }
+        if (!$request) {
+            $data['result'] = NULL;
+            $data['message'] = 'Request not found or not in the correct status!';
+            return response()->json(['data' => $data], 404);
+        }
 
-                $request = VHSRequest::where('id', $detail->vhs_request_id)
-                    ->where('latest_status', 'Submitted')
-                    ->first();
+        if ($workLocation != $request->work_location_id) {
+            $data['result'] = NULL;
+            $data['message'] = 'You are not allowed to access this data';
+            return response()->json(['data' => $data], 403);
+        }
 
-                if (!$request) {
-                    $data['result'] = NULL;
-                    $data['message'] = 'Request not found or not in the correct status!';
-                    return response()->json(['data' => $data], 404);
-                }
+        if ($request->integration != null) {
+            $data['result'] = NULL;
+            $data['message'] = 'Can not edit qty because request is being released!';
+            return response()->json(['data' => $data], 400);
+        }
 
-                if ($workLocation != $request->work_location_id) {
-                    $data['result'] = NULL;
-                    $data['message'] = 'You are not allowed to access this data';
-                    return response()->json(['data' => $data], 403);
-                }
+        // Jika status 'available_status' adalah 'No', update qty_request tanpa pengecekan stok
+        if ($request->available_status == 'No') {
+            $detail->qty_request = $newQty;
+            $detail->updated_by = $userId;
+            $detail->save();
 
-                if ($request->integration != null) {
-                    $data['result'] = NULL;
-                    $data['message'] = 'Can not edit qty because request is being released!';
-                    return response()->json(['data' => $data], 400);
-                }
+            $data['result'] = $detail;
+            $data['message'] = 'Detail updated successfully without stock check!';
+            return response()->json(['data' => $data], 200);
+        }
 
-                // Jika status 'available_status' adalah 'No', update qty_request tanpa pengecekan stok
-                if ($request->available_status == 'No') {
-                    $detail->qty_request = $newQty;
+        // Proses cek stok jika 'available_status' bukan 'Yes'
+        $materialNumber = $detail->part_number;
+        $customerStorage = CustomerStorage::where('customer_id', $request->customer_id)
+            ->where('work_locations_id', $workLocation)
+            ->with('workLocation')
+            ->first();
+        $site = $customerStorage->workLocation->code;
+        $sname = strtolower($customerStorage->workLocation->sname);
+        $plant = preg_match('/^\d+/', $sname, $matches) ? $matches[0] : 0;
+
+        $weightUnit = SystemConfig::where('id', 62)->first();
+        $checkRule = SystemConfig::where('id', 66)->first();
+
+        $error_log = "error:import resource SAP config";
+        $config = [
+            'ashost' => env('SAP_AHOST'),
+            'sysnr' => env('SAP_SYSNR'),
+            'client' => env('SAP_CLIENT'),
+            'user' => env('SAP_USER'),
+            'passwd' => env('SAP_PASSWORD'),
+            'trace' => SapConnection::TRACE_LEVEL_OFF,
+            // 'saprouter' => env('SAP_SAPROUTER'),
+        ];
+
+        $error_log = "error:create connection SAP";
+        try {
+            $options = ['use_function_desc_cache' => false];
+            $c = new SapConnection($config, $options);
+
+            $error_log = "error:access function SAP";
+            $f = $c->getFunction('BAPI_MATERIAL_AVAILABILITY');
+            $result_status = $f->invoke([
+                'PLANT' => strval($plant),
+                'MATERIAL' => strval($materialNumber),
+                'UNIT' => array_keys($this->convertValueToArray($weightUnit->value))[0],
+                'CHECK_RULE' => array_keys($this->convertValueToArray($checkRule->value))[0],
+                'STGE_LOC' => strval($customerStorage->storage_location)
+            ]);
+            $c->close();
+
+            if (!isset($result_status['WMDVEX'][0]['COM_QTY'])) {
+                $data['result'] = NULL;
+                $data['message'] = "Item $materialNumber not found in SAP";
+                return response()->json(['data' => $data], 400);
+            }
+
+            $stock = (int) $result_status['WMDVEX'][0]['COM_QTY'];
+
+            if ($newQty <= $stock) {
+                // Qty baru kurang dari atau sama dengan stok
+                // Update request detail yang sudah ada
+                $detail->qty_request = $newQty;
+                $detail->updated_by = $userId;
+                $detail->save();
+
+                $data['result'] = [
+                    "available" => $detail,
+                    "notAvailable" => null
+                ];
+                $data['message'] = 'Detail updated successfully!';
+            } else {
+                // Qty baru lebih dari stok
+                $extraQty = $newQty - $stock;
+
+                // Update request detail ke stok available
+                if ($request->available_status == 'Yes') {
+                    $detail->qty_request = $stock;
                     $detail->updated_by = $userId;
                     $detail->save();
-
-                    $data['result'] = $detail;
-                    $data['message'] = 'Detail updated successfully without stock check!';
-                    return response()->json(['data' => $data], 200);
                 }
 
-                // Proses cek stok jika 'available_status' bukan 'Yes'
-                $materialNumber = $detail->part_number;
-                $customerStorage = CustomerStorage::where('customer_id', $request->customer_id)
-                    ->where('work_locations_id', $workLocation)
-                    ->with('workLocation')
+                // Menangani request dengan stok not available
+                $noStatusRequest = VHSRequest::where('request_reference', $request->request_reference)
+                    ->where('customer_id', $request->customer_id)
+                    ->where('available_status', 'No')
                     ->first();
-                $site = $customerStorage->workLocation->code;
-                $sname = strtolower($customerStorage->workLocation->sname);
-                $plant = preg_match('/^\d+/', $sname, $matches) ? $matches[0] : 0;
 
-                $weightUnit = SystemConfig::where('id', 62)->first();
-                $checkRule = SystemConfig::where('id', 66)->first();
+                // Mengecek apakah sudah ada request status No
+                if ($noStatusRequest) {
+                    // Jika ada request status No
+                    $noStatusDetail = VHSRequestDetail::where('vhs_request_id', $noStatusRequest->id)
+                        ->where('part_number', $materialNumber)
+                        ->first();
 
-                $error_log = "error:import resource SAP config";
-                $config = [
-                    'ashost' => env('SAP_AHOST'),
-                    'sysnr' => env('SAP_SYSNR'),
-                    'client' => env('SAP_CLIENT'),
-                    'user' => env('SAP_USER'),
-                    'passwd' => env('SAP_PASSWORD'),
-                    'trace' => SapConnection::TRACE_LEVEL_OFF,
-                    // 'saprouter' => env('SAP_SAPROUTER'),
-                ];
-
-                $error_log = "error:create connection SAP";
-                try {
-                    $options = ['use_function_desc_cache' => false];
-                    $c = new SapConnection($config, $options);
-
-                    $error_log = "error:access function SAP";
-                    $f = $c->getFunction('BAPI_MATERIAL_AVAILABILITY');
-                    $result_status = $f->invoke([
-                        'PLANT' => strval($plant),
-                        'MATERIAL' => strval($materialNumber),
-                        'UNIT' => array_keys($this->convertValueToArray($weightUnit->value))[0],
-                        'CHECK_RULE' => array_keys($this->convertValueToArray($checkRule->value))[0],
-                        'STGE_LOC' => strval($customerStorage->storage_location)
-                    ]);
-                    $c->close();
-
-                    if (!isset($result_status['WMDVEX'][0]['COM_QTY'])) {
-                        $data['result'] = NULL;
-                        $data['message'] = "Item $materialNumber not found in SAP";
-                        return response()->json(['data' => $data], 400);
-                    }
-
-                    $stock = (int) $result_status['WMDVEX'][0]['COM_QTY'];
-
-                    if ($newQty <= $stock) {
-                        // Qty baru kurang dari atau sama dengan stok
-                        // Update request detail yang sudah ada
-                        $detail->qty_request = $newQty;
+                    // Mengecek apakah sudah ada item di request status No
+                    if ($noStatusDetail) {
+                        $noStatusDetail->qty_request = $extraQty;
                         $detail->updated_by = $userId;
-                        $detail->save();
+                        $noStatusDetail->save();
 
                         $data['result'] = [
                             "available" => $detail,
-                            "notAvailable" => null
+                            "notAvailable" => $noStatusDetail
                         ];
                         $data['message'] = 'Detail updated successfully!';
                     } else {
-                        // Qty baru lebih dari stok
-                        $extraQty = $newQty - $stock;
+                        $newDetail = VHSRequestDetail::create([
+                            "created_by" => $userId,
+                            "updated_by" => $userId,
+                            "vhs_request_id" => $noStatusRequest->id,
+                            "part_number" => $detail->part_number,
+                            "part_description" => $detail->part_description,
+                            "qty_request" => $extraQty
+                        ]);
 
-                        // Update request detail ke stok available
-                        if ($request->available_status == 'Yes') {
-                            $detail->qty_request = $stock;
-                            $detail->updated_by = $userId;
-                            $detail->save();
-                        }
-
-                        // Menangani request dengan stok not available
-                        $noStatusRequest = VHSRequest::where('request_reference', $request->request_reference)
-                            ->where('customer_id', $request->customer_id)
-                            ->where('available_status', 'No')
-                            ->first();
-
-                        // Mengecek apakah sudah ada request status No
-                        if ($noStatusRequest) {
-                            // Jika ada request status No
-                            $noStatusDetail = VHSRequestDetail::where('vhs_request_id', $noStatusRequest->id)
-                                ->where('part_number', $materialNumber)
-                                ->first();
-
-                            // Mengecek apakah sudah ada item di request status No
-                            if ($noStatusDetail) {
-                                $noStatusDetail->qty_request = $extraQty;
-                                $detail->updated_by = $userId;
-                                $noStatusDetail->save();
-
-                                $data['result'] = [
-                                    "available" => $detail,
-                                    "notAvailable" => $noStatusDetail
-                                ];
-                                $data['message'] = 'Detail updated successfully!';
-                            } else {
-                                $newDetail = VHSRequestDetail::create([
-                                    "created_by" => $userId,
-                                    "updated_by" => $userId,
-                                    "vhs_request_id" => $noStatusRequest->id,
-                                    "part_number" => $detail->part_number,
-                                    "part_description" => $detail->part_description,
-                                    "qty_request" => $extraQty
-                                ]);
-
-                                $data['result'] = [
-                                    "available" => $detail,
-                                    "notAvailable" => $newDetail
-                                ];
-                                $data['message'] = 'Detail updated successfully with new request created!';
-                            }
-                        } else {
-                            // Jika tidak ada request status No
-                            $lastRequest = VHSRequest::whereRaw('vhs_number LIKE ?', ["%$site%"])
-                                ->orderByRaw('CAST(SUBSTRING_INDEX(vhs_number, "/", -1) AS UNSIGNED) DESC')
-                                ->first();
-                            $nextNumber = $lastRequest ? (int) substr(strrchr($lastRequest->vhs_number, "/"), 1) + 1 : 1;
-
-                            $newRequest = VHSRequest::create([
-                                "created_by" => $userId,
-                                "updated_by" => $userId,
-                                "request_reference" => $request->request_reference,
-                                "customer_id" => $request->customer_id,
-                                "request_by" => $request->request_by,
-                                "vhs_number" => 'VHS/' . $site . '/' . $nextNumber,
-                                "request_date" => $request->request_date,
-                                "available_status" => "No",
-                                "latest_status" => "Submitted",
-                                "work_location_id" => $workLocation
-                            ]);
-
-                            $newDetail = VHSRequestDetail::create([
-                                "created_by" => $userId,
-                                "updated_by" => $userId,
-                                "vhs_request_id" => $newRequest->id,
-                                "part_number" => $detail->part_number,
-                                "part_description" => $detail->part_description,
-                                "qty_request" => $extraQty
-                            ]);
-
-                            VHSRequestLog::create([
-                                "created_by" => $userId,
-                                "updated_by" => $userId,
-                                "vhs_request_id" => $newRequest->id,
-                                "status" => "Submitted"
-                            ]);
-
-                            $data['result'] = [
-                                "available" => $detail,
-                                "notAvailable" => $newDetail
-                            ];
-                            $data['message'] = 'Detail updated successfully with new request created!';
-                        }
+                        $data['result'] = [
+                            "available" => $detail,
+                            "notAvailable" => $newDetail
+                        ];
+                        $data['message'] = 'Detail updated successfully with new request created!';
                     }
-                } catch (SapException $ex) {
-                    $data['result'] = $error_log;
-                    $data['message'] = $ex->getMessage();
-                    return response()->json(['data' => $data], 500);
+                } else {
+                    // Jika tidak ada request status No
+                    $lastRequest = VHSRequest::whereRaw('vhs_number LIKE ?', ["%$site%"])
+                        ->orderByRaw('CAST(SUBSTRING_INDEX(vhs_number, "/", -1) AS UNSIGNED) DESC')
+                        ->first();
+                    $nextNumber = $lastRequest ? (int) substr(strrchr($lastRequest->vhs_number, "/"), 1) + 1 : 1;
+
+                    $newRequest = VHSRequest::create([
+                        "created_by" => $userId,
+                        "updated_by" => $userId,
+                        "request_reference" => $request->request_reference,
+                        "customer_id" => $request->customer_id,
+                        "request_by" => $request->request_by,
+                        "vhs_number" => 'VHS/' . $site . '/' . $nextNumber,
+                        "request_date" => $request->request_date,
+                        "available_status" => "No",
+                        "latest_status" => "Submitted",
+                        "work_location_id" => $workLocation
+                    ]);
+
+                    $newDetail = VHSRequestDetail::create([
+                        "created_by" => $userId,
+                        "updated_by" => $userId,
+                        "vhs_request_id" => $newRequest->id,
+                        "part_number" => $detail->part_number,
+                        "part_description" => $detail->part_description,
+                        "qty_request" => $extraQty
+                    ]);
+
+                    VHSRequestLog::create([
+                        "created_by" => $userId,
+                        "updated_by" => $userId,
+                        "vhs_request_id" => $newRequest->id,
+                        "status" => "Submitted"
+                    ]);
+
+                    $data['result'] = [
+                        "available" => $detail,
+                        "notAvailable" => $newDetail
+                    ];
+                    $data['message'] = 'Detail updated successfully with new request created!';
                 }
-            } else {
-                $data['result'] = NULL;
-                $data['message'] = 'Token verification failed!';
-                return response()->json(['data' => $data], 401);
             }
-        } else {
-            $data['result'] = NULL;
-            $data['message'] = 'Authorization Required!';
-            return response()->json(['data' => $data], 401);
+        } catch (SapException $ex) {
+            $data['result'] = $error_log;
+            $data['message'] = $ex->getMessage();
+            return response()->json(['data' => $data], 500);
         }
         return response()->json(['data' => $data], 200);
     }
@@ -1093,72 +1072,59 @@ class VendorHeldStocksController extends Controller
         date_default_timezone_set('Asia/Jakarta');
         $bearerToken = $request->bearerToken();
 
-        if ($bearerToken != '' && $bearerToken != null) {
-            $auth = (object) $this->globalController->auth($bearerToken);
+        $userId = $request->attributes->get('userAuth');
+        $data_user = $this->globalController->get_info_user($userId);
 
-            if (!isset($auth->original['error'])) {
-                $data_user = $this->globalController->get_info_user($auth->userId);
+        if ($data_user['status'] == 500) {
+            return response()->json(['status' => 500, 'values' => $data_user['values']]);
+        }
 
-                if ($data_user['status'] == 500) {
-                    return response()->json(['status' => 500, 'values' => $data_user['values']]);
-                }
+        // Check organization assignments
+        $workLocation = $data_user['findOra']->work_location_id;
 
-                // Check organization assignments
-                $workLocation = $data_user['findOra']->work_location_id;
+        $vhsDetail = VHSRequestDetail::where('id', $id)->first();
 
-                $vhsDetail = VHSRequestDetail::where('id', $id)->first();
+        $vhsRequest = VHSRequest::where('id', $vhsDetail->vhs_request_id)
+            ->where('latest_status', 'Submitted')
+            ->first();
 
-                $vhsRequest = VHSRequest::where('id', $vhsDetail->vhs_request_id)
-                    ->where('latest_status', 'Submitted')
-                    ->first();
+        if (!$vhsRequest) {
+            $data['result'] = NULL;
+            $data['message'] = 'Request not found or not in the correct status!';
+            return response()->json(['data' => $data], 404);
+        }
 
-                if (!$vhsRequest) {
-                    $data['result'] = NULL;
-                    $data['message'] = 'Request not found or not in the correct status!';
-                    return response()->json(['data' => $data], 404);
-                }
+        if ($workLocation != $vhsRequest->work_location_id) {
+            $data['result'] = NULL;
+            $data['message'] = 'You are not allowed to access this data';
+            return response()->json(['data' => $data], 403);
+        }
 
-                if ($workLocation != $vhsRequest->work_location_id) {
-                    $data['result'] = NULL;
-                    $data['message'] = 'You are not allowed to access this data';
-                    return response()->json(['data' => $data], 403);
-                }
+        if ($vhsRequest->integration != null) {
+            $data['result'] = NULL;
+            $data['message'] = 'Can not delete item because request is being released!';
+            return response()->json(['data' => $data], 400);
+        }
 
-                if ($vhsRequest->integration != null) {
-                    $data['result'] = NULL;
-                    $data['message'] = 'Can not delete item because request is being released!';
-                    return response()->json(['data' => $data], 400);
-                }
+        if ($vhsDetail) {
+            $requestId = $vhsDetail->vhs_request_id;
 
-                if ($vhsDetail) {
-                    $requestId = $vhsDetail->vhs_request_id;
+            $vhsDetail->delete();
 
-                    $vhsDetail->delete();
+            $remainingDetails = VHSRequestDetail::where('vhs_request_id', $requestId)->count();
 
-                    $remainingDetails = VHSRequestDetail::where('vhs_request_id', $requestId)->count();
+            if ($remainingDetails == 0) {
+                VHSRequest::where('id', $requestId)->delete();
 
-                    if ($remainingDetails == 0) {
-                        VHSRequest::where('id', $requestId)->delete();
-
-                        $data['result'] = NULL;
-                        $data['message'] = 'Detail deleted successfully with request deleted!';
-                    } else {
-                        $data['result'] = NULL;
-                        $data['message'] = 'Detail deleted successfully!';
-                    }
-                } else {
-                    $data['result'] = NULL;
-                    $data['message'] = 'Detail not found!';
-                }
+                $data['result'] = NULL;
+                $data['message'] = 'Detail deleted successfully with request deleted!';
             } else {
                 $data['result'] = NULL;
-                $data['message'] = 'Token verification failed!';
-                return response()->json(['data' => $data], 401);
+                $data['message'] = 'Detail deleted successfully!';
             }
         } else {
             $data['result'] = NULL;
-            $data['message'] = 'Authorization Required!';
-            return response()->json(['data' => $data], 401);
+            $data['message'] = 'Detail not found!';
         }
         return response()->json(['data' => $data], 200);
     }
@@ -1169,48 +1135,36 @@ class VendorHeldStocksController extends Controller
         $parameter = $request->all();
         $bearerToken = $request->bearerToken();
 
-        if ($bearerToken != '' && $bearerToken != null) {
-            $auth = (object) $this->globalController->auth($bearerToken);
-            if (!isset($auth->original['error'])) {
-                $data_user = $this->globalController->get_info_user($auth->userId);
+        $userId = $request->attributes->get('userAuth');
+        $data_user = $this->globalController->get_info_user($userId);
 
-                $employeeName = $parameter['employeeName'];
+        $employeeName = $parameter['employeeName'];
 
-                if ($data_user['status'] == 500) {
-                    return response()->json(['status' => 500, 'values' => $data_user['values']]);
-                }
+        if ($data_user['status'] == 500) {
+            return response()->json(['status' => 500, 'values' => $data_user['values']]);
+        }
 
-                // Check organization assignments
-                $workLocation = $data_user['findOra']->work_location_id;
-                $seeAllDataLocation = SystemConfig::where('id', 26)->first();
+        // Check organization assignments
+        $workLocation = $data_user['findOra']->work_location_id;
+        $seeAllDataLocation = SystemConfig::where('id', 26)->first();
 
-                $employees = Employee::where('employee_status', 1)
-                    ->whereRaw('full_name LIKE ?', ["%$employeeName%"])
-                    ->with('organizationAssignments');
+        $employees = Employee::where('employee_status', 1)
+            ->whereRaw('full_name LIKE ?', ["%$employeeName%"])
+            ->with('organizationAssignments');
 
-                if ($workLocation != $seeAllDataLocation->value) {
-                    $employees->whereHas('organizationAssignments', function ($query) use ($workLocation) {
-                        $query->where('work_location_id', $workLocation);
-                    });
-                }
+        if ($workLocation != $seeAllDataLocation->value) {
+            $employees->whereHas('organizationAssignments', function ($query) use ($workLocation) {
+                $query->where('work_location_id', $workLocation);
+            });
+        }
 
-                $employees = $employees->get();
+        $employees = $employees->get();
 
-                if (count($employees) != 0) {
-                    $data['result'] = $employees;
-                } else {
-                    $data['result'] = NULL;
-                    $data['message'] = 'Employee not found!';
-                }
-            } else {
-                $data['result'] = NULL;
-                $data['message'] = 'Token verification failed!';
-                return response()->json(['data' => $data], 401);
-            }
+        if (count($employees) != 0) {
+            $data['result'] = $employees;
         } else {
             $data['result'] = NULL;
-            $data['message'] = 'Authorization Required!';
-            return response()->json(['data' => $data], 401);
+            $data['message'] = 'Employee not found!';
         }
         return response()->json(['data' => $data], 200);
     }
@@ -1221,46 +1175,34 @@ class VendorHeldStocksController extends Controller
         $parameter = $request->all();
         $bearerToken = $request->bearerToken();
 
-        if ($bearerToken != '' && $bearerToken != null) {
-            $auth = (object) $this->globalController->auth($bearerToken);
-            if (!isset($auth->original['error'])) {
-                $data_user = $this->globalController->get_info_user($auth->userId);
+        $userId = $request->attributes->get('userAuth');
+        $data_user = $this->globalController->get_info_user($userId);
 
-                if ($data_user['status'] == 500) {
-                    return response()->json(['status' => 500, 'values' => $data_user['values']]);
-                }
+        if ($data_user['status'] == 500) {
+            return response()->json(['status' => 500, 'values' => $data_user['values']]);
+        }
 
-                // Check organization assignments
-                $workLocation = $data_user['findOra']->work_location_id;
-                $seeAllDataLocation = SystemConfig::where('id', 26)->first();
+        // Check organization assignments
+        $workLocation = $data_user['findOra']->work_location_id;
+        $seeAllDataLocation = SystemConfig::where('id', 26)->first();
 
-                $employee = Employee::where('employee_status', 1)
-                    ->where('nrp', $nrp)
-                    ->with('organizationAssignments');
+        $employee = Employee::where('employee_status', 1)
+            ->where('nrp', $nrp)
+            ->with('organizationAssignments');
 
-                if ($workLocation != $seeAllDataLocation->value) {
-                    $employee->whereHas('organizationAssignments', function ($query) use ($workLocation) {
-                        $query->where('work_location_id', $workLocation);
-                    });
-                }
+        if ($workLocation != $seeAllDataLocation->value) {
+            $employee->whereHas('organizationAssignments', function ($query) use ($workLocation) {
+                $query->where('work_location_id', $workLocation);
+            });
+        }
 
-                $employee = $employee->first();
+        $employee = $employee->first();
 
-                if ($employee) {
-                    $data['result'] = $employee;
-                } else {
-                    $data['result'] = NULL;
-                    $data['message'] = 'Employee not found!';
-                }
-            } else {
-                $data['result'] = NULL;
-                $data['message'] = 'Token verification failed!';
-                return response()->json(['data' => $data], 401);
-            }
+        if ($employee) {
+            $data['result'] = $employee;
         } else {
             $data['result'] = NULL;
-            $data['message'] = 'Authorization Required!';
-            return response()->json(['data' => $data], 401);
+            $data['message'] = 'Employee not found!';
         }
         return response()->json(['data' => $data], 200);
     }
@@ -1271,95 +1213,83 @@ class VendorHeldStocksController extends Controller
         $parameter = $request->all();
         $bearerToken = $request->bearerToken();
 
-        if ($bearerToken != '' && $bearerToken != null) {
-            $auth = (object) $this->globalController->auth($bearerToken);
-            if (!isset($auth->original['error'])) {
-                $data_user = $this->globalController->get_info_user($auth->userId);
+        $userId = $request->attributes->get('userAuth');
+        $data_user = $this->globalController->get_info_user($userId);
 
-                // Check organization assignments
-                $workLocation = $data_user['findOra']->work_location_id;
-                $seeAllDataLocation = SystemConfig::where('id', 26)->first();
+        // Check organization assignments
+        $workLocation = $data_user['findOra']->work_location_id;
+        $seeAllDataLocation = SystemConfig::where('id', 26)->first();
 
-                $vhsRequest = VHSRequest::where('id', $id)
-                    ->where('available_status', 'Yes')
-                    ->where('latest_status', 'Submitted')
-                    ->first();
+        $vhsRequest = VHSRequest::where('id', $id)
+            ->where('available_status', 'Yes')
+            ->where('latest_status', 'Submitted')
+            ->first();
 
-                if ($workLocation != $seeAllDataLocation->value && $workLocation != $vhsRequest->work_location_id) {
-                    $data['result'] = NULL;
-                    $data['message'] = 'You are not allowed to access this data';
-                    return response()->json(['data' => $data], 403);
-                }
-
-                if (!$vhsRequest) {
-                    $data['result'] = NULL;
-                    $data['message'] = 'Request not found or not in the correct status.';
-                    return response()->json(['data' => $data], 404);
-                }
-
-                $customerStorage = CustomerStorage::where('customer_id', $vhsRequest->customer_id)
-                    ->with('workLocation')
-                    ->with('customer')
-                    ->first();
-
-                $sname = strtolower($customerStorage->workLocation->sname);
-                $plant = preg_match('/^\d+/', $sname, $matches) ? $matches[0] : 0;
-
-                $salesDocumentType = SystemConfig::where('id', 53)->first();
-                $salesOrganization = SystemConfig::where('id', 54)->first();
-                $distributionChannel = SystemConfig::where('id', 55)->first();
-                $division = SystemConfig::where('id', 56)->first();
-                $salesGroup = SystemConfig::where('id', 57)->first();
-                $incoterm1 = SystemConfig::where('id', 58)->first();
-                $paymentTerm = SystemConfig::where('id', 59)->first();
-                $customerGroup1 = SystemConfig::where('id', 60)->first();
-                $documentCurrency = SystemConfig::where('id', 61)->first();
-                $targetQtyUom = SystemConfig::where('id', 62)->first();
-                $weightUnit = SystemConfig::where('id', 62)->first();
-                $shippingType = SystemConfig::where('id', 63)->first();
-                $partnerFunction = SystemConfig::where('id', 64)->first();
-                $route = SystemConfig::where('id', 65)->first();
-
-                // ORDER_PARTNERS
-                $pairs = explode("|", $partnerFunction->value);
-
-                // Ambil hanya elemen pertama dari setiap pasangan (misalnya "SP", "SH", dll.)
-                $partnerFunctions = array_map(function ($pair) {
-                    return explode(":", $pair);
-                }, $pairs);
-
-                $order_partners = array();
-                foreach ($partnerFunctions as $pf) {
-                    $order_partners[$pf[1]] = $pf[0];
-                }
-
-                $data['result'] = [
-                    "salesDocumentType" => $salesDocumentType->value,
-                    "salesOrganization" => $salesOrganization->value,
-                    "distributionChannel" => $this->convertValueToArray($distributionChannel->value)[array_keys($this->convertValueToArray($distributionChannel->value))[0]],
-                    "division" => $this->convertValueToArray($division->value)[array_keys($this->convertValueToArray($division->value))[1]],
-                    "salesGroup" => $this->convertValueToArray($salesGroup->value)[strval($plant)] ?? "",
-                    "salesOffice" => $plant,
-                    "incoterm1" => array_keys($this->convertValueToArray($incoterm1->value))[0],
-                    "paymentTerm" => array_keys($this->convertValueToArray($paymentTerm->value))[0],
-                    "customerGroup1" => array_keys($this->convertValueToArray($customerGroup1->value))[0],
-                    "documentCurrency" => array_keys($this->convertValueToArray($documentCurrency->value))[0],
-                    "targetQtyUom" => $this->convertValueToArray($targetQtyUom->value)[array_keys($this->convertValueToArray($targetQtyUom->value))[0]],
-                    "weightUnit" => array_keys($this->convertValueToArray($weightUnit->value))[1],
-                    "route" => $this->convertValueToArray($route->value)[$plant],
-                    "shippingType" => strval(array_keys($this->convertValueToArray($shippingType->value))[0]),
-                    "orderPartners" => $order_partners
-                ];
-            } else {
-                $data['result'] = NULL;
-                $data['message'] = 'Token verification failed!';
-                return response()->json(['data' => $data], 401);
-            }
-        } else {
+        if ($workLocation != $seeAllDataLocation->value && $workLocation != $vhsRequest->work_location_id) {
             $data['result'] = NULL;
-            $data['message'] = 'Authorization Required!';
-            return response()->json(['data' => $data], 401);
+            $data['message'] = 'You are not allowed to access this data';
+            return response()->json(['data' => $data], 403);
         }
+
+        if (!$vhsRequest) {
+            $data['result'] = NULL;
+            $data['message'] = 'Request not found or not in the correct status.';
+            return response()->json(['data' => $data], 404);
+        }
+
+        $customerStorage = CustomerStorage::where('customer_id', $vhsRequest->customer_id)
+            ->with('workLocation')
+            ->with('customer')
+            ->first();
+
+        $sname = strtolower($customerStorage->workLocation->sname);
+        $plant = preg_match('/^\d+/', $sname, $matches) ? $matches[0] : 0;
+
+        $salesDocumentType = SystemConfig::where('id', 53)->first();
+        $salesOrganization = SystemConfig::where('id', 54)->first();
+        $distributionChannel = SystemConfig::where('id', 55)->first();
+        $division = SystemConfig::where('id', 56)->first();
+        $salesGroup = SystemConfig::where('id', 57)->first();
+        $incoterm1 = SystemConfig::where('id', 58)->first();
+        $paymentTerm = SystemConfig::where('id', 59)->first();
+        $customerGroup1 = SystemConfig::where('id', 60)->first();
+        $documentCurrency = SystemConfig::where('id', 61)->first();
+        $targetQtyUom = SystemConfig::where('id', 62)->first();
+        $weightUnit = SystemConfig::where('id', 62)->first();
+        $shippingType = SystemConfig::where('id', 63)->first();
+        $partnerFunction = SystemConfig::where('id', 64)->first();
+        $route = SystemConfig::where('id', 65)->first();
+
+        // ORDER_PARTNERS
+        $pairs = explode("|", $partnerFunction->value);
+
+        // Ambil hanya elemen pertama dari setiap pasangan (misalnya "SP", "SH", dll.)
+        $partnerFunctions = array_map(function ($pair) {
+            return explode(":", $pair);
+        }, $pairs);
+
+        $order_partners = array();
+        foreach ($partnerFunctions as $pf) {
+            $order_partners[$pf[1]] = $pf[0];
+        }
+
+        $data['result'] = [
+            "salesDocumentType" => $salesDocumentType->value,
+            "salesOrganization" => $salesOrganization->value,
+            "distributionChannel" => $this->convertValueToArray($distributionChannel->value)[array_keys($this->convertValueToArray($distributionChannel->value))[0]],
+            "division" => $this->convertValueToArray($division->value)[array_keys($this->convertValueToArray($division->value))[1]],
+            "salesGroup" => $this->convertValueToArray($salesGroup->value)[strval($plant)] ?? "",
+            "salesOffice" => $plant,
+            "incoterm1" => array_keys($this->convertValueToArray($incoterm1->value))[0],
+            "paymentTerm" => array_keys($this->convertValueToArray($paymentTerm->value))[0],
+            "customerGroup1" => array_keys($this->convertValueToArray($customerGroup1->value))[0],
+            "documentCurrency" => array_keys($this->convertValueToArray($documentCurrency->value))[0],
+            "targetQtyUom" => $this->convertValueToArray($targetQtyUom->value)[array_keys($this->convertValueToArray($targetQtyUom->value))[0]],
+            "weightUnit" => array_keys($this->convertValueToArray($weightUnit->value))[1],
+            "route" => $this->convertValueToArray($route->value)[$plant],
+            "shippingType" => strval(array_keys($this->convertValueToArray($shippingType->value))[0]),
+            "orderPartners" => $order_partners
+        ];
         return response()->json(['data' => $data], 200);
     }
 
@@ -1369,276 +1299,261 @@ class VendorHeldStocksController extends Controller
         $bearerToken = $request->bearerToken();
         $data = array();
 
-        if ($bearerToken != '' && $bearerToken != null) {
-            $auth = (object) $this->globalController->auth($bearerToken);
+        $parameter = $request->all();
 
-            if (!isset($auth->original['error'])) {
-                $userId = $auth->userId;
-                $parameter = $request->all();
+        $userId = $request->attributes->get('userAuth');
+        $data_user = $this->globalController->get_info_user($userId);
 
-                $data_user = $this->globalController->get_info_user($auth->userId);
+        if ($data_user['status'] == 500) {
+            return response()->json(['status' => 500, 'values' => $data_user['values']]);
+        }
 
-                if ($data_user['status'] == 500) {
-                    return response()->json(['status' => 500, 'values' => $data_user['values']]);
-                }
+        // Check organization assignments
+        $workLocation = $data_user['findOra']->work_location_id;
 
-                // Check organization assignments
-                $workLocation = $data_user['findOra']->work_location_id;
+        // Dapatkan request berdasarkan ID
+        $vhsRequest = VHSRequest::with('details')->where('id', $id)
+            ->where('available_status', 'Yes')
+            ->where('latest_status', 'Submitted')
+            ->first();
 
-                // Dapatkan request berdasarkan ID
-                $vhsRequest = VHSRequest::with('details')->where('id', $id)
-                    ->where('available_status', 'Yes')
-                    ->where('latest_status', 'Submitted')
-                    ->first();
+        if (!$vhsRequest) {
+            $data['result'] = NULL;
+            $data['message'] = 'Request not found or not in the correct status.';
+            return response()->json(['data' => $data], 404);
+        }
 
-                if (!$vhsRequest) {
-                    $data['result'] = NULL;
-                    $data['message'] = 'Request not found or not in the correct status.';
-                    return response()->json(['data' => $data], 404);
-                }
+        if ($workLocation != $vhsRequest->work_location_id) {
+            $data['result'] = NULL;
+            $data['message'] = 'You are not allowed to access this data';
+            return response()->json(['data' => $data], 403);
+        }
 
-                if ($workLocation != $vhsRequest->work_location_id) {
-                    $data['result'] = NULL;
-                    $data['message'] = 'You are not allowed to access this data';
-                    return response()->json(['data' => $data], 403);
-                }
+        $attachment = $vhsRequest->attachment;
 
-                $attachment = $vhsRequest->attachment;
+        if ($attachment == null) {
+            $data['result'] = NULL;
+            $data['message'] = 'Please upload attachment file first before release!';
+            return response()->json(['data' => $data], 400);
+        }
 
-                if ($attachment == null) {
-                    $data['result'] = NULL;
-                    $data['message'] = 'Please upload attachment file first before release!';
-                    return response()->json(['data' => $data], 400);
-                }
+        $filePath = app()->basePath("public/uploads/vhs/$attachment");
 
-                $filePath = app()->basePath("public/uploads/vhs/$attachment");
+        if (!file_exists($filePath)) {
+            $data['result'] = NULL;
+            $data['message'] = 'No attachment in storage found, please reupload the file!';
+            return response()->json(['data' => $data], 400);
+        }
 
-                if (!file_exists($filePath)) {
-                    $data['result'] = NULL;
-                    $data['message'] = 'No attachment in storage found, please reupload the file!';
-                    return response()->json(['data' => $data], 400);
-                }
+        $reqDeliveryDate = $parameter["reqDeliveryDate"] ?? null;
+        $custReferenceDate = $parameter["custReferenceDate"] ?? null;
+        $salesEmployee = $parameter["salesEmployee"] ?? null;
+        $salesEmployee2 = $parameter["salesEmployee2"] ?? null;
+        $marketingRepresentative = $parameter["marketingRepresentative"] ?? null;
 
-                $reqDeliveryDate = $parameter["reqDeliveryDate"] ?? null;
-                $custReferenceDate = $parameter["custReferenceDate"] ?? null;
-                $salesEmployee = $parameter["salesEmployee"] ?? null;
-                $salesEmployee2 = $parameter["salesEmployee2"] ?? null;
-                $marketingRepresentative = $parameter["marketingRepresentative"] ?? null;
+        $data['releaseBody'] = array(
+            "reqDeliveryDate" => $reqDeliveryDate,
+            "custReferenceDate" => $custReferenceDate,
+            "salesEmployee" => $salesEmployee,
+            "salesEmployee2" => $salesEmployee2,
+            "marketingRepresentative" => $marketingRepresentative
+        );
 
-                $data['releaseBody'] = array(
-                    "reqDeliveryDate" => $reqDeliveryDate,
-                    "custReferenceDate" => $custReferenceDate,
-                    "salesEmployee" => $salesEmployee,
-                    "salesEmployee2" => $salesEmployee2,
-                    "marketingRepresentative" => $marketingRepresentative
-                );
+        if ($reqDeliveryDate == null || $custReferenceDate == null || $salesEmployee == null || $salesEmployee2 == null || $marketingRepresentative == null) {
+            $data['result'] = NULL;
+            $data['message'] = 'Release data must be filled!';
+            return response()->json(['data' => $data], 400);
+        }
 
-                if ($reqDeliveryDate == null || $custReferenceDate == null || $salesEmployee == null || $salesEmployee2 == null || $marketingRepresentative == null) {
-                    $data['result'] = NULL;
-                    $data['message'] = 'Release data must be filled!';
-                    return response()->json(['data' => $data], 400);
-                }
+        $vhsRequest->update([
+            "req_delivery_date" => $reqDeliveryDate,
+            "cust_reference_date" => $custReferenceDate,
+            "sales_employee" => $salesEmployee,
+            "sales_employee_2" => $salesEmployee2,
+            "marketing_representative" => $marketingRepresentative
+        ]);
 
-                $vhsRequest->update([
-                    "req_delivery_date" => $reqDeliveryDate,
-                    "cust_reference_date" => $custReferenceDate,
-                    "sales_employee" => $salesEmployee,
-                    "sales_employee_2" => $salesEmployee2,
-                    "marketing_representative" => $marketingRepresentative
-                ]);
+        $customerStorage = CustomerStorage::where('customer_id', $vhsRequest->customer_id)
+            ->where('work_locations_id', $workLocation)
+            ->with('workLocation')
+            ->with('customer')
+            ->first();
+        $site = $customerStorage->workLocation->code;
 
-                $customerStorage = CustomerStorage::where('customer_id', $vhsRequest->customer_id)
-                    ->where('work_locations_id', $workLocation)
-                    ->with('workLocation')
-                    ->with('customer')
-                    ->first();
-                $site = $customerStorage->workLocation->code;
+        $sname = strtolower($customerStorage->workLocation->sname);
+        $plant = preg_match('/^\d+/', $sname, $matches) ? $matches[0] : 0;
 
-                $sname = strtolower($customerStorage->workLocation->sname);
-                $plant = preg_match('/^\d+/', $sname, $matches) ? $matches[0] : 0;
+        $weightUnit = SystemConfig::where('id', 62)->first();
+        $checkRule = SystemConfig::where('id', 66)->first();
 
-                $weightUnit = SystemConfig::where('id', 62)->first();
-                $checkRule = SystemConfig::where('id', 66)->first();
+        // Buat koneksi ke SAP
+        $error_log = "error:import resource SAP config";
+        $config = [
+            'ashost' => env('SAP_AHOST'),
+            'sysnr' => env('SAP_SYSNR'),
+            'client' => env('SAP_CLIENT'),
+            'user' => env('SAP_USER'),
+            'passwd' => env('SAP_PASSWORD'),
+            'trace' => SapConnection::TRACE_LEVEL_OFF,
+        ];
 
-                // Buat koneksi ke SAP
-                $error_log = "error:import resource SAP config";
-                $config = [
-                    'ashost' => env('SAP_AHOST'),
-                    'sysnr' => env('SAP_SYSNR'),
-                    'client' => env('SAP_CLIENT'),
-                    'user' => env('SAP_USER'),
-                    'passwd' => env('SAP_PASSWORD'),
-                    'trace' => SapConnection::TRACE_LEVEL_OFF,
-                ];
+        $error_log = "error:create connection SAP";
+        if ($vhsRequest->sales_order == null) {
+            $sufficientStockItems = [];
+            $insufficientStockItems = [];
 
-                $error_log = "error:create connection SAP";
-                if ($vhsRequest->sales_order == null) {
-                    $sufficientStockItems = [];
-                    $insufficientStockItems = [];
+            try {
+                $options = ['use_function_desc_cache' => false];
+                $c = new SapConnection($config, $options);
+                $error_log = "error:access function SAP (Check Stock)";
+                $f = $c->getFunction('BAPI_MATERIAL_AVAILABILITY');
 
-                    try {
-                        $options = ['use_function_desc_cache' => false];
-                        $c = new SapConnection($config, $options);
-                        $error_log = "error:access function SAP (Check Stock)";
-                        $f = $c->getFunction('BAPI_MATERIAL_AVAILABILITY');
+                // Cek stok barang di SAP dan hitung stok yang mencukupi
+                foreach ($vhsRequest->details as $item) {
+                    $result = $f->invoke([
+                        'PLANT' => strval($plant),
+                        'MATERIAL' => strval($item->part_number),
+                        'UNIT' => array_keys($this->convertValueToArray($weightUnit->value))[0],
+                        'CHECK_RULE' => array_keys($this->convertValueToArray($checkRule->value))[0],
+                        'STGE_LOC' => strval($customerStorage->storage_location)
+                    ]);
 
-                        // Cek stok barang di SAP dan hitung stok yang mencukupi
-                        foreach ($vhsRequest->details as $item) {
-                            $result = $f->invoke([
-                                'PLANT' => strval($plant),
-                                'MATERIAL' => strval($item->part_number),
-                                'UNIT' => array_keys($this->convertValueToArray($weightUnit->value))[0],
-                                'CHECK_RULE' => array_keys($this->convertValueToArray($checkRule->value))[0],
-                                'STGE_LOC' => strval($customerStorage->storage_location)
-                            ]);
-
-                            if (!isset($result['WMDVEX'][0]['COM_QTY'])) {
-                                $data['result'] = NULL;
-                                $data['message'] = "Item $item->part_number not found in SAP";
-                                return response()->json(['data' => $data], 400);
-                            }
-
-                            $availableStock = $result['WMDVEX'][0]['COM_QTY'];
-                            if ($availableStock >= $item->qty_request) {
-                                $sufficientStockItems[] = $item;
-                            } else {
-                                $insufficientStockItems[] = [
-                                    'item' => $item,
-                                    'availableStock' => $availableStock
-                                ];
-                            }
-                        }
-
-                    } catch (SapException $ex) {
-                        $data['result'] = $ex->getErrorInfo()["key"] . ": " . $ex->getErrorInfo()["message"];
-                        $data['message'] = $error_log;
-                        $statusCode = 500;
+                    if (!isset($result['WMDVEX'][0]['COM_QTY'])) {
+                        $data['result'] = NULL;
+                        $data['message'] = "Item $item->part_number not found in SAP";
+                        return response()->json(['data' => $data], 400);
                     }
 
-                    // Jika ada item yang stoknya tidak mencukupi
-                    if (count($insufficientStockItems) > 0) {
-                        // Buat array untuk menyimpan detail barang yang membutuhkan restock
-                        $restockItems = array();
+                    $availableStock = $result['WMDVEX'][0]['COM_QTY'];
+                    if ($availableStock >= $item->qty_request) {
+                        $sufficientStockItems[] = $item;
+                    } else {
+                        $insufficientStockItems[] = [
+                            'item' => $item,
+                            'availableStock' => $availableStock
+                        ];
+                    }
+                }
 
-                        foreach ($insufficientStockItems as $insufficientItem) {
-                            $item = $insufficientItem['item'];
-                            $oldQty = $item->qty_request;
-                            $availableStock = $insufficientItem['availableStock'];
+            } catch (SapException $ex) {
+                $data['result'] = $ex->getErrorInfo()["key"] . ": " . $ex->getErrorInfo()["message"];
+                $data['message'] = $error_log;
+                $statusCode = 500;
+            }
 
-                            // Update detail request dengan stok yang tersedia
-                            if ($availableStock > 0) {
-                                $item->qty_request = $availableStock;
-                                $item->save();
-                                $sufficientStockItems[] = $item;
-                            }
+            // Jika ada item yang stoknya tidak mencukupi
+            if (count($insufficientStockItems) > 0) {
+                // Buat array untuk menyimpan detail barang yang membutuhkan restock
+                $restockItems = array();
 
-                            // Hitung sisa jumlah yang tidak terpenuhi
-                            $remainingQty = $oldQty - $availableStock;
-                            if ($remainingQty > 0) {
-                                // Tambahkan item yang membutuhkan restock ke dalam array
-                                $restockItems[] = array(
-                                    "part_number" => $item->part_number,
-                                    "part_description" => $item->part_description,
-                                    "qty_request" => $remainingQty
-                                );
-                            }
+                foreach ($insufficientStockItems as $insufficientItem) {
+                    $item = $insufficientItem['item'];
+                    $oldQty = $item->qty_request;
+                    $availableStock = $insufficientItem['availableStock'];
 
-                            // Jika stok benar-benar 0, hapus item dari request yang available
-                            if ($availableStock <= 0) {
-                                $item->delete();
-                            }
-                        }
+                    // Update detail request dengan stok yang tersedia
+                    if ($availableStock > 0) {
+                        $item->qty_request = $availableStock;
+                        $item->save();
+                        $sufficientStockItems[] = $item;
+                    }
 
-                        // Jika ada barang yang perlu direquest ulang
-                        if (count($restockItems) > 0) {
-                            // Cek apakah sudah ada request dengan request_reference yang sama dan status 'No'
-                            $existingRequest = VHSRequest::where('request_reference', $vhsRequest->request_reference)
-                                ->where('available_status', 'No')
+                    // Hitung sisa jumlah yang tidak terpenuhi
+                    $remainingQty = $oldQty - $availableStock;
+                    if ($remainingQty > 0) {
+                        // Tambahkan item yang membutuhkan restock ke dalam array
+                        $restockItems[] = array(
+                            "part_number" => $item->part_number,
+                            "part_description" => $item->part_description,
+                            "qty_request" => $remainingQty
+                        );
+                    }
+
+                    // Jika stok benar-benar 0, hapus item dari request yang available
+                    if ($availableStock <= 0) {
+                        $item->delete();
+                    }
+                }
+
+                // Jika ada barang yang perlu direquest ulang
+                if (count($restockItems) > 0) {
+                    // Cek apakah sudah ada request dengan request_reference yang sama dan status 'No'
+                    $existingRequest = VHSRequest::where('request_reference', $vhsRequest->request_reference)
+                        ->where('available_status', 'No')
+                        ->first();
+
+                    if ($existingRequest) {
+                        // Tambahkan ke jumlah item yang tidak tersedia jika request sudah ada
+                        foreach ($restockItems as $restockItem) {
+                            $existingDetail = VHSRequestDetail::where('vhs_request_id', $existingRequest->id)
+                                ->where('part_number', $restockItem['part_number'])
                                 ->first();
 
-                            if ($existingRequest) {
-                                // Tambahkan ke jumlah item yang tidak tersedia jika request sudah ada
-                                foreach ($restockItems as $restockItem) {
-                                    $existingDetail = VHSRequestDetail::where('vhs_request_id', $existingRequest->id)
-                                        ->where('part_number', $restockItem['part_number'])
-                                        ->first();
-
-                                    if ($existingDetail) {
-                                        $existingDetail->qty_request += $restockItem['qty_request'];
-                                        $existingDetail->save();
-                                    } else {
-                                        VHSRequestDetail::create([
-                                            "created_by" => $userId,
-                                            "updated_by" => $userId,
-                                            "vhs_request_id" => $existingRequest->id,
-                                            "part_number" => $restockItem['part_number'],
-                                            "part_description" => $restockItem['part_description'],
-                                            "qty_request" => $restockItem['qty_request']
-                                        ]);
-                                    }
-                                }
+                            if ($existingDetail) {
+                                $existingDetail->qty_request += $restockItem['qty_request'];
+                                $existingDetail->save();
                             } else {
-                                // Buat satu request baru untuk semua barang yang kekurangan stok
-                                $lastRequest = VHSRequest::whereRaw('vhs_number LIKE ?', ["%$site%"])
-                                    ->orderByRaw('CAST(SUBSTRING_INDEX(vhs_number, "/", -1) AS UNSIGNED) DESC')
-                                    ->first();
-                                $nextNumber = $lastRequest ? (int) substr(strrchr($lastRequest->vhs_number, "/"), 1) + 1 : 1;
-                                $newRequest = VHSRequest::create([
+                                VHSRequestDetail::create([
                                     "created_by" => $userId,
                                     "updated_by" => $userId,
-                                    "request_reference" => $vhsRequest->request_reference,
-                                    "customer_id" => $vhsRequest->customer_id,
-                                    "request_by" => $vhsRequest->request_by,
-                                    "vhs_number" => 'VHS/' . $site . '/' . $nextNumber,
-                                    "request_date" => $vhsRequest->request_date,
-                                    "available_status" => "No",
-                                    "latest_status" => "Submitted",
-                                    "work_location_id" => $workLocation
-                                ]);
-
-                                // Tambahkan semua item yang kekurangan stok ke request baru
-                                foreach ($restockItems as $restockItem) {
-                                    VHSRequestDetail::create([
-                                        "created_by" => $userId,
-                                        "updated_by" => $userId,
-                                        "vhs_request_id" => $newRequest->id,
-                                        "part_number" => $restockItem['part_number'],
-                                        "part_description" => $restockItem['part_description'],
-                                        "qty_request" => $restockItem['qty_request']
-                                    ]);
-                                }
-
-                                VHSRequestLog::create([
-                                    "created_by" => $userId,
-                                    "updated_by" => $userId,
-                                    "vhs_request_id" => $newRequest->id,
-                                    "status" => "Submitted"
+                                    "vhs_request_id" => $existingRequest->id,
+                                    "part_number" => $restockItem['part_number'],
+                                    "part_description" => $restockItem['part_description'],
+                                    "qty_request" => $restockItem['qty_request']
                                 ]);
                             }
                         }
-                    }
-
-                    if (count($sufficientStockItems) == 0) {
-                        $vhsRequest->delete();
-                        $data['result'] = 'Failed to release';
-                        $data['message'] = 'All items are out of stock';
-                        return response()->json(['data' => $data], 500);
                     } else {
-                        return $this->processRelease(true, $vhsRequest, $plant, $userId, $data["releaseBody"], $customerStorage, $config);
-                    }
-                } else {
-                    return $this->processRelease(true, $vhsRequest, $plant, $userId, $data["releaseBody"], $customerStorage, $config);
-                }
+                        // Buat satu request baru untuk semua barang yang kekurangan stok
+                        $lastRequest = VHSRequest::whereRaw('vhs_number LIKE ?', ["%$site%"])
+                            ->orderByRaw('CAST(SUBSTRING_INDEX(vhs_number, "/", -1) AS UNSIGNED) DESC')
+                            ->first();
+                        $nextNumber = $lastRequest ? (int) substr(strrchr($lastRequest->vhs_number, "/"), 1) + 1 : 1;
+                        $newRequest = VHSRequest::create([
+                            "created_by" => $userId,
+                            "updated_by" => $userId,
+                            "request_reference" => $vhsRequest->request_reference,
+                            "customer_id" => $vhsRequest->customer_id,
+                            "request_by" => $vhsRequest->request_by,
+                            "vhs_number" => 'VHS/' . $site . '/' . $nextNumber,
+                            "request_date" => $vhsRequest->request_date,
+                            "available_status" => "No",
+                            "latest_status" => "Submitted",
+                            "work_location_id" => $workLocation
+                        ]);
 
+                        // Tambahkan semua item yang kekurangan stok ke request baru
+                        foreach ($restockItems as $restockItem) {
+                            VHSRequestDetail::create([
+                                "created_by" => $userId,
+                                "updated_by" => $userId,
+                                "vhs_request_id" => $newRequest->id,
+                                "part_number" => $restockItem['part_number'],
+                                "part_description" => $restockItem['part_description'],
+                                "qty_request" => $restockItem['qty_request']
+                            ]);
+                        }
+
+                        VHSRequestLog::create([
+                            "created_by" => $userId,
+                            "updated_by" => $userId,
+                            "vhs_request_id" => $newRequest->id,
+                            "status" => "Submitted"
+                        ]);
+                    }
+                }
+            }
+
+            if (count($sufficientStockItems) == 0) {
+                $vhsRequest->delete();
+                $data['result'] = 'Failed to release';
+                $data['message'] = 'All items are out of stock';
+                return response()->json(['data' => $data], 500);
             } else {
-                $data['result'] = NULL;
-                $data['message'] = 'Token verification failed!';
-                return response()->json(['data' => $data], 401);
+                return $this->processRelease(true, $vhsRequest, $plant, $userId, $data["releaseBody"], $customerStorage, $config);
             }
         } else {
-            $data['result'] = NULL;
-            $data['message'] = 'Authorization Required!';
-            return response()->json(['data' => $data], 401);
+            return $this->processRelease(true, $vhsRequest, $plant, $userId, $data["releaseBody"], $customerStorage, $config);
         }
     }
 
@@ -2209,331 +2124,87 @@ class VendorHeldStocksController extends Controller
         date_default_timezone_set('Asia/Jakarta');
         $bearerToken = $request->bearerToken();
 
-        if ($bearerToken != '' && $bearerToken != null) {
-            $auth = (object) $this->globalController->auth($bearerToken);
+        $userId = $request->attributes->get('userAuth');
+        $data_user = $this->globalController->get_info_user($userId);
 
-            if (!isset($auth->original['error'])) {
-                $userId = $auth->userId;
-                $data_user = $this->globalController->get_info_user($auth->userId);
-
-                if ($data_user['status'] == 500) {
-                    return response()->json(['status' => 500, 'values' => $data_user['values']]);
-                }
-
-                // Check organization assignments
-                $workLocation = $data_user['findOra']->work_location_id;
-
-                $parameter = $request->all();
-
-                $requests = $parameter['requests'];
-                $results = []; // Array untuk menyimpan hasil proses setiap request
-                $releaseBody = array();
-
-                foreach ($requests as $request) {
-                    try {
-                        $vhsRequest = VHSRequest::with('details')->where('id', $request["id"])
-                            ->where('available_status', 'Yes')
-                            ->where('latest_status', 'Submitted')
-                            ->first();
-
-                        if (!$vhsRequest) {
-                            throw new \Exception("Request with ID " . $request["id"] . " not found or not in the correct status.");
-                        }
-
-                        if ($workLocation != $vhsRequest->work_location_id) {
-                            throw new \Exception("You are not allowed to access this data");
-                        }
-
-                        $attachment = $vhsRequest->attachment;
-
-                        if ($attachment == null) {
-                            throw new \Exception("Please upload attachment file first before release!");
-                        }
-
-                        $filePath = app()->basePath("public/uploads/vhs/$attachment");
-
-                        if (!file_exists($filePath)) {
-                            throw new \Exception("No attachment in storage found, please reupload the file!");
-                        }
-
-                        $reqDeliveryDate = $request["reqDeliveryDate"] ?? null;
-                        $custReferenceDate = $request["custReferenceDate"] ?? null;
-                        $salesEmployee = $request["salesEmployee"] ?? null;
-                        $salesEmployee2 = $request["salesEmployee2"] ?? null;
-                        $marketingRepresentative = $request["marketingRepresentative"] ?? null;
-
-                        $releaseBody = array(
-                            "reqDeliveryDate" => $reqDeliveryDate,
-                            "custReferenceDate" => $custReferenceDate,
-                            "salesEmployee" => $salesEmployee,
-                            "salesEmployee2" => $salesEmployee2,
-                            "marketingRepresentative" => $marketingRepresentative
-                        );
-
-                        if ($reqDeliveryDate == null || $custReferenceDate == null || $salesEmployee == null || $salesEmployee2 == null || $marketingRepresentative == null) {
-                            throw new \Exception("Release data must be filled!");
-                        }
-
-                        $vhsRequest->update([
-                            "req_delivery_date" => $reqDeliveryDate,
-                            "cust_reference_date" => $custReferenceDate,
-                            "sales_employee" => $salesEmployee,
-                            "sales_employee_2" => $salesEmployee2,
-                            "marketing_representative" => $marketingRepresentative
-                        ]);
-
-                        $customerStorage = CustomerStorage::where('customer_id', $vhsRequest->customer_id)
-                            ->where('work_locations_id', $workLocation)
-                            ->with('workLocation')
-                            ->with('customer')
-                            ->first();
-                        $site = $customerStorage->workLocation->code;
-
-                        $sname = strtolower($customerStorage->workLocation->sname);
-                        $plant = preg_match('/^\d+/', $sname, $matches) ? $matches[0] : 0;
-
-                        $weightUnit = SystemConfig::where('id', 62)->first();
-                        $checkRule = SystemConfig::where('id', 66)->first();
-
-                        // Buat koneksi ke SAP
-                        $error_log = "error:import resource SAP config";
-                        $config = [
-                            'ashost' => env('SAP_AHOST'),
-                            'sysnr' => env('SAP_SYSNR'),
-                            'client' => env('SAP_CLIENT'),
-                            'user' => env('SAP_USER'),
-                            'passwd' => env('SAP_PASSWORD'),
-                            'trace' => SapConnection::TRACE_LEVEL_OFF,
-                        ];
-
-                        $error_log = "error:create connection SAP";
-
-                        if ($vhsRequest->sales_order == null) {
-                            $sufficientStockItems = [];
-                            $insufficientStockItems = [];
-                            try {
-                                $options = ['use_function_desc_cache' => false];
-                                $c = new SapConnection($config, $options);
-                                $error_log = "error:access function SAP (Check Stock)";
-                                $f = $c->getFunction('BAPI_MATERIAL_AVAILABILITY');
-
-                                // Cek stok barang di SAP dan hitung stok yang mencukupi
-                                foreach ($vhsRequest->details as $item) {
-                                    $result = $f->invoke([
-                                        'PLANT' => strval($plant),
-                                        'MATERIAL' => strval($item->part_number),
-                                        'UNIT' => array_keys($this->convertValueToArray($weightUnit->value))[0],
-                                        'CHECK_RULE' => array_keys($this->convertValueToArray($checkRule->value))[0],
-                                        'STGE_LOC' => strval($customerStorage->storage_location)
-                                    ]);
-
-                                    if (!isset($result['WMDVEX'][0]['COM_QTY'])) {
-                                        throw new \Exception("Item $item->part_number not found in SAP");
-                                    }
-
-                                    $availableStock = $result['WMDVEX'][0]['COM_QTY'];
-                                    if ($availableStock >= $item->qty_request) {
-                                        $sufficientStockItems[] = $item;
-                                    } else {
-                                        $insufficientStockItems[] = [
-                                            'item' => $item,
-                                            'availableStock' => $availableStock
-                                        ];
-                                    }
-                                }
-                            } catch (SapException $ex) {
-                                $results[] = [
-                                    'id' => $request["id"],
-                                    'status' => 'error',
-                                    'error' => $error_log,
-                                    'message' => $ex->getErrorInfo()["key"] . ": " . $ex->getErrorInfo()["message"],
-                                    'releaseBody' => $releaseBody
-                                ];
-                            }
-
-                            // Jika ada item yang stoknya tidak mencukupi
-                            if (count($insufficientStockItems) > 0) {
-                                // Buat array untuk menyimpan detail barang yang membutuhkan restock
-                                $restockItems = array();
-
-                                foreach ($insufficientStockItems as $insufficientItem) {
-                                    $item = $insufficientItem['item'];
-                                    $oldQty = $item->qty_request;
-                                    $availableStock = $insufficientItem['availableStock'];
-
-                                    // Update detail request dengan stok yang tersedia
-                                    if ($availableStock > 0) {
-                                        $item->qty_request = $availableStock;
-                                        $item->save();
-                                        $sufficientStockItems[] = $item;
-                                    }
-
-                                    // Hitung sisa jumlah yang tidak terpenuhi
-                                    $remainingQty = $oldQty - $availableStock;
-                                    if ($remainingQty > 0) {
-                                        // Tambahkan item yang membutuhkan restock ke dalam array
-                                        $restockItems[] = array(
-                                            "part_number" => $item->part_number,
-                                            "part_description" => $item->part_description,
-                                            "qty_request" => $remainingQty
-                                        );
-                                    }
-
-                                    // Jika stok benar-benar 0, hapus item dari request yang available
-                                    if ($availableStock <= 0) {
-                                        $item->delete();
-                                    }
-                                }
-
-                                // Jika ada barang yang perlu direquest ulang
-                                if (count($restockItems) > 0) {
-                                    // Cek apakah sudah ada request dengan request_reference yang sama dan status 'No'
-                                    $existingRequest = VHSRequest::where('request_reference', $vhsRequest->request_reference)
-                                        ->where('available_status', 'No')
-                                        ->first();
-
-                                    if ($existingRequest) {
-                                        // Tambahkan ke jumlah item yang tidak tersedia jika request sudah ada
-                                        foreach ($restockItems as $restockItem) {
-                                            $existingDetail = VHSRequestDetail::where('vhs_request_id', $existingRequest->id)
-                                                ->where('part_number', $restockItem['part_number'])
-                                                ->first();
-
-                                            if ($existingDetail) {
-                                                $existingDetail->qty_request += $restockItem['qty_request'];
-                                                $existingDetail->save();
-                                            } else {
-                                                VHSRequestDetail::create([
-                                                    "created_by" => $userId,
-                                                    "updated_by" => $userId,
-                                                    "vhs_request_id" => $existingRequest->id,
-                                                    "part_number" => $restockItem['part_number'],
-                                                    "part_description" => $restockItem['part_description'],
-                                                    "qty_request" => $restockItem['qty_request']
-                                                ]);
-                                            }
-                                        }
-                                    } else {
-                                        // Buat satu request baru untuk semua barang yang kekurangan stok
-                                        $lastRequest = VHSRequest::whereRaw('vhs_number LIKE ?', ["%$site%"])
-                                            ->orderByRaw('CAST(SUBSTRING_INDEX(vhs_number, "/", -1) AS UNSIGNED) DESC')
-                                            ->first();
-                                        $nextNumber = $lastRequest ? (int) substr(strrchr($lastRequest->vhs_number, "/"), 1) + 1 : 1;
-                                        $newRequest = VHSRequest::create([
-                                            "created_by" => $userId,
-                                            "updated_by" => $userId,
-                                            "request_reference" => $vhsRequest->request_reference,
-                                            "customer_id" => $vhsRequest->customer_id,
-                                            "request_by" => $vhsRequest->request_by,
-                                            "vhs_number" => 'VHS/' . $site . '/' . $nextNumber,
-                                            "request_date" => $vhsRequest->request_date,
-                                            "available_status" => "No",
-                                            "latest_status" => "Submitted",
-                                            "work_location_id" => $workLocation
-                                        ]);
-
-                                        // Tambahkan semua item yang kekurangan stok ke request baru
-                                        foreach ($restockItems as $restockItem) {
-                                            VHSRequestDetail::create([
-                                                "created_by" => $userId,
-                                                "updated_by" => $userId,
-                                                "vhs_request_id" => $newRequest->id,
-                                                "part_number" => $restockItem['part_number'],
-                                                "part_description" => $restockItem['part_description'],
-                                                "qty_request" => $restockItem['qty_request']
-                                            ]);
-                                        }
-
-                                        VHSRequestLog::create([
-                                            "created_by" => $userId,
-                                            "updated_by" => $userId,
-                                            "vhs_request_id" => $newRequest->id,
-                                            "status" => "Submitted"
-                                        ]);
-                                    }
-                                }
-                            }
-
-                            if (count($sufficientStockItems) == 0) {
-                                $vhsRequest->delete();
-                                $results[] = [
-                                    'result' => 'Failed to release',
-                                    'message' => 'All items are out of stock'
-                                ];
-                            } else {
-                                $results[] = $this->processRelease(false, $vhsRequest, $plant, $userId, $releaseBody, $customerStorage, $config);
-                            }
-                        } else {
-                            $results[] = $this->processRelease(false, $vhsRequest, $plant, $userId, $releaseBody, $customerStorage, $config);
-                        }
-
-                    } catch (\Exception $e) {
-                        $results[] = [
-                            'id' => $request["id"],
-                            'status' => 'error',
-                            'message' => $e->getMessage(),
-                            'releaseBody' => $releaseBody
-                        ];
-                    }
-                }
-                return response()->json(['results' => $results], 200);
-            } else {
-                return response()->json(['error' => 'Unauthorized'], 401);
-            }
-        } else {
-            return response()->json(['error' => 'No token provided'], 401);
+        if ($data_user['status'] == 500) {
+            return response()->json(['status' => 500, 'values' => $data_user['values']]);
         }
-    }
 
-    public function getCurrentReleaseStep(Request $request, $id)
-    {
-        date_default_timezone_set('Asia/Jakarta');
-        $bearerToken = $request->bearerToken();
+        // Check organization assignments
+        $workLocation = $data_user['findOra']->work_location_id;
+
         $parameter = $request->all();
 
-        if ($bearerToken != '' && $bearerToken != null) {
-            $auth = (object) $this->globalController->auth($bearerToken);
+        $requests = $parameter['requests'];
+        $results = []; // Array untuk menyimpan hasil proses setiap request
+        $releaseBody = array();
 
-            if (!isset($auth->original['error'])) {
-                $data_user = $this->globalController->get_info_user($auth->userId);
-
-                if ($data_user['status'] == 500) {
-                    return response()->json(['status' => 500, 'values' => $data_user['values']]);
-                }
-
-                // Check organization assignments
-                $workLocation = $data_user['findOra']->work_location_id;
-                $seeAllDataLocation = SystemConfig::where('id', 26)->first();
-
-                $vhsRequest = VHSRequest::with('details')->where('id', $id)
+        foreach ($requests as $request) {
+            try {
+                $vhsRequest = VHSRequest::with('details')->where('id', $request["id"])
                     ->where('available_status', 'Yes')
+                    ->where('latest_status', 'Submitted')
                     ->first();
 
-                if ($workLocation != $seeAllDataLocation->value && $workLocation != $vhsRequest->work_location_id) {
-                    $data['result'] = NULL;
-                    $data['message'] = 'You are not allowed to access this data';
-                    return response()->json(['data' => $data], 403);
+                if (!$vhsRequest) {
+                    throw new \Exception("Request with ID " . $request["id"] . " not found or not in the correct status.");
                 }
 
-                $integration = $vhsRequest->integration ?? '';
-                if (empty($integration)) {
-                    return response()->json(['data' => ['result' => 0, 'message' => 'Successfully get current step']], 200);
+                if ($workLocation != $vhsRequest->work_location_id) {
+                    throw new \Exception("You are not allowed to access this data");
                 }
 
-                $salesOrder = $vhsRequest->sales_order ?? '';
-                if (empty($salesOrder)) {
-                    return response()->json(['data' => ['result' => 1, 'message' => 'Successfully get current step']], 200);
+                $attachment = $vhsRequest->attachment;
+
+                if ($attachment == null) {
+                    throw new \Exception("Please upload attachment file first before release!");
                 }
 
-                $deliveryOrder = $vhsRequest->delivery_order ?? '';
-                if (empty($deliveryOrder)) {
-                    return response()->json(['data' => ['result' => 2, 'message' => 'Successfully get current step']], 200);
+                $filePath = app()->basePath("public/uploads/vhs/$attachment");
+
+                if (!file_exists($filePath)) {
+                    throw new \Exception("No attachment in storage found, please reupload the file!");
                 }
 
-                $transferOrder = $vhsRequest->transfer_order ?? '';
-                if (empty($transferOrder)) {
-                    return response()->json(['data' => ['result' => 3, 'message' => 'Successfully get current step']], 200);
+                $reqDeliveryDate = $request["reqDeliveryDate"] ?? null;
+                $custReferenceDate = $request["custReferenceDate"] ?? null;
+                $salesEmployee = $request["salesEmployee"] ?? null;
+                $salesEmployee2 = $request["salesEmployee2"] ?? null;
+                $marketingRepresentative = $request["marketingRepresentative"] ?? null;
+
+                $releaseBody = array(
+                    "reqDeliveryDate" => $reqDeliveryDate,
+                    "custReferenceDate" => $custReferenceDate,
+                    "salesEmployee" => $salesEmployee,
+                    "salesEmployee2" => $salesEmployee2,
+                    "marketingRepresentative" => $marketingRepresentative
+                );
+
+                if ($reqDeliveryDate == null || $custReferenceDate == null || $salesEmployee == null || $salesEmployee2 == null || $marketingRepresentative == null) {
+                    throw new \Exception("Release data must be filled!");
                 }
+
+                $vhsRequest->update([
+                    "req_delivery_date" => $reqDeliveryDate,
+                    "cust_reference_date" => $custReferenceDate,
+                    "sales_employee" => $salesEmployee,
+                    "sales_employee_2" => $salesEmployee2,
+                    "marketing_representative" => $marketingRepresentative
+                ]);
+
+                $customerStorage = CustomerStorage::where('customer_id', $vhsRequest->customer_id)
+                    ->where('work_locations_id', $workLocation)
+                    ->with('workLocation')
+                    ->with('customer')
+                    ->first();
+                $site = $customerStorage->workLocation->code;
+
+                $sname = strtolower($customerStorage->workLocation->sname);
+                $plant = preg_match('/^\d+/', $sname, $matches) ? $matches[0] : 0;
+
+                $weightUnit = SystemConfig::where('id', 62)->first();
+                $checkRule = SystemConfig::where('id', 66)->first();
 
                 // Buat koneksi ke SAP
                 $error_log = "error:import resource SAP config";
@@ -2547,9 +2218,240 @@ class VendorHeldStocksController extends Controller
                 ];
 
                 $error_log = "error:create connection SAP";
-                try {
-                    $options = ['use_function_desc_cache' => false];
-                    $c = new SapConnection($config, $options);
+
+                if ($vhsRequest->sales_order == null) {
+                    $sufficientStockItems = [];
+                    $insufficientStockItems = [];
+                    try {
+                        $options = ['use_function_desc_cache' => false];
+                        $c = new SapConnection($config, $options);
+                        $error_log = "error:access function SAP (Check Stock)";
+                        $f = $c->getFunction('BAPI_MATERIAL_AVAILABILITY');
+
+                        // Cek stok barang di SAP dan hitung stok yang mencukupi
+                        foreach ($vhsRequest->details as $item) {
+                            $result = $f->invoke([
+                                'PLANT' => strval($plant),
+                                'MATERIAL' => strval($item->part_number),
+                                'UNIT' => array_keys($this->convertValueToArray($weightUnit->value))[0],
+                                'CHECK_RULE' => array_keys($this->convertValueToArray($checkRule->value))[0],
+                                'STGE_LOC' => strval($customerStorage->storage_location)
+                            ]);
+
+                            if (!isset($result['WMDVEX'][0]['COM_QTY'])) {
+                                throw new \Exception("Item $item->part_number not found in SAP");
+                            }
+
+                            $availableStock = $result['WMDVEX'][0]['COM_QTY'];
+                            if ($availableStock >= $item->qty_request) {
+                                $sufficientStockItems[] = $item;
+                            } else {
+                                $insufficientStockItems[] = [
+                                    'item' => $item,
+                                    'availableStock' => $availableStock
+                                ];
+                            }
+                        }
+                    } catch (SapException $ex) {
+                        $results[] = [
+                            'id' => $request["id"],
+                            'status' => 'error',
+                            'error' => $error_log,
+                            'message' => $ex->getErrorInfo()["key"] . ": " . $ex->getErrorInfo()["message"],
+                            'releaseBody' => $releaseBody
+                        ];
+                    }
+
+                    // Jika ada item yang stoknya tidak mencukupi
+                    if (count($insufficientStockItems) > 0) {
+                        // Buat array untuk menyimpan detail barang yang membutuhkan restock
+                        $restockItems = array();
+
+                        foreach ($insufficientStockItems as $insufficientItem) {
+                            $item = $insufficientItem['item'];
+                            $oldQty = $item->qty_request;
+                            $availableStock = $insufficientItem['availableStock'];
+
+                            // Update detail request dengan stok yang tersedia
+                            if ($availableStock > 0) {
+                                $item->qty_request = $availableStock;
+                                $item->save();
+                                $sufficientStockItems[] = $item;
+                            }
+
+                            // Hitung sisa jumlah yang tidak terpenuhi
+                            $remainingQty = $oldQty - $availableStock;
+                            if ($remainingQty > 0) {
+                                // Tambahkan item yang membutuhkan restock ke dalam array
+                                $restockItems[] = array(
+                                    "part_number" => $item->part_number,
+                                    "part_description" => $item->part_description,
+                                    "qty_request" => $remainingQty
+                                );
+                            }
+
+                            // Jika stok benar-benar 0, hapus item dari request yang available
+                            if ($availableStock <= 0) {
+                                $item->delete();
+                            }
+                        }
+
+                        // Jika ada barang yang perlu direquest ulang
+                        if (count($restockItems) > 0) {
+                            // Cek apakah sudah ada request dengan request_reference yang sama dan status 'No'
+                            $existingRequest = VHSRequest::where('request_reference', $vhsRequest->request_reference)
+                                ->where('available_status', 'No')
+                                ->first();
+
+                            if ($existingRequest) {
+                                // Tambahkan ke jumlah item yang tidak tersedia jika request sudah ada
+                                foreach ($restockItems as $restockItem) {
+                                    $existingDetail = VHSRequestDetail::where('vhs_request_id', $existingRequest->id)
+                                        ->where('part_number', $restockItem['part_number'])
+                                        ->first();
+
+                                    if ($existingDetail) {
+                                        $existingDetail->qty_request += $restockItem['qty_request'];
+                                        $existingDetail->save();
+                                    } else {
+                                        VHSRequestDetail::create([
+                                            "created_by" => $userId,
+                                            "updated_by" => $userId,
+                                            "vhs_request_id" => $existingRequest->id,
+                                            "part_number" => $restockItem['part_number'],
+                                            "part_description" => $restockItem['part_description'],
+                                            "qty_request" => $restockItem['qty_request']
+                                        ]);
+                                    }
+                                }
+                            } else {
+                                // Buat satu request baru untuk semua barang yang kekurangan stok
+                                $lastRequest = VHSRequest::whereRaw('vhs_number LIKE ?', ["%$site%"])
+                                    ->orderByRaw('CAST(SUBSTRING_INDEX(vhs_number, "/", -1) AS UNSIGNED) DESC')
+                                    ->first();
+                                $nextNumber = $lastRequest ? (int) substr(strrchr($lastRequest->vhs_number, "/"), 1) + 1 : 1;
+                                $newRequest = VHSRequest::create([
+                                    "created_by" => $userId,
+                                    "updated_by" => $userId,
+                                    "request_reference" => $vhsRequest->request_reference,
+                                    "customer_id" => $vhsRequest->customer_id,
+                                    "request_by" => $vhsRequest->request_by,
+                                    "vhs_number" => 'VHS/' . $site . '/' . $nextNumber,
+                                    "request_date" => $vhsRequest->request_date,
+                                    "available_status" => "No",
+                                    "latest_status" => "Submitted",
+                                    "work_location_id" => $workLocation
+                                ]);
+
+                                // Tambahkan semua item yang kekurangan stok ke request baru
+                                foreach ($restockItems as $restockItem) {
+                                    VHSRequestDetail::create([
+                                        "created_by" => $userId,
+                                        "updated_by" => $userId,
+                                        "vhs_request_id" => $newRequest->id,
+                                        "part_number" => $restockItem['part_number'],
+                                        "part_description" => $restockItem['part_description'],
+                                        "qty_request" => $restockItem['qty_request']
+                                    ]);
+                                }
+
+                                VHSRequestLog::create([
+                                    "created_by" => $userId,
+                                    "updated_by" => $userId,
+                                    "vhs_request_id" => $newRequest->id,
+                                    "status" => "Submitted"
+                                ]);
+                            }
+                        }
+                    }
+
+                    if (count($sufficientStockItems) == 0) {
+                        $vhsRequest->delete();
+                        $results[] = [
+                            'result' => 'Failed to release',
+                            'message' => 'All items are out of stock'
+                        ];
+                    } else {
+                        $results[] = $this->processRelease(false, $vhsRequest, $plant, $userId, $releaseBody, $customerStorage, $config);
+                    }
+                } else {
+                    $results[] = $this->processRelease(false, $vhsRequest, $plant, $userId, $releaseBody, $customerStorage, $config);
+                }
+
+            } catch (\Exception $e) {
+                $results[] = [
+                    'id' => $request["id"],
+                    'status' => 'error',
+                    'message' => $e->getMessage(),
+                    'releaseBody' => $releaseBody
+                ];
+            }
+        }
+        return response()->json(['results' => $results], 200);
+    }
+
+    public function getCurrentReleaseStep(Request $request, $id)
+    {
+        date_default_timezone_set('Asia/Jakarta');
+        $bearerToken = $request->bearerToken();
+        $parameter = $request->all();
+
+        $userId = $request->attributes->get('userAuth');
+        $data_user = $this->globalController->get_info_user($userId);
+
+        if ($data_user['status'] == 500) {
+            return response()->json(['status' => 500, 'values' => $data_user['values']]);
+        }
+
+        // Check organization assignments
+        $workLocation = $data_user['findOra']->work_location_id;
+        $seeAllDataLocation = SystemConfig::where('id', 26)->first();
+
+        $vhsRequest = VHSRequest::with('details')->where('id', $id)
+            ->where('available_status', 'Yes')
+            ->first();
+
+        if ($workLocation != $seeAllDataLocation->value && $workLocation != $vhsRequest->work_location_id) {
+            $data['result'] = NULL;
+            $data['message'] = 'You are not allowed to access this data';
+            return response()->json(['data' => $data], 403);
+        }
+
+        $integration = $vhsRequest->integration ?? '';
+        if (empty($integration)) {
+            return response()->json(['data' => ['result' => 0, 'message' => 'Successfully get current step']], 200);
+        }
+
+        $salesOrder = $vhsRequest->sales_order ?? '';
+        if (empty($salesOrder)) {
+            return response()->json(['data' => ['result' => 1, 'message' => 'Successfully get current step']], 200);
+        }
+
+        $deliveryOrder = $vhsRequest->delivery_order ?? '';
+        if (empty($deliveryOrder)) {
+            return response()->json(['data' => ['result' => 2, 'message' => 'Successfully get current step']], 200);
+        }
+
+        $transferOrder = $vhsRequest->transfer_order ?? '';
+        if (empty($transferOrder)) {
+            return response()->json(['data' => ['result' => 3, 'message' => 'Successfully get current step']], 200);
+        }
+
+        // Buat koneksi ke SAP
+        $error_log = "error:import resource SAP config";
+        $config = [
+            'ashost' => env('SAP_AHOST'),
+            'sysnr' => env('SAP_SYSNR'),
+            'client' => env('SAP_CLIENT'),
+            'user' => env('SAP_USER'),
+            'passwd' => env('SAP_PASSWORD'),
+            'trace' => SapConnection::TRACE_LEVEL_OFF,
+        ];
+
+        $error_log = "error:create connection SAP";
+        try {
+            $options = ['use_function_desc_cache' => false];
+            $c = new SapConnection($config, $options);
 
                     // Untuk mendapatkan warehouse number (LGNUM)
                     $error_log = "error:processing results (Get Warehouse Number)";
@@ -2571,13 +2473,13 @@ class VendorHeldStocksController extends Controller
                         ]
                     ]);
 
-                    if (count($result_likp['DATA']) == 0) {
-                        $data['result'] = "Warehouse number not found";
-                        $data['message'] = $error_log;
-                        return response()->json(['data' => $data], 500);
-                    }
+            if (count($result_likp['DATA']) == 0) {
+                $data['result'] = "Warehouse number not found";
+                $data['message'] = $error_log;
+                return response()->json(['data' => $data], 500);
+            }
 
-                    $warehouseNumber = trim($result_likp['DATA'][0]["WA"]);
+            $warehouseNumber = trim($result_likp['DATA'][0]["WA"]);
 
                     // Untuk mengecek apakah sudah Confirm TO
                     $error_log = "error:processing results (Check Confirm TO)";
@@ -2599,51 +2501,41 @@ class VendorHeldStocksController extends Controller
                         ]
                     ]);
 
-                    $checkConfirmTO = trim($result_ltap['DATA'][0]["WA"]);
+            $checkConfirmTO = trim($result_ltap['DATA'][0]["WA"]);
 
-                    if ($checkConfirmTO != "X") {
-                        $data['result'] = 4;
-                        $data['message'] = 'Succesfully get current step';
-                        return response()->json(['data' => $data], 200);
-                    }
-
-                    // Untuk mengecek apakah sudah Post GI
-                    $error_log = "error:processing results (Check Post GI)";
-                    $f_vbfa = $c->getFunction('RFC_READ_TABLE');
-                    $result_vbfa = $f_vbfa->invoke([
-                        'QUERY_TABLE' => 'VBFA',
-                        'DELIMITER' => '|',
-                        'OPTIONS' => [
-                            [
-                                "TEXT" => "VBELV = '$deliveryOrder' AND POSNV = 10 AND VBTYP_V = 'J' AND VBTYP_N = 'R'"
-                            ]
-                        ]
-                    ]);
-
-                    $checkPostGI = isset($result_vbfa['DATA'][0]["WA"]);
-
-                    if (!$checkPostGI) {
-                        $data['result'] = 5;
-                        $data['message'] = 'Succesfully get current step';
-                        return response()->json(['data' => $data], 200);
-                    }
-
-                    $data['result'] = "Done";
-                    $data['message'] = 'Succesfully get current step';
-                } catch (SapException $ex) {
-                    $data['result'] = $ex->getErrorInfo()["key"] . ": " . $ex->getErrorInfo()["message"];
-                    $data['message'] = $error_log;
-                    return response()->json(['data' => $data], 500);
-                }
-            } else {
-                $data['result'] = NULL;
-                $data['message'] = 'Token verification failed!';
-                return response()->json(['data' => $data], 401);
+            if ($checkConfirmTO != "X") {
+                $data['result'] = 4;
+                $data['message'] = 'Succesfully get current step';
+                return response()->json(['data' => $data], 200);
             }
-        } else {
-            $data['result'] = NULL;
-            $data['message'] = 'Authorization Required!';
-            return response()->json(['data' => $data], 401);
+
+            // Untuk mengecek apakah sudah Post GI
+            $error_log = "error:processing results (Check Post GI)";
+            $f_vbfa = $c->getFunction('RFC_READ_TABLE');
+            $result_vbfa = $f_vbfa->invoke([
+                'QUERY_TABLE' => 'VBFA',
+                'DELIMITER' => '|',
+                'OPTIONS' => [
+                    [
+                        "TEXT" => "VBELV = '$deliveryOrder' AND POSNV = 10 AND VBTYP_V = 'J' AND VBTYP_N = 'R'"
+                    ]
+                ]
+            ]);
+
+            $checkPostGI = isset($result_vbfa['DATA'][0]["WA"]);
+
+            if (!$checkPostGI) {
+                $data['result'] = 5;
+                $data['message'] = 'Succesfully get current step';
+                return response()->json(['data' => $data], 200);
+            }
+
+            $data['result'] = "Done";
+            $data['message'] = 'Succesfully get current step';
+        } catch (SapException $ex) {
+            $data['result'] = $ex->getErrorInfo()["key"] . ": " . $ex->getErrorInfo()["message"];
+            $data['message'] = $error_log;
+            return response()->json(['data' => $data], 500);
         }
         return response()->json(['data' => $data], 200);
     }
@@ -2653,88 +2545,73 @@ class VendorHeldStocksController extends Controller
         date_default_timezone_set('Asia/Jakarta');
         $bearerToken = $request->bearerToken();
 
-        if ($bearerToken != '' && $bearerToken != null) {
-            $auth = (object) $this->globalController->auth($bearerToken);
+        $userId = $request->attributes->get('userAuth');
+        $data_user = $this->globalController->get_info_user($userId);
 
-            if (!isset($auth->original['error'])) {
-                $parameter = $request->all();
+        if ($data_user['status'] == 500) {
+            return response()->json(['status' => 500, 'values' => $data_user['values']]);
+        }
 
-                $data_user = $this->globalController->get_info_user($auth->userId);
+        // Check organization assignments
+        $workLocation = $data_user['findOra']->work_location_id;
 
-                if ($data_user['status'] == 500) {
-                    return response()->json(['status' => 500, 'values' => $data_user['values']]);
-                }
+        // Validasi file
+        $validator = app('validator')->make($request->all(), [
+            'attachment' => 'mimes:pdf|max:1024', // Validasi hanya menerima file PDF
+        ]);
 
-                // Check organization assignments
-                $workLocation = $data_user['findOra']->work_location_id;
+        if ($validator->fails()) {
+            $data['result'] = NULL;
+            $data['message'] = $validator->errors();
+            return response()->json(['data' => $data], 200);
+        }
 
-                // Validasi file
-                $validator = app('validator')->make($request->all(), [
-                    'attachment' => 'mimes:pdf|max:1024', // Validasi hanya menerima file PDF
-                ]);
+        $file = $request->file('attachment');
+        if ($file) {
+            $fileName = $userId . '-' . time() . '_' . uniqid() . '.' . $file->getClientOriginalExtension();
 
-                if ($validator->fails()) {
-                    $data['result'] = NULL;
-                    $data['message'] = $validator->errors();
-                    return response()->json(['data' => $data], 200);
-                }
+            // Dapatkan request berdasarkan ID
+            $vhsRequest = VHSRequest::where('id', $id)
+                ->where('available_status', 'Yes')
+                ->where('latest_status', 'Submitted')
+                ->first();
 
-                $file = $request->file('attachment');
-                if ($file) {
-                    $fileName = $auth->userId . '-' . time() . '_' . uniqid() . '.' . $file->getClientOriginalExtension();
-
-                    // Dapatkan request berdasarkan ID
-                    $vhsRequest = VHSRequest::where('id', $id)
-                        ->where('available_status', 'Yes')
-                        ->where('latest_status', 'Submitted')
-                        ->first();
-
-                    if (!$vhsRequest) {
-                        $data['result'] = NULL;
-                        $data['message'] = 'Request not found or not in the correct status.';
-                        return response()->json(['data' => $data], 404);
-                    }
-
-                    if ($workLocation != $vhsRequest->work_location_id) {
-                        $data['result'] = NULL;
-                        $data['message'] = 'You are not allowed to access this data';
-                        return response()->json(['data' => $data], 403);
-                    }
-
-                    if ($vhsRequest->integration != null) {
-                        $data['result'] = NULL;
-                        $data['message'] = 'Can not upload attachment because request is being released!';
-                        return response()->json(['data' => $data], 400);
-                    }
-
-                    if ($vhsRequest->attachment != null) {
-                        $oldFilePath = app()->basePath('public/uploads/vhs/') . $vhsRequest->attachment;
-                        if (file_exists($oldFilePath)) {
-                            unlink($oldFilePath);
-                        }
-                    }
-
-                    $file->move(app()->basePath('public/uploads/vhs'), $fileName);
-
-                    $vhsRequest->update([
-                        'attachment' => $fileName
-                    ]);
-
-                    $data['result'] = NULL;
-                    $data['message'] = 'File uploaded successfully.';
-                } else {
-                    $data['result'] = NULL;
-                    $data['message'] = 'No file uploaded!';
-                }
-            } else {
+            if (!$vhsRequest) {
                 $data['result'] = NULL;
-                $data['message'] = 'Token verification failed!';
-                return response()->json(['data' => $data], 401);
+                $data['message'] = 'Request not found or not in the correct status.';
+                return response()->json(['data' => $data], 404);
             }
+
+            if ($workLocation != $vhsRequest->work_location_id) {
+                $data['result'] = NULL;
+                $data['message'] = 'You are not allowed to access this data';
+                return response()->json(['data' => $data], 403);
+            }
+
+            if ($vhsRequest->integration != null) {
+                $data['result'] = NULL;
+                $data['message'] = 'Can not upload attachment because request is being released!';
+                return response()->json(['data' => $data], 400);
+            }
+
+            if ($vhsRequest->attachment != null) {
+                $oldFilePath = app()->basePath('public/uploads/vhs/') . $vhsRequest->attachment;
+                if (file_exists($oldFilePath)) {
+                    unlink($oldFilePath);
+                }
+            }
+
+            $file->move(app()->basePath('public/uploads/vhs'), $fileName);
+
+            $vhsRequest->update([
+                'attachment' => $fileName
+            ]);
+
+            $data['result'] = NULL;
+            $data['message'] = 'File uploaded successfully.';
         } else {
             $data['result'] = NULL;
-            $data['message'] = 'Authorization Required!';
-            return response()->json(['data' => $data], 401);
+            $data['message'] = 'No file uploaded!';
         }
         return response()->json(['data' => $data], 200);
     }
@@ -2744,76 +2621,63 @@ class VendorHeldStocksController extends Controller
         date_default_timezone_set('Asia/Jakarta');
         $bearerToken = $request->bearerToken();
 
-        if ($bearerToken != '' && $bearerToken != null) {
-            $auth = (object) $this->globalController->auth($bearerToken);
+        $parameter = $request->all();
 
-            if (!isset($auth->original['error'])) {
-                $parameter = $request->all();
+        $userId = $request->attributes->get('userAuth');
+        $data_user = $this->globalController->get_info_user($userId);
 
-                $data_user = $this->globalController->get_info_user($auth->userId);
+        if ($data_user['status'] == 500) {
+            return response()->json(['status' => 500, 'values' => $data_user['values']]);
+        }
 
-                if ($data_user['status'] == 500) {
-                    return response()->json(['status' => 500, 'values' => $data_user['values']]);
-                }
+        // Check organization assignments
+        $workLocation = $data_user['findOra']->work_location_id;
 
-                // Check organization assignments
-                $workLocation = $data_user['findOra']->work_location_id;
+        $vhsRequest = VHSRequest::where('id', $id)
+            ->where('latest_status', 'Submitted')
+            ->first();
 
-                $vhsRequest = VHSRequest::where('id', $id)
-                    ->where('latest_status', 'Submitted')
-                    ->first();
+        if ($workLocation != $vhsRequest->work_location_id) {
+            $data['result'] = NULL;
+            $data['message'] = 'You are not allowed to access this data';
+            return response()->json(['data' => $data], 403);
+        }
 
-                if ($workLocation != $vhsRequest->work_location_id) {
+        if ($vhsRequest) {
+            if ($vhsRequest->integration != null) {
+                $data['result'] = NULL;
+                $data['message'] = 'Can not delete attachment because request is being released!';
+                return response()->json(['data' => $data], 400);
+            }
+
+            $attachment = $vhsRequest->attachment;
+
+            if (!$attachment) {
+                $data['result'] = NULL;
+                $data['message'] = 'No attachment uploaded!';
+                return response()->json(['data' => $data], 400);
+            }
+
+            $filePath = app()->basePath("public/uploads/vhs/$attachment");
+
+            if (file_exists($filePath)) {
+                if (unlink($filePath)) {
+                    $vhsRequest->attachment = null;
+                    $vhsRequest->save();
+
                     $data['result'] = NULL;
-                    $data['message'] = 'You are not allowed to access this data';
-                    return response()->json(['data' => $data], 403);
-                }
-
-                if ($vhsRequest) {
-                    if ($vhsRequest->integration != null) {
-                        $data['result'] = NULL;
-                        $data['message'] = 'Can not delete attachment because request is being released!';
-                        return response()->json(['data' => $data], 400);
-                    }
-
-                    $attachment = $vhsRequest->attachment;
-
-                    if (!$attachment) {
-                        $data['result'] = NULL;
-                        $data['message'] = 'No attachment uploaded!';
-                        return response()->json(['data' => $data], 400);
-                    }
-
-                    $filePath = app()->basePath("public/uploads/vhs/$attachment");
-
-                    if (file_exists($filePath)) {
-                        if (unlink($filePath)) {
-                            $vhsRequest->attachment = null;
-                            $vhsRequest->save();
-
-                            $data['result'] = NULL;
-                            $data['message'] = 'Attachment file successfully deleted!';
-                        } else {
-                            $data['result'] = NULL;
-                            $data['message'] = 'Failed to delete the attachment file!';
-                        }
-                    } else {
-                        $data['result'] = NULL;
-                        $data['message'] = 'No attachment in storage found!';
-                    }
+                    $data['message'] = 'Attachment file successfully deleted!';
                 } else {
                     $data['result'] = NULL;
-                    $data['message'] = 'No request found!';
+                    $data['message'] = 'Failed to delete the attachment file!';
                 }
             } else {
                 $data['result'] = NULL;
-                $data['message'] = 'Token verification failed!';
-                return response()->json(['data' => $data], 401);
+                $data['message'] = 'No attachment in storage found!';
             }
         } else {
             $data['result'] = NULL;
-            $data['message'] = 'Authorization Required!';
-            return response()->json(['data' => $data], 401);
+            $data['message'] = 'No request found!';
         }
         return response()->json(['data' => $data], 200);
     }
@@ -2823,264 +2687,249 @@ class VendorHeldStocksController extends Controller
         date_default_timezone_set('Asia/Jakarta');
         $bearerToken = $request->bearerToken();
 
-        if ($bearerToken != '' && $bearerToken != null) {
-            $auth = (object) $this->globalController->auth($bearerToken);
+        $userId = $request->attributes->get('userAuth');
+        $data_user = $this->globalController->get_info_user($userId);
 
-            if (!isset($auth->original['error'])) {
-                $userId = $auth->userId;
+        if ($data_user['status'] == 500) {
+            return response()->json(['status' => 500, 'values' => $data_user['values']]);
+        }
 
-                $data_user = $this->globalController->get_info_user($auth->userId);
+        // Check organization assignments
+        $workLocation = $data_user['findOra']->work_location_id;
 
-                if ($data_user['status'] == 500) {
-                    return response()->json(['status' => 500, 'values' => $data_user['values']]);
-                }
+        $requestNo = VHSRequest::where('id', $id)
+            ->where('available_status', 'No')
+            ->where('latest_status', 'Submitted')
+            ->first();
 
-                // Check organization assignments
-                $workLocation = $data_user['findOra']->work_location_id;
-
-                $requestNo = VHSRequest::where('id', $id)
-                    ->where('available_status', 'No')
-                    ->where('latest_status', 'Submitted')
-                    ->first();
-
-                if ($requestNo) {
-                    if ($workLocation != $requestNo->work_location_id) {
-                        $data['result'] = NULL;
-                        $data['message'] = 'You are not allowed to access this data';
-                        return response()->json(['data' => $data], 403);
-                    }
-
-                    $requestReference = $requestNo->request_reference;
-                    $customerStorage = CustomerStorage::where('customer_id', $requestNo->customer_id)
-                        ->where('work_locations_id', $workLocation)
-                        ->with('workLocation')
-                        ->first();
-                    $site = $customerStorage->workLocation->code;
-                    $sname = strtolower($customerStorage->workLocation->sname);
-                    $plant = preg_match('/^\d+/', $sname, $matches) ? $matches[0] : 0;
-
-                    $weightUnit = SystemConfig::where('id', 62)->first();
-                    $checkRule = SystemConfig::where('id', 66)->first();
-
-                    // Ambil request terkait dengan request_reference yang sama dan available_status 'Yes'
-                    $yesRequests = VHSRequest::where('request_reference', $requestReference)
-                        ->where('available_status', 'Yes')
-                        ->where('latest_status', 'Submitted')
-                        ->get();
-
-                    $yesDetails = VHSRequestDetail::whereIn('vhs_request_id', $yesRequests->pluck('id'))->get();
-                    $noDetails = VHSRequestDetail::where('vhs_request_id', $requestNo->id)->get();
-                    $materialQty = [];
-
-                    // Menggabungkan kuantitas dari request 'No' dan 'Yes'
-                    foreach ($yesDetails as $detail) {
-                        if (!isset($materialQty[$detail->part_number])) {
-                            $materialQty[$detail->part_number] = 0;
-                        }
-                        $materialQty[$detail->part_number] += $detail->qty_request;
-                    }
-
-                    foreach ($noDetails as $detail) {
-                        if (!isset($materialQty[$detail->part_number])) {
-                            $materialQty[$detail->part_number] = 0;
-                        }
-                        $materialQty[$detail->part_number] += $detail->qty_request;
-                    }
-
-                    // Cek stok di SAP
-                    $error_log = "error:import resource SAP config";
-                    $config = [
-                        'ashost' => env('SAP_AHOST'),
-                        'sysnr' => env('SAP_SYSNR'),
-                        'client' => env('SAP_CLIENT'),
-                        'user' => env('SAP_USER'),
-                        'passwd' => env('SAP_PASSWORD'),
-                        'trace' => SapConnection::TRACE_LEVEL_OFF,
-                    ];
-
-                    $error_log = "error:create connection SAP";
-                    try {
-                        $options = ['use_function_desc_cache' => false];
-                        $c = new SapConnection($config, $options);
-
-                        $error_log = "error:access function SAP";
-                        $f = $c->getFunction('BAPI_MATERIAL_AVAILABILITY');
-                        $result_status = [];
-
-                        foreach ($materialQty as $materialNumber => $totalQty) {
-                            $result = $f->invoke([
-                                'PLANT' => strval($plant),
-                                'MATERIAL' => strval($materialNumber),
-                                'UNIT' => array_keys($this->convertValueToArray($weightUnit->value))[0],
-                                'CHECK_RULE' => array_keys($this->convertValueToArray($checkRule->value))[0],
-                                'STGE_LOC' => strval($customerStorage->storage_location)
-                            ]);
-
-                            if (!isset($result['WMDVEX'][0]['COM_QTY'])) {
-                                $data['result'] = NULL;
-                                $data['message'] = "Item $materialNumber not found in SAP";
-                                return response()->json(['data' => $data], 400);
-                            }
-
-                            $availableQty = (int) $result['WMDVEX'][0]['COM_QTY'];
-                            $result_status[$materialNumber] = $availableQty;
-                        }
-                        $c->close();
-
-                        // Proses hasil pengecekan stok dan update request
-                        foreach ($noDetails as $detail) {
-                            $materialNumber = $detail->part_number;
-                            $requestedQty = $detail->qty_request;
-                            $availableQty = $result_status[$materialNumber] ?? 0;
-
-                            if ($yesRequests->count() > 0) {
-                                $yesDetail = VHSRequestDetail::where('vhs_request_id', $yesRequests->first()->id)
-                                    ->where('part_number', $materialNumber)
-                                    ->first();
-
-                                if ($yesDetail) {
-                                    $combinedQty = $yesDetail->qty_request + $requestedQty;
-                                    $updatedYesQty = min($combinedQty, $availableQty);
-                                    $updatedNoQty = $combinedQty - $updatedYesQty;
-
-                                    // Update qty di request 'Yes'
-                                    $yesDetail->qty_request = $updatedYesQty;
-                                    $yesDetail->updated_by = $userId;
-                                    $yesDetail->save();
-
-                                    // Update qty di request 'No'
-                                    if ($updatedNoQty > 0) {
-                                        $detail->qty_request = $updatedNoQty;
-                                        $detail->updated_by = $userId;
-                                        $detail->save();
-                                    } else {
-                                        // Hapus detail jika qty bernilai 0
-                                        $detail->delete();
-                                    }
-                                } else {
-                                    // Jika tidak ada detail yang cocok di request 'Yes'
-                                    if ($availableQty >= $requestedQty) {
-                                        VHSRequestDetail::create([
-                                            "created_by" => $userId,
-                                            "updated_by" => $userId,
-                                            "vhs_request_id" => $yesRequests->first()->id,
-                                            "part_number" => $materialNumber,
-                                            "part_description" => $detail->part_description,
-                                            "qty_request" => $requestedQty
-                                        ]);
-
-                                        // Hapus detail jika qty bernilai 0
-                                        $detail->delete();
-                                    } else {
-                                        VHSRequestDetail::create([
-                                            "created_by" => $userId,
-                                            "updated_by" => $userId,
-                                            "vhs_request_id" => $yesRequests->first()->id,
-                                            "part_number" => $materialNumber,
-                                            "part_description" => $detail->part_description,
-                                            "qty_request" => $availableQty
-                                        ]);
-
-                                        $detail->qty_request -= $availableQty;
-                                        $detail->updated_by = $userId;
-                                        $detail->save();
-                                    }
-                                }
-                            } else {
-                                if ($availableQty > 0) {
-                                    // Jika tidak ada request 'Yes' yang sesuai
-                                    if ($availableQty >= $requestedQty) {
-                                        $lastRequest = VHSRequest::whereRaw('vhs_number LIKE ?', ["%$site%"])
-                                            ->orderByRaw('CAST(SUBSTRING_INDEX(vhs_number, "/", -1) AS UNSIGNED) DESC')
-                                            ->first();
-                                        $nextNumber = $lastRequest ? (int) substr(strrchr($lastRequest->vhs_number, "/"), 1) + 1 : 1;
-
-                                        $newRequest = VHSRequest::create([
-                                            "created_by" => $userId,
-                                            "updated_by" => $userId,
-                                            "request_reference" => $requestNo->request_reference,
-                                            "customer_id" => $requestNo->customer_id,
-                                            "request_by" => $requestNo->request_by,
-                                            "vhs_number" => 'VHS/' . $site . '/' . $nextNumber,
-                                            "request_date" => $requestNo->request_date,
-                                            "available_status" => "Yes",
-                                            "latest_status" => "Submitted",
-                                            "work_location_id" => $workLocation
-                                        ]);
-
-                                        VHSRequestDetail::create([
-                                            "created_by" => $userId,
-                                            "updated_by" => $userId,
-                                            "vhs_request_id" => $newRequest->id,
-                                            "part_number" => $materialNumber,
-                                            "part_description" => $detail->part_description,
-                                            "qty_request" => $requestedQty
-                                        ]);
-
-                                        // Hapus detail jika qty bernilai 0
-                                        $detail->delete();
-                                    } else {
-                                        $lastRequest = VHSRequest::whereRaw('vhs_number LIKE ?', ["%$site%"])
-                                            ->orderByRaw('CAST(SUBSTRING_INDEX(vhs_number, "/", -1) AS UNSIGNED) DESC')
-                                            ->first();
-                                        $nextNumber = $lastRequest ? (int) substr(strrchr($lastRequest->vhs_number, "/"), 1) + 1 : 1;
-
-                                        $newRequest = VHSRequest::create([
-                                            "created_by" => $userId,
-                                            "updated_by" => $userId,
-                                            "request_reference" => $requestNo->request_reference,
-                                            "customer_id" => $requestNo->customer_id,
-                                            "request_by" => $requestNo->request_by,
-                                            "vhs_number" => 'VHS/' . $site . '/' . $nextNumber,
-                                            "request_date" => $requestNo->request_date,
-                                            "available_status" => "Yes",
-                                            "latest_status" => "Submitted",
-                                            "work_location_id" => $workLocation
-                                        ]);
-
-                                        VHSRequestDetail::create([
-                                            "created_by" => $userId,
-                                            "updated_by" => $userId,
-                                            "vhs_request_id" => $newRequest->id,
-                                            "part_number" => $materialNumber,
-                                            "part_description" => $detail->part_description,
-                                            "qty_request" => $availableQty
-                                        ]);
-
-                                        $detail->qty_request -= $availableQty;
-                                        $detail->updated_by = $userId;
-                                        $detail->save();
-                                    }
-                                }
-                            }
-                        }
-
-                        // Hapus request 'No' jika tidak memiliki detail lagi
-                        if (VHSRequestDetail::where('vhs_request_id', $requestNo->id)->count() == 0) {
-                            $requestNo->delete();
-                        }
-
-                        $data['result'] = NULL;
-                        $data['message'] = 'Status refreshed successfully!';
-                        return response()->json(['data' => $data], 200);
-                    } catch (SapException $ex) {
-                        $data['result'] = $error_log;
-                        $data['message'] = $ex->getMessage();
-                    }
-                } else {
-                    $data['result'] = NULL;
-                    $data['message'] = 'Request not found or not in the correct status';
-                    return response()->json(['data' => $data], 200);
-                }
-            } else {
+        if ($requestNo) {
+            if ($workLocation != $requestNo->work_location_id) {
                 $data['result'] = NULL;
-                $data['message'] = 'Token verification failed!';
-                return response()->json(['data' => $data], 401);
+                $data['message'] = 'You are not allowed to access this data';
+                return response()->json(['data' => $data], 403);
+            }
+
+            $requestReference = $requestNo->request_reference;
+            $customerStorage = CustomerStorage::where('customer_id', $requestNo->customer_id)
+                ->where('work_locations_id', $workLocation)
+                ->with('workLocation')
+                ->first();
+            $site = $customerStorage->workLocation->code;
+            $sname = strtolower($customerStorage->workLocation->sname);
+            $plant = preg_match('/^\d+/', $sname, $matches) ? $matches[0] : 0;
+
+            $weightUnit = SystemConfig::where('id', 62)->first();
+            $checkRule = SystemConfig::where('id', 66)->first();
+
+            // Ambil request terkait dengan request_reference yang sama dan available_status 'Yes'
+            $yesRequests = VHSRequest::where('request_reference', $requestReference)
+                ->where('available_status', 'Yes')
+                ->where('latest_status', 'Submitted')
+                ->get();
+
+            $yesDetails = VHSRequestDetail::whereIn('vhs_request_id', $yesRequests->pluck('id'))->get();
+            $noDetails = VHSRequestDetail::where('vhs_request_id', $requestNo->id)->get();
+            $materialQty = [];
+
+            // Menggabungkan kuantitas dari request 'No' dan 'Yes'
+            foreach ($yesDetails as $detail) {
+                if (!isset($materialQty[$detail->part_number])) {
+                    $materialQty[$detail->part_number] = 0;
+                }
+                $materialQty[$detail->part_number] += $detail->qty_request;
+            }
+
+            foreach ($noDetails as $detail) {
+                if (!isset($materialQty[$detail->part_number])) {
+                    $materialQty[$detail->part_number] = 0;
+                }
+                $materialQty[$detail->part_number] += $detail->qty_request;
+            }
+
+            // Cek stok di SAP
+            $error_log = "error:import resource SAP config";
+            $config = [
+                'ashost' => env('SAP_AHOST'),
+                'sysnr' => env('SAP_SYSNR'),
+                'client' => env('SAP_CLIENT'),
+                'user' => env('SAP_USER'),
+                'passwd' => env('SAP_PASSWORD'),
+                'trace' => SapConnection::TRACE_LEVEL_OFF,
+            ];
+
+            $error_log = "error:create connection SAP";
+            try {
+                $options = ['use_function_desc_cache' => false];
+                $c = new SapConnection($config, $options);
+
+                $error_log = "error:access function SAP";
+                $f = $c->getFunction('BAPI_MATERIAL_AVAILABILITY');
+                $result_status = [];
+
+                foreach ($materialQty as $materialNumber => $totalQty) {
+                    $result = $f->invoke([
+                        'PLANT' => strval($plant),
+                        'MATERIAL' => strval($materialNumber),
+                        'UNIT' => array_keys($this->convertValueToArray($weightUnit->value))[0],
+                        'CHECK_RULE' => array_keys($this->convertValueToArray($checkRule->value))[0],
+                        'STGE_LOC' => strval($customerStorage->storage_location)
+                    ]);
+
+                    if (!isset($result['WMDVEX'][0]['COM_QTY'])) {
+                        $data['result'] = NULL;
+                        $data['message'] = "Item $materialNumber not found in SAP";
+                        return response()->json(['data' => $data], 400);
+                    }
+
+                    $availableQty = (int) $result['WMDVEX'][0]['COM_QTY'];
+                    $result_status[$materialNumber] = $availableQty;
+                }
+                $c->close();
+
+                // Proses hasil pengecekan stok dan update request
+                foreach ($noDetails as $detail) {
+                    $materialNumber = $detail->part_number;
+                    $requestedQty = $detail->qty_request;
+                    $availableQty = $result_status[$materialNumber] ?? 0;
+
+                    if ($yesRequests->count() > 0) {
+                        $yesDetail = VHSRequestDetail::where('vhs_request_id', $yesRequests->first()->id)
+                            ->where('part_number', $materialNumber)
+                            ->first();
+
+                        if ($yesDetail) {
+                            $combinedQty = $yesDetail->qty_request + $requestedQty;
+                            $updatedYesQty = min($combinedQty, $availableQty);
+                            $updatedNoQty = $combinedQty - $updatedYesQty;
+
+                            // Update qty di request 'Yes'
+                            $yesDetail->qty_request = $updatedYesQty;
+                            $yesDetail->updated_by = $userId;
+                            $yesDetail->save();
+
+                            // Update qty di request 'No'
+                            if ($updatedNoQty > 0) {
+                                $detail->qty_request = $updatedNoQty;
+                                $detail->updated_by = $userId;
+                                $detail->save();
+                            } else {
+                                // Hapus detail jika qty bernilai 0
+                                $detail->delete();
+                            }
+                        } else {
+                            // Jika tidak ada detail yang cocok di request 'Yes'
+                            if ($availableQty >= $requestedQty) {
+                                VHSRequestDetail::create([
+                                    "created_by" => $userId,
+                                    "updated_by" => $userId,
+                                    "vhs_request_id" => $yesRequests->first()->id,
+                                    "part_number" => $materialNumber,
+                                    "part_description" => $detail->part_description,
+                                    "qty_request" => $requestedQty
+                                ]);
+
+                                // Hapus detail jika qty bernilai 0
+                                $detail->delete();
+                            } else {
+                                VHSRequestDetail::create([
+                                    "created_by" => $userId,
+                                    "updated_by" => $userId,
+                                    "vhs_request_id" => $yesRequests->first()->id,
+                                    "part_number" => $materialNumber,
+                                    "part_description" => $detail->part_description,
+                                    "qty_request" => $availableQty
+                                ]);
+
+                                $detail->qty_request -= $availableQty;
+                                $detail->updated_by = $userId;
+                                $detail->save();
+                            }
+                        }
+                    } else {
+                        if ($availableQty > 0) {
+                            // Jika tidak ada request 'Yes' yang sesuai
+                            if ($availableQty >= $requestedQty) {
+                                $lastRequest = VHSRequest::whereRaw('vhs_number LIKE ?', ["%$site%"])
+                                    ->orderByRaw('CAST(SUBSTRING_INDEX(vhs_number, "/", -1) AS UNSIGNED) DESC')
+                                    ->first();
+                                $nextNumber = $lastRequest ? (int) substr(strrchr($lastRequest->vhs_number, "/"), 1) + 1 : 1;
+
+                                $newRequest = VHSRequest::create([
+                                    "created_by" => $userId,
+                                    "updated_by" => $userId,
+                                    "request_reference" => $requestNo->request_reference,
+                                    "customer_id" => $requestNo->customer_id,
+                                    "request_by" => $requestNo->request_by,
+                                    "vhs_number" => 'VHS/' . $site . '/' . $nextNumber,
+                                    "request_date" => $requestNo->request_date,
+                                    "available_status" => "Yes",
+                                    "latest_status" => "Submitted",
+                                    "work_location_id" => $workLocation
+                                ]);
+
+                                VHSRequestDetail::create([
+                                    "created_by" => $userId,
+                                    "updated_by" => $userId,
+                                    "vhs_request_id" => $newRequest->id,
+                                    "part_number" => $materialNumber,
+                                    "part_description" => $detail->part_description,
+                                    "qty_request" => $requestedQty
+                                ]);
+
+                                // Hapus detail jika qty bernilai 0
+                                $detail->delete();
+                            } else {
+                                $lastRequest = VHSRequest::whereRaw('vhs_number LIKE ?', ["%$site%"])
+                                    ->orderByRaw('CAST(SUBSTRING_INDEX(vhs_number, "/", -1) AS UNSIGNED) DESC')
+                                    ->first();
+                                $nextNumber = $lastRequest ? (int) substr(strrchr($lastRequest->vhs_number, "/"), 1) + 1 : 1;
+
+                                $newRequest = VHSRequest::create([
+                                    "created_by" => $userId,
+                                    "updated_by" => $userId,
+                                    "request_reference" => $requestNo->request_reference,
+                                    "customer_id" => $requestNo->customer_id,
+                                    "request_by" => $requestNo->request_by,
+                                    "vhs_number" => 'VHS/' . $site . '/' . $nextNumber,
+                                    "request_date" => $requestNo->request_date,
+                                    "available_status" => "Yes",
+                                    "latest_status" => "Submitted",
+                                    "work_location_id" => $workLocation
+                                ]);
+
+                                VHSRequestDetail::create([
+                                    "created_by" => $userId,
+                                    "updated_by" => $userId,
+                                    "vhs_request_id" => $newRequest->id,
+                                    "part_number" => $materialNumber,
+                                    "part_description" => $detail->part_description,
+                                    "qty_request" => $availableQty
+                                ]);
+
+                                $detail->qty_request -= $availableQty;
+                                $detail->updated_by = $userId;
+                                $detail->save();
+                            }
+                        }
+                    }
+                }
+
+                // Hapus request 'No' jika tidak memiliki detail lagi
+                if (VHSRequestDetail::where('vhs_request_id', $requestNo->id)->count() == 0) {
+                    $requestNo->delete();
+                }
+
+                $data['result'] = NULL;
+                $data['message'] = 'Status refreshed successfully!';
+                return response()->json(['data' => $data], 200);
+            } catch (SapException $ex) {
+                $data['result'] = $error_log;
+                $data['message'] = $ex->getMessage();
             }
         } else {
             $data['result'] = NULL;
-            $data['message'] = 'Authorization Required!';
-            return response()->json(['data' => $data], 401);
+            $data['message'] = 'Request not found or not in the correct status';
+            return response()->json(['data' => $data], 200);
         }
         return response()->json(['data' => $data], 200);
     }
@@ -3091,54 +2940,50 @@ class VendorHeldStocksController extends Controller
         date_default_timezone_set('Asia/Jakarta');
         $bearerToken = $request->bearerToken();
 
-        if ($bearerToken != '' && $bearerToken != null) {
-            $auth = (object) $this->globalController->auth($bearerToken);
+        $userId = $request->attributes->get('userAuth');
+        $data_user = $this->globalController->get_info_user($userId);
 
-            if (!isset($auth->original['error'])) {
-                $userId = $auth->userId;
-                $data_user = $this->globalController->get_info_user($auth->userId);
+        if ($data_user['status'] == 500) {
+            return response()->json(['status' => 500, 'values' => $data_user['values']]);
+        }
 
-                if ($data_user['status'] == 500) {
-                    return response()->json(['status' => 500, 'values' => $data_user['values']]);
+        // Check organization assignments
+        $workLocation = $data_user['findOra']->work_location_id;
+
+        $parameter = $request->all();
+        $requestIds = $parameter['ids'];
+        $results = []; // Array untuk menyimpan hasil proses setiap request
+
+        foreach ($requestIds as $id) {
+            try {
+                // Dapatkan request berdasarkan ID
+                $vhsRequest = VHSRequest::with('details')->where('id', $id)
+                    ->where('latest_status', 'Released')
+                    ->first();
+
+                if (!$vhsRequest) {
+                    throw new \Exception("Request with ID " . $id . " not found or not in the correct status.");
                 }
 
-                // Check organization assignments
-                $workLocation = $data_user['findOra']->work_location_id;
+                if ($workLocation != $vhsRequest->work_location_id) {
+                    throw new \Exception("You are not allowed to access this data");
+                }
 
-                $parameter = $request->all();
-                $requestIds = $parameter['ids'];
-                $results = []; // Array untuk menyimpan hasil proses setiap request
+                // Buat koneksi ke SAP
+                $error_log = "error:import resource SAP config";
+                $config = [
+                    'ashost' => env('SAP_AHOST'),
+                    'sysnr' => env('SAP_SYSNR'),
+                    'client' => env('SAP_CLIENT'),
+                    'user' => env('SAP_USER'),
+                    'passwd' => env('SAP_PASSWORD'),
+                    'trace' => SapConnection::TRACE_LEVEL_OFF,
+                ];
 
-                foreach ($requestIds as $id) {
-                    try {
-                        // Dapatkan request berdasarkan ID
-                        $vhsRequest = VHSRequest::with('details')->where('id', $id)
-                            ->where('latest_status', 'Released')
-                            ->first();
-
-                        if (!$vhsRequest) {
-                            throw new \Exception("Request with ID " . $id . " not found or not in the correct status.");
-                        }
-
-                        if ($workLocation != $vhsRequest->work_location_id) {
-                            throw new \Exception("You are not allowed to access this data");
-                        }
-
-                        // Buat koneksi ke SAP
-                        $error_log = "error:import resource SAP config";
-                        $config = [
-                            'ashost' => env('SAP_AHOST'),
-                            'sysnr' => env('SAP_SYSNR'),
-                            'client' => env('SAP_CLIENT'),
-                            'user' => env('SAP_USER'),
-                            'passwd' => env('SAP_PASSWORD'),
-                            'trace' => SapConnection::TRACE_LEVEL_OFF,
-                        ];
-
-                        $error_log = "error:create connection SAP";
-                        try {
-                            $options = ['use_function_desc_cache' => false];
-                            $c = new SapConnection($config, $options);
+                $error_log = "error:create connection SAP";
+                try {
+                    $options = ['use_function_desc_cache' => false];
+                    $c = new SapConnection($config, $options);
 
                             $error_log = "error:access function SAP";
                             // Get amount
@@ -3160,49 +3005,43 @@ class VendorHeldStocksController extends Controller
                                 ]
                             ]);
 
-                            $amount = trim($result_vbak['DATA'][0]["WA"]) * 100;
+                    $amount = trim($result_vbak['DATA'][0]["WA"]) * 100;
 
-                            $vhsRequest->update([
-                                'latest_status' => 'Reconsilled',
-                                'amount' => $amount,
-                                'updated_by' => $userId
-                            ]);
+                    $vhsRequest->update([
+                        'latest_status' => 'Reconsilled',
+                        'amount' => $amount,
+                        'updated_by' => $userId
+                    ]);
 
-                            VHSRequestLog::create([
-                                "created_by" => $userId,
-                                "updated_by" => $userId,
-                                "vhs_request_id" => $id,
-                                "status" => "Reconsilled"
-                            ]);
+                    VHSRequestLog::create([
+                        "created_by" => $userId,
+                        "updated_by" => $userId,
+                        "vhs_request_id" => $id,
+                        "status" => "Reconsilled"
+                    ]);
 
-                            $results[] = [
-                                'id' => $id,
-                                'status' => 'success',
-                                'message' => "Reconsile successful for ID $id"
-                            ];
-                        } catch (SapException $ex) {
-                            $results[] = [
-                                'id' => $id,
-                                'status' => 'error',
-                                'error' => $error_log,
-                                'message' => $ex->getErrorInfo()["key"] . ": " . $ex->getErrorInfo()["message"]
-                            ];
-                        }
-                    } catch (\Exception $e) {
-                        $results[] = [
-                            'id' => $id,
-                            'status' => 'error',
-                            'message' => $e->getMessage()
-                        ];
-                    }
+                    $results[] = [
+                        'id' => $id,
+                        'status' => 'success',
+                        'message' => "Reconsile successful for ID $id"
+                    ];
+                } catch (SapException $ex) {
+                    $results[] = [
+                        'id' => $id,
+                        'status' => 'error',
+                        'error' => $error_log,
+                        'message' => $ex->getErrorInfo()["key"] . ": " . $ex->getErrorInfo()["message"]
+                    ];
                 }
-                return response()->json(['results' => $results], 200);
-            } else {
-                return response()->json(['error' => 'Unauthorized'], 401);
+            } catch (\Exception $e) {
+                $results[] = [
+                    'id' => $id,
+                    'status' => 'error',
+                    'message' => $e->getMessage()
+                ];
             }
-        } else {
-            return response()->json(['error' => 'No token provided'], 401);
         }
+        return response()->json(['results' => $results], 200);
     }
 
     public function getAttachment(Request $request, $id)
@@ -3211,108 +3050,85 @@ class VendorHeldStocksController extends Controller
         $parameter = $request->all();
         $bearerToken = $request->bearerToken();
 
-        if ($bearerToken != '' && $bearerToken != null) {
-            $auth = (object) $this->globalController->auth($bearerToken);
-            if (!isset($auth->original['error'])) {
-                $data_user = $this->globalController->get_info_user($auth->userId);
+        $userId = $request->attributes->get('userAuth');
+        $data_user = $this->globalController->get_info_user($userId);
 
-                if ($data_user['status'] == 500) {
-                    return response()->json(['status' => 500, 'values' => $data_user['values']]);
-                }
+        if ($data_user['status'] == 500) {
+            return response()->json(['status' => 500, 'values' => $data_user['values']]);
+        }
 
-                // Check organization assignments
-                $workLocation = $data_user['findOra']->work_location_id;
-                $seeAllDataLocation = SystemConfig::where('id', 26)->first();
+        // Check organization assignments
+        $workLocation = $data_user['findOra']->work_location_id;
+        $seeAllDataLocation = SystemConfig::where('id', 26)->first();
 
-                $vhsRequest = VHSRequest::where('id', $id)->first();
+        $vhsRequest = VHSRequest::where('id', $id)->first();
 
-                if ($vhsRequest) {
-                    if ($workLocation != $seeAllDataLocation->value && $workLocation != $vhsRequest->work_location_id) {
-                        $data['result'] = NULL;
-                        $data['message'] = 'You are not allowed to access this data';
-                        return response()->json(['data' => $data], 403);
-                    }
+        if ($vhsRequest) {
+            if ($workLocation != $seeAllDataLocation->value && $workLocation != $vhsRequest->work_location_id) {
+                $data['result'] = NULL;
+                $data['message'] = 'You are not allowed to access this data';
+                return response()->json(['data' => $data], 403);
+            }
 
-                    $attachment = $vhsRequest->attachment;
+            $attachment = $vhsRequest->attachment;
 
-                    if (!$attachment) {
-                        $data['result'] = NULL;
-                        $data['message'] = 'No attachment uploaded!';
-                        return response()->json(['data' => $data], 400);
-                    }
+            if (!$attachment) {
+                $data['result'] = NULL;
+                $data['message'] = 'No attachment uploaded!';
+                return response()->json(['data' => $data], 400);
+            }
 
-                    $filePath = app()->basePath("public/uploads/vhs/$attachment");
+            $filePath = app()->basePath("public/uploads/vhs/$attachment");
 
-                    if (file_exists($filePath)) {
-                        return response(file_get_contents($filePath), 200)->header('Content-Type', mime_content_type($filePath));
-                    } else {
-                        $data['result'] = NULL;
-                        $data['message'] = 'No attachment in storage found!';
-                    }
-                } else {
-                    $data['result'] = NULL;
-                    $data['message'] = 'No request found!';
-                }
+            if (file_exists($filePath)) {
+                return response(file_get_contents($filePath), 200)->header('Content-Type', mime_content_type($filePath));
             } else {
                 $data['result'] = NULL;
-                $data['message'] = 'Token verification failed!';
-                return response()->json(['data' => $data], 401);
+                $data['message'] = 'No attachment in storage found!';
             }
         } else {
             $data['result'] = NULL;
-            $data['message'] = 'Authorization Required!';
-            return response()->json(['data' => $data], 401);
+            $data['message'] = 'No request found!';
         }
         return response()->json(['data' => $data], 200);
     }
+
     public function getAttachmentByName(Request $request)
     {
         date_default_timezone_set('Asia/Jakarta');
         $parameter = $request->all();
         $bearerToken = $request->bearerToken();
 
-        if ($bearerToken != '' && $bearerToken != null) {
-            $auth = (object) $this->globalController->auth($bearerToken);
-            if (!isset($auth->original['error'])) {
-                $data_user = $this->globalController->get_info_user($auth->userId);
+        $userId = $request->attributes->get('userAuth');
+        $data_user = $this->globalController->get_info_user($userId);
 
-                if ($data_user['status'] == 500) {
-                    return response()->json(['status' => 500, 'values' => $data_user['values']]);
-                }
+        if ($data_user['status'] == 500) {
+            return response()->json(['status' => 500, 'values' => $data_user['values']]);
+        }
 
-                // Check organization assignments
-                $workLocation = $data_user['findOra']->work_location_id;
-                $seeAllDataLocation = SystemConfig::where('id', 26)->first();
+        // Check organization assignments
+        $workLocation = $data_user['findOra']->work_location_id;
+        $seeAllDataLocation = SystemConfig::where('id', 26)->first();
 
-                $name = $parameter['name'];
+        $name = $parameter['name'];
 
-                $vhsRequest = VHSRequest::with(['details', 'customer'])
-                    ->where('attachment', $name)
-                    ->first();
+        $vhsRequest = VHSRequest::with(['details', 'customer'])
+            ->where('attachment', $name)
+            ->first();
 
-                if ($workLocation != $seeAllDataLocation->value && $workLocation != $vhsRequest->work_location_id) {
-                    $data['result'] = NULL;
-                    $data['message'] = 'You are not allowed to access this data';
-                    return response()->json(['data' => $data], 403);
-                }
+        if ($workLocation != $seeAllDataLocation->value && $workLocation != $vhsRequest->work_location_id) {
+            $data['result'] = NULL;
+            $data['message'] = 'You are not allowed to access this data';
+            return response()->json(['data' => $data], 403);
+        }
 
-                $filePath = app()->basePath("public/uploads/vhs/$name");
+        $filePath = app()->basePath("public/uploads/vhs/$name");
 
-                if (file_exists($filePath)) {
-                    return response(file_get_contents($filePath), 200)->header('Content-Type', mime_content_type($filePath));
-                } else {
-                    $data['result'] = NULL;
-                    $data['message'] = 'No attachment in storage found!';
-                }
-            } else {
-                $data['result'] = NULL;
-                $data['message'] = 'Token verification failed!';
-                return response()->json(['data' => $data], 401);
-            }
+        if (file_exists($filePath)) {
+            return response(file_get_contents($filePath), 200)->header('Content-Type', mime_content_type($filePath));
         } else {
             $data['result'] = NULL;
-            $data['message'] = 'Authorization Required!';
-            return response()->json(['data' => $data], 401);
+            $data['message'] = 'No attachment in storage found!';
         }
         return response()->json(['data' => $data], 200);
     }
@@ -3323,108 +3139,104 @@ class VendorHeldStocksController extends Controller
         date_default_timezone_set('Asia/Jakarta');
         $bearerToken = $request->bearerToken();
 
-        if ($bearerToken != '' && $bearerToken != null) {
-            $auth = (object) $this->globalController->auth($bearerToken);
+        $userId = $request->attributes->get('userAuth');
+        $data_user = $this->globalController->get_info_user($userId);
 
-            if (!isset($auth->original['error'])) {
-                $userId = $auth->userId;
-                $data_user = $this->globalController->get_info_user($auth->userId);
+        if ($data_user['status'] == 500) {
+            return response()->json(['status' => 500, 'values' => $data_user['values']]);
+        }
 
-                if ($data_user['status'] == 500) {
-                    return response()->json(['status' => 500, 'values' => $data_user['values']]);
-                }
+        // Check organization assignments
+        $workLocation = $data_user['findOra']->work_location_id;
 
-                // Check organization assignments
-                $workLocation = $data_user['findOra']->work_location_id;
+        $parameter = $request->all();
+        $requestIds = $parameter['ids'];
+        $BANumber = $parameter['BANumber'];
+        $data = []; // Array untuk menyimpan hasil proses setiap ID
 
-                $parameter = $request->all();
-                $requestIds = $parameter['ids'];
-                $BANumber = $parameter['BANumber'];
-                $data = []; // Array untuk menyimpan hasil proses setiap ID
+        if ($BANumber) {
+            // Validasi BANumber apakah mengandung emoticon
+            if (preg_match($this->emojiPattern, $BANumber)) {
+                $data['result'] = NULL;
+                $data['message'] = 'BA Number must not contain emoticons';
+                return response()->json(['data' => $data], 400);
+            }
 
-                if ($BANumber) {
-                    // Validasi BANumber apakah mengandung emoticon
-                    if (preg_match($this->emojiPattern, $BANumber)) {
-                        $data['result'] = NULL;
-                        $data['message'] = 'BA Number must not contain emoticons';
-                        return response()->json(['data' => $data], 400);
+            foreach ($requestIds as $id) {
+                DB::beginTransaction();
+                try {
+                    // Dapatkan request berdasarkan ID
+                    $vhsRequest = VHSRequest::with('details')->where('id', $id)
+                        ->where('latest_status', 'Reconsilled')
+                        ->first();
+
+                    if (!$vhsRequest) {
+                        throw new \Exception("Request with ID $id not found or not in the correct status.");
                     }
 
-                    foreach ($requestIds as $id) {
-                        DB::beginTransaction();
-                        try {
-                            // Dapatkan request berdasarkan ID
-                            $vhsRequest = VHSRequest::with('details')->where('id', $id)
-                                ->where('latest_status', 'Reconsilled')
-                                ->first();
+                    if ($workLocation != $vhsRequest->work_location_id) {
+                        throw new \Exception("You are not allowed to access this data");
+                    }
 
-                            if (!$vhsRequest) {
-                                throw new \Exception("Request with ID $id not found or not in the correct status.");
-                            }
+                    // Buat koneksi ke SAP
+                    $error_log = "error:import resource SAP config";
+                    $config = [
+                        'ashost' => env('SAP_AHOST'),
+                        'sysnr' => env('SAP_SYSNR'),
+                        'client' => env('SAP_CLIENT'),
+                        'user' => env('SAP_USER'),
+                        'passwd' => env('SAP_PASSWORD'),
+                        'trace' => SapConnection::TRACE_LEVEL_OFF,
+                    ];
+                    try {
+                        $options = ['use_function_desc_cache' => false];
+                        $c = new SapConnection($config, $options);
 
-                            if ($workLocation != $vhsRequest->work_location_id) {
-                                throw new \Exception("You are not allowed to access this data");
-                            }
+                        // BAPI Confirm Transfer Order
+                        $order_header_in = array(
+                            "PURCH_NO_C" => $BANumber
+                        );
+                        $order_header_inx = array(
+                            "UPDATEFLAG" => "U",
+                            "PURCH_NO_C" => "X"
+                        );
 
-                            // Buat koneksi ke SAP
-                            $error_log = "error:import resource SAP config";
-                            $config = [
-                                'ashost' => env('SAP_AHOST'),
-                                'sysnr' => env('SAP_SYSNR'),
-                                'client' => env('SAP_CLIENT'),
-                                'user' => env('SAP_USER'),
-                                'passwd' => env('SAP_PASSWORD'),
-                                'trace' => SapConnection::TRACE_LEVEL_OFF,
-                            ];
-                            try {
-                                $options = ['use_function_desc_cache' => false];
-                                $c = new SapConnection($config, $options);
+                        $error_log = "error:access function SAP";
+                        $f = $c->getFunction('BAPI_SALESDOCUMENT_CHANGE');
 
-                                // BAPI Confirm Transfer Order
-                                $order_header_in = array(
-                                    "PURCH_NO_C" => $BANumber
-                                );
-                                $order_header_inx = array(
-                                    "UPDATEFLAG" => "U",
-                                    "PURCH_NO_C" => "X"
-                                );
+                        $query = array(
+                            'SALESDOCUMENT' => $vhsRequest->sales_order,
+                            'ORDER_HEADER_IN' => $order_header_in,
+                            'ORDER_HEADER_INX' => $order_header_inx
+                        );
 
-                                $error_log = "error:access function SAP";
-                                $f = $c->getFunction('BAPI_SALESDOCUMENT_CHANGE');
+                        $result_query = $f->invoke($query);
 
-                                $query = array(
-                                    'SALESDOCUMENT' => $vhsRequest->sales_order,
-                                    'ORDER_HEADER_IN' => $order_header_in,
-                                    'ORDER_HEADER_INX' => $order_header_inx
-                                );
+                        $SAPReturn = $result_query['RETURN'][0];
 
-                                $result_query = $f->invoke($query);
+                        $error_log = "error:processing results";
+                        if (trim($SAPReturn['TYPE']) == "S" && trim($SAPReturn['MESSAGE']) == "VBAKKOM has been processed successfully") {
+                            $f_commit = $c->getFunction('BAPI_TRANSACTION_COMMIT');
+                            $f_commit->invoke();
+                        } else {
+                            $return = $result_query['RETURN'];
+                            $errorMessages = [];
 
-                                $SAPReturn = $result_query['RETURN'][0];
-
-                                $error_log = "error:processing results";
-                                if (trim($SAPReturn['TYPE']) == "S" && trim($SAPReturn['MESSAGE']) == "VBAKKOM has been processed successfully") {
-                                    $f_commit = $c->getFunction('BAPI_TRANSACTION_COMMIT');
-                                    $f_commit->invoke();
-                                } else {
-                                    $return = $result_query['RETURN'];
-                                    $errorMessages = [];
-
-                                    // Untuk mendapatkan list error message
-                                    foreach ($return as $entry) {
-                                        if ($entry['TYPE'] == 'E') {
-                                            $errorMessages[] = trim($entry['MESSAGE']);
-                                        }
-                                    }
-
-                                    if (!empty($errorMessages)) {
-                                        $errorDetails = implode(', ', $errorMessages);
-                                    } else {
-                                        $errorDetails = 'Unknown error';
-                                    }
-
-                                    throw new \Exception("$error_log : $errorDetails");
+                            // Untuk mendapatkan list error message
+                            foreach ($return as $entry) {
+                                if ($entry['TYPE'] == 'E') {
+                                    $errorMessages[] = trim($entry['MESSAGE']);
                                 }
+                            }
+
+                            if (!empty($errorMessages)) {
+                                $errorDetails = implode(', ', $errorMessages);
+                            } else {
+                                $errorDetails = 'Unknown error';
+                            }
+
+                            throw new \Exception("$error_log : $errorDetails");
+                        }
 
                                 $f_vbak = $c->getFunction('RFC_READ_TABLE');
                                 $result_vbak = $f_vbak->invoke([
@@ -3444,59 +3256,49 @@ class VendorHeldStocksController extends Controller
                                     ]
                                 ]);
 
-                                $amount = trim($result_vbak['DATA'][0]["WA"]) * 100;
+                        $amount = trim($result_vbak['DATA'][0]["WA"]) * 100;
 
-                                $vhsRequest->update([
-                                    'ba_number' => $BANumber,
-                                    'latest_status' => 'BA Receipt',
-                                    'amount' => $amount,
-                                    'updated_by' => $userId
-                                ]);
+                        $vhsRequest->update([
+                            'ba_number' => $BANumber,
+                            'latest_status' => 'BA Receipt',
+                            'amount' => $amount,
+                            'updated_by' => $userId
+                        ]);
 
-                                VHSRequestLog::create([
-                                    "created_by" => $userId,
-                                    "updated_by" => $userId,
-                                    "vhs_request_id" => $id,
-                                    "status" => "BA Receipt"
-                                ]);
+                        VHSRequestLog::create([
+                            "created_by" => $userId,
+                            "updated_by" => $userId,
+                            "vhs_request_id" => $id,
+                            "status" => "BA Receipt"
+                        ]);
 
-                                DB::commit();
-                                $data[] = [
-                                    'id' => $id,
-                                    'status' => 'success',
-                                    'message' => "BA Receipt successful for ID $id"
-                                ];
-                            } catch (SapException $ex) {
-                                DB::rollBack();
-                                $data[] = [
-                                    'id' => $id,
-                                    'status' => 'error',
-                                    'error' => $error_log,
-                                    'message' => $ex->getErrorInfo()
-                                ];
-                            }
-                        } catch (\Exception $e) {
-                            DB::rollBack();
-                            $data[] = [
-                                'id' => $id,
-                                'status' => 'error',
-                                'message' => $e->getMessage()
-                            ];
-                        }
+                        DB::commit();
+                        $data[] = [
+                            'id' => $id,
+                            'status' => 'success',
+                            'message' => "BA Receipt successful for ID $id"
+                        ];
+                    } catch (SapException $ex) {
+                        DB::rollBack();
+                        $data[] = [
+                            'id' => $id,
+                            'status' => 'error',
+                            'error' => $error_log,
+                            'message' => $ex->getErrorInfo()
+                        ];
                     }
-                } else {
-                    $data['result'] = NULL;
-                    $data['message'] = 'Please input BA Number!';
+                } catch (\Exception $e) {
+                    DB::rollBack();
+                    $data[] = [
+                        'id' => $id,
+                        'status' => 'error',
+                        'message' => $e->getMessage()
+                    ];
                 }
-            } else {
-                $data['result'] = NULL;
-                $data['message'] = 'Token verification failed!';
-                return response()->json(['data' => $data], 401);
             }
         } else {
             $data['result'] = NULL;
-            $data['message'] = 'Authorization Required!';
-            return response()->json(['data' => $data], 401);
+            $data['message'] = 'Please input BA Number!';
         }
 
         return response()->json(['data' => $data], 200);
@@ -3509,125 +3311,112 @@ class VendorHeldStocksController extends Controller
         $bearerToken = $request->bearerToken();
         $parameter = $request->all();
 
-        if ($bearerToken != '' && $bearerToken != null) {
-            $auth = (object) $this->globalController->auth($bearerToken);
+        $userId = $request->attributes->get('userAuth');
+        $data_user = $this->globalController->get_info_user($userId);
 
-            if (!isset($auth->original['error'])) {
-                $data_user = $this->globalController->get_info_user($auth->userId);
+        if ($data_user['status'] == 500) {
+            return response()->json(['status' => 500, 'values' => $data_user['values']]);
+        }
 
-                if ($data_user['status'] == 500) {
-                    return response()->json(['status' => 500, 'values' => $data_user['values']]);
-                }
+        // Check organization assignments
+        $workLocation = $data_user['findOra']->work_location_id;
+        $seeAllDataLocation = SystemConfig::where('id', 26)->first();
 
-                // Check organization assignments
-                $workLocation = $data_user['findOra']->work_location_id;
-                $seeAllDataLocation = SystemConfig::where('id', 26)->first();
+        $perPage = $parameter['perPage'] ?? 5;
+        $page = $parameter['page'] ?? 1;
+        $status = $parameter['status'];
+        $requestReference = $parameter['requestReference'] ?? null;
+        $requestBy = $parameter['requestBy'] ?? null;
+        $vhsNumber = $parameter['vhsNumber'] ?? null;
+        $requestDate = $parameter['requestDate'] ?? null;
+        $BAReceipt = $parameter['BAReceipt'] ?? null;
+        $salesOrder = $parameter['salesOrder'] ?? null;
+        $deliveryOrder = $parameter['deliveryOrder'] ?? null;
+        $transferOrder = $parameter['transferOrder'] ?? null;
+        $billingDoc = $parameter['billingDoc'] ?? null;
+        $billingDate = $parameter['billingDate'] ?? null;
+        $month = $parameter['month'] ?? date('m');
+        $year = $parameter['year'] ?? date('Y');
 
-                $perPage = $parameter['perPage'] ?? 5;
-                $page = $parameter['page'] ?? 1;
-                $status = $parameter['status'];
-                $requestReference = $parameter['requestReference'] ?? null;
-                $requestBy = $parameter['requestBy'] ?? null;
-                $vhsNumber = $parameter['vhsNumber'] ?? null;
-                $requestDate = $parameter['requestDate'] ?? null;
-                $BAReceipt = $parameter['BAReceipt'] ?? null;
-                $salesOrder = $parameter['salesOrder'] ?? null;
-                $deliveryOrder = $parameter['deliveryOrder'] ?? null;
-                $transferOrder = $parameter['transferOrder'] ?? null;
-                $billingDoc = $parameter['billingDoc'] ?? null;
-                $billingDate = $parameter['billingDate'] ?? null;
-                $month = $parameter['month'] ?? date('m');
-                $year = $parameter['year'] ?? date('Y');
+        if ($status != "BA Receipt" && $status != "Ready to Billed" && $status != "Billed") {
+            $data['result'] = NULL;
+            $data['message'] = 'Invalid status!';
+            return response()->json(['data' => $data], 200);
+        }
 
-                if ($status != "BA Receipt" && $status != "Ready to Billed" && $status != "Billed") {
-                    $data['result'] = NULL;
-                    $data['message'] = 'Invalid status!';
-                    return response()->json(['data' => $data], 200);
-                }
+        if ($month && $requestDate) {
+            $requestDateCarbon = \Carbon\Carbon::parse($requestDate);
+            if ($requestDateCarbon->month != $month) {
+                $data['result'] = NULL;
+                $data['message'] = 'The month does not match the request date!';
+                return response()->json(['data' => $data], 200);
+            }
+        }
 
-                if ($month && $requestDate) {
-                    $requestDateCarbon = \Carbon\Carbon::parse($requestDate);
-                    if ($requestDateCarbon->month != $month) {
-                        $data['result'] = NULL;
-                        $data['message'] = 'The month does not match the request date!';
-                        return response()->json(['data' => $data], 200);
-                    }
-                }
+        $query = VHSRequest::with([
+            'details',
+            'customer',
+            'logs'
+        ])
+            ->whereHas('logs', function ($query) use ($month, $year) {
+                $query->where('status', 'Released')
+                    ->whereMonth('created_at', $month)
+                    ->whereYear('created_at', $year);
+            })
+            ->where('latest_status', $status);
 
-                $query = VHSRequest::with([
-                    'details',
-                    'customer',
-                    'logs'
-                ])
-                    ->whereHas('logs', function ($query) use ($month, $year) {
-                        $query->where('status', 'Released')
-                            ->whereMonth('created_at', $month)
-                            ->whereYear('created_at', $year);
-                    })
-                    ->where('latest_status', $status);
+        if ($workLocation != $seeAllDataLocation->value) {
+            $query->where('work_location_id', $workLocation);
+        }
 
-                if ($workLocation != $seeAllDataLocation->value) {
-                    $query->where('work_location_id', $workLocation);
-                }
+        if ($requestReference) {
+            $query->where('request_reference', 'like', "%$requestReference%");
+        }
+        if ($BAReceipt) {
+            $query->where('ba_number', 'like', "%$BAReceipt%");
+        }
+        if ($requestBy) {
+            $query->where('request_by', 'like', "%$requestBy%");
+        }
+        if ($vhsNumber) {
+            $query->where('vhs_number', 'like', "%$vhsNumber%");
+        }
+        if ($requestDate) {
+            $query->whereDate('request_date', $requestDate);
+        }
+        if ($salesOrder) {
+            $query->where('sales_order', 'like', "%$salesOrder%");
+        }
+        if ($deliveryOrder) {
+            $query->where('delivery_order', 'like', "%$deliveryOrder%");
+        }
+        if ($transferOrder) {
+            $query->where('transfer_order', 'like', "%$transferOrder%");
+        }
+        if ($billingDoc) {
+            $query->where('biling_doc', 'like', "%$billingDoc%");
+        }
+        if ($billingDate) {
+            $query->whereDate('billing_date', $billingDate);
+        }
 
-                if ($requestReference) {
-                    $query->where('request_reference', 'like', "%$requestReference%");
-                }
-                if ($BAReceipt) {
-                    $query->where('ba_number', 'like', "%$BAReceipt%");
-                }
-                if ($requestBy) {
-                    $query->where('request_by', 'like', "%$requestBy%");
-                }
-                if ($vhsNumber) {
-                    $query->where('vhs_number', 'like', "%$vhsNumber%");
-                }
-                if ($requestDate) {
-                    $query->whereDate('request_date', $requestDate);
-                }
-                if ($salesOrder) {
-                    $query->where('sales_order', 'like', "%$salesOrder%");
-                }
-                if ($deliveryOrder) {
-                    $query->where('delivery_order', 'like', "%$deliveryOrder%");
-                }
-                if ($transferOrder) {
-                    $query->where('transfer_order', 'like', "%$transferOrder%");
-                }
-                if ($billingDoc) {
-                    $query->where('biling_doc', 'like', "%$billingDoc%");
-                }
-                if ($billingDate) {
-                    $query->whereDate('billing_date', $billingDate);
-                }
+        $subquery = VHSRequest::select('request_reference')
+            ->groupBy('request_reference')
+            ->havingRaw('COUNT(*) > 1');
 
-                $subquery = VHSRequest::select('request_reference')
-                    ->groupBy('request_reference')
-                    ->havingRaw('COUNT(*) > 1');
-
-                $query->orderBy("request_date", "desc")
-                    ->orderByRaw("CASE 
+        $query->orderBy("request_date", "desc")
+            ->orderByRaw("CASE 
                                 WHEN request_reference IN (SELECT request_reference FROM ({$subquery->toSql()}) AS subquery) THEN 1 
                                 ELSE 2 
                                 END")
-                    ->orderBy("created_at", "desc");
+            ->orderBy("created_at", "desc");
 
-                $data = $query->paginate($perPage, ['*'], 'page', $page);
+        $data = $query->paginate($perPage, ['*'], 'page', $page);
 
-                if ($data->isEmpty()) {
-                    $data['result'] = NULL;
-                    $data['message'] = 'No requests found!';
-                    return response()->json(['data' => $data], 200);
-                }
-            } else {
-                $data['result'] = NULL;
-                $data['message'] = "Token verification failed!: \n" . $auth->original['error'];
-                return response()->json(['data' => $data], 401);
-            }
-        } else {
+        if ($data->isEmpty()) {
             $data['result'] = NULL;
-            $data['message'] = 'Authorization Required!';
-            return response()->json(['data' => $data], 401);
+            $data['message'] = 'No requests found!';
+            return response()->json(['data' => $data], 200);
         }
         return response()->json(['data' => $data], 200);
     }
@@ -3638,218 +3427,206 @@ class VendorHeldStocksController extends Controller
         $bearerToken = $request->bearerToken();
         $parameter = $request->all();
 
-        if ($bearerToken != '' && $bearerToken != null) {
-            $auth = (object) $this->globalController->auth($bearerToken);
+        $userId = $request->attributes->get('userAuth');
+        $data_user = $this->globalController->get_info_user($userId);
 
-            if (!isset($auth->original['error'])) {
-                $data_user = $this->globalController->get_info_user($auth->userId);
-
-                if ($data_user['status'] == 500) {
-                    return response()->json(['status' => 500, 'values' => $data_user['values']]);
-                }
-
-                // Check organization assignments
-                $workLocation = $data_user['findOra']->work_location_id;
-                $seeAllDataLocation = SystemConfig::where('id', 26)->first();
-                $month = $parameter['month'] ?? null;
-                $year = $parameter['year'] ?? null;
-
-                if ($workLocation != $seeAllDataLocation->value) {
-                    $data['BAReceived']['total'] = VHSRequestLog::where('status', 'BA Receipt')
-                        ->whereHas('vhsRequest', function ($query) use ($month, $year, $workLocation) {
-                            $query->whereHas('logs', function ($subQuery) use ($month, $year) {
-                                $subQuery->where('status', 'Released')
-                                    ->whereMonth('created_at', $month)
-                                    ->whereYear('created_at', $year);
-                            });
-                            $query->where('work_location_id', $workLocation);
-                        })
-                        ->distinct('vhs_request_id')
-                        ->count('vhs_request_id');
-                    $data['readytoBilled']['total'] = VHSRequestLog::where('status', 'Ready to Billed')
-                        ->whereHas('vhsRequest', function ($query) use ($month, $year, $workLocation) {
-                            $query->whereHas('logs', function ($subQuery) use ($month, $year) {
-                                $subQuery->where('status', 'Released')
-                                    ->whereMonth('created_at', $month)
-                                    ->whereYear('created_at', $year);
-                            });
-                            $query->where('work_location_id', $workLocation);
-                        })
-                        ->distinct('vhs_request_id')
-                        ->count('vhs_request_id');
-                    $data['billed']['total'] = VHSRequestLog::where('status', 'Billed')
-                        ->whereHas('vhsRequest', function ($query) use ($month, $year, $workLocation) {
-                            $query->whereHas('logs', function ($subQuery) use ($month, $year) {
-                                $subQuery->where('status', 'Released')
-                                    ->whereMonth('created_at', $month)
-                                    ->whereYear('created_at', $year);
-                            });
-                            $query->where('work_location_id', $workLocation);
-                        })
-                        ->distinct('vhs_request_id')
-                        ->count('vhs_request_id');
-                    $data['all']['total'] = VHSRequestLog::whereIn('status', ['BA Receipt', 'Ready to Billed', 'Billed'])
-                        ->whereHas('vhsRequest', function ($query) use ($month, $year, $workLocation) {
-                            $query->whereHas('logs', function ($subQuery) use ($month, $year) {
-                                $subQuery->where('status', 'Released')
-                                    ->whereMonth('created_at', $month)
-                                    ->whereYear('created_at', $year);
-                            });
-                            $query->where('work_location_id', $workLocation);
-                        })
-                        ->distinct('vhs_request_id')
-                        ->count('vhs_request_id');
-
-                    $totalPreviousBAReceived = VHSRequestLog::where('status', 'BA Receipt')
-                        ->whereHas('vhsRequest', function ($query) use ($month, $year, $workLocation) {
-                            $query->whereHas('logs', function ($subQuery) use ($month, $year) {
-                                $subQuery->where('status', 'Released')
-                                    ->whereMonth('created_at', $month - 1)
-                                    ->whereYear('created_at', $year);
-                            });
-                            $query->where('work_location_id', $workLocation);
-                        })
-                        ->distinct('vhs_request_id')
-                        ->count('vhs_request_id');
-                    $totalPreviousReadytoBilled = VHSRequestLog::where('status', 'Ready to Billed')
-                        ->whereHas('vhsRequest', function ($query) use ($month, $year, $workLocation) {
-                            $query->whereHas('logs', function ($subQuery) use ($month, $year) {
-                                $subQuery->where('status', 'Released')
-                                    ->whereMonth('created_at', $month - 1)
-                                    ->whereYear('created_at', $year);
-                            });
-                            $query->where('work_location_id', $workLocation);
-                        })
-                        ->distinct('vhs_request_id')
-                        ->count('vhs_request_id');
-                    $totalPreviousBilled = VHSRequestLog::where('status', 'Billed')
-                        ->whereHas('vhsRequest', function ($query) use ($month, $year, $workLocation) {
-                            $query->whereHas('logs', function ($subQuery) use ($month, $year) {
-                                $subQuery->where('status', 'Released')
-                                    ->whereMonth('created_at', $month - 1)
-                                    ->whereYear('created_at', $year);
-                            });
-                            $query->where('work_location_id', $workLocation);
-                        })
-                        ->distinct('vhs_request_id')
-                        ->count('vhs_request_id');
-                    $totalPreviousAll = VHSRequestLog::whereIn('status', ['BA Receipt', 'Ready to Billed', 'Billed'])
-                        ->whereHas('vhsRequest', function ($query) use ($month, $year, $workLocation) {
-                            $query->whereHas('logs', function ($subQuery) use ($month, $year) {
-                                $subQuery->where('status', 'Released')
-                                    ->whereMonth('created_at', $month - 1)
-                                    ->whereYear('created_at', $year);
-                            });
-                            $query->where('work_location_id', $workLocation);
-                        })
-                        ->distinct('vhs_request_id')
-                        ->count('vhs_request_id');
-                } else {
-                    $data['BAReceived']['total'] = VHSRequestLog::where('status', 'BA Receipt')
-                        ->whereHas('vhsRequest', function ($query) use ($month, $year) {
-                            $query->whereHas('logs', function ($subQuery) use ($month, $year) {
-                                $subQuery->where('status', 'Released')
-                                    ->whereMonth('created_at', $month)
-                                    ->whereYear('created_at', $year);
-                            });
-                        })
-                        ->distinct('vhs_request_id')
-                        ->count('vhs_request_id');
-                    $data['readytoBilled']['total'] = VHSRequestLog::where('status', 'Ready to Billed')
-                        ->whereHas('vhsRequest', function ($query) use ($month, $year) {
-                            $query->whereHas('logs', function ($subQuery) use ($month, $year) {
-                                $subQuery->where('status', 'Released')
-                                    ->whereMonth('created_at', $month)
-                                    ->whereYear('created_at', $year);
-                            });
-                        })
-                        ->distinct('vhs_request_id')
-                        ->count('vhs_request_id');
-                    $data['billed']['total'] = VHSRequestLog::where('status', 'Billed')
-                        ->whereHas('vhsRequest', function ($query) use ($month, $year) {
-                            $query->whereHas('logs', function ($subQuery) use ($month, $year) {
-                                $subQuery->where('status', 'Released')
-                                    ->whereMonth('created_at', $month)
-                                    ->whereYear('created_at', $year);
-                            });
-                        })
-                        ->distinct('vhs_request_id')
-                        ->count('vhs_request_id');
-                    $data['all']['total'] = VHSRequestLog::whereIn('status', ['BA Receipt', 'Ready to Billed', 'Billed'])
-                        ->whereHas('vhsRequest', function ($query) use ($month, $year) {
-                            $query->whereHas('logs', function ($subQuery) use ($month, $year) {
-                                $subQuery->where('status', 'Released')
-                                    ->whereMonth('created_at', $month)
-                                    ->whereYear('created_at', $year);
-                            });
-                        })
-                        ->distinct('vhs_request_id')
-                        ->count('vhs_request_id');
-
-                    $totalPreviousBAReceived = VHSRequestLog::where('status', 'BA Receipt')
-                        ->whereHas('vhsRequest', function ($query) use ($month, $year) {
-                            $query->whereHas('logs', function ($subQuery) use ($month, $year) {
-                                $subQuery->where('status', 'Released')
-                                    ->whereMonth('created_at', $month - 1)
-                                    ->whereYear('created_at', $year);
-                            });
-                        })
-                        ->distinct('vhs_request_id')
-                        ->count('vhs_request_id');
-                    $totalPreviousReadytoBilled = VHSRequestLog::where('status', 'Ready to Billed')
-                        ->whereHas('vhsRequest', function ($query) use ($month, $year) {
-                            $query->whereHas('logs', function ($subQuery) use ($month, $year) {
-                                $subQuery->where('status', 'Released')
-                                    ->whereMonth('created_at', $month - 1)
-                                    ->whereYear('created_at', $year);
-                            });
-                        })
-                        ->distinct('vhs_request_id')
-                        ->count('vhs_request_id');
-                    $totalPreviousBilled = VHSRequestLog::where('status', 'Billed')
-                        ->whereHas('vhsRequest', function ($query) use ($month, $year) {
-                            $query->whereHas('logs', function ($subQuery) use ($month, $year) {
-                                $subQuery->where('status', 'Released')
-                                    ->whereMonth('created_at', $month - 1)
-                                    ->whereYear('created_at', $year);
-                            });
-                        })
-                        ->distinct('vhs_request_id')
-                        ->count('vhs_request_id');
-                    $totalPreviousAll = VHSRequestLog::whereIn('status', ['BA Receipt', 'Ready to Billed', 'Billed'])
-                        ->whereHas('vhsRequest', function ($query) use ($month, $year) {
-                            $query->whereHas('logs', function ($subQuery) use ($month, $year) {
-                                $subQuery->where('status', 'Released')
-                                    ->whereMonth('created_at', $month - 1)
-                                    ->whereYear('created_at', $year);
-                            });
-                        })
-                        ->distinct('vhs_request_id')
-                        ->count('vhs_request_id');
-                }
-
-                $data['BAReceived']['percentage'] = $totalPreviousBAReceived != 0 ?
-                    round((($data['BAReceived']['total'] - $totalPreviousBAReceived) / $totalPreviousBAReceived) * 100) :
-                    $data['BAReceived']['total'] * 100;
-                $data['readytoBilled']['percentage'] = $totalPreviousReadytoBilled != 0 ?
-                    round((($data['readytoBilled']['total'] - $totalPreviousReadytoBilled) / $totalPreviousReadytoBilled) * 100) :
-                    $data['readytoBilled']['total'] * 100;
-                $data['billed']['percentage'] = $totalPreviousBilled != 0 ?
-                    round((($data['billed']['total'] - $totalPreviousBilled) / $totalPreviousBilled) * 100) :
-                    $data['billed']['total'] * 100;
-                $data['all']['percentage'] = $totalPreviousAll != 0 ?
-                    round((($data['all']['total'] - $totalPreviousAll) / $totalPreviousAll) * 100) :
-                    $data['all']['total'] * 100;
-            } else {
-                $data['result'] = NULL;
-                $data['message'] = "Token verification failed!: \n" . $auth->original['error'];
-                return response()->json(['data' => $data], 401);
-            }
-        } else {
-            $data['result'] = NULL;
-            $data['message'] = 'Authorization Required!';
-            return response()->json(['data' => $data], 401);
+        if ($data_user['status'] == 500) {
+            return response()->json(['status' => 500, 'values' => $data_user['values']]);
         }
+
+        // Check organization assignments
+        $workLocation = $data_user['findOra']->work_location_id;
+        $seeAllDataLocation = SystemConfig::where('id', 26)->first();
+        $month = $parameter['month'] ?? null;
+        $year = $parameter['year'] ?? null;
+
+        if ($workLocation != $seeAllDataLocation->value) {
+            $data['BAReceived']['total'] = VHSRequestLog::where('status', 'BA Receipt')
+                ->whereHas('vhsRequest', function ($query) use ($month, $year, $workLocation) {
+                    $query->whereHas('logs', function ($subQuery) use ($month, $year) {
+                        $subQuery->where('status', 'Released')
+                            ->whereMonth('created_at', $month)
+                            ->whereYear('created_at', $year);
+                    });
+                    $query->where('work_location_id', $workLocation);
+                })
+                ->distinct('vhs_request_id')
+                ->count('vhs_request_id');
+            $data['readytoBilled']['total'] = VHSRequestLog::where('status', 'Ready to Billed')
+                ->whereHas('vhsRequest', function ($query) use ($month, $year, $workLocation) {
+                    $query->whereHas('logs', function ($subQuery) use ($month, $year) {
+                        $subQuery->where('status', 'Released')
+                            ->whereMonth('created_at', $month)
+                            ->whereYear('created_at', $year);
+                    });
+                    $query->where('work_location_id', $workLocation);
+                })
+                ->distinct('vhs_request_id')
+                ->count('vhs_request_id');
+            $data['billed']['total'] = VHSRequestLog::where('status', 'Billed')
+                ->whereHas('vhsRequest', function ($query) use ($month, $year, $workLocation) {
+                    $query->whereHas('logs', function ($subQuery) use ($month, $year) {
+                        $subQuery->where('status', 'Released')
+                            ->whereMonth('created_at', $month)
+                            ->whereYear('created_at', $year);
+                    });
+                    $query->where('work_location_id', $workLocation);
+                })
+                ->distinct('vhs_request_id')
+                ->count('vhs_request_id');
+            $data['all']['total'] = VHSRequestLog::whereIn('status', ['BA Receipt', 'Ready to Billed', 'Billed'])
+                ->whereHas('vhsRequest', function ($query) use ($month, $year, $workLocation) {
+                    $query->whereHas('logs', function ($subQuery) use ($month, $year) {
+                        $subQuery->where('status', 'Released')
+                            ->whereMonth('created_at', $month)
+                            ->whereYear('created_at', $year);
+                    });
+                    $query->where('work_location_id', $workLocation);
+                })
+                ->distinct('vhs_request_id')
+                ->count('vhs_request_id');
+
+            $totalPreviousBAReceived = VHSRequestLog::where('status', 'BA Receipt')
+                ->whereHas('vhsRequest', function ($query) use ($month, $year, $workLocation) {
+                    $query->whereHas('logs', function ($subQuery) use ($month, $year) {
+                        $subQuery->where('status', 'Released')
+                            ->whereMonth('created_at', $month - 1)
+                            ->whereYear('created_at', $year);
+                    });
+                    $query->where('work_location_id', $workLocation);
+                })
+                ->distinct('vhs_request_id')
+                ->count('vhs_request_id');
+            $totalPreviousReadytoBilled = VHSRequestLog::where('status', 'Ready to Billed')
+                ->whereHas('vhsRequest', function ($query) use ($month, $year, $workLocation) {
+                    $query->whereHas('logs', function ($subQuery) use ($month, $year) {
+                        $subQuery->where('status', 'Released')
+                            ->whereMonth('created_at', $month - 1)
+                            ->whereYear('created_at', $year);
+                    });
+                    $query->where('work_location_id', $workLocation);
+                })
+                ->distinct('vhs_request_id')
+                ->count('vhs_request_id');
+            $totalPreviousBilled = VHSRequestLog::where('status', 'Billed')
+                ->whereHas('vhsRequest', function ($query) use ($month, $year, $workLocation) {
+                    $query->whereHas('logs', function ($subQuery) use ($month, $year) {
+                        $subQuery->where('status', 'Released')
+                            ->whereMonth('created_at', $month - 1)
+                            ->whereYear('created_at', $year);
+                    });
+                    $query->where('work_location_id', $workLocation);
+                })
+                ->distinct('vhs_request_id')
+                ->count('vhs_request_id');
+            $totalPreviousAll = VHSRequestLog::whereIn('status', ['BA Receipt', 'Ready to Billed', 'Billed'])
+                ->whereHas('vhsRequest', function ($query) use ($month, $year, $workLocation) {
+                    $query->whereHas('logs', function ($subQuery) use ($month, $year) {
+                        $subQuery->where('status', 'Released')
+                            ->whereMonth('created_at', $month - 1)
+                            ->whereYear('created_at', $year);
+                    });
+                    $query->where('work_location_id', $workLocation);
+                })
+                ->distinct('vhs_request_id')
+                ->count('vhs_request_id');
+        } else {
+            $data['BAReceived']['total'] = VHSRequestLog::where('status', 'BA Receipt')
+                ->whereHas('vhsRequest', function ($query) use ($month, $year) {
+                    $query->whereHas('logs', function ($subQuery) use ($month, $year) {
+                        $subQuery->where('status', 'Released')
+                            ->whereMonth('created_at', $month)
+                            ->whereYear('created_at', $year);
+                    });
+                })
+                ->distinct('vhs_request_id')
+                ->count('vhs_request_id');
+            $data['readytoBilled']['total'] = VHSRequestLog::where('status', 'Ready to Billed')
+                ->whereHas('vhsRequest', function ($query) use ($month, $year) {
+                    $query->whereHas('logs', function ($subQuery) use ($month, $year) {
+                        $subQuery->where('status', 'Released')
+                            ->whereMonth('created_at', $month)
+                            ->whereYear('created_at', $year);
+                    });
+                })
+                ->distinct('vhs_request_id')
+                ->count('vhs_request_id');
+            $data['billed']['total'] = VHSRequestLog::where('status', 'Billed')
+                ->whereHas('vhsRequest', function ($query) use ($month, $year) {
+                    $query->whereHas('logs', function ($subQuery) use ($month, $year) {
+                        $subQuery->where('status', 'Released')
+                            ->whereMonth('created_at', $month)
+                            ->whereYear('created_at', $year);
+                    });
+                })
+                ->distinct('vhs_request_id')
+                ->count('vhs_request_id');
+            $data['all']['total'] = VHSRequestLog::whereIn('status', ['BA Receipt', 'Ready to Billed', 'Billed'])
+                ->whereHas('vhsRequest', function ($query) use ($month, $year) {
+                    $query->whereHas('logs', function ($subQuery) use ($month, $year) {
+                        $subQuery->where('status', 'Released')
+                            ->whereMonth('created_at', $month)
+                            ->whereYear('created_at', $year);
+                    });
+                })
+                ->distinct('vhs_request_id')
+                ->count('vhs_request_id');
+
+            $totalPreviousBAReceived = VHSRequestLog::where('status', 'BA Receipt')
+                ->whereHas('vhsRequest', function ($query) use ($month, $year) {
+                    $query->whereHas('logs', function ($subQuery) use ($month, $year) {
+                        $subQuery->where('status', 'Released')
+                            ->whereMonth('created_at', $month - 1)
+                            ->whereYear('created_at', $year);
+                    });
+                })
+                ->distinct('vhs_request_id')
+                ->count('vhs_request_id');
+            $totalPreviousReadytoBilled = VHSRequestLog::where('status', 'Ready to Billed')
+                ->whereHas('vhsRequest', function ($query) use ($month, $year) {
+                    $query->whereHas('logs', function ($subQuery) use ($month, $year) {
+                        $subQuery->where('status', 'Released')
+                            ->whereMonth('created_at', $month - 1)
+                            ->whereYear('created_at', $year);
+                    });
+                })
+                ->distinct('vhs_request_id')
+                ->count('vhs_request_id');
+            $totalPreviousBilled = VHSRequestLog::where('status', 'Billed')
+                ->whereHas('vhsRequest', function ($query) use ($month, $year) {
+                    $query->whereHas('logs', function ($subQuery) use ($month, $year) {
+                        $subQuery->where('status', 'Released')
+                            ->whereMonth('created_at', $month - 1)
+                            ->whereYear('created_at', $year);
+                    });
+                })
+                ->distinct('vhs_request_id')
+                ->count('vhs_request_id');
+            $totalPreviousAll = VHSRequestLog::whereIn('status', ['BA Receipt', 'Ready to Billed', 'Billed'])
+                ->whereHas('vhsRequest', function ($query) use ($month, $year) {
+                    $query->whereHas('logs', function ($subQuery) use ($month, $year) {
+                        $subQuery->where('status', 'Released')
+                            ->whereMonth('created_at', $month - 1)
+                            ->whereYear('created_at', $year);
+                    });
+                })
+                ->distinct('vhs_request_id')
+                ->count('vhs_request_id');
+        }
+
+        $data['BAReceived']['percentage'] = $totalPreviousBAReceived != 0 ?
+            round((($data['BAReceived']['total'] - $totalPreviousBAReceived) / $totalPreviousBAReceived) * 100) :
+            $data['BAReceived']['total'] * 100;
+        $data['readytoBilled']['percentage'] = $totalPreviousReadytoBilled != 0 ?
+            round((($data['readytoBilled']['total'] - $totalPreviousReadytoBilled) / $totalPreviousReadytoBilled) * 100) :
+            $data['readytoBilled']['total'] * 100;
+        $data['billed']['percentage'] = $totalPreviousBilled != 0 ?
+            round((($data['billed']['total'] - $totalPreviousBilled) / $totalPreviousBilled) * 100) :
+            $data['billed']['total'] * 100;
+        $data['all']['percentage'] = $totalPreviousAll != 0 ?
+            round((($data['all']['total'] - $totalPreviousAll) / $totalPreviousAll) * 100) :
+            $data['all']['total'] * 100;
+
         return response()->json(['data' => $data], 200);
     }
 
@@ -3859,154 +3636,139 @@ class VendorHeldStocksController extends Controller
         $bearerToken = $request->bearerToken();
         $parameter = $request->all();
 
-        if ($bearerToken != '' && $bearerToken != null) {
-            $auth = (object) $this->globalController->auth($bearerToken);
+        $userId = $request->attributes->get('userAuth');
+        $data_user = $this->globalController->get_info_user($userId);
 
-            if (!isset($auth->original['error'])) {
-                $userId = $auth->userId;
+        if ($data_user['status'] == 500) {
+            return response()->json(['status' => 500, 'values' => $data_user['values']]);
+        }
 
-                $data_user = $this->globalController->get_info_user($auth->userId);
+        // Check organization assignments
+        $workLocation = $data_user['findOra']->work_location_id;
+        $seeAllDataLocation = SystemConfig::where('id', 26)->first();
 
-                if ($data_user['status'] == 500) {
-                    return response()->json(['status' => 500, 'values' => $data_user['values']]);
+        $ids = $parameter["ids"];
+        $data = [];
+
+        foreach ($ids as $id) {
+            DB::beginTransaction();
+            try {
+                $vhsRequest = VHSRequest::where('id', $id)
+                    ->whereIn('latest_status', ['BA Receipt', 'Ready to Billed', 'Billed'])
+                    ->first();
+
+                if (!$vhsRequest) {
+                    throw new \Exception("Request with ID $id not found or not in the correct status.");
                 }
 
-                // Check organization assignments
-                $workLocation = $data_user['findOra']->work_location_id;
-                $seeAllDataLocation = SystemConfig::where('id', 26)->first();
+                if ($workLocation != $vhsRequest->work_location_id && $workLocation != $seeAllDataLocation->value) {
+                    throw new \Exception("You are not allowed to access this data");
+                }
 
-                $ids = $parameter["ids"];
-                $data = [];
+                $error_log = "error:import resource SAP config";
+                $config = [
+                    'ashost' => env('SAP_AHOST'),
+                    'sysnr' => env('SAP_SYSNR'),
+                    'client' => env('SAP_CLIENT'),
+                    'user' => env('SAP_USER'),
+                    'passwd' => env('SAP_PASSWORD'),
+                    'trace' => SapConnection::TRACE_LEVEL_OFF,
+                ];
 
-                foreach ($ids as $id) {
-                    DB::beginTransaction();
-                    try {
-                        $vhsRequest = VHSRequest::where('id', $id)
-                            ->whereIn('latest_status', ['BA Receipt', 'Ready to Billed', 'Billed'])
-                            ->first();
+                $error_log = "error:create connection SAP";
+                try {
+                    $options = ['use_function_desc_cache' => false];
+                    $c = new SapConnection($config, $options);
 
-                        if (!$vhsRequest) {
-                            throw new \Exception("Request with ID $id not found or not in the correct status.");
-                        }
+                    if ($vhsRequest->latest_status == "Ready to Billed" || $vhsRequest->latest_status == "BA Receipt") {
+                        $error_log = "error:access function SAP";
+                        $f = $c->getFunction('ZTSPFM_SD003');
 
-                        if ($workLocation != $vhsRequest->work_location_id && $workLocation != $seeAllDataLocation->value) {
-                            throw new \Exception("You are not allowed to access this data");
-                        }
+                        $result_status = $f->invoke([
+                            'DO_NUMBER' => [
+                                ['DO_NUMBER' => $vhsRequest->delivery_order]
+                            ]
+                        ]);
 
-                        $error_log = "error:import resource SAP config";
-                        $config = [
-                            'ashost' => env('SAP_AHOST'),
-                            'sysnr' => env('SAP_SYSNR'),
-                            'client' => env('SAP_CLIENT'),
-                            'user' => env('SAP_USER'),
-                            'passwd' => env('SAP_PASSWORD'),
-                            'trace' => SapConnection::TRACE_LEVEL_OFF,
-                        ];
+                        if (count($result_status['BILLINGDOCLIST']) > 0 && $result_status['BILLINGDOCLIST'][0]['DO_NUMBER'] == $vhsRequest->delivery_order) {
+                            $vhsRequest->update([
+                                'updated_by' => $userId,
+                                'latest_status' => "Ready to Billed",
+                                'amount' => $result_status['BILLINGDOCLIST'][0]['NET_VALUE']
+                            ]);
 
-                        $error_log = "error:create connection SAP";
-                        try {
-                            $options = ['use_function_desc_cache' => false];
-                            $c = new SapConnection($config, $options);
+                            $vhsRequestLog = VHSRequestLog::where("vhs_request_id", $id)
+                                ->where("status", "Ready to Billed")
+                                ->first();
 
-                            if ($vhsRequest->latest_status == "Ready to Billed" || $vhsRequest->latest_status == "BA Receipt") {
-                                $error_log = "error:access function SAP";
-                                $f = $c->getFunction('ZTSPFM_SD003');
-
-                                $result_status = $f->invoke([
-                                    'DO_NUMBER' => [
-                                        ['DO_NUMBER' => $vhsRequest->delivery_order]
-                                    ]
+                            if (!$vhsRequestLog) {
+                                VHSRequestLog::create([
+                                    "created_by" => $userId,
+                                    "updated_by" => $userId,
+                                    "vhs_request_id" => $id,
+                                    "status" => "Ready to Billed"
                                 ]);
-
-                                if (count($result_status['BILLINGDOCLIST']) > 0 && $result_status['BILLINGDOCLIST'][0]['DO_NUMBER'] == $vhsRequest->delivery_order) {
-                                    $vhsRequest->update([
-                                        'updated_by' => $userId,
-                                        'latest_status' => "Ready to Billed",
-                                        'amount' => $result_status['BILLINGDOCLIST'][0]['NET_VALUE']
-                                    ]);
-
-                                    $vhsRequestLog = VHSRequestLog::where("vhs_request_id", $id)
-                                        ->where("status", "Ready to Billed")
-                                        ->first();
-
-                                    if (!$vhsRequestLog) {
-                                        VHSRequestLog::create([
-                                            "created_by" => $userId,
-                                            "updated_by" => $userId,
-                                            "vhs_request_id" => $id,
-                                            "status" => "Ready to Billed"
-                                        ]);
-                                    }
-                                }
                             }
-
-                            if ($vhsRequest->latest_status == "Billed" || $vhsRequest->latest_status == "Ready to Billed" || $vhsRequest->latest_status == "BA Receipt") {
-                                $error_log = "error:access function SAP";
-                                $f = $c->getFunction('ZTSPFM_SD004');
-
-                                $result_status = $f->invoke([
-                                    'DO_NUMBER' => [
-                                        ['DO_NUMBER' => $vhsRequest->delivery_order]
-                                    ]
-                                ]);
-
-                                if (count($result_status['BILLINGDOCLIST']) > 0 && $result_status['BILLINGDOCLIST'][0]['DO_NUMBER'] == $vhsRequest->delivery_order) {
-                                    $vhsRequest->update([
-                                        'updated_by' => $userId,
-                                        'latest_status' => "Billed",
-                                        'biling_doc' => $result_status['BILLINGDOCLIST'][0]['BILLING_NO'],
-                                        'billing_date' => $result_status['BILLINGDOCLIST'][0]['BILLING_DATE'],
-                                        'amount' => $result_status['BILLINGDOCLIST'][0]['NET_VALUE']
-                                    ]);
-
-                                    $vhsRequestLog = VHSRequestLog::where("vhs_request_id", $id)
-                                        ->where("status", "Billed")
-                                        ->first();
-
-                                    if (!$vhsRequestLog) {
-                                        VHSRequestLog::create([
-                                            "created_by" => $userId,
-                                            "updated_by" => $userId,
-                                            "vhs_request_id" => $id,
-                                            "status" => "Billed"
-                                        ]);
-                                    }
-                                }
-                            }
-
-                            DB::commit();
-                            $data[] = [
-                                'id' => $id,
-                                'status' => 'success',
-                                'message' => "Refresh successful for ID $id"
-                            ];
-                        } catch (SapException $ex) {
-                            DB::rollBack();
-                            $data[] = [
-                                'id' => $id,
-                                'status' => 'error',
-                                'error' => $error_log,
-                                'message' => $ex->getMessage()
-                            ];
                         }
-                    } catch (\Exception $e) {
-                        DB::rollBack();
-                        $data[] = [
-                            'id' => $id,
-                            'status' => 'error',
-                            'message' => $e->getMessage()
-                        ];
                     }
+
+                    if ($vhsRequest->latest_status == "Billed" || $vhsRequest->latest_status == "Ready to Billed" || $vhsRequest->latest_status == "BA Receipt") {
+                        $error_log = "error:access function SAP";
+                        $f = $c->getFunction('ZTSPFM_SD004');
+
+                        $result_status = $f->invoke([
+                            'DO_NUMBER' => [
+                                ['DO_NUMBER' => $vhsRequest->delivery_order]
+                            ]
+                        ]);
+
+                        if (count($result_status['BILLINGDOCLIST']) > 0 && $result_status['BILLINGDOCLIST'][0]['DO_NUMBER'] == $vhsRequest->delivery_order) {
+                            $vhsRequest->update([
+                                'updated_by' => $userId,
+                                'latest_status' => "Billed",
+                                'biling_doc' => $result_status['BILLINGDOCLIST'][0]['BILLING_NO'],
+                                'billing_date' => $result_status['BILLINGDOCLIST'][0]['BILLING_DATE'],
+                                'amount' => $result_status['BILLINGDOCLIST'][0]['NET_VALUE']
+                            ]);
+
+                            $vhsRequestLog = VHSRequestLog::where("vhs_request_id", $id)
+                                ->where("status", "Billed")
+                                ->first();
+
+                            if (!$vhsRequestLog) {
+                                VHSRequestLog::create([
+                                    "created_by" => $userId,
+                                    "updated_by" => $userId,
+                                    "vhs_request_id" => $id,
+                                    "status" => "Billed"
+                                ]);
+                            }
+                        }
+                    }
+
+                    DB::commit();
+                    $data[] = [
+                        'id' => $id,
+                        'status' => 'success',
+                        'message' => "Refresh successful for ID $id"
+                    ];
+                } catch (SapException $ex) {
+                    DB::rollBack();
+                    $data[] = [
+                        'id' => $id,
+                        'status' => 'error',
+                        'error' => $error_log,
+                        'message' => $ex->getMessage()
+                    ];
                 }
-            } else {
-                $data['result'] = NULL;
-                $data['message'] = 'Token verification failed!';
-                return response()->json(['data' => $data], 401);
+            } catch (\Exception $e) {
+                DB::rollBack();
+                $data[] = [
+                    'id' => $id,
+                    'status' => 'error',
+                    'message' => $e->getMessage()
+                ];
             }
-        } else {
-            $data['result'] = NULL;
-            $data['message'] = 'Authorization Required!';
-            return response()->json(['data' => $data], 401);
         }
         return response()->json(['data' => $data], 200);
     }
