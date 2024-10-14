@@ -485,10 +485,12 @@ class VendorInvoiceController extends BaseController
         if ($submitData->isEmpty()) {
             return response()->json(['status' => 'error', 'message' => 'Line data tidak ditemukan'], 404);
         }
+        $date = date('Ymd');
         $sapHeaderData = [
             'INVOICE_IND' => 'X',
             'DOC_DATE' => date('Ymd', strtotime($headerData->invoice_date)), //ambil dari invoice date
-            'PSTNG_DATE' => date('Ymd', strtotime($headerData->posting_date)),
+            // 'PSTNG_DATE' => date('Ymd', strtotime($headerData->posting_date)), 
+            'PSTNG_DATE' => $date,
             'REF_DOC_NO' => $headerData->no_invoice,
             'COMP_CODE' => '2000',
             'CURRENCY' => 'USD',
@@ -547,7 +549,8 @@ class VendorInvoiceController extends BaseController
                 $f_commit->invoke();
                 $headerData->update([
                     "status" => Status::submit,
-                    "no_document" => $no_document
+                    "no_document" => $no_document,
+                    "posting_date" => $date
                 ]);
 
                 foreach ($lineDatas as $line) {
