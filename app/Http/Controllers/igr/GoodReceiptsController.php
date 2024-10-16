@@ -849,7 +849,7 @@ class GoodReceiptsController extends BaseController
                             "MATL_DESC" => $line['material_desc'],
                             "PO_NUMBER" => $line['po_no'],
                             // "PO_ITEM" => $line['po_item'],
-                            "PO_ITEM" => $deliv_item,
+                            "PO_ITEM" => strval($deliv_item),
                             "DELIV_QTY" => $line['qty_gr'],
                             "UNIT" => $uom_send["uom"]
                         );

@@ -98,6 +98,7 @@ trait TransactionApprovalTrait
                         if ($i == 0) {
                             $approver = OrganizationAssignment::select('empSpr.id as approver_employee_id', 'empSpr.office_email', 'empSpr.user_id', 'oraSpr.id as approver_ora_id')
                                 ->where('trx_organization_assignments.id', $oraId)
+                                ->where('trx_organization_assignments.end_date', '=', null)
                                 ->leftJoin('trx_organization_assignments as oraSpr', 'trx_organization_assignments.superior_id', '=', 'oraSpr.id')
                                 ->leftJoin('ms_employees as empSpr', 'oraSpr.employee_id', '=', 'empSpr.id')
                                 ->first();
@@ -106,6 +107,7 @@ trait TransactionApprovalTrait
                         } else {
                             $approver = OrganizationAssignment::select('empSpr.id as approver_employee_id', 'empSpr.office_email', 'empSpr.user_id', 'oraSpr.id as approver_ora_id')
                                 ->where('trx_organization_assignments.id', $findSuperior->approver_ora_id)
+                                ->where('trx_organization_assignments.end_date', '=', null)
                                 ->leftJoin('trx_organization_assignments as oraSpr', 'trx_organization_assignments.superior_id', '=', 'oraSpr.id')
                                 ->leftJoin('ms_employees as empSpr', 'oraSpr.employee_id', '=', 'empSpr.id')
                                 ->first();
@@ -135,6 +137,7 @@ trait TransactionApprovalTrait
                         */
                         $data_approver = OrganizationAssignment::select('empSpr.id as approver_employee_id', 'empSpr.office_email', 'empSpr.user_id', 'trx_organization_assignments.id as approver_ora_id', 'positionOra.sname as position_name', 'trx_organization_assignments.work_location_id as work_location')
                             ->where('position_id', $approverList[0])
+                            ->where('trx_organization_assignments.end_date', '=', null)
                             ->leftJoin('ms_employees as empSpr', 'trx_organization_assignments.employee_id', '=', 'empSpr.id')
                             ->leftJoin('ms_positions as positionOra', 'trx_organization_assignments.position_id', '=', 'positionOra.id')
                             ->orderBy('trx_organization_assignments.id', 'asc')
