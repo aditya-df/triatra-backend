@@ -209,7 +209,8 @@ class GlobalController extends BaseController
         // Check organization assignments
         $findOra = OrganizationAssignment::where([
             'employee_id' => $findEmployee->id,
-            'default_ora' => true
+            'default_ora' => true,
+            'end_date'=> null
         ])->first();
 
         if (!$findOra) {
