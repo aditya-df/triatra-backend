@@ -1509,27 +1509,43 @@ class DeliveryGoodsController extends BaseController
             $userId = $request->attributes->get('userAuth');
             $pagination = $request->input('pagination');
             $sortCol = $pagination['sortCol'] ?? 'id';
-            $sortVal = $pagination['sortVal'] ??'asc';
+            $sortVal = $pagination['sortVal'] ?? 'asc';
             $filters = $pagination['filters'] ?? null;
             $type = $pagination['type'];
-
+    
             // Build your where condition based on filters
             $whereCondition = '';
             if ($filters) {
                 $filterObj = json_decode($filters, true);
                 $whereCondition = $this->buildCustomWhereClause($filterObj);
             }
-
+    
             // Construct your query
             $dataQuery = "
                 SELECT
-                    trx_delivered_goods.*, deliveryLocation.sname as location_name, deliverySite.site_name, 
-
-                    deliveryGr.received_date, deliveryGr.doc_gr_no, deliveryGr.condition, deliveryGr.for_stock, deliveryGr.estimate_install_date, deliveryGr.remark, deliveryGr.estimate_delivery_date, 
-
-                    install.installation_date, install.unit_sn, install.unit_code, install.hm_installed, install.km_installed, install.unit_condition, warrant.period_month as warranty_peiod_month, warrant.hour_meter as warranty_hour_meter, install.remark as installation_remark, 
-
-                    dc.sent_at, dc.dcr_sn, dc.lifetime_comp, dc.historical_data, dc.remark as dc_return_remark
+                    trx_delivered_goods.*, 
+                    deliveryLocation.sname as location_name, 
+                    deliverySite.site_name, 
+                    deliveryGr.received_date, 
+                    deliveryGr.doc_gr_no, 
+                    deliveryGr.condition, 
+                    deliveryGr.for_stock, 
+                    deliveryGr.estimate_install_date, 
+                    deliveryGr.remark, 
+                    deliveryGr.estimate_delivery_date, 
+                    install.installation_date, 
+                    install.unit_sn, 
+                    install.unit_code, 
+                    install.hm_installed, 
+                    install.km_installed, 
+                    install.unit_condition, 
+                    warrant.period_month as warranty_period_month, 
+                    warrant.hour_meter as warranty_hour_meter, 
+                    install.remark as installation_remark, 
+                    dc.sent_at, 
+                    dc.dcr_sn, 
+                    dc.lifetime_comp, 
+                    dc.historical_data
                 FROM
                     trx_delivered_goods
                 LEFT JOIN
@@ -1549,69 +1565,113 @@ class DeliveryGoodsController extends BaseController
                 ORDER BY
                     $sortCol $sortVal
             ";
-
+    
             // Execute your query
             $trxData = DB::connection('core-slave')->select($dataQuery);
-
+    
             // Create a new Excel workbook and worksheet
             $spreadsheet = new Spreadsheet();
             $sheet = $spreadsheet->getActiveSheet();
-
-            // Set header row with background color
+    
+            // Define the order of columns
+            $headerColumns = [
+                'id',
+                'created_at',
+                'created_by',
+                'serial_number',
+                'latest_stage',
+                'updated_at',
+                'material_no',
+                'material_desc',
+                'batch',
+                'business_type',
+                'transaction_type',
+                'purchase_order',
+                'po_customer_date',
+                'sales_order',
+                'delivery_order',
+                'delivered_at',
+                'ship_to_party',
+                'end_customer',
+                'end_customer_actual',
+                'lifetime',
+                'site (triatra)',
+                'site_name',
+                'input_received_at',
+                'input_received_at_by',
+                'received_date',
+                'doc_gr_no',
+                'condition',
+                'for_stock',
+                'estimate_install_date',
+                'estimate_delivery_date',
+                'remark_receipt',
+                'input_installed_at',
+                'input_installed_by',
+                'installation_date',
+                'unit_sn',
+                'unit_code',
+                'hm_installed',
+                'km_installed',
+                'unit_condition',
+                'warranty_period_month',
+                'warranty_hour_meter',
+                'installation_remark',
+                'input_dc_return_at',
+                'input_dcr_by',
+                'sent_at',
+                'dcr_sn',
+                'lifetime_comp',
+                'historical_data',
+                'dc_return_remark',
+            ];
+    
+            // Set header row
             $headerRow = 1;
             $columnIndex = 1;
-            foreach ($trxData[0] as $columnName => $value) {
+            foreach ($headerColumns as $columnName) {
                 $cell = $sheet->getCellByColumnAndRow($columnIndex, $headerRow);
                 $cell->setValue($columnName);
-
+    
                 // Set background color for the header row
                 $style = $cell->getStyle();
                 $style->getFill()->setFillType(Fill::FILL_SOLID);
-                $style->getFill()->getStartColor()->setARGB('FFA0A0A0'); // You can change the color code as needed
-
+                $style->getFill()->getStartColor()->setARGB('FFA0A0A0');
+    
                 $columnIndex++;
             }
-
-            // Add data rows
+    
+            // Add data rows based on the defined header order
             $dataRow = $headerRow + 1;
             foreach ($trxData as $rowData) {
                 $columnIndex = 1; // Reset column index for each row
-                foreach ($rowData as $columnName => $value) {
+                foreach ($headerColumns as $columnName) {
                     $cell = $sheet->getCellByColumnAndRow($columnIndex, $dataRow);
-
-                    // Check if column name is one of the columns that should have date format
-                    // if (in_array($columnName, ['po_customer_date', 'gi_date', 'received_date', 'installation_date', 'sent_at'])) {
-                    //     $rawDate = Carbon::createFromFormat('Y-m-d', $value);
-                    //     $formattedDate = $rawDate->format('j F Y');
-                    //     $cell->setValue($formattedDate);
-                    // } else 
-                    if($columnName == 'for_stock') {
-                        if($value == 1) {
-                            $forStock = 'Yes';
-                        } else {
-                            $forStock = 'No';
-                        }
-                        $cell->setValue($forStock);
-                    } else {
-                        // Set normal value for other columns
-                        $cell->setValue($value);
+                    
+                    // Set the value from the row data, ensuring to skip any columns that don't exist
+                    $cell->setValue($rowData->{$columnName} ?? '');
+    
+                    // Example for handling specific formatting
+                    if ($columnName == 'for_stock') {
+                        $cell->setValue($rowData->{$columnName} == 1 ? 'Yes' : 'No');
                     }
-
+    
                     $columnIndex++;
                 }
                 $dataRow++;
             }
+    
             // Generate the Excel file buffer
-            ob_start(); // Start output buffering
+            ob_start();
             $writer = IOFactory::createWriter($spreadsheet, 'Xlsx');
             $writer->save('php://output');
-            $excelData = ob_get_clean(); // Get the buffered output and clean the buffer
-
+            $excelData = ob_get_clean();
+    
             // Set the response headers for file download
             header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
             header('Content-Disposition: attachment; filename=Monitoring Serial Number Data.xlsx');
             header('Cache-Control: max-age=0');
-
+    
             // Send the Excel file buffer in the response
             return response($excelData);
         } catch (\Exception $error) {
@@ -1619,6 +1679,7 @@ class DeliveryGoodsController extends BaseController
             return response()->json(['status' => 500, 'error' => 'Failed to generate Excel file']);
         }
     }
+    
 
     public function downloadTemplate(Request $request)
     {
