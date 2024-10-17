@@ -2,6 +2,8 @@
 namespace App\Http\Models;
 
 use Illuminate\database\Eloquent\Model;
+use App\Http\Models\Employee;
+use App\Http\Models\OrganizationAssignment;
 
 class Approval extends Model
 {
@@ -24,6 +26,16 @@ class Approval extends Model
 
     protected $connection = 'main';
 
+    public function employee()
+    {
+        return $this->belongsTo(Employee::class, 'employee_id', 'id');
+    }
+
+    public function organization()
+    {
+        return $this->belongsTo(OrganizationAssignment::class, 'ora_id', 'id');
+    }
+    
     // // assosiation
     // public function user()
     // {

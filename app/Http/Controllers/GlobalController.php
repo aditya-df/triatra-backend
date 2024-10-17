@@ -123,6 +123,49 @@ class GlobalController extends BaseController
         }
     }
 
+    /* digunakan untuk mendapatkan Token untuk di tempelkan pada API CRM TRIATRA */
+    public function get_token_crm_triatra()
+    {
+        $url_get_token = SystemConfig::where('id', '68')->first()->value;
+        $grant_type = SystemConfig::where('id', '10')->first()->value;
+        $client_id = SystemConfig::where('id', '69')->first()->value;
+        $client_secret = SystemConfig::where('id', '70')->first()->value;
+        $scope = SystemConfig::where('id', '71')->first()->value;
+        // print_r($url_get_token);
+        // exit();
+        // $url = "https://login.microsoftonline.com/d020a731-a81e-4c38-a17d-2e07f7647cd9/oauth2/v2.0/token";
+        $data = array(
+            "grant_type" => $grant_type,
+            "client_id" => $client_id,
+            "client_secret" => $client_secret,
+            "scope" => $scope
+        );
+
+        $ch = curl_init();
+        curl_setopt($ch, CURLOPT_URL, $url_get_token);
+        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+        curl_setopt($ch, CURLOPT_POST, true);
+        curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+        curl_setopt($ch, CURLOPT_POSTFIELDS, http_build_query($data));
+        curl_setopt($ch, CURLOPT_HTTPHEADER, array(
+            'Content-Type: application/x-www-form-urlencoded'
+        ));
+        $response = curl_exec($ch);
+        if (curl_errno($ch)) {
+            echo 'cURL error: ' . curl_error($ch);
+        }
+
+        curl_close($ch);
+
+        $decode = json_decode($response);
+        if (isset($decode->access_token)) {
+            $token = $decode->access_token;
+            return $token;
+        } else {
+            return 'failed get token';
+        }
+    }
+
     /* digunakan untuk pengecekkan Token API dikantor */
     public function auth($parameter)
     {
@@ -166,7 +209,8 @@ class GlobalController extends BaseController
         // Check organization assignments
         $findOra = OrganizationAssignment::where([
             'employee_id' => $findEmployee->id,
-            'default_ora' => true
+            'default_ora' => true,
+            'end_date'=> null
         ])->first();
 
         if (!$findOra) {

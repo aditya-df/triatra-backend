@@ -2,6 +2,10 @@
 namespace App\Http\Models\Crm;
 
 use Illuminate\database\Eloquent\Model;
+use App\Http\Models\Approval;
+use App\Http\Models\WorkLocation;
+use App\Http\Models\Employee;
+use App\Http\Models\Customer;
 
 class Quote extends Model
 {
@@ -35,10 +39,33 @@ class Quote extends Model
         'quote_status',
         'quote_status_reason',
         'latest_status',
-        'total_gp_margin'
+        'total_gp_margin',
+        'approval_id',
+        'total_gp_margin',
+        'total_gp_margin_sales_price'
     ];
 
     protected $connection = 'crm';
+
+    public function approval()
+    {
+        return $this->belongsTo(Approval::class, 'approval_id', 'id');
+    }
+
+    public function workLocation()
+    {
+        return $this->belongsTo(WorkLocation::class, 'work_location_id', 'id');
+    }
+
+    public function employee()
+    {
+        return $this->belongsTo(Employee::class, 'employee_id', 'id');
+    }
+
+    public function customer()
+    {
+        return $this->belongsTo(Customer::class, 'customer_id', 'id');
+    }
 
     // // assosiation
     // public function user()

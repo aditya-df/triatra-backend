@@ -381,10 +381,26 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
         'uses' => 'ApprovalsController@rejectCancelMtcTechnical',
     ]);
 
+    $router->post('/approval/list-pending-approval-sales-price', [
+        'middleware' => 'access:APPROVAL MONITORING - INDEX', 
+        'uses' => 'ApprovalsController@listPendingApvSalesPrice',
+    ]);
+
+    $router->post('/approval/approve-sales-price', [
+        'middleware' => 'access:APPROVAL MONITORING - INDEX', 
+        'uses' => 'ApprovalsController@approveSalesPrice',
+    ]);
+
+    $router->post('/approval/reject-sales-price', [
+        'middleware' => 'access:APPROVAL MONITORING - INDEX', 
+        'uses' => 'ApprovalsController@rejectSalesPrice',
+    ]);
+
 
 
     $router->get('/approval/filter-list-mtc_tech', 'ApprovalsController@filterListMtcTech');
     $router->post('/approval/summary-mtc-tech-desktop-approvals', 'ApprovalsController@summaryMtcTechDesktopApproval');
+
 
 
     // $router->post('/approval/recent-approval', 'ApprovalsController@showRecentTable');
@@ -783,6 +799,7 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     // Start API CRM
 
     $router->get('/crm/opportunities-report/get-report/{month}/{year}', 'crm\OpportunitiesController@getReport');
+    $router->get('/crm/cases-report/get-report', 'crm\CasesController@getReport');
     $router->post('/crm/quotes/save-approval', 'crm\QuotesController@saveApprovalQuote');
 
     // End API CRM
@@ -904,10 +921,7 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
         'uses' => 'igr\GoodReceiptsController@getGRData',
     ]);
 
-    $router->post('/igr/good-receipts/incoming-new-data', [
-        'middleware' => 'access:PURCHASE ORDER RECEIPT - CREATE', 
-        'uses' => 'igr\GoodReceiptsController@incomingNewData',
-    ]);
+    $router->post('/igr/good-receipts/incoming-new-data', 'igr\GoodReceiptsController@incomingNewData');
 
     $router->post('/igr/good-receipts/edit-po-number', [
         'middleware' => 'access:PURCHASE ORDER RECEIPT - UPDATE', 
@@ -954,5 +968,28 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     ]);
  
     // End Back Date MTC Technical 
+
+    // Start Quote
+    
+    $router->get('/crm/quotes/list-type-sales-price', [
+        'middleware' => 'access:EMPLOYEE TIME CARDS - INDEX', 
+        'uses' => 'crm\QuotesController@listTypeSalesPrice',
+    ]);
+
+    // $router->get('/crm/quotes/list-type-sales-price', 'crm\QuotesController@listTypeSalesPrice');
+
+
+    $router->post('/crm/quotes/detail-sales-price', 'crm\QuotesController@detailSalesPrice');
+    $router->post('/crm/quotes/detail-product-sales-price', 'crm\QuotesController@detailProductSalesPrice');
+
+    // End Quote
+
+    // FCM TOKEN
+
+    $router->post('/send-approval-notification/{flowName}', 'NotificationController@sendApprovalNotification');
+
+
+
+    // END FCM TOKEN
 
 });
