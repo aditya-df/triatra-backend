@@ -825,12 +825,12 @@ class GoodReceiptsController extends BaseController
             $all_data_good_item = [];
             $all_data_good_item_gr = [];
             $all_good_item_commit_gr = [];
-            $deliv_item = 0;
             foreach ($allHeaderData as $headerData) {
                 $error_log = "error:create connection SAP";
                 $lines = Lines::where('trx_po_headers_id', $headerData->header_id)->get();
                 $good_item_gr = array();
                 $good_item_gr_id = array();
+                $deliv_item = 0;
                 foreach ($lines as $line) {
                     $conv_data = array(
                         'uom' => $line['uom']
@@ -848,8 +848,7 @@ class GoodReceiptsController extends BaseController
                             "MATERIAL" => $line['material_no'],
                             "MATL_DESC" => $line['material_desc'],
                             "PO_NUMBER" => $line['po_no'],
-                            // "PO_ITEM" => $line['po_item'],
-                            "PO_ITEM" => strval($deliv_item),
+                            "PO_ITEM" => $line['po_item'],
                             "DELIV_QTY" => $line['qty_gr'],
                             "UNIT" => $uom_send["uom"]
                         );
