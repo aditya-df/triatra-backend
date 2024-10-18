@@ -1664,18 +1664,22 @@ class DeliveryGoodsController extends BaseController
                 foreach ($headerColumns as $columnName) {
                     $cell = $sheet->getCellByColumnAndRow($columnIndex, $dataRow);
                     
-                    // Set the value from the row data, ensuring to skip any columns that don't exist
-                    $cell->setValue($rowData->{$columnName} ?? '');
-    
-                    // Example for handling specific formatting
+                    // Cek apakah kolom ini ada di data, jika tidak gunakan nilai default
+                    $value = $rowData->{$columnName} ?? '';
+                    
+                    // Set value ke cell
+                    $cell->setValue($value);
+            
+                    // Format kolom for_stock
                     if ($columnName == 'for_stock') {
-                        $cell->setValue($rowData->{$columnName} == 1 ? 'Yes' : 'No');
+                        $cell->setValue($value == 1 ? 'Yes' : 'No');
                     }
-    
+            
                     $columnIndex++;
                 }
                 $dataRow++;
             }
+            
     
             // Generate the Excel file buffer
             ob_start();
