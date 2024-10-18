@@ -1506,7 +1506,6 @@ class DeliveryGoodsController extends BaseController
     public function exportData(Request $request)
     {
         try {
-            // Mengambil parameter dari request
             $userId = $request->attributes->get('userAuth');
             $pagination = $request->input('pagination');
             $sortCol = $pagination['sortCol'] ?? 'id';
@@ -1514,81 +1513,67 @@ class DeliveryGoodsController extends BaseController
             $filters = $pagination['filters'] ?? null;
             $type = $pagination['type'];
     
-            // Build where condition dari filters
+            // Build your where condition based on filters
             $whereCondition = '';
             if ($filters) {
                 $filterObj = json_decode($filters, true);
                 $whereCondition = $this->buildCustomWhereClause($filterObj);
             }
     
-            // Membuat query SQL untuk mengambil data
+            // Construct your query
             $dataQuery = "
-            SELECT
-                trx_delivered_goods.*, 
-                deliveryLocation.sname as location_name, 
-                deliveryLocation.sname as site_triatra,
-                deliverySite.updated_at as input_received_at,
-                deliverySite.created_by as input_received_at_by,
-                deliverySite.site_name,
-                deliveryGr.received_date,
-                deliveryGr.doc_gr_no, 
-                deliveryGr.condition, 
-                deliveryGr.for_stock, 
-                deliveryGr.estimate_install_date, 
-                deliveryGr.remark, 
-                deliveryGr.remark as remark_receipt, 
-                deliveryGr.estimate_delivery_date, 
-                install.installation_date, 
-                install.unit_sn, 
-                install.unit_code, 
-                install.hm_installed, 
-                install.km_installed, 
-                install.unit_condition, 
-                install.updated_at as input_installed_at, 
-                installer.created_by as input_installed_by,
-                warrant.period_month as warranty_period_month, 
-                warrant.hour_meter as warranty_hour_meter, 
-                install.remark as installation_remark, 
-                dc.updated_at as input_dc_return_at,
-                dc.created_by as input_dcr_by,
-                dc.sent_at, 
-                dc.dcr_sn, 
-                dc.lifetime_comp, 
-                dc.historical_data,
-                dc.remark as dc_return_remark,
-                creator.name as created_by
-            FROM
-                trx_delivered_goods
-            LEFT JOIN
-                `main-db`.ms_work_locations AS deliveryLocation ON trx_delivered_goods.work_location_id = deliveryLocation.id
-            LEFT JOIN
-                `core-db`.ms_ut_sites AS deliverySite ON trx_delivered_goods.ut_site_id = deliverySite.id
-            LEFT JOIN
-                `core-db`.trx_goods_receipts AS deliveryGr ON trx_delivered_goods.id = deliveryGr.delivered_good_id
-            LEFT JOIN
-                `core-db`.trx_installations AS install ON trx_delivered_goods.id = install.delivered_good_id
-            LEFT JOIN
-                `core-db`.ms_std_warranties AS warrant ON install.std_warranty_id = warrant.id
-            LEFT JOIN
-                `core-db`.trx_dc_returns AS dc ON trx_delivered_goods.id = dc.delivered_good_id
-            LEFT JOIN
-                `main-db`.users AS installer ON install.created_by = installer.id 
-            LEFT JOIN
-                `main-db`.users AS creator ON trx_delivered_goods.created_by = creator.id
-            WHERE
-                business_type = '" . $type . "' ". ($whereCondition ? ' AND (' . $whereCondition .')' : '') . "
-            ORDER BY
-                $sortCol $sortVal
+                SELECT
+                    trx_delivered_goods.*, 
+                    deliveryLocation.sname as location_name, 
+                    deliverySite.site_name, 
+                    deliveryGr.received_date, 
+                    deliveryGr.doc_gr_no, 
+                    deliveryGr.condition, 
+                    deliveryGr.for_stock, 
+                    deliveryGr.estimate_install_date, 
+                    deliveryGr.remark, 
+                    deliveryGr.estimate_delivery_date, 
+                    install.installation_date, 
+                    install.unit_sn, 
+                    install.unit_code, 
+                    install.hm_installed, 
+                    install.km_installed, 
+                    install.unit_condition, 
+                    warrant.period_month as warranty_period_month, 
+                    warrant.hour_meter as warranty_hour_meter, 
+                    install.remark as installation_remark, 
+                    dc.sent_at, 
+                    dc.dcr_sn, 
+                    dc.lifetime_comp, 
+                    dc.historical_data
+                FROM
+                    trx_delivered_goods
+                LEFT JOIN
+                    `main-db`.ms_work_locations AS deliveryLocation ON trx_delivered_goods.work_location_id = deliveryLocation.id
+                LEFT JOIN
+                    `core-db`.ms_ut_sites AS deliverySite ON trx_delivered_goods.ut_site_id = deliverySite.id
+                LEFT JOIN
+                    `core-db`.trx_goods_receipts AS deliveryGr ON trx_delivered_goods.id = deliveryGr.delivered_good_id
+                LEFT JOIN
+                    `core-db`.trx_installations AS install ON trx_delivered_goods.id = install.delivered_good_id
+                LEFT JOIN
+                    `core-db`.ms_std_warranties AS warrant ON install.std_warranty_id = warrant.id
+                LEFT JOIN
+                    `core-db`.trx_dc_returns AS dc ON trx_delivered_goods.id = dc.delivered_good_id
+                WHERE
+                    business_type = '" . $type . "' ". ($whereCondition ? ' AND (' . $whereCondition .')' : '') . "
+                ORDER BY
+                    $sortCol $sortVal
             ";
     
-            // Eksekusi query
+            // Execute your query
             $trxData = DB::connection('core-slave')->select($dataQuery);
     
-            // Membuat file Excel
+            // Create a new Excel workbook and worksheet
             $spreadsheet = new Spreadsheet();
             $sheet = $spreadsheet->getActiveSheet();
     
-            // Definisikan urutan kolom header
+            // Define the order of columns (hilangkan `updated_by`)
             $headerColumns = [
                 'id', 'created_at', 'created_by', 'serial_numbers', 'latest_stage', 'updated_at', 
                 'material_number', 'material_desc', 'batch', 'business_type', 'transaction_type', 
@@ -1603,14 +1588,14 @@ class DeliveryGoodsController extends BaseController
                 'historical_data', 'dc_return_remark'
             ];
     
-            // Set header di baris pertama
+            // Set header row
             $headerRow = 1;
             $columnIndex = 1;
             foreach ($headerColumns as $columnName) {
                 $cell = $sheet->getCellByColumnAndRow($columnIndex, $headerRow);
                 $cell->setValue($columnName);
     
-                // Set background warna untuk header
+                // Set background color for the header row
                 $style = $cell->getStyle();
                 $style->getFill()->setFillType(Fill::FILL_SOLID);
                 $style->getFill()->getStartColor()->setARGB('FFA0A0A0');
@@ -1618,56 +1603,46 @@ class DeliveryGoodsController extends BaseController
                 $columnIndex++;
             }
     
-            // Isi data mulai dari baris kedua
+            // Add data rows based on the defined header order
             $dataRow = $headerRow + 1;
             foreach ($trxData as $rowData) {
                 $columnIndex = 1; // Reset column index for each row
-                foreach ($columnOrder as $columnName) {
-                    // Pastikan kolom ada dalam data
-                    $value = isset($rowData[$columnName]) ? $rowData[$columnName] : '';
-            
-                    if (in_array($columnName, ['updated_at', 'updated_by'])) {
-                        continue; // Lewati kolom updated_at dan updated_by
-                    }
-            
+                foreach ($headerColumns as $columnName) {
                     $cell = $sheet->getCellByColumnAndRow($columnIndex, $dataRow);
-            
+                    
+                    // Set the value from the row data, ensuring to skip any columns that don't exist
+                    $cell->setValue($rowData->{$columnName} ?? '');
+    
+                    // Example for handling specific formatting
                     if ($columnName == 'for_stock') {
-                        $cell->setValue($value == 1 ? 'Yes' : 'No');
-                    } elseif (in_array($columnName, ['date_column_1', 'date_column_2'])) { // Ganti dengan nama kolom tanggal yang relevan
-                        // Misalnya jika format tanggal diperlukan
-                        $formattedDate = \Carbon\Carbon::parse($value)->format('j F Y');
-                        $cell->setValue($formattedDate);
-                    } else {
-                        $cell->setValue($value);
+                        $cell->setValue($rowData->{$columnName} == 1 ? 'Yes' : 'No');
                     }
-            
+    
                     $columnIndex++;
                 }
                 $dataRow++;
             }
-            
-            
     
-            // Menyimpan file Excel ke buffer output
+            // Generate the Excel file buffer
             ob_start();
             $writer = IOFactory::createWriter($spreadsheet, 'Xlsx');
             $writer->save('php://output');
-            $excelData = ob_get_clean(); // Ambil output buffer
+            $excelData = ob_get_clean();
     
-            // Set header untuk file download
-            return response($excelData)
-                ->header('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
-                ->header('Content-Disposition', 'attachment; filename="Monitoring_Serial_Number_Data.xlsx"')
-                ->header('Cache-Control', 'max-age=0');
+            // Set the response headers for file download
+            header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+            header('Content-Disposition: attachment; filename=Monitoring Serial Number Data.xlsx');
+            header('Cache-Control: max-age=0');
+    
+            // Send the Excel file buffer in the response
+            return response($excelData);
         } catch (\Exception $error) {
-            // Menangani error
+            // Handle any errors that might occur during export
             return response()->json(['status' => 500, 'error' => 'Failed to generate Excel file']);
         }
     }
     
     
-
     public function downloadTemplate(Request $request)
     {
         // Create a new Spreadsheet instance
