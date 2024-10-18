@@ -1506,6 +1506,7 @@ class DeliveryGoodsController extends BaseController
     public function exportData(Request $request)
     {
         try {
+            // Mengambil parameter dari request
             $userId = $request->attributes->get('userAuth');
             $pagination = $request->input('pagination');
             $sortCol = $pagination['sortCol'] ?? 'id';
@@ -1513,14 +1514,14 @@ class DeliveryGoodsController extends BaseController
             $filters = $pagination['filters'] ?? null;
             $type = $pagination['type'];
     
-            // Build your where condition based on filters
+            // Build where condition dari filters
             $whereCondition = '';
             if ($filters) {
                 $filterObj = json_decode($filters, true);
                 $whereCondition = $this->buildCustomWhereClause($filterObj);
             }
     
-            // Construct your query
+            // Membuat query SQL untuk mengambil data
             $dataQuery = "
             SELECT
                 trx_delivered_goods.*, 
@@ -1578,77 +1579,38 @@ class DeliveryGoodsController extends BaseController
                 business_type = '" . $type . "' ". ($whereCondition ? ' AND (' . $whereCondition .')' : '') . "
             ORDER BY
                 $sortCol $sortVal
-        ";
-        
+            ";
     
-            // Execute your query
+            // Eksekusi query
             $trxData = DB::connection('core-slave')->select($dataQuery);
     
-            // Create a new Excel workbook and worksheet
+            // Membuat file Excel
             $spreadsheet = new Spreadsheet();
             $sheet = $spreadsheet->getActiveSheet();
     
-            // Define the order of columns
+            // Definisikan urutan kolom header
             $headerColumns = [
-                'id',
-                'created_at',
-                'created_by',
-                'serial_numbers',
-                'latest_stage',
-                'updated_at',
-                'material_number',
-                'material_desc',
-                'batch',
-                'business_type',
-                'transaction_type',
-                'po_customer',
-                'po_customer_date',
-                'sales_order',
-                'delivery_order',
-                'gi_date',
-                'ship_to_party',
-                'end_customer',
-                'end_customer_actual',
-                'lifetime',
-                'site_triatra',
-                'site_name',
-                'input_received_at',
-                'input_received_at_by',
-                'received_date',
-                'doc_gr_no',
-                'condition',
-                'for_stock',
-                'estimate_install_date',
-                'estimate_delivery_date',
-                'remark_receipt',
-                'input_installed_at',
-                'input_installed_by',
-                'installation_date',
-                'unit_sn',
-                'unit_code',
-                'hm_installed',
-                'km_installed',
-                'unit_condition',
-                'warranty_period_month',
-                'warranty_hour_meter',
-                'installation_remark',
-                'input_dc_return_at',
-                'input_dcr_by',
-                'sent_at',
-                'dcr_sn',
-                'lifetime_comp',
-                'historical_data',
-                'dc_return_remark',
+                'id', 'created_at', 'created_by', 'serial_numbers', 'latest_stage', 'updated_at', 
+                'material_number', 'material_desc', 'batch', 'business_type', 'transaction_type', 
+                'po_customer', 'po_customer_date', 'sales_order', 'delivery_order', 'gi_date', 
+                'ship_to_party', 'end_customer', 'end_customer_actual', 'lifetime', 'site_triatra', 
+                'site_name', 'input_received_at', 'input_received_at_by', 'received_date', 'doc_gr_no', 
+                'condition', 'for_stock', 'estimate_install_date', 'estimate_delivery_date', 
+                'remark_receipt', 'input_installed_at', 'input_installed_by', 'installation_date', 
+                'unit_sn', 'unit_code', 'hm_installed', 'km_installed', 'unit_condition', 
+                'warranty_period_month', 'warranty_hour_meter', 'installation_remark', 
+                'input_dc_return_at', 'input_dcr_by', 'sent_at', 'dcr_sn', 'lifetime_comp', 
+                'historical_data', 'dc_return_remark'
             ];
     
-            // Set header row
+            // Set header di baris pertama
             $headerRow = 1;
             $columnIndex = 1;
             foreach ($headerColumns as $columnName) {
                 $cell = $sheet->getCellByColumnAndRow($columnIndex, $headerRow);
                 $cell->setValue($columnName);
     
-                // Set background color for the header row
+                // Set background warna untuk header
                 $style = $cell->getStyle();
                 $style->getFill()->setFillType(Fill::FILL_SOLID);
                 $style->getFill()->getStartColor()->setARGB('FFA0A0A0');
@@ -1656,53 +1618,54 @@ class DeliveryGoodsController extends BaseController
                 $columnIndex++;
             }
     
-            // Add data rows based on the defined header order
+            // Isi data mulai dari baris kedua
             $dataRow = $headerRow + 1;
             foreach ($trxData as $rowData) {
                 $columnIndex = 1; // Reset column index for each row
-                foreach ($rowData as $columnName => $value) {
+                foreach ($columnOrder as $columnName) {
+                    // Pastikan kolom ada dalam data
+                    $value = isset($rowData[$columnName]) ? $rowData[$columnName] : '';
+            
+                    if (in_array($columnName, ['updated_at', 'updated_by'])) {
+                        continue; // Lewati kolom updated_at dan updated_by
+                    }
+            
                     $cell = $sheet->getCellByColumnAndRow($columnIndex, $dataRow);
-
-                    // Check if column name is one of the columns that should have date format
-                    // if (in_array($columnName, ['po_customer_date', 'gi_date', 'received_date', 'installation_date', 'sent_at'])) {
-                    //     $rawDate = Carbon::createFromFormat('Y-m-d', $value);
-                    //     $formattedDate = $rawDate->format('j F Y');
-                    //     $cell->setValue($formattedDate);
-                    // } else 
-                    if($columnName == 'for_stock') {
-                        if($value == 1) {
-                            $forStock = 'Yes';
-                        } else {
-                            $forStock = 'No';
-                        }
-                        $cell->setValue($forStock);
+            
+                    if ($columnName == 'for_stock') {
+                        $cell->setValue($value == 1 ? 'Yes' : 'No');
+                    } elseif (in_array($columnName, ['date_column_1', 'date_column_2'])) { // Ganti dengan nama kolom tanggal yang relevan
+                        // Misalnya jika format tanggal diperlukan
+                        $formattedDate = \Carbon\Carbon::parse($value)->format('j F Y');
+                        $cell->setValue($formattedDate);
                     } else {
-                        // Set normal value for other columns
                         $cell->setValue($value);
                     }
-
+            
                     $columnIndex++;
                 }
                 $dataRow++;
             }
-          // Generate the Excel file buffer
-          ob_start(); // Start output buffering
-          $writer = IOFactory::createWriter($spreadsheet, 'Xlsx');
-          $writer->save('php://output');
-          $excelData = ob_get_clean(); // Get the buffered output and clean the buffer
-
-          // Set the response headers for file download
-          header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-          header('Content-Disposition: attachment; filename=Monitoring Serial Number Data.xlsx');
-          header('Cache-Control: max-age=0');
-
-          // Send the Excel file buffer in the response
-          return response($excelData);
-      } catch (\Exception $error) {
-          // Handle any errors that might occur during export
-          return response()->json(['status' => 500, 'error' => 'Failed to generate Excel file']);
-      }
-  }
+            
+            
+    
+            // Menyimpan file Excel ke buffer output
+            ob_start();
+            $writer = IOFactory::createWriter($spreadsheet, 'Xlsx');
+            $writer->save('php://output');
+            $excelData = ob_get_clean(); // Ambil output buffer
+    
+            // Set header untuk file download
+            return response($excelData)
+                ->header('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+                ->header('Content-Disposition', 'attachment; filename="Monitoring_Serial_Number_Data.xlsx"')
+                ->header('Cache-Control', 'max-age=0');
+        } catch (\Exception $error) {
+            // Menangani error
+            return response()->json(['status' => 500, 'error' => 'Failed to generate Excel file']);
+        }
+    }
+    
     
 
     public function downloadTemplate(Request $request)
