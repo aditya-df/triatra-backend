@@ -1533,6 +1533,8 @@ class DeliveryGoodsController extends BaseController
                     deliveryGr.estimate_install_date, 
                     deliveryGr.remark, 
                     deliveryGr.estimate_delivery_date, 
+                    deliveryGr.updated_at as input_received_at,
+                    deliveryGr.created_by as input_received_at_by,
                     install.installation_date, 
                     install.unit_sn, 
                     install.unit_code, 
