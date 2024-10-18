@@ -1528,8 +1528,7 @@ class DeliveryGoodsController extends BaseController
                 deliveryLocation.sname as site_triatra,
                 deliverySite.updated_at as input_received_at,
                 deliverySite.created_by as input_received_at_by,
-                deliverySite.gi_date as delivery_at,
-                deliverySite.site_name, 
+                deliverySite.site_name,
                 deliveryGr.received_date,
                 deliveryGr.doc_gr_no, 
                 deliveryGr.condition, 
@@ -1545,7 +1544,7 @@ class DeliveryGoodsController extends BaseController
                 install.km_installed, 
                 install.unit_condition, 
                 install.updated_at as input_installed_at, 
-                install.created_by as input_installed_by,
+                installer.created_by as input_installed_by,
                 warrant.period_month as warranty_period_month, 
                 warrant.hour_meter as warranty_hour_meter, 
                 install.remark as installation_remark, 
@@ -1556,7 +1555,6 @@ class DeliveryGoodsController extends BaseController
                 dc.lifetime_comp, 
                 dc.historical_data,
                 dc.remark as dc_return_remark,
-                installer.name as Input_Installed_by,
                 creator.name as created_by
             FROM
                 trx_delivered_goods
@@ -1607,7 +1605,7 @@ class DeliveryGoodsController extends BaseController
                 'po_customer_date',
                 'sales_order',
                 'delivery_order',
-                'delivery_at',
+                'gi_date',
                 'ship_to_party',
                 'end_customer',
                 'end_customer_actual',
@@ -1662,44 +1660,49 @@ class DeliveryGoodsController extends BaseController
             $dataRow = $headerRow + 1;
             foreach ($trxData as $rowData) {
                 $columnIndex = 1; // Reset column index for each row
-                foreach ($headerColumns as $columnName) {
+                foreach ($rowData as $columnName => $value) {
                     $cell = $sheet->getCellByColumnAndRow($columnIndex, $dataRow);
-                    
-                    // Cek apakah kolom ini ada di data, jika tidak gunakan nilai default
-                    $value = $rowData->{$columnName} ?? '';
-                    
-                    // Set value ke cell
-                    $cell->setValue($value);
-            
-                    // Format kolom for_stock
-                    if ($columnName == 'for_stock') {
-                        $cell->setValue($value == 1 ? 'Yes' : 'No');
+
+                    // Check if column name is one of the columns that should have date format
+                    // if (in_array($columnName, ['po_customer_date', 'gi_date', 'received_date', 'installation_date', 'sent_at'])) {
+                    //     $rawDate = Carbon::createFromFormat('Y-m-d', $value);
+                    //     $formattedDate = $rawDate->format('j F Y');
+                    //     $cell->setValue($formattedDate);
+                    // } else 
+                    if($columnName == 'for_stock') {
+                        if($value == 1) {
+                            $forStock = 'Yes';
+                        } else {
+                            $forStock = 'No';
+                        }
+                        $cell->setValue($forStock);
+                    } else {
+                        // Set normal value for other columns
+                        $cell->setValue($value);
                     }
-            
+
                     $columnIndex++;
                 }
                 $dataRow++;
             }
-            
-    
-            // Generate the Excel file buffer
-            ob_start();
-            $writer = IOFactory::createWriter($spreadsheet, 'Xlsx');
-            $writer->save('php://output');
-            $excelData = ob_get_clean();
-    
-            // Set the response headers for file download
-            header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-            header('Content-Disposition: attachment; filename=Monitoring Serial Number Data.xlsx');
-            header('Cache-Control: max-age=0');
-    
-            // Send the Excel file buffer in the response
-            return response($excelData);
-        } catch (\Exception $error) {
-            // Handle any errors that might occur during export
-            return response()->json(['status' => 500, 'error' => 'Failed to generate Excel file']);
-        }
-    }
+          // Generate the Excel file buffer
+          ob_start(); // Start output buffering
+          $writer = IOFactory::createWriter($spreadsheet, 'Xlsx');
+          $writer->save('php://output');
+          $excelData = ob_get_clean(); // Get the buffered output and clean the buffer
+
+          // Set the response headers for file download
+          header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+          header('Content-Disposition: attachment; filename=Monitoring Serial Number Data.xlsx');
+          header('Cache-Control: max-age=0');
+
+          // Send the Excel file buffer in the response
+          return response($excelData);
+      } catch (\Exception $error) {
+          // Handle any errors that might occur during export
+          return response()->json(['status' => 500, 'error' => 'Failed to generate Excel file']);
+      }
+  }
     
 
     public function downloadTemplate(Request $request)
