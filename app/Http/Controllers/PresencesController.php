@@ -450,7 +450,7 @@ class PresencesController extends BaseController
                 return response()->json(['status' => 200, 'values' => 'Success record check-log!', 'distance' => $jarak, 'time_now' => $currentDateTime]);
             } else {
                 DB::rollback();
-                return response()->json(['status' => 500, 'values' => 'there is error, please contact IT!', 'error' => $e, 'check' => $newETC]);
+                return response()->json(['status' => 500, 'values' => 'there is error, please contact IT!', 'error' => $newETC->errors(), 'check' => $newETC]);
             }
             
             return response()->json(['message' => 'Image uploaded successfully'], 200);
@@ -678,7 +678,8 @@ class PresencesController extends BaseController
         // Check organization assignments
         $findOra = OrganizationAssignment::where([
             'employee_id' => $findEmployee->id,
-            'default_ora' => true
+            'default_ora' => true,
+            'end_date' => null
         ])->first();
 
         if (!$findOra) {
