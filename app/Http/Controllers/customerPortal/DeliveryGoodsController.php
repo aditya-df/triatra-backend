@@ -1622,21 +1622,31 @@ class DeliveryGoodsController extends BaseController
             $dataRow = $headerRow + 1;
             foreach ($trxData as $rowData) {
                 $columnIndex = 1; // Reset column index for each row
-                foreach ($headerColumns as $columnName) {
-                    // Cek apakah kolom ada di $rowData
-                    $value = isset($rowData->{$columnName}) ? $rowData->{$columnName} : '';
+                foreach ($columnOrder as $columnName) {
+                    // Pastikan kolom ada dalam data
+                    $value = isset($rowData[$columnName]) ? $rowData[$columnName] : '';
             
-                    // Tangani format khusus, misal untuk 'for_stock'
-                    if ($columnName == 'for_stock') {
-                        $value = $value == 1 ? 'Yes' : 'No';
+                    if (in_array($columnName, ['updated_at', 'updated_by'])) {
+                        continue; // Lewati kolom updated_at dan updated_by
                     }
             
                     $cell = $sheet->getCellByColumnAndRow($columnIndex, $dataRow);
-                    $cell->setValue($value); // Assign value ke kolom yang sesuai
+            
+                    if ($columnName == 'for_stock') {
+                        $cell->setValue($value == 1 ? 'Yes' : 'No');
+                    } elseif (in_array($columnName, ['date_column_1', 'date_column_2'])) { // Ganti dengan nama kolom tanggal yang relevan
+                        // Misalnya jika format tanggal diperlukan
+                        $formattedDate = \Carbon\Carbon::parse($value)->format('j F Y');
+                        $cell->setValue($formattedDate);
+                    } else {
+                        $cell->setValue($value);
+                    }
+            
                     $columnIndex++;
                 }
                 $dataRow++;
             }
+            
             
     
             // Menyimpan file Excel ke buffer output
