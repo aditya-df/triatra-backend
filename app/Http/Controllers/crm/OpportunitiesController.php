@@ -292,6 +292,81 @@ class OpportunitiesController extends BaseController
                                             $result[$queue]['unittype'] = '';
                                             break;
                                     }
+
+                                    if ($value->kre_quotegenerated == true) {
+                                        $result[$queue]['quotegenerated'] = 'Quoted';
+                                    } else {
+                                        $result[$queue]['quotegenerated'] = 'Unquoted';
+                                    }
+
+
+                                    switch ($value->statuscode) {
+                                        case '1':
+                                            $result[$queue]['statusreason'] = 'In Progress';
+                                            break;
+                                        case '2':
+                                            $result[$queue]['statusreason'] = 'On Hold';
+                                            break;
+                                        case '3':
+                                            $result[$queue]['statusreason'] = 'Won';
+                                            break;
+                                        case '4':
+                                            $result[$queue]['statusreason'] = 'Data Input Error';
+                                            break;
+                                        case '5':
+                                            $result[$queue]['statusreason'] = 'Product Spec';
+                                            break;
+                                        case '168.500.000':
+                                            $result[$queue]['statusreason'] = 'Lead Time Delivery';
+                                            break;
+                                        case '168.500.001':
+                                            $result[$queue]['statusreason'] = 'Project Cancelled';
+                                            break;
+                                        case '168.500.002':
+                                            $result[$queue]['statusreason'] = 'Administration';
+                                            break;
+                                        case '168.500.003':
+                                            $result[$queue]['statusreason'] = 'Regulation';
+                                            break;
+                                        case '168.500.004':
+                                            $result[$queue]['statusreason'] = 'Regulation';
+                                            break;
+                                        case '168.500.005':
+                                            $result[$queue]['statusreason'] = 'Price';
+                                            break;
+                                        case '168.500.006':
+                                            $result[$queue]['statusreason'] = 'Other';
+                                            break;
+                                        case '168.500.007':
+                                            $result[$queue]['statusreason'] = 'Project Pending';
+                                            break;
+                                        case '168.500.008':
+                                            $result[$queue]['statusreason'] = 'Close Lost Unspecified';
+                                            break;
+                                        default:
+                                            $result[$queue]['statusreason'] = '';
+                                            break;
+                                    }
+
+                                    switch ($value->kre_flag) {
+                                        case '0':
+                                            $result[$queue]['flag'] = 'Manual';
+                                            break;
+                                        case '1':
+                                            $result[$queue]['flag'] = 'Integration';
+                                            break;
+                                        case '2':
+                                            $result[$queue]['flag'] = 'TSM';
+                                            break;
+                                        case '167.490.000':
+                                            $result[$queue]['flag'] = 'Minex';
+                                            break;
+                                        default:
+                                            $result[$queue]['flag'] = '';
+                                            break;
+                                    }
+
+
                                     $queue++;
                                 }
 

@@ -295,7 +295,18 @@
                                     $new_gr_history->qty_po = $good_item_gr[$i]['qty_po'];
                                     $new_gr_history->qty_gr = $good_item_gr[$i]['qty_gr'];
                                     $new_gr_history->qty_on_hand = intval($good_item_gr[$i]['qty_on_hand']) + intval($good_item_gr[$i]['qty_gr']);
-                                    $new_gr_history->uom = $good_item_gr[$i]['uom'];
+                                    
+                                    if ($good_item_gr[$i]['uom'] == "ST") {
+                                        $conv_data_save = array
+                                            (
+                                                'uom' => $good_item_gr[$i]['uom']
+                                            );
+                                        $uom_to_save = $this->globalController->conversion($conv_data_save);
+                                        $new_gr_history->uom = $uom_to_save['uom'];
+                                    } else {
+                                        $new_gr_history->uom = $good_item_gr[$i]['uom'];
+                                    }
+                                    
                                     $new_gr_history->material_doc_no = $materialDoc;
                                     $new_gr_history->material_doc_year = $matDocYear;
                                     $new_gr_history->movement_type = $good_item_gr[$i]['move_type'];
@@ -373,36 +384,26 @@
                                 'FIELDS' => [
                                     [
                                         "FIELDNAME" => "EBELP",
-                                        "OFFSET" => "000000",
-                                        "LENGTH" => "000005",
                                         "TYPE" => "N",
                                         "FIELDTEXT" => "Item Number of Purchasing Document"
                                     ],
                                     [
                                         "FIELDNAME" => "EBELN",
-                                        "OFFSET" => "000027",
-                                        "LENGTH" => "000010",
                                         "TYPE" => "C",
                                         "FIELDTEXT" => "Purchasing Document Number"
                                     ],
                                     [
                                         "FIELDNAME" => "BELNR",
-                                        "OFFSET" => "000016",
-                                        "LENGTH" => "000010",
                                         "TYPE" => "C",
                                         "FIELDTEXT" => "Number of Material Document"
                                     ],
                                     [
                                         "FIELDNAME" => "CHARG",
-                                        "OFFSET" => "000005",
-                                        "LENGTH" => "000010",
                                         "TYPE" => "C",
                                         "FIELDTEXT" => "Batch Number"
                                     ],
                                     [
                                         "FIELDNAME" => "BUZEI",
-                                        "OFFSET" => "000000",
-                                        "LENGTH" => "000004",
                                         "TYPE" => "N",
                                         "FIELDTEXT" => "Item in Material Document"
                                     ]

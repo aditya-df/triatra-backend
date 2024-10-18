@@ -25,10 +25,17 @@ class VHSRequest extends Model
         'sales_order',
         'delivery_order',
         'transfer_order',
-        'billing_doc',
+        'biling_doc',
         'billing_date',
         'ba_number',
-        'amount'
+        'amount',
+        'work_location_id',
+        'integration',
+        'req_delivery_date',
+        'cust_reference_date',
+        'sales_employee',
+        'sales_employee_2',
+        'marketing_representative'
     ];
 
     protected $connection = 'vhs';
@@ -48,4 +55,15 @@ class VHSRequest extends Model
     {
         return $this->hasMany(VHSRequestLog::class, 'vhs_request_id');
     }
+
+    public function customer()
+    {
+        return $this->belongsTo(Customer::class, 'customer_id', 'id');
+    }
+
+    public function customerStorage()
+    {
+        return $this->belongsTo(CustomerStorage::class, 'customer_id', 'customer_id');
+    }
+
 }

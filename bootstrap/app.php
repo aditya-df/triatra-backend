@@ -128,3 +128,4 @@ $app->router->group([
 return $app;
 
 $app->singleton(App\Http\Controllers\GlobalController::class);
+$app->register(Illuminate\Database\MigrationServiceProvider::class);

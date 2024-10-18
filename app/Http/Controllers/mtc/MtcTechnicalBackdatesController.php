@@ -254,12 +254,21 @@ class MtcTechnicalBackdatesController extends BaseController
         return implode('-', str_split($shortUuid, 4));
     }
 
-    public function createBackdate(Request $request)
-    {
-        $userId = $request->attributes->get('userAuth');
-        // $userId = 6;    
-        
-        try{
+public function createBackdate(Request $request)
+{
+    $data = $request->all();
+    
+    $activeToken = MtcTechnicalBackdate::where('work_location_id', '=', $data['work_location_id'])
+        ->where('status', '=', 'active')
+        ->first();
+
+    if ($activeToken) {
+        $activeToken->status = 'inactive';
+        $activeToken->updated_at = now();
+        $activeToken->save();
+    }
+
+    try {
         $this->validate($request, [
             'work_location_id' => 'required|integer',
             'start_date' => 'required|date',
@@ -267,11 +276,13 @@ class MtcTechnicalBackdatesController extends BaseController
         ]);
 
         $data = $request->only(['work_location_id', 'start_date', 'finish_date']);
+        $userId = $request->attributes->get('userAuth');
+
         $data['created_by'] = $userId; 
         $data['_token'] = $this->generateToken(15);
         $data['status'] = 'active';
-        $data['created_at'] = date('Y-m-d H:i:s');
-        $data['updated_at'] = date('Y-m-d H:i:s');
+        $data['created_at'] = now(); 
+        $data['updated_at'] = now(); 
 
         $record = MtcTechnicalBackdate::create($data);
 
@@ -287,6 +298,7 @@ class MtcTechnicalBackdatesController extends BaseController
             'message' => 'Something went wrong!',
         ], 500);
     }
-    }
+}
+
 
 }

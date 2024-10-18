@@ -825,12 +825,12 @@ class GoodReceiptsController extends BaseController
             $all_data_good_item = [];
             $all_data_good_item_gr = [];
             $all_good_item_commit_gr = [];
+            $deliv_item = 0;
             foreach ($allHeaderData as $headerData) {
                 $error_log = "error:create connection SAP";
                 $lines = Lines::where('trx_po_headers_id', $headerData->header_id)->get();
                 $good_item_gr = array();
                 $good_item_gr_id = array();
-                $deliv_item = 0;
                 foreach ($lines as $line) {
                     $conv_data = array(
                         'uom' => $line['uom']
@@ -1126,36 +1126,26 @@ class GoodReceiptsController extends BaseController
                 'FIELDS' => [
                     [
                         "FIELDNAME" => "EBELP",
-                        "OFFSET" => "000000",
-                        "LENGTH" => "000005",
                         "TYPE" => "N",
                         "FIELDTEXT" => "Item Number of Purchasing Document"
                     ],
                     [
                         "FIELDNAME" => "EBELN",
-                        "OFFSET" => "000027",
-                        "LENGTH" => "000010",
                         "TYPE" => "C",
                         "FIELDTEXT" => "Purchasing Document Number"
                     ],
                     [
                         "FIELDNAME" => "BELNR",
-                        "OFFSET" => "000016",
-                        "LENGTH" => "000010",
                         "TYPE" => "C",
                         "FIELDTEXT" => "Number of Material Document"
                     ],
                     [
                         "FIELDNAME" => "CHARG",
-                        "OFFSET" => "000005",
-                        "LENGTH" => "000010",
                         "TYPE" => "C",
                         "FIELDTEXT" => "Batch Number"
                     ],
                     [
                         "FIELDNAME" => "BUZEI",
-                        "OFFSET" => "000000",
-                        "LENGTH" => "000004",
                         "TYPE" => "N",
                         "FIELDTEXT" => "Item in Material Document"
                     ]
