@@ -870,9 +870,12 @@ class GoodReceiptsController extends BaseController
                         );
                         $good_item_gr_id[] = $line->id;
                         $all_good_item_commit_gr[] = array(
+                            "MATERIAL" => $line['material_no'],
                             "PLANT" => substr($get_work_location->sname, 0, 4),
                             "MOVE_TYPE" => $line["movement_type"],
-                            "DELIV_ITEM_TO_SEARCH" => strval($deliv_item), // nomor item di inbound
+                            // "DELIV_ITEM_TO_SEARCH" => strval($deliv_item), // nomor item di inbound
+                            "PO_NUMBER" => $line["po_no"],
+                            "PO_ITEM" => $line["po_item"],
                             "ENTRY_QNT" => $line["qty_gr"],
                             "ENTRY_UOM" => $uom_send["uom"],
                             "MVT_IND" => "B"
