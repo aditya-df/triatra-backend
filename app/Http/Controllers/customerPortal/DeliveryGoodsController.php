@@ -1528,9 +1528,9 @@ class DeliveryGoodsController extends BaseController
                     deliverySite.site_name,
                     deliverySite.site_name as site_triatra, 
                     deliveryGr.received_date, 
-                    deliveryGr.doc_gr_no, 
-                    deliveryGr.condition, 
-                    deliveryGr.for_stock, 
+                    deliveryGr.doc_gr_no,
+                    deliveryGr.condition,
+                    deliveryGr.for_stock,
                     deliveryGr.estimate_install_date, 
                     deliveryGr.remark as remark_receipt, 
                     deliveryGr.estimate_delivery_date, 
@@ -1553,7 +1553,8 @@ class DeliveryGoodsController extends BaseController
                     dc.sent_at, 
                     dc.dcr_sn, 
                     dc.lifetime_comp, 
-                    dc.historical_data
+                    dc.historical_data,
+                    IF(users_install.name IS NOT NULL, users_install.name, install.created_by) as input_installed_by
                 FROM
                     trx_delivered_goods
                 LEFT JOIN
@@ -1568,6 +1569,8 @@ class DeliveryGoodsController extends BaseController
                     `core-db`.ms_std_warranties AS warrant ON install.std_warranty_id = warrant.id
                 LEFT JOIN
                     `core-db`.trx_dc_returns AS dc ON trx_delivered_goods.id = dc.delivered_good_id
+                LEFT JOIN
+                    `core-db`.users AS users_install ON install.created_by = users_install.id
                 WHERE
                     business_type = '" . $type . "' ". ($whereCondition ? ' AND (' . $whereCondition .')' : '') . "
                 ORDER BY
