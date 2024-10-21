@@ -1622,11 +1622,10 @@ class DeliveryGoodsController extends BaseController
             // Add data rows based on the defined header order
             $dataRow = $headerRow + 1;
             foreach ($trxData as $rowData) {
-                $columnIndex = 1; // Reset column index for each row
+                $columnIndex = 1; 
                 foreach ($headerColumns as $columnName) {
                     $cell = $sheet->getCellByColumnAndRow($columnIndex, $dataRow);
                     
-                    // Set the value from the row data, ensuring to skip any columns that don't exist
                     $cell->setValue($rowData->{$columnName} ?? '');
     
                     // Example for handling specific formatting
