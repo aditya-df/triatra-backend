@@ -1535,7 +1535,7 @@ class DeliveryGoodsController extends BaseController
                     deliveryGr.remark as remark_receipt, 
                     deliveryGr.estimate_delivery_date, 
                     deliveryGr.updated_at as input_received_at,
-                    deliveryGr.created_by as input_received_at_by,
+                    IF(users_goodreceipt.name IS NOT NULL, users_goodreceipt.name, trx_goods_receipts) as input_received_at_by,
                     install.installation_date, 
                     install.unit_sn, 
                     install.unit_code, 
@@ -1554,7 +1554,8 @@ class DeliveryGoodsController extends BaseController
                     dc.dcr_sn, 
                     dc.lifetime_comp, 
                     dc.historical_data,
-                    IF(users_install.name IS NOT NULL, users_install.name, install.created_by) as input_installed_by
+                    IF(users_install.name IS NOT NULL, users_install.name, install.created_by) as input_installed_by,
+                    IF(user_delivered.name IS NOT NULL, user_delivered.name, trx_delivered_good.created_by) as created_by
                 FROM
                     trx_delivered_goods
                 LEFT JOIN
@@ -1571,6 +1572,10 @@ class DeliveryGoodsController extends BaseController
                     `core-db`.trx_dc_returns AS dc ON trx_delivered_goods.id = dc.delivered_good_id
                 LEFT JOIN
                     `core-db`.users AS users_install ON install.created_by = users_install.id
+                LEFT JOIN
+                    `core-db`.users AS users_goodreceipt ON trx_goods_receipts.created_by = users_goodreceipt.id
+                LEFT JOIN
+                    `core-db`.users AS user_delivered ON trx_delivered_good.created_by = user_delivered.id
                 WHERE
                     business_type = '" . $type . "' ". ($whereCondition ? ' AND (' . $whereCondition .')' : '') . "
                 ORDER BY
