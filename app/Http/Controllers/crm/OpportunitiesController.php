@@ -348,6 +348,24 @@ class OpportunitiesController extends BaseController
                                             break;
                                     }
 
+                                    switch ($value->kre_flag) {
+                                        case '0':
+                                            $result[$queue]['flag'] = 'Manual';
+                                            break;
+                                        case '1':
+                                            $result[$queue]['flag'] = 'Integration';
+                                            break;
+                                        case '2':
+                                            $result[$queue]['flag'] = 'TSM';
+                                            break;
+                                        case '167.490.000':
+                                            $result[$queue]['flag'] = 'Minex';
+                                            break;
+                                        default:
+                                            $result[$queue]['flag'] = '';
+                                            break;
+                                    }
+
 
                                     $queue++;
                                 }
