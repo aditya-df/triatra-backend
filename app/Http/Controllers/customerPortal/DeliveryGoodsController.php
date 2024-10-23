@@ -1535,7 +1535,7 @@ class DeliveryGoodsController extends BaseController
                     deliveryGr.remark as remark_receipt, 
                     deliveryGr.estimate_delivery_date, 
                     deliveryGr.updated_at as input_received_at,
-                    IF(users_goodreceipt.name IS NOT NULL, users_goodreceipt.name, trx_goods_receipts) as input_received_at_by,
+                    deliveryGr.created_by as input_received_at_by,
                     install.installation_date, 
                     install.unit_sn, 
                     install.unit_code, 
@@ -1554,7 +1554,7 @@ class DeliveryGoodsController extends BaseController
                     dc.dcr_sn, 
                     dc.lifetime_comp, 
                     dc.historical_data,
-                    IF(users_install.name IS NOT NULL, users_install.name, install.created_by) as input_installed_by,
+                    IF(users_install.name IS NOT NULL, users_install.name, install.created_by) as input_installed_by
                 FROM
                     trx_delivered_goods
                 LEFT JOIN
@@ -1571,9 +1571,6 @@ class DeliveryGoodsController extends BaseController
                     `core-db`.trx_dc_returns AS dc ON trx_delivered_goods.id = dc.delivered_good_id
                 LEFT JOIN
                     `core-db`.users AS users_install ON install.created_by = users_install.id
-                LEFT JOIN
-                    `core-db`.users AS users_goodreceipt ON trx_goods_receipts.created_by = users_goodreceipt.id
-
                 WHERE
                     business_type = '" . $type . "' ". ($whereCondition ? ' AND (' . $whereCondition .')' : '') . "
                 ORDER BY
@@ -1620,10 +1617,11 @@ class DeliveryGoodsController extends BaseController
             // Add data rows based on the defined header order
             $dataRow = $headerRow + 1;
             foreach ($trxData as $rowData) {
-                $columnIndex = 1; 
+                $columnIndex = 1; // Reset column index for each row
                 foreach ($headerColumns as $columnName) {
                     $cell = $sheet->getCellByColumnAndRow($columnIndex, $dataRow);
                     
+                    // Set the value from the row data, ensuring to skip any columns that don't exist
                     $cell->setValue($rowData->{$columnName} ?? '');
     
                     // Example for handling specific formatting

@@ -1574,24 +1574,24 @@ class EmergencyTroubleReportsController extends BaseController
                 'po_backup', 'po_backup_date', 'po_backup_evidence', 'closed_date', 'closed_remark'
             ];
     
-            $headerRow = 1;
-            $columnIndex = 1;
-            foreach ($headerColumn as $columnName) {
-                $cell = $sheet->getCellByColumnAndRow($columnIndex, $headerRow);
-                $cell->setValue($columnName);
-                $columnIndex++;
-            }
-    
-            $dataRow = $headerRow + 1;
-            foreach ($trxData as $rowData) {
+                $headerRow = 1; 
                 $columnIndex = 1; 
+
                 foreach ($headerColumn as $columnName) {
-                    $cell = $sheet->getCellByColumnAndRow($columnIndex, $dataRow);
-                    $cell->setValue($rowData->{$columnName} ?? '');
+                    $sheet->setCellValueByColumnAndRow($columnIndex, $headerRow, $columnName);
                     $columnIndex++;
                 }
-                $dataRow++;
-            }
+
+                $dataRow = 2; 
+                foreach ($trxData as $rowData) {
+                    $columnIndex = 1; 
+                    foreach ($headerColumn as $columnName) {
+                        $sheet->setCellValueByColumnAndRow($columnIndex, $dataRow, $rowData->{$columnName} ?? '');
+                        $columnIndex++; 
+                    }
+                    $dataRow++; 
+                }
+
     
             ob_start(); 
             $writer = IOFactory::createWriter($spreadsheet, 'Xlsx');
