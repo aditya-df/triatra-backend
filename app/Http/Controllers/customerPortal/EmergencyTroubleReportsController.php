@@ -1443,6 +1443,7 @@ class EmergencyTroubleReportsController extends BaseController
     
             $dataQuery = "
             SELECT
+                trx_etr_forms.*, 
                 trx_etr_forms.id,
                 trx_etr_forms.created_at,
                 etrDelivery.ship_to_party AS ship_to_party_actual,
@@ -1565,7 +1566,7 @@ class EmergencyTroubleReportsController extends BaseController
             $spreadsheet = new Spreadsheet();
             $sheet = $spreadsheet->getActiveSheet();
     
-            $headerColumn = [
+            $headerColumns = [
                 'id', 'created_at', 'ship_to_party_actual', 'site_triatra', 'submitted_at', 'etr_no', 'latest_status', 'serial_numbers',
                 'created_by', 'reported_by', 'job_position', 'trouble_date', 'trouble_hm', 'trouble_km', 'lifetime_comp', 'symptom', 'unit_condition',
                 'analysis', 'part_no_caused', 'correction_made', 'conclusion', 'etr_attachment', 'validated_date', 'validated_remark',
@@ -1574,24 +1575,41 @@ class EmergencyTroubleReportsController extends BaseController
                 'po_backup', 'po_backup_date', 'po_backup_evidence', 'closed_date', 'closed_remark'
             ];
     
-                $headerRow = 1; 
-                $columnIndex = 1; 
+          // Set header row
+          $headerRow = 1;
+          $columnIndex = 1;
+          foreach ($headerColumns as $columnName) {
+              $cell = $sheet->getCellByColumnAndRow($columnIndex, $headerRow);
+              $cell->setValue($columnName);
+  
+              // Set background color for the header row
+              $style = $cell->getStyle();
+              $style->getFill()->setFillType(Fill::FILL_SOLID);
+              $style->getFill()->getStartColor()->setARGB('FFA0A0A0');
+  
+              $columnIndex++;
+          }
 
-                foreach ($headerColumn as $columnName) {
-                    $sheet->setCellValueByColumnAndRow($columnIndex, $headerRow, $columnName);
+           
+            // Add data rows based on the defined header order
+            $dataRow = $headerRow + 1;
+            foreach ($trxData as $rowData) {
+                $columnIndex = 1; // Reset column index for each row
+                foreach ($headerColumns as $columnName) {
+                    $cell = $sheet->getCellByColumnAndRow($columnIndex, $dataRow);
+                    
+                    // Set the value from the row data, ensuring to skip any columns that don't exist
+                    $cell->setValue($rowData->{$columnName} ?? '');
+    
+                    // Example for handling specific formatting
+                    if ($columnName == 'for_stock') {
+                        $cell->setValue($rowData->{$columnName} == 1 ? 'Yes' : 'No');
+                    }
+    
                     $columnIndex++;
                 }
-
-                $dataRow = 2; 
-                foreach ($trxData as $rowData) {
-                    $columnIndex = 1; 
-                    foreach ($headerColumn as $columnName) {
-                        $sheet->setCellValueByColumnAndRow($columnIndex, $dataRow, $rowData->{$columnName} ?? '');
-                        $columnIndex++; 
-                    }
-                    $dataRow++; 
-                }
-
+                $dataRow++;
+            }
     
             ob_start(); 
             $writer = IOFactory::createWriter($spreadsheet, 'Xlsx');
