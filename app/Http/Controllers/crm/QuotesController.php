@@ -462,6 +462,17 @@ class QuotesController extends BaseController
                         if ($date_now < date('Ymd H:i:s', $date)) {
                             if (isset($_GET['area_code'])) {
                                 $area_code = $_GET['area_code'];
+
+                                if (preg_match('/^\d{4}$/', $area_code)) {
+                                    
+                                } else {
+                                    $data['message'] = 'Please fill Area Code with Correct Code';        
+                                    $data['result'] = [];
+                                    return response()->json([
+                                        'data'    => $data
+                                    ], 200);
+                                }
+
                             } else {
                                 $area_code = '';
                             }
