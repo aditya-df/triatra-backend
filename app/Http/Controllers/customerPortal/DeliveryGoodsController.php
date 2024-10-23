@@ -1555,7 +1555,7 @@ class DeliveryGoodsController extends BaseController
                     dc.lifetime_comp, 
                     dc.historical_data,
                     IF(users_install.name IS NOT NULL, users_install.name, install.created_by) as input_installed_by,
-                    IF(user_delivered.name IS NOT NULL, user_delivered.name, trx_delivered_good.created_by) as created_by
+                    IF(user_delivered.name IS NOT NULL, user_delivered.name, trx_delivered_goods.created_by) as created_by
                 FROM
                     trx_delivered_goods
                 LEFT JOIN

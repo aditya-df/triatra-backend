@@ -1446,11 +1446,27 @@ class EmergencyTroubleReportsController extends BaseController
             $dataQuery = "
             SELECT
                 trx_etr_forms.*, 
-                etrLogValidated.created_at AS validated_date, -- Diambil dari etrLog untuk status 'validated'
-                etrLogResolution.created_at AS resolution_date, -- Diambil dari etrLog untuk status 'resolution'
-                etrLogTechnicalDecision.created_at AS technical_decision_date, -- Diambil dari etrLog untuk status 'technical_decision'
-                etrLogClosed.created_at AS closed_date, -- Diambil dari etrLog untuk status 'closed'
-                etrLogFinalDecision.created_at AS final_decision_date, -- Diambil dari etrLog untuk status 'final_decision'
+                trx_etr_forms.created_at AS submitted_at,
+                trx_etr_forms.etr_no AS etr_no,
+                trx_etr_forms.latest_status AS latest_status,
+                trx_etr_forms.serial_numbers AS serial_numbers,
+                trx_etr_forms.created_by AS created_by,
+                trx_etr_forms.resolution AS resolution,
+                trx_etr_forms.resolution_progress AS resolution_progress,
+                trx_etr_forms.po_backup_submitted_date AS po_backup_submitted_date,
+
+
+                po_backup_date
+                etrLogValidated.created_at AS validated_date, 
+                etrLogResolution.created_at AS resolution_date, 
+                etrLogTechnicalDecision.created_at AS technical_decision_date,
+                etrLogClosed.created_at AS closed_date, 
+                etrLogFinalDecision.created_at AS final_decision_date, 
+                etrLogValidatedRemark.created_at AS validated_remark, 
+                etrLogResolutionRemark.created_at AS resolution_remark, 
+                etrLogTechnicalDecisionRemark.created_at AS technical_decision_remark,
+                etrLogClosedRemark.created_at AS closed_remark, 
+                etrLogFinalDecisionRemark.created_at AS final_decision_remark, 
                 etrDelivery.serial_numbers,
                 etrDelivery.po_customer,
                 etrDelivery.po_customer_date,
@@ -1459,9 +1475,9 @@ class EmergencyTroubleReportsController extends BaseController
                 etrDelivery.material_desc,
                 etrDelivery.business_type,
                 etrDelivery.transaction_type,
-                etrDelivery.ship_to_party,
+                etrDelivery.ship_to_party AS ship_to_party_actual,
                 etrDelivery.end_customer,
-                deliveryLocation.sname AS location_name,
+                deliveryLocation.sname AS site_triatra,
                 deliverySite.site_name, 
                 resolutionLogs.resolution_status,
                 etrInstallation.installation_date,
@@ -1559,13 +1575,72 @@ class EmergencyTroubleReportsController extends BaseController
                 ORDER BY
                     id DESC
             ) AS etrLogFinalDecision ON trx_etr_forms.id = etrLogFinalDecision.etr_form_id
+
+              LEFT JOIN (
+                SELECT
+                    etr_form_id,
+                    remark
+                FROM
+                    trx_etr_logs
+                WHERE
+                    status = 'validated'
+                ORDER BY
+                    id DESC
+            ) AS etrLogValidatedRemark ON trx_etr_forms.id = etrLogValidated.etr_form_id
+
+            LEFT JOIN (
+                SELECT
+                    etr_form_id,
+                    remark
+                FROM
+                    trx_etr_logs
+                WHERE
+                    status = 'resolution'
+                ORDER BY
+                    id DESC
+            ) AS etrLogResolutionRemark ON trx_etr_forms.id = etrLogResolutionRemark.etr_form_id
         
+            LEFT JOIN (
+                SELECT
+                    etr_form_id,
+                    remark
+                FROM
+                    trx_etr_logs
+                WHERE
+                    status = 'technical_decision'
+                ORDER BY
+                    id DESC
+            ) AS etrLogTechnicalDecisionRemark ON trx_etr_forms.id = etrLogTechnicalDecision.etr_form_id
+        
+            LEFT JOIN (
+                SELECT
+                    etr_form_id,
+                    remark
+                FROM
+                    trx_etr_logs
+                WHERE
+                    status = 'closed'
+                ORDER BY
+                    id DESC
+            ) AS etrLogClosedRemark ON trx_etr_forms.id = etrLogClosed.etr_form_id
+        
+            LEFT JOIN (
+                SELECT
+                    etr_form_id,
+                    remark
+                FROM
+                    trx_etr_logs
+                WHERE
+                    status = 'final_decision'
+                ORDER BY
+                    id DESC
+            ) AS etrLogFinalDecisionRemark ON trx_etr_forms.id = etrLogFinalDecision.etr_form_id
+
             WHERE
                 etrDelivery.business_type = '" . $type . "' ". ($whereCondition ? ' AND (' . $whereCondition .')' : '') . "
             ORDER BY
                 $sortCol $sortVal
         ";
-        
 
             // Execute your query
             $trxData = DB::connection('core-slave')->select($dataQuery);
@@ -1577,7 +1652,7 @@ class EmergencyTroubleReportsController extends BaseController
             $headerColumn= [
                 'id' , 'created_at', 'ship_to_party_actual' , 'site_triatra', 'submitted_at', 'etr_no', 'latest_status', 'serial_numbers',
                 'created_by', 'reported_by', 'job_position', 'trouble_date', 'trouble_hm', 'trouble_km', 'lifetime_comp', 'symptom', 'unit_condition',
-                'analysis', 'part_no_caused', 'correction_made', 'conclusion_trouble_report', 'etr_attachment', 'validated_date', 'validated_remark',
+                'analysis', 'part_no_caused', 'correction_made', 'conclusion', 'etr_attachment', 'validated_date', 'validated_remark',
                 'sro_warranty', 'resolution', 'resolution_date', 'resolution_remark', 'resolution_progress', 'technical_decision', 'technical_decision_date',
                 'technical_decision_remark', 'tfr_attachment', 'final_decision', 'final_decision_date', 'final_decision_remark', 'backup_product_id', 'po_backup_submitted_date',
                 'po_backup', 'po_backup_date', 'po_backup_evidence', 'closed_date', 'closed_remark'
@@ -1594,7 +1669,7 @@ class EmergencyTroubleReportsController extends BaseController
                 // Set background color for the header row
                 $style = $cell->getStyle();
                 $style->getFill()->setFillType(Fill::FILL_SOLID);
-                $style->getFill()->getStartColor()->setARGB('FFA0A0A0'); // You can change the color code as needed
+                $style->getFill()->getStartColor()->setARGB('FFA0A0A0'); 
 
                 $columnIndex++;
             }
@@ -1602,9 +1677,13 @@ class EmergencyTroubleReportsController extends BaseController
             // Add data rows
             $dataRow = $headerRow + 1;
             foreach ($trxData as $rowData) {
-                $columnIndex = 1;
-                foreach ($rowData as $value) {
-                    $sheet->setCellValueByColumnAndRow($columnIndex, $dataRow, $value);
+                $columnIndex = 1; 
+                foreach ($headerColumns as $columnName) {
+                    $cell = $sheet->getCellByColumnAndRow($columnIndex, $dataRow);
+                    
+                    $cell->setValue($rowData->{$columnName} ?? '');
+    
+    
                     $columnIndex++;
                 }
                 $dataRow++;
