@@ -468,9 +468,15 @@ class QuotesController extends BaseController
                             
                             try {
                                 $result = $this->globalController->get_info_sn($_GET['serial_number'], $area_code);
-                        
-                                $data['message'] = 'Successfully processed!';        
-                                $data['result'] = $result;
+                                
+                                if ($result == 'Data Serial Number Not Found') {
+                                    $data['message'] = $result;        
+                                    $data['result'] = [];
+                                } else {
+                                    $data['message'] = 'Successfully processed!';        
+                                    $data['result'] = $result;
+                                }
+                                
                                 return response()->json([
                                     'data'    => $data
                                 ], 200);
