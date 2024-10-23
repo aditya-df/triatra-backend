@@ -1,6 +1,10 @@
 <?php
-
 namespace App\Http\Controllers;
+
+set_time_limit(0);
+ini_set('memory_limit', '2G');
+use SAPNWRFC\Connection as SapConnection;
+use SAPNWRFC\Exception as SapException;
 
 use Firebase\JWT\Key;
 use Laravel\Lumen\Routing\Controller as BaseController;
@@ -14,6 +18,7 @@ use App\Http\Models\Flow;
 use App\Http\Models\Workflow;
 use App\Http\Models\WorkflowDetail;
 use Illuminate\Support\Facades\Log;
+
 
 class GlobalController extends BaseController
 {
@@ -291,5 +296,154 @@ class GlobalController extends BaseController
 
         // Format menjadi jam, menit, detik
         return sprintf('%02d:%02d:%02d', $hours, $minutes, $seconds);
+    }
+
+    public function get_info_sn($serial_number, $area_code) {
+        $config = [
+            'ashost' => env('SAP_AHOST'),
+            'sysnr'  => env('SAP_SYSNR'),
+            'client' => env('SAP_CLIENT'),
+            'user'   => env('SAP_USER'),
+            'passwd' => env('SAP_PASSWORD'),
+            'trace'  => SapConnection::TRACE_LEVEL_OFF,
+        ];
+
+        $data = array();
+
+        try {
+            $options = [
+                'use_function_desc_cache' => false,
+            ];
+            $c = new SapConnection($config, $options);
+            
+            $error_log = "error_05";
+            $f = $c->getFunction('RFC_READ_TABLE');
+            
+            // echo $serial_number; exit();
+            $array_data = array();
+            $array_keys = array();
+
+            if ($area_code == '') {
+                $array_data[]["TEXT"] = "EQUNR = '$serial_number'";
+            } else {
+                $array_data[]["TEXT"] = "EQUNR = '$serial_number' AND IWERK = '$area_code' ";
+            }
+            
+            
+            $object = array('OPTIONS' => $array_data);
+            $check_obj = array(
+                'QUERY_TABLE' => 'V_EQUI',
+                'DELIMITER' => '|',
+                'OPTIONS' => $array_data,
+                'FIELDS' => [
+                    [
+                        "FIELDNAME" => "EQUNR",
+                        "OFFSET" => "000004",
+                        "LENGTH" => "000018",
+                        "TYPE" => "C",
+                        "FIELDTEXT" => "Equipment Number"
+                    ],
+                    [
+                        "FIELDNAME" => "IWERK",
+                        "OFFSET" => "002580",
+                        "LENGTH" => "000004",
+                        "TYPE" => "C",
+                        "FIELDTEXT" => "Maintenance Planning Plant"
+                    ],
+                    [
+                        "FIELDNAME" => "INVNR",
+                        "OFFSET" => "000156",
+                        "LENGTH" => "000025",
+                        "TYPE" => "C",
+                        "FIELDTEXT" => "Inventory number"
+                    ],
+                    [
+                        "FIELDNAME" => "CHARGE",
+                        "OFFSET" => "001098",
+                        "LENGTH" => "000010",
+                        "TYPE" => "C",
+                        "FIELDTEXT" => "Batch Number"
+                    ],
+                    [
+                        "FIELDNAME" => "MATNR",
+                        "OFFSET" => "000966",
+                        "LENGTH" => "000040",
+                        "TYPE" => "C",
+                        "FIELDTEXT" => "Material Number"
+                    ],
+                    [
+                        "FIELDNAME" => "OBJNR",
+                        "OFFSET" => "000768",
+                        "LENGTH" => "000022",
+                        "TYPE" => "C",
+                        "FIELDTEXT" => "Object number"
+                    ]
+                ]
+            );
+            
+            $result_query = $f->invoke($check_obj);
+            $data_send = array();
+            $data_print = array();
+            // return $result_query['DATA'];
+            $g = $c->getFunction('BAPI_EQUI_GETSTATUS');
+            for ($i=0; $i < count($result_query['DATA']); $i++) { 
+                $exp_detail = explode('|', $result_query['DATA'][$i]['WA']);
+                $equi_no = ltrim(trim($exp_detail[0]),'0');
+                $iwerk = trim($exp_detail[1]);
+                $invnr = trim($exp_detail[2]);
+                $charge = trim($exp_detail[3]);
+                $matnr = trim($exp_detail[4]);
+                $objnr = trim($exp_detail[5]);
+                
+                $result_query3 = $g->invoke(['EQUIPMENT' => $equi_no]);
+                $status_from_sap = $result_query3['SYSTEM_STATUS'][0]['TEXT'];
+
+                $h = $c->getFunction('RFC_READ_TABLE');
+                
+                $mara_query = $h->invoke([
+                    'QUERY_TABLE' => 'MARA',
+                    'DELIMITER' => '|',
+                    'OPTIONS' => [
+                        [
+                            "TEXT" => "MATNR = '$matnr'"
+                        ]
+                    ],
+                    'FIELDS' => [
+                        [
+                            "FIELDNAME" => "MTART"
+                        ],
+                        [
+                            "FIELDNAME" => "MATKL"
+                        ]
+                    ],
+                ]);
+
+                $mara_data = explode('|', $mara_query['DATA'][0]['WA']);
+
+                $data = array(
+                    'serial_number' => $equi_no,
+                    'site' => $iwerk,
+                    'material_number' => $matnr,
+                    'status_serial_number' => $status_from_sap,
+                    'material_group' => trim($mara_data[1]),
+                    'material_type' => trim($mara_data[0])
+                );
+            }
+
+            
+            $c->close();
+
+            if (count($data) == 0) {
+                return 'Data Serial Number Not Found';
+            } else {
+                return $data;
+            }
+            
+
+            // $data['result'] =  $data_print;
+            // $data['message'] = 'Successfully processed!';
+        } catch(SapException $ex) {
+            echo $ex;
+        }
     }
 }
