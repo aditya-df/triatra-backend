@@ -802,6 +802,8 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     $router->get('/crm/cases-report/get-report', 'crm\CasesController@getReport');
     $router->post('/crm/quotes/save-approval', 'crm\QuotesController@saveApprovalQuote');
 
+    $router->get('/crm/quotes/data-serial-number', 'crm\QuotesController@dataSerialNumber');
+
     // End API CRM
 
     // Start MTC TECHNICAL
