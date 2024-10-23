@@ -1525,29 +1525,37 @@ class DeliveryGoodsController extends BaseController
                 SELECT
                     trx_delivered_goods.*, 
                     deliveryLocation.sname as location_name, 
-                    deliverySite.site_name, 
+                    deliverySite.site_name,
+                    deliverySite.site_name as site_triatra, 
                     deliveryGr.received_date, 
-                    deliveryGr.doc_gr_no, 
-                    deliveryGr.condition, 
-                    deliveryGr.for_stock, 
+                    deliveryGr.doc_gr_no,
+                    deliveryGr.condition,
+                    deliveryGr.for_stock,
                     deliveryGr.estimate_install_date, 
-                    deliveryGr.remark, 
+                    deliveryGr.remark as remark_receipt, 
                     deliveryGr.estimate_delivery_date, 
                     deliveryGr.updated_at as input_received_at,
-                    deliveryGr.created_by as input_received_at_by,
+                    IF(users_goodreceipt.name IS NOT NULL, users_goodreceipt.name, trx_goods_receipts) as input_received_at_by,
                     install.installation_date, 
                     install.unit_sn, 
                     install.unit_code, 
                     install.hm_installed, 
                     install.km_installed, 
-                    install.unit_condition, 
+                    install.unit_condition,
+                    install.updated_at as input_installed_at,
+                    install.created_by as input_installed_by, 
                     warrant.period_month as warranty_period_month, 
                     warrant.hour_meter as warranty_hour_meter, 
                     install.remark as installation_remark, 
+                    dc.updated_at as input_dc_return_at,
+                    dc.created_by as input_dcr_by,
+                    dc.remark as dc_return_remark,
                     dc.sent_at, 
                     dc.dcr_sn, 
                     dc.lifetime_comp, 
-                    dc.historical_data
+                    dc.historical_data,
+                    IF(users_install.name IS NOT NULL, users_install.name, install.created_by) as input_installed_by,
+                    IF(user_delivered.name IS NOT NULL, user_delivered.name, trx_delivered_good.created_by) as created_by
                 FROM
                     trx_delivered_goods
                 LEFT JOIN
@@ -1562,6 +1570,12 @@ class DeliveryGoodsController extends BaseController
                     `core-db`.ms_std_warranties AS warrant ON install.std_warranty_id = warrant.id
                 LEFT JOIN
                     `core-db`.trx_dc_returns AS dc ON trx_delivered_goods.id = dc.delivered_good_id
+                LEFT JOIN
+                    `core-db`.users AS users_install ON install.created_by = users_install.id
+                LEFT JOIN
+                    `core-db`.users AS users_goodreceipt ON trx_goods_receipts.created_by = users_goodreceipt.id
+                LEFT JOIN
+                    `core-db`.users AS user_delivered ON trx_delivered_good.created_by = user_delivered.id
                 WHERE
                     business_type = '" . $type . "' ". ($whereCondition ? ' AND (' . $whereCondition .')' : '') . "
                 ORDER BY
@@ -1608,11 +1622,10 @@ class DeliveryGoodsController extends BaseController
             // Add data rows based on the defined header order
             $dataRow = $headerRow + 1;
             foreach ($trxData as $rowData) {
-                $columnIndex = 1; // Reset column index for each row
+                $columnIndex = 1; 
                 foreach ($headerColumns as $columnName) {
                     $cell = $sheet->getCellByColumnAndRow($columnIndex, $dataRow);
                     
-                    // Set the value from the row data, ensuring to skip any columns that don't exist
                     $cell->setValue($rowData->{$columnName} ?? '');
     
                     // Example for handling specific formatting

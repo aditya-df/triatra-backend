@@ -1444,74 +1444,128 @@ class EmergencyTroubleReportsController extends BaseController
 
             // Construct your query
             $dataQuery = "
+            SELECT
+                trx_etr_forms.*, 
+                etrLogValidated.created_at AS validated_date, -- Diambil dari etrLog untuk status 'validated'
+                etrLogResolution.created_at AS resolution_date, -- Diambil dari etrLog untuk status 'resolution'
+                etrLogTechnicalDecision.created_at AS technical_decision_date, -- Diambil dari etrLog untuk status 'technical_decision'
+                etrLogClosed.created_at AS closed_date, -- Diambil dari etrLog untuk status 'closed'
+                etrLogFinalDecision.created_at AS final_decision_date, -- Diambil dari etrLog untuk status 'final_decision'
+                etrDelivery.serial_numbers,
+                etrDelivery.po_customer,
+                etrDelivery.po_customer_date,
+                etrDelivery.gi_date,
+                etrDelivery.material_number,
+                etrDelivery.material_desc,
+                etrDelivery.business_type,
+                etrDelivery.transaction_type,
+                etrDelivery.ship_to_party,
+                etrDelivery.end_customer,
+                deliveryLocation.sname AS location_name,
+                deliverySite.site_name, 
+                resolutionLogs.resolution_status,
+                etrInstallation.installation_date,
+                etrInstallation.unit_sn,
+                etrInstallation.unit_code,
+                etrInstallation.hm_installed,
+                etrInstallation.km_installed,
+                etrInstallation.unit_condition,
+                etrInstallation.ir_doc
+            FROM
+                trx_etr_forms
+            LEFT JOIN
+                trx_installations AS etrInstallation ON trx_etr_forms.installation_id = etrInstallation.id
+            LEFT JOIN
+                trx_delivered_goods AS etrDelivery ON etrInstallation.delivered_good_id = etrDelivery.id
+            LEFT JOIN
+                `main-db`.ms_work_locations AS deliveryLocation ON etrDelivery.work_location_id = deliveryLocation.id
+            LEFT JOIN
+                `core-db`.ms_ut_sites AS deliverySite ON etrDelivery.ut_site_id = deliverySite.id
+            LEFT JOIN (
                 SELECT
-                    trx_etr_forms.*, 
-                    etrLog.created_at as validated_at,
-                    etrDelivery.serial_numbers,
-                    etrDelivery.po_customer,
-                    etrDelivery.po_customer_date,
-                    etrDelivery.gi_date,
-                    etrDelivery.material_number,
-                    etrDelivery.material_desc,
-                    etrDelivery.business_type,
-                    etrDelivery.transaction_type,
-                    etrDelivery.ship_to_party,
-                    etrDelivery.end_customer,
-                    deliveryLocation.sname as location_name,
-                    deliverySite.site_name, 
-                    resolutionLogs.resolution_status,
-                    etrInstallation.installation_date,
-                    etrInstallation.unit_sn,
-                    etrInstallation.unit_code,
-                    etrInstallation.hm_installed,
-                    etrInstallation.km_installed,
-                    etrInstallation.unit_condition,
-                    etrInstallation.ir_doc
+                    MAX(id) AS max_resolution_id,
+                    etr_form_id,
+                    MAX(`status`) AS resolution_status
                 FROM
-                    trx_etr_forms
-                LEFT JOIN
-                    trx_installations AS etrInstallation ON trx_etr_forms.installation_id = etrInstallation.id
-                LEFT JOIN
-                    trx_delivered_goods AS etrDelivery ON etrInstallation.delivered_good_id = etrDelivery.id
-                LEFT JOIN
-                    `main-db`.ms_work_locations AS deliveryLocation ON etrDelivery.work_location_id = deliveryLocation.id
-                LEFT JOIN
-                    `core-db`.ms_ut_sites AS deliverySite ON etrDelivery.ut_site_id = deliverySite.id
-                LEFT JOIN (
-                    SELECT
-                        MAX(id) AS max_resolution_id,
-                        etr_form_id,
-                        MAX(`status`) AS resolution_status
-                    FROM
-                        trx_resolution_logs
-                    GROUP BY
-                        etr_form_id
-                ) AS maxResolution ON trx_etr_forms.id = maxResolution.etr_form_id
-                LEFT JOIN (
-                    SELECT
-                        id AS max_resolution_id,
-                        etr_form_id,
-                        `status` AS resolution_status
-                    FROM
-                        trx_resolution_logs
-                ) AS resolutionLogs ON maxResolution.max_resolution_id = resolutionLogs.max_resolution_id
-                LEFT JOIN (
-                    SELECT
-                        id AS max_resolution_id,
-                        etr_form_id,
-                        created_at 
-                    FROM
-                        trx_etr_logs
-                    WHERE 
-                        status = 'validated'
-                    ORDER BY
-                        id DESC
-                ) AS etrLog ON trx_etr_forms.id = etrLog.etr_form_id
+                    trx_resolution_logs
+                GROUP BY
+                    etr_form_id
+            ) AS maxResolution ON trx_etr_forms.id = maxResolution.etr_form_id
+            LEFT JOIN (
+                SELECT
+                    id AS max_resolution_id,
+                    etr_form_id,
+                    `status` AS resolution_status
+                FROM
+                    trx_resolution_logs
+            ) AS resolutionLogs ON maxResolution.max_resolution_id = resolutionLogs.max_resolution_id
+        
+            LEFT JOIN (
+                SELECT
+                    etr_form_id,
+                    created_at
+                FROM
+                    trx_etr_logs
                 WHERE
-                    business_type = '" . $type . "' ". ($whereCondition ? ' AND (' . $whereCondition .')' : '') . "
+                    status = 'validated'
                 ORDER BY
-                    $sortCol $sortVal
-            ";
+                    id DESC
+            ) AS etrLogValidated ON trx_etr_forms.id = etrLogValidated.etr_form_id
+        
+            LEFT JOIN (
+                SELECT
+                    etr_form_id,
+                    created_at
+                FROM
+                    trx_etr_logs
+                WHERE
+                    status = 'resolution'
+                ORDER BY
+                    id DESC
+            ) AS etrLogResolution ON trx_etr_forms.id = etrLogResolution.etr_form_id
+        
+            LEFT JOIN (
+                SELECT
+                    etr_form_id,
+                    created_at
+                FROM
+                    trx_etr_logs
+                WHERE
+                    status = 'technical_decision'
+                ORDER BY
+                    id DESC
+            ) AS etrLogTechnicalDecision ON trx_etr_forms.id = etrLogTechnicalDecision.etr_form_id
+        
+            LEFT JOIN (
+                SELECT
+                    etr_form_id,
+                    created_at
+                FROM
+                    trx_etr_logs
+                WHERE
+                    status = 'closed'
+                ORDER BY
+                    id DESC
+            ) AS etrLogClosed ON trx_etr_forms.id = etrLogClosed.etr_form_id
+        
+            LEFT JOIN (
+                SELECT
+                    etr_form_id,
+                    created_at
+                FROM
+                    trx_etr_logs
+                WHERE
+                    status = 'final_decision'
+                ORDER BY
+                    id DESC
+            ) AS etrLogFinalDecision ON trx_etr_forms.id = etrLogFinalDecision.etr_form_id
+        
+            WHERE
+                etrDelivery.business_type = '" . $type . "' ". ($whereCondition ? ' AND (' . $whereCondition .')' : '') . "
+            ORDER BY
+                $sortCol $sortVal
+        ";
+        
 
             // Execute your query
             $trxData = DB::connection('core-slave')->select($dataQuery);
@@ -1520,10 +1574,20 @@ class EmergencyTroubleReportsController extends BaseController
             $spreadsheet = new Spreadsheet();
             $sheet = $spreadsheet->getActiveSheet();
 
+            $headerColumn= [
+                'id' , 'created_at', 'ship_to_party_actual' , 'site_triatra', 'submitted_at', 'etr_no', 'latest_status', 'serial_numbers',
+                'created_by', 'reported_by', 'job_position', 'trouble_date', 'trouble_hm', 'trouble_km', 'lifetime_comp', 'symptom', 'unit_condition',
+                'analysis', 'part_no_caused', 'correction_made', 'conclusion_trouble_report', 'etr_attachment', 'validated_date', 'validated_remark',
+                'sro_warranty', 'resolution', 'resolution_date', 'resolution_remark', 'resolution_progress', 'technical_decision', 'technical_decision_date',
+                'technical_decision_remark', 'tfr_attachment', 'final_decision', 'final_decision_date', 'final_decision_remark', 'backup_product_id', 'po_backup_submitted_date',
+                'po_backup', 'po_backup_date', 'po_backup_evidence', 'closed_date', 'closed_remark'
+
+            ];
+
             // Set header row with background color
             $headerRow = 1;
             $columnIndex = 1;
-            foreach ($trxData[0] as $columnName => $value) {
+            foreach ($headerColumn as $columnName ) {
                 $cell = $sheet->getCellByColumnAndRow($columnIndex, $headerRow);
                 $cell->setValue($columnName);
 
