@@ -1601,11 +1601,6 @@ class EmergencyTroubleReportsController extends BaseController
                     // Set the value from the row data, ensuring to skip any columns that don't exist
                     $cell->setValue($rowData->{$columnName} ?? '');
     
-                    // Example for handling specific formatting
-                    if ($columnName == 'for_stock') {
-                        $cell->setValue($rowData->{$columnName} == 1 ? 'Yes' : 'No');
-                    }
-    
                     $columnIndex++;
                 }
                 $dataRow++;

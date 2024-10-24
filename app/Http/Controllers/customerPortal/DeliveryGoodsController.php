@@ -1564,7 +1564,7 @@ class DeliveryGoodsController extends BaseController
             LEFT JOIN
                 `core-db`.trx_goods_receipts AS deliveryGr ON trx_delivered_goods.id = deliveryGr.delivered_good_id
             LEFT JOIN
-                `core-db`.trx_installations AS install ON trx_delivered_goods.id = install.delivered_good_id -- Join ke tabel trx_installations berdasarkan delivered_good_id
+                `core-db`.trx_installations AS install ON trx_delivered_goods.id = install.delivered_good_id 
             LEFT JOIN
                 `core-db`.ms_std_warranties AS warrant ON install.std_warranty_id = warrant.id
             LEFT JOIN
