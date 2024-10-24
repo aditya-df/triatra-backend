@@ -1587,7 +1587,7 @@ class DeliveryGoodsController extends BaseController
     
             // Define the order of columns (hilangkan `updated_by`)
             $headerColumns = [
-                'id', 'created_at', 'created_by', 'serial_numbers', 'latest_stage', 'updated_at', 
+                'id', 'created_at', 'created_by', 'latest_stage', 'updated_at', 
                 'material_number', 'material_desc', 'batch', 'business_type', 'transaction_type', 
                 'po_customer', 'po_customer_date', 'sales_order', 'delivery_order', 'gi_date', 
                 'ship_to_party', 'end_customer', 'end_customer_actual', 'lifetime', 'site_triatra', 
