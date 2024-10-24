@@ -1443,50 +1443,22 @@ class EmergencyTroubleReportsController extends BaseController
     
             $dataQuery = "
             SELECT
-                trx_etr_forms.*, 
-                trx_etr_forms.id,
-                trx_etr_forms.created_at,
-                etrDelivery.ship_to_party AS ship_to_party_actual,
-                deliveryLocation.sname AS site_triatra,
-                trx_etr_forms.created_at AS submitted_at,
-                trx_etr_forms.etr_no,
-                trx_etr_forms.latest_status,
-                trx_etr_forms.serial_numbers,
-                trx_etr_forms.created_by,
-                trx_etr_forms.reported_by,
-                trx_etr_forms.job_position,
-                trx_etr_forms.trouble_date,
-                trx_etr_forms.trouble_hm,
-                trx_etr_forms.trouble_km,
-                trx_etr_forms.lifetime_comp,
-                trx_etr_forms.symptom,
-                trx_etr_forms.unit_condition,
-                trx_etr_forms.analysis,
-                trx_etr_forms.part_no_caused,
-                trx_etr_forms.correction_made,
-                trx_etr_forms.conclusion,
-                trx_etr_forms.etr_attachment,
-                etrLogValidated.created_at AS validated_date,
-                etrLogValidated.remark AS validated_remark,
-                trx_etr_forms.sro_warranty,
-                trx_etr_forms.resolution,
-                etrLogResolution.created_at AS resolution_date,
-                etrLogResolution.remark AS resolution_remark,
-                trx_etr_forms.resolution_progress,
-                trx_etr_forms.technical_decision,
-                etrLogTechnicalDecision.created_at AS technical_decision_date,
-                etrLogTechnicalDecision.remark AS technical_decision_remark,
-                trx_etr_forms.tfr_attachment,
-                trx_etr_forms.final_decision,
-                etrLogFinalDecision.created_at AS final_decision_date,
-                etrLogFinalDecision.remark AS final_decision_remark,
-                trx_etr_forms.backup_product_id,
-                trx_etr_forms.po_backup_submitted_date,
-                trx_etr_forms.po_backup,
-                trx_etr_forms.po_backup_date,
-                trx_etr_forms.po_backup_evidence,
-                etrLogClosed.created_at AS closed_date,
-                etrLogClosed.remark AS closed_remark
+            trx_etr_forms.*, 
+            deliveryLocation.sname AS site_triatra,
+            etrDelivery.created_at AS submitted_at,
+            etrDelivery.serial_numbers,
+            etrDelivery.material_number,
+            etrDelivery.material_desc,
+            etrLogValidated.created_at AS validated_date,
+            etrLogValidated.remark AS validated_remark,
+            etrLogResolution.created_at AS resolution_date,
+            etrLogResolution.remark AS resolution_remark,
+            etrLogTechnicalDecision.created_at AS technical_decision_date,
+            etrLogTechnicalDecision.remark AS technical_decision_remark,
+            etrLogFinalDecision.created_at AS final_decision_date,
+            etrLogFinalDecision.remark AS final_decision_remark,
+            etrLogClosed.created_at AS closed_date,
+            etrLogClosed.remark AS closed_remark,
             FROM
                 trx_etr_forms
             LEFT JOIN
@@ -1495,6 +1467,9 @@ class EmergencyTroubleReportsController extends BaseController
                 trx_delivered_goods AS etrDelivery ON etrInstallation.delivered_good_id = etrDelivery.id
             LEFT JOIN
                 `main-db`.ms_work_locations AS deliveryLocation ON etrDelivery.work_location_id = deliveryLocation.id
+            LEFT JOIN
+                `core-db`.ms_ut_sites AS deliverySite ON etrDelivery.ut_site_id = deliverySite.id
+
             LEFT JOIN (
                 SELECT
                     etr_form_id,
@@ -1567,11 +1542,11 @@ class EmergencyTroubleReportsController extends BaseController
             $sheet = $spreadsheet->getActiveSheet();
     
             $headerColumns = [
-                'id', 'created_at', 'ship_to_party_actual', 'site_triatra', 'submitted_at', 'etr_no', 'latest_status', 'serial_numbers',
+                'id', 'created_at', 'site_triatra', 'submitted_at', 'etr_no', 'latest_status', 'serial_numbers', 'material_number', 'material_desc',
                 'created_by', 'reported_by', 'job_position', 'trouble_date', 'trouble_hm', 'trouble_km', 'lifetime_comp', 'symptom', 'unit_condition',
                 'analysis', 'part_no_caused', 'correction_made', 'conclusion', 'etr_attachment', 'validated_date', 'validated_remark',
                 'sro_warranty', 'resolution', 'resolution_date', 'resolution_remark', 'resolution_progress', 'technical_decision', 'technical_decision_date',
-                'technical_decision_remark', 'tfr_attachment', 'final_decision', 'final_decision_date', 'final_decision_remark', 'backup_product_id', 'po_backup_submitted_date',
+                'technical_decision_remark', 'tfr_attachment', 'final_decision', 'final_decision_date', 'final_decision_remark', 'backup_product_id', 'po_backup_date',
                 'po_backup', 'po_backup_date', 'po_backup_evidence', 'closed_date', 'closed_remark'
             ];
     
@@ -1600,11 +1575,6 @@ class EmergencyTroubleReportsController extends BaseController
                     
                     // Set the value from the row data, ensuring to skip any columns that don't exist
                     $cell->setValue($rowData->{$columnName} ?? '');
-    
-                    // Example for handling specific formatting
-                    if ($columnName == 'for_stock') {
-                        $cell->setValue($rowData->{$columnName} == 1 ? 'Yes' : 'No');
-                    }
     
                     $columnIndex++;
                 }
