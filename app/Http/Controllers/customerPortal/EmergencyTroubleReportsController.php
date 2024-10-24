@@ -1444,7 +1444,6 @@ class EmergencyTroubleReportsController extends BaseController
             $dataQuery = "
             SELECT
             trx_etr_forms.*, 
-            etrDelivery.ship_to_party AS ship_to_party_actual,
             deliveryLocation.sname AS site_triatra,
             etrDelivery.created_at AS submitted_at,
             etrDelivery.serial_numbers,
@@ -1543,7 +1542,7 @@ class EmergencyTroubleReportsController extends BaseController
             $sheet = $spreadsheet->getActiveSheet();
     
             $headerColumns = [
-                'id', 'created_at', 'ship_to_party_actual', 'site_triatra', 'submitted_at', 'etr_no', 'latest_status', 'serial_numbers', 'material_number', 'material_desc',
+                'id', 'created_at', 'site_triatra', 'submitted_at', 'etr_no', 'latest_status', 'serial_numbers', 'material_number', 'material_desc',
                 'created_by', 'reported_by', 'job_position', 'trouble_date', 'trouble_hm', 'trouble_km', 'lifetime_comp', 'symptom', 'unit_condition',
                 'analysis', 'part_no_caused', 'correction_made', 'conclusion', 'etr_attachment', 'validated_date', 'validated_remark',
                 'sro_warranty', 'resolution', 'resolution_date', 'resolution_remark', 'resolution_progress', 'technical_decision', 'technical_decision_date',
