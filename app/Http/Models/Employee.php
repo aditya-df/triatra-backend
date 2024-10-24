@@ -2,6 +2,7 @@
 namespace App\Http\Models;
 
 use Illuminate\database\Eloquent\Model;
+use App\Http\Models\User;
 
 class Employee extends Model
 {
@@ -40,4 +41,15 @@ class Employee extends Model
     public function organizationAssignments() {
 		return $this->hasMany(OrganizationAssignment::class, 'employee_id');
 	}
+
+    public function employee()
+    {
+        return $this->belongsTo(Employee::class, 'employee_id', 'id');
+    }
+
+    public function user()
+    {
+        return $this->belongsTo(User::class, 'user_id', 'id');
+    }
+
 }

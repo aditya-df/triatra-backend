@@ -83,7 +83,7 @@
                                 );
                                 // Sales Emp 1
                                 $order_partners[] = array(
-                                    "PARTN_ROLE" => "SE",
+                                    "PARTN_ROLE" => "VE",
                                     "PARTN_NUMB" => $response['sales_emp_1']// "10117050" // isian
                                 );
 
@@ -302,7 +302,7 @@
                                     );
                                     // Sales Emp 1
                                     $order_partners[] = array(
-                                        "PARTN_ROLE" => "SE",
+                                        "PARTN_ROLE" => "VE",
                                         "PARTN_NUMB" => $response['sales_emp_1']// "10117050" // isian
                                     );
         
