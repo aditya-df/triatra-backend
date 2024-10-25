@@ -870,9 +870,12 @@ class GoodReceiptsController extends BaseController
                         );
                         $good_item_gr_id[] = $line->id;
                         $all_good_item_commit_gr[] = array(
+                            "MATERIAL" => $line['material_no'],
                             "PLANT" => substr($get_work_location->sname, 0, 4),
                             "MOVE_TYPE" => $line["movement_type"],
-                            "DELIV_ITEM_TO_SEARCH" => strval($deliv_item), // nomor item di inbound
+                            // "DELIV_ITEM_TO_SEARCH" => strval($deliv_item), // nomor item di inbound
+                            "PO_NUMBER" => $line["po_no"],
+                            "PO_ITEM" => $line["po_item"],
                             "ENTRY_QNT" => $line["qty_gr"],
                             "ENTRY_UOM" => $uom_send["uom"],
                             "MVT_IND" => "B"
@@ -927,22 +930,26 @@ class GoodReceiptsController extends BaseController
 
                     $materialDoc = trim($result_query['MATERIALDOCUMENT']);
                     $matDocYear = $result_query['MATDOCUMENTYEAR'];
-
+                    
                     if ($materialDoc != '' && $matDocYear != '0000') {
                         $f_commit = $c->getFunction('BAPI_TRANSACTION_COMMIT');
                         $f_commit->invoke();
-
+                        sleep(2);
+                        $material_doc_details = $this->getDataMaterialDoc($materialDoc, $matDocYear);
+                        
                         foreach ($all_data_good_item_gr as $keys => $value) {
                             $headerId = array_keys($value)[0];
                             foreach ($value as $data_gr) {
                                 $no_po = Header::where('id', $headerId)->first()->no_po;
                                 try {
-                                    sleep(2);
+                                    // sleep(2);
                                     $data_ekbe = $this->getDataEkbe($no_po, $materialDoc);
                                     for ($i = 0; $i < count($data_gr["good_item_gr"]); $i++) {
                                         if (intval($data_gr["good_item_gr"][$i]['qty_gr']) > 0) {
-                                            $ref_doc_item = sprintf('%04d', $data_gr["good_item_gr"][$i]['deliv_item_to_search'] / 10);
+                                            // $ref_doc_item = sprintf('%04d', $data_gr["good_item_gr"][$i]['deliv_item_to_search'] / 10);
                                             $po_item = intval($data_gr["good_item_gr"][$i]['po_item']);
+
+                                            $matd = $this->getMATDNumberFromMaterialDocData($material_doc_details, $data_gr["good_item_gr"][$i]["material_no"], $no_po);
 
                                             $gr_history = Lines::where('id', $data_gr["good_item_gr_id"][$i])->first();
                                             $gr_history->update([
@@ -955,7 +962,8 @@ class GoodReceiptsController extends BaseController
                                                 'qty_on_hand' => intval($data_gr["good_item_gr"][$i]['qty_on_hand']) + intval($data_gr["good_item_gr"][$i]['qty_gr']),
                                                 'queue' => intval($data_gr["good_item_gr"][$i]['queue']) + 1,
                                                 'delivery_inbound' => $deliv_numb_to_search,
-                                                'delivery_inbound_item' => $data_gr["good_item_gr"][$i]['deliv_item_to_search'],
+                                                // 'delivery_inbound_item' => $data_gr["good_item_gr"][$i]['deliv_item_to_search'],
+                                                'delivery_inbound_item' => strval(intval($matd) * 10)
                                             ]);
 
                                             $headerData = Header::join("trx_po_invoices", "trx_po_headers.id", "=", "trx_po_invoices.trx_po_headers_id")
@@ -989,7 +997,8 @@ class GoodReceiptsController extends BaseController
                                                 'amount' => $headerData['total_price'],
                                                 'material_no' => $gr_history->material_no,
                                                 'reference' => $materialDoc,
-                                                'ref_doc_item' => $ref_doc_item,
+                                                // 'ref_doc_item' => $ref_doc_item,
+                                                'ref_doc_item' => $matd,
                                                 'tax' => "M0"
                                             ]);
                                         }
@@ -1012,6 +1021,7 @@ class GoodReceiptsController extends BaseController
                         }
                         $result['data'] = $error_message;
                         $result['message'] = 'Exception 2';
+                        $result['values'] = $error_message;
                     }
                 } else {
                     $result['data'] = 'No item selected or Qty GR 0';
@@ -1048,6 +1058,33 @@ class GoodReceiptsController extends BaseController
 
 
         return $result_query;
+    }
+
+    private function getDataMaterialDoc($material_doc_no, $material_doc_year)
+    {
+        $options = ['use_function_desc_cache' => false];
+        $sap_connection = new SapConnection($this->sapConfig, $options);
+
+        $sap_function = $sap_connection->getFunction('BAPI_GOODSMVI_GETDETAIL');
+        $result_query = $sap_function->invoke(
+            [
+                "MATERIALDOCUMENT" => $material_doc_no,
+                "MATDOCUMENTYEAR" => $material_doc_year
+            ]
+        );
+
+        return $result_query;
+    }
+
+    function getMATDNumberFromMaterialDocData($data, $material_number, $po_number) {
+        if (isset($data['GOODSMVT_ITEM'])) {
+            foreach ($data['GOODSMVT_ITEM'] as $item) {
+                if ($item['MATERIAL'] === $material_number && $item['PO_NUMBER'] == $po_number) {
+                    return $item['MATD'];
+                }
+            }
+        }
+        return null; 
     }
 
     private function createInboundDelivery($consignment_no, $good_item_array)

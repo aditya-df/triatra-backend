@@ -4,6 +4,10 @@ namespace App\Http\Controllers\crm;
 
 set_time_limit(0);
 ini_set('memory_limit', '2G');
+
+use SAPNWRFC\Connection as SapConnection;
+use SAPNWRFC\Exception as SapException;
+
 use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
 use Laravel\Lumen\Routing\Controller as BaseController;
@@ -29,6 +33,7 @@ class QuotesController extends BaseController
         $this->globalController = $globalController;
     }
 
+// start Sales Price
     public function saveApprovalQuote(Request $request) {
         date_default_timezone_set('Asia/Jakarta');
         $error_log = "error:call function & variable declaration";
@@ -404,8 +409,7 @@ class QuotesController extends BaseController
         return response()->json(['status' => 200, 'values' => $query]);
     }
 
-    private function sendFCMNotification($token, $message)
-    {
+    private function sendFCMNotification($token, $message) {
         if (is_null($token) || empty($token) || !is_string($token)) {
             return false; 
         }
@@ -436,6 +440,91 @@ class QuotesController extends BaseController
             return false; 
         }
     }
+// end Sales Price
 
+// start Price Calculation Request
+    public function dataSerialNumber(Request $request) {
+        date_default_timezone_set('Asia/Jakarta');
+        $error_log = "error:call function & variable declaration";
+        $parameter = $request->all();
+        $bearerToken = $request->bearerToken();
+
+        
+        if ($bearerToken != '' && $bearerToken != null) {
+            $auth = $this->globalController->auth($bearerToken);
+            // print_r($auth); exit();
+            if (!isset($auth->original['error'])) {
+                if (property_exists($auth, 'expiredAt')) {
+                    $date = strtotime($auth->expiredAt);
+                    $date_now = date('Ymd H:i:s');
+
+                    if ($auth->nrp == 'E0000001' || $auth->nrp == 'EKT7A5XZ') {
+                        if ($date_now < date('Ymd H:i:s', $date)) {
+                            if (isset($_GET['area_code'])) {
+                                $area_code = $_GET['area_code'];
+
+                                if (preg_match('/^\d{4}$/', $area_code)) {
+                                    
+                                } else {
+                                    $data['message'] = 'Please fill Area Code with Correct Code';        
+                                    $data['result'] = [];
+                                    return response()->json([
+                                        'data'    => $data
+                                    ], 200);
+                                }
+
+                            } else {
+                                $area_code = '';
+                            }
+                            
+                            try {
+                                $result = $this->globalController->get_info_sn($_GET['serial_number'], $area_code);
+                                
+                                if ($result == 'Data Serial Number Not Found') {
+                                    $data['message'] = $result;        
+                                    $data['result'] = [];
+                                } else {
+                                    $data['message'] = 'Successfully processed!';        
+                                    $data['result'] = $result;
+                                }
+                                
+                                return response()->json([
+                                    'data'    => $data
+                                ], 200);
+                            } catch (\Throwable $th) {
+                                $data['message'] = 'Somethings Error';        
+                                $data['result'] = $th;
+                                return response()->json([
+                                    'data'    => $data
+                                ], 500);
+                                
+                            }
+                        } else {
+                            $data['result'] = 'error';
+                            $data['message'] = 'Token Expired!';
+                        }
+                    } else {
+                        $data['result'] = 'error';
+                        $data['message'] = 'Access Denied!';
+                    }
+                } else {
+                    $data['result'] = 'error';
+                    $data['message'] = 'Token verification is wrong!';
+                }
+            } else {
+                $data['result'] = 'error';
+                $data['message'] = 'Token verification failed!';
+            }
+        } else {
+            $data['result'] = 'error';
+            $data['message'] = 'Authorization Required!';
+        }
+
+        return response()->json([
+            'data'    => $data
+        ], 200);
+        
+    }
+// end Price Calculation Request
     
 }
