@@ -263,7 +263,8 @@ class ApprovalsController extends BaseController
         // Check organization assignments
         $findOra = OrganizationAssignment::where([
             'employee_id' => $findEmployee->id,
-            'default_ora' => true
+            'default_ora' => true,
+            'end_date' => null
         ])->first();
         if (!$findOra) {
             return response()->json(['status' => 500, 'values' => 'No assignment found!']);
@@ -331,7 +332,8 @@ class ApprovalsController extends BaseController
         // Check organization assignments
         $findOra = OrganizationAssignment::where([
             'employee_id' => $findEmployee->id,
-            'default_ora' => true
+            'default_ora' => true,
+            'end_date' => null
         ])->first();
         if (!$findOra) {
             return response()->json(['status' => 500, 'values' => 'No assignment found!']);
@@ -780,7 +782,8 @@ class ApprovalsController extends BaseController
         // Check organization assignments
         $findOra = OrganizationAssignment::where([
             'employee_id' => $findEmployee->id,
-            'default_ora' => true
+            'default_ora' => true,
+            'end_date' => null
         ])->first();
 
         if (!$findOra) {
@@ -1036,7 +1039,8 @@ class ApprovalsController extends BaseController
         // Check organization assignments
         $findOra = OrganizationAssignment::where([
             'employee_id' => $findEmployee->id,
-            'default_ora' => true
+            'default_ora' => true,
+            'end_date' => null
         ])->first();
         if (!$findOra) {
             return response()->json(['status' => 500, 'values' => 'No assignment found!']);
@@ -1194,7 +1198,8 @@ class ApprovalsController extends BaseController
         // Check organization assignments
         $findOra = OrganizationAssignment::where([
             'employee_id' => $findEmployee->id,
-            'default_ora' => true
+            'default_ora' => true,
+            'end_date' => null
         ])->first();
         if (!$findOra) {
             return response()->json(['status' => 500, 'values' => 'No assignment found!']);
@@ -2837,7 +2842,7 @@ class ApprovalsController extends BaseController
                                                     </tr>
                                                     <tr>
                                                         <th style='text-align: left; padding: 8px;'>Total Standard Price</th>
-                                                        // <td style='border: 1px solid #ddd; padding: 8px;'>". $data_sales_price->currency ." " . number_format($data_sales_price->total_standard_price, 2) . "</td> curency
+                                                        <td style='border: 1px solid #ddd; padding: 8px;'>". $data_sales_price->currency ." " . number_format($data_sales_price->total_standard_price, 2) . "</td>
                                                     </tr>
                                                     <tr>
                                                         <th style='text-align: left; padding: 8px;'>Total Sales Price</th>

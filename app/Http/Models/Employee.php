@@ -3,7 +3,6 @@ namespace App\Http\Models;
 
 use Illuminate\database\Eloquent\Model;
 use App\Http\Models\User;
-use App\Http\Models\Employee;
 
 class Employee extends Model
 {
