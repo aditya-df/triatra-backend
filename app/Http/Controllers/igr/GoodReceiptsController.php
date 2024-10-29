@@ -934,8 +934,8 @@ class GoodReceiptsController extends BaseController
                     if ($materialDoc != '' && $matDocYear != '0000') {
                         $f_commit = $c->getFunction('BAPI_TRANSACTION_COMMIT');
                         $f_commit->invoke();
-                        sleep(2);
-                        $material_doc_details = $this->getDataMaterialDoc($materialDoc, $matDocYear);
+                        sleep(3);
+                        $material_doc_details = $this->getDataMaterialDoc($materialDoc, date("Y"));
                         
                         foreach ($all_data_good_item_gr as $keys => $value) {
                             $headerId = array_keys($value)[0];
