@@ -419,16 +419,13 @@ class QuotesController extends BaseController
                 ->withServiceAccount(base_path('firebase_credentials.json')) 
                 ->createMessaging();
             
-            $notification = [
-                'title' => 'Approval Request',
-                'body' => strip_tags($message), 
-            ];
     
-            $cloudMessage = CloudMessage::withTarget('token', $token) // Hanya jika $token valid
-                ->withNotification($notification)
+            $cloudMessage = CloudMessage::withTarget('token', $token)
                 ->withData([
-                    'click_action' => 'NOTIFICATION_CLICK',  
-                    'link' => 'https://dikantor-mobile.triatra.co.id/'  
+                    'title' => 'Approval Request',
+                    'body' => strip_tags($message),
+                    'click_action' => 'NOTIFICATION_CLICK',
+                    'link' => 'https://dikantor-mobile.triatra.co.id/'
                 ]);
     
             $response = $firebase->send($cloudMessage);
