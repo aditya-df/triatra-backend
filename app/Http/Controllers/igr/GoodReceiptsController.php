@@ -935,6 +935,7 @@ class GoodReceiptsController extends BaseController
                         $f_commit = $c->getFunction('BAPI_TRANSACTION_COMMIT');
                         $f_commit->invoke();
                         sleep(3);
+                        
                         $material_doc_details = $this->getDataMaterialDoc($materialDoc, date("Y"));
                         
                         foreach ($all_data_good_item_gr as $keys => $value) {
