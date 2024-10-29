@@ -1522,49 +1522,61 @@ class DeliveryGoodsController extends BaseController
     
             // Construct your query
             $dataQuery = "
-                SELECT
-                    trx_delivered_goods.*, 
-                    deliveryLocation.sname as location_name, 
-                    deliverySite.site_name, 
-                    deliveryGr.received_date, 
-                    deliveryGr.doc_gr_no, 
-                    deliveryGr.condition, 
-                    deliveryGr.for_stock, 
-                    deliveryGr.estimate_install_date, 
-                    deliveryGr.remark, 
-                    deliveryGr.estimate_delivery_date, 
-                    install.installation_date, 
-                    install.unit_sn, 
-                    install.unit_code, 
-                    install.hm_installed, 
-                    install.km_installed, 
-                    install.unit_condition, 
-                    warrant.period_month as warranty_period_month, 
-                    warrant.hour_meter as warranty_hour_meter, 
-                    install.remark as installation_remark, 
-                    dc.sent_at, 
-                    dc.dcr_sn, 
-                    dc.lifetime_comp, 
-                    dc.historical_data
-                FROM
-                    trx_delivered_goods
-                LEFT JOIN
-                    `main-db`.ms_work_locations AS deliveryLocation ON trx_delivered_goods.work_location_id = deliveryLocation.id
-                LEFT JOIN
-                    `core-db`.ms_ut_sites AS deliverySite ON trx_delivered_goods.ut_site_id = deliverySite.id
-                LEFT JOIN
-                    `core-db`.trx_goods_receipts AS deliveryGr ON trx_delivered_goods.id = deliveryGr.delivered_good_id
-                LEFT JOIN
-                    `core-db`.trx_installations AS install ON trx_delivered_goods.id = install.delivered_good_id
-                LEFT JOIN
-                    `core-db`.ms_std_warranties AS warrant ON install.std_warranty_id = warrant.id
-                LEFT JOIN
-                    `core-db`.trx_dc_returns AS dc ON trx_delivered_goods.id = dc.delivered_good_id
-                WHERE
-                    business_type = '" . $type . "' ". ($whereCondition ? ' AND (' . $whereCondition .')' : '') . "
-                ORDER BY
-                    $sortCol $sortVal
-            ";
+            SELECT
+                trx_delivered_goods.*, 
+                deliveryLocation.sname as location_name, 
+                deliverySite.site_name,
+                deliverySite.site_name as site_triatra, 
+                deliveryGr.received_date, 
+                deliveryGr.doc_gr_no, 
+                deliveryGr.condition, 
+                deliveryGr.for_stock, 
+                deliveryGr.estimate_install_date, 
+                deliveryGr.remark as remark_receipt, 
+                deliveryGr.estimate_delivery_date, 
+                deliveryGr.updated_at as input_received_at,
+                deliveryGr.created_by as input_received_at_by,
+                install.installation_date, 
+                install.unit_sn, 
+                install.unit_code, 
+                install.hm_installed, 
+                install.km_installed, 
+                install.unit_condition,
+                install.updated_at as input_installed_at,
+                users_install.name as input_installed_by,
+                warrant.period_month as warranty_period_month, 
+                warrant.hour_meter as warranty_hour_meter, 
+                install.remark as installation_remark, 
+                dc.updated_at as input_dc_return_at,
+                dc.created_by as input_dcr_by,
+                dc.remark as dc_return_remark,
+                dc.sent_at, 
+                dc.dcr_sn, 
+                dc.lifetime_comp, 
+                dc.historical_data,
+                IF(users_install.name IS NOT NULL, users_install.name, install.created_by) as installed_by_name 
+            FROM
+                trx_delivered_goods
+            LEFT JOIN
+                `main-db`.ms_work_locations AS deliveryLocation ON trx_delivered_goods.work_location_id = deliveryLocation.id
+            LEFT JOIN
+                `core-db`.ms_ut_sites AS deliverySite ON trx_delivered_goods.ut_site_id = deliverySite.id
+            LEFT JOIN
+                `core-db`.trx_goods_receipts AS deliveryGr ON trx_delivered_goods.id = deliveryGr.delivered_good_id
+            LEFT JOIN
+                `core-db`.trx_installations AS install ON trx_delivered_goods.id = install.delivered_good_id 
+            LEFT JOIN
+                `core-db`.ms_std_warranties AS warrant ON install.std_warranty_id = warrant.id
+            LEFT JOIN
+                `core-db`.users AS users_install ON install.created_by = users_install.id 
+            LEFT JOIN
+                `core-db`.trx_dc_returns AS dc ON trx_delivered_goods.id = dc.delivered_good_id
+            WHERE
+                business_type = '" . $type . "' ". ($whereCondition ? ' AND (' . $whereCondition .')' : '') . "
+            ORDER BY
+                $sortCol $sortVal
+        ";
+        
     
             // Execute your query
             $trxData = DB::connection('core-slave')->select($dataQuery);
@@ -1573,57 +1585,19 @@ class DeliveryGoodsController extends BaseController
             $spreadsheet = new Spreadsheet();
             $sheet = $spreadsheet->getActiveSheet();
     
-            // Define the order of columns
+            // Define the order of columns (hilangkan `updated_by`)
             $headerColumns = [
-                'id',
-                'created_at',
-                'created_by',
-                'serial_number',
-                'latest_stage',
-                'updated_at',
-                'material_no',
-                'material_desc',
-                'batch',
-                'business_type',
-                'transaction_type',
-                'purchase_order',
-                'po_customer_date',
-                'sales_order',
-                'delivery_order',
-                'delivered_at',
-                'ship_to_party',
-                'end_customer',
-                'end_customer_actual',
-                'lifetime',
-                'site (triatra)',
-                'site_name',
-                'input_received_at',
-                'input_received_at_by',
-                'received_date',
-                'doc_gr_no',
-                'condition',
-                'for_stock',
-                'estimate_install_date',
-                'estimate_delivery_date',
-                'remark_receipt',
-                'input_installed_at',
-                'input_installed_by',
-                'installation_date',
-                'unit_sn',
-                'unit_code',
-                'hm_installed',
-                'km_installed',
-                'unit_condition',
-                'warranty_period_month',
-                'warranty_hour_meter',
-                'installation_remark',
-                'input_dc_return_at',
-                'input_dcr_by',
-                'sent_at',
-                'dcr_sn',
-                'lifetime_comp',
-                'historical_data',
-                'dc_return_remark',
+                'id', 'created_at', 'created_by', 'latest_stage', 'updated_at', 
+                'material_number', 'material_desc', 'batch', 'business_type', 'transaction_type', 
+                'po_customer', 'po_customer_date', 'sales_order', 'delivery_order', 'gi_date', 
+                'ship_to_party', 'end_customer', 'end_customer_actual', 'lifetime', 'site_triatra', 
+                'site_name', 'input_received_at', 'input_received_at_by', 'received_date', 'doc_gr_no', 
+                'condition', 'for_stock', 'estimate_install_date', 'estimate_delivery_date', 
+                'remark_receipt', 'input_installed_at', 'input_installed_by', 'installation_date', 
+                'unit_sn', 'unit_code', 'hm_installed', 'km_installed', 'unit_condition', 
+                'warranty_period_month', 'warranty_hour_meter', 'installation_remark', 
+                'input_dc_return_at', 'input_dcr_by', 'sent_at', 'dcr_sn', 'lifetime_comp', 
+                'historical_data', 'dc_return_remark'
             ];
     
             // Set header row
@@ -1647,10 +1621,9 @@ class DeliveryGoodsController extends BaseController
                 $columnIndex = 1; // Reset column index for each row
                 foreach ($headerColumns as $columnName) {
                     $cell = $sheet->getCellByColumnAndRow($columnIndex, $dataRow);
-                    
                     // Set the value from the row data, ensuring to skip any columns that don't exist
                     $cell->setValue($rowData->{$columnName} ?? '');
-    
+
                     // Example for handling specific formatting
                     if ($columnName == 'for_stock') {
                         $cell->setValue($rowData->{$columnName} == 1 ? 'Yes' : 'No');
@@ -1665,7 +1638,7 @@ class DeliveryGoodsController extends BaseController
             ob_start();
             $writer = IOFactory::createWriter($spreadsheet, 'Xlsx');
             $writer->save('php://output');
-            $excelData = ob_get_clean();
+            $excelData = ob_get_clean();    
     
             // Set the response headers for file download
             header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
@@ -1680,7 +1653,7 @@ class DeliveryGoodsController extends BaseController
         }
     }
     
-
+    
     public function downloadTemplate(Request $request)
     {
         // Create a new Spreadsheet instance

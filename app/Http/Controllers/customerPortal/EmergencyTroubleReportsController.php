@@ -1431,7 +1431,7 @@ class EmergencyTroubleReportsController extends BaseController
             $userId = $request->attributes->get('userAuth');
             $pagination = $request->input('pagination');
             $sortCol = $pagination['sortCol'] ?? 'id';
-            $sortVal = $pagination['sortVal'] ??'asc';
+            $sortVal = $pagination['sortVal'] ?? 'asc';
             $filters = $pagination['filters'] ?? null;
             $type = $pagination['type'];
 
@@ -1441,129 +1441,173 @@ class EmergencyTroubleReportsController extends BaseController
                 $filterObj = json_decode($filters, true);
                 $whereCondition = buildCustomWhereClause($filterObj);
             }
-
-            // Construct your query
+    
             $dataQuery = "
+            SELECT
+                trx_etr_forms.*, 
+                deliveryLocation.sname AS site_triatra,
+                etrDelivery.created_at AS submitted_at,
+                etrDelivery.serial_numbers,
+                etrDelivery.material_number,
+                etrDelivery.material_desc,
+        
+                etrLogValidated.remark AS validated_remark,
+                etrLogTechnicalDecision.remark AS technical_decision_remark,
+                etrLogClosed.remark AS closed_remark,
+                etrLogFinalDecision.remark AS final_decision_remark,
+        
+                etrLogValidated.created_at AS validated_date,
+                etrLogResolution.created_at AS resolution_date,
+                etrLogTechnicalDecision.created_at AS technical_decision_date,
+                etrLogClosed.created_at AS closed_date,
+                etrLogFinalDecision.created_at AS final_decision_date
+        
+            FROM
+                trx_etr_forms
+            LEFT JOIN
+                trx_installations AS etrInstallation ON trx_etr_forms.installation_id = etrInstallation.id
+            LEFT JOIN
+                trx_delivered_goods AS etrDelivery ON etrInstallation.delivered_good_id = etrDelivery.id
+            LEFT JOIN
+                `main-db`.ms_work_locations AS deliveryLocation ON etrDelivery.work_location_id = deliveryLocation.id
+            LEFT JOIN
+                `core-db`.ms_ut_sites AS deliverySite ON etrDelivery.ut_site_id = deliverySite.id
+        
+            LEFT JOIN (
                 SELECT
-                    trx_etr_forms.*, 
-                    etrLog.created_at as validated_at,
-                    etrDelivery.serial_numbers,
-                    etrDelivery.po_customer,
-                    etrDelivery.po_customer_date,
-                    etrDelivery.gi_date,
-                    etrDelivery.material_number,
-                    etrDelivery.material_desc,
-                    etrDelivery.business_type,
-                    etrDelivery.transaction_type,
-                    etrDelivery.ship_to_party,
-                    etrDelivery.end_customer,
-                    deliveryLocation.sname as location_name,
-                    deliverySite.site_name, 
-                    resolutionLogs.resolution_status,
-                    etrInstallation.installation_date,
-                    etrInstallation.unit_sn,
-                    etrInstallation.unit_code,
-                    etrInstallation.hm_installed,
-                    etrInstallation.km_installed,
-                    etrInstallation.unit_condition,
-                    etrInstallation.ir_doc
+                    etr_form_id,
+                    MAX(id) AS max_id
                 FROM
-                    trx_etr_forms
-                LEFT JOIN
-                    trx_installations AS etrInstallation ON trx_etr_forms.installation_id = etrInstallation.id
-                LEFT JOIN
-                    trx_delivered_goods AS etrDelivery ON etrInstallation.delivered_good_id = etrDelivery.id
-                LEFT JOIN
-                    `main-db`.ms_work_locations AS deliveryLocation ON etrDelivery.work_location_id = deliveryLocation.id
-                LEFT JOIN
-                    `core-db`.ms_ut_sites AS deliverySite ON etrDelivery.ut_site_id = deliverySite.id
-                LEFT JOIN (
-                    SELECT
-                        MAX(id) AS max_resolution_id,
-                        etr_form_id,
-                        MAX(`status`) AS resolution_status
-                    FROM
-                        trx_resolution_logs
-                    GROUP BY
-                        etr_form_id
-                ) AS maxResolution ON trx_etr_forms.id = maxResolution.etr_form_id
-                LEFT JOIN (
-                    SELECT
-                        id AS max_resolution_id,
-                        etr_form_id,
-                        `status` AS resolution_status
-                    FROM
-                        trx_resolution_logs
-                ) AS resolutionLogs ON maxResolution.max_resolution_id = resolutionLogs.max_resolution_id
-                LEFT JOIN (
-                    SELECT
-                        id AS max_resolution_id,
-                        etr_form_id,
-                        created_at 
-                    FROM
-                        trx_etr_logs
-                    WHERE 
-                        status = 'validated'
-                    ORDER BY
-                        id DESC
-                ) AS etrLog ON trx_etr_forms.id = etrLog.etr_form_id
+                    trx_etr_logs
                 WHERE
-                    business_type = '" . $type . "' ". ($whereCondition ? ' AND (' . $whereCondition .')' : '') . "
-                ORDER BY
-                    $sortCol $sortVal
-            ";
-
-            // Execute your query
+                    status = 'validated'
+                GROUP BY
+                    etr_form_id
+            ) AS validatedLog ON trx_etr_forms.id = validatedLog.etr_form_id
+            LEFT JOIN trx_etr_logs AS etrLogValidated ON validatedLog.max_id = etrLogValidated.id
+        
+            LEFT JOIN (
+                SELECT
+                    etr_form_id,
+                    MAX(id) AS max_id
+                FROM
+                    trx_etr_logs
+                WHERE
+                    status = 'resolution'
+                GROUP BY
+                    etr_form_id
+            ) AS resolutionLog ON trx_etr_forms.id = resolutionLog.etr_form_id
+            LEFT JOIN trx_etr_logs AS etrLogResolution ON resolutionLog.max_id = etrLogResolution.id
+        
+            LEFT JOIN (
+                SELECT
+                    etr_form_id,
+                    MAX(id) AS max_id
+                FROM
+                    trx_etr_logs
+                WHERE
+                    status = 'technical_decision'
+                GROUP BY
+                    etr_form_id
+            ) AS technicalDecisionLog ON trx_etr_forms.id = technicalDecisionLog.etr_form_id
+            LEFT JOIN trx_etr_logs AS etrLogTechnicalDecision ON technicalDecisionLog.max_id = etrLogTechnicalDecision.id
+        
+            LEFT JOIN (
+                SELECT
+                    etr_form_id,
+                    MAX(id) AS max_id
+                FROM
+                    trx_etr_logs
+                WHERE
+                    status = 'closed'
+                GROUP BY
+                    etr_form_id
+            ) AS closedLog ON trx_etr_forms.id = closedLog.etr_form_id
+            LEFT JOIN trx_etr_logs AS etrLogClosed ON closedLog.max_id = etrLogClosed.id
+        
+            LEFT JOIN (
+                SELECT
+                    etr_form_id,
+                    MAX(id) AS max_id
+                FROM
+                    trx_etr_logs
+                WHERE
+                    status = 'final_decision'
+                GROUP BY
+                    etr_form_id
+            ) AS finalDecisionLog ON trx_etr_forms.id = finalDecisionLog.etr_form_id
+            LEFT JOIN trx_etr_logs AS etrLogFinalDecision ON finalDecisionLog.max_id = etrLogFinalDecision.id
+            WHERE
+                etrDelivery.business_type = '" . $type . "' " . ($whereCondition ? ' AND (' . $whereCondition .')' : '') . "
+            ORDER BY
+                $sortCol $sortVal
+        ";
+        
             $trxData = DB::connection('core-slave')->select($dataQuery);
-
-            // Create a new Excel workbook and worksheet
+    
             $spreadsheet = new Spreadsheet();
             $sheet = $spreadsheet->getActiveSheet();
-
-            // Set header row with background color
+    
+            $headerColumns = [
+                'id', 'created_at', 'site_triatra', 'submitted_at', 'etr_no', 'latest_status', 'serial_numbers', 'material_number', 'material_desc',
+                'created_by', 'reported_by', 'job_position', 'trouble_date', 'trouble_hm', 'trouble_km', 'lifetime_comp', 'symptom', 'unit_condition',
+                'analysis', 'part_no_caused', 'correction_made', 'conclusion', 'etr_attachment', 'validated_date', 'validated_remark',
+                'sro_warranty', 'resolution', 'resolution_date', 'resolution_remark', 'resolution_progress', 'technical_decision', 'technical_decision_date',
+                'technical_decision_remark', 'tfr_attachment', 'final_decision', 'final_decision_date', 'final_decision_remark', 'backup_product_id', 'po_backup_date',
+                'po_backup', 'po_backup_date', 'po_backup_evidence', 'closed_date', 'closed_remark'
+            ];
+    
+            // Set header row
             $headerRow = 1;
             $columnIndex = 1;
-            foreach ($trxData[0] as $columnName => $value) {
+            foreach ($headerColumns as $columnName) {
                 $cell = $sheet->getCellByColumnAndRow($columnIndex, $headerRow);
                 $cell->setValue($columnName);
 
                 // Set background color for the header row
                 $style = $cell->getStyle();
                 $style->getFill()->setFillType(Fill::FILL_SOLID);
-                $style->getFill()->getStartColor()->setARGB('FFA0A0A0'); // You can change the color code as needed
+                $style->getFill()->getStartColor()->setARGB('FFA0A0A0');
 
                 $columnIndex++;
             }
 
-            // Add data rows
+            // Add data rows based on the defined header order
             $dataRow = $headerRow + 1;
             foreach ($trxData as $rowData) {
-                $columnIndex = 1;
-                foreach ($rowData as $value) {
-                    $sheet->setCellValueByColumnAndRow($columnIndex, $dataRow, $value);
+                $columnIndex = 1; // Reset column index for each row
+                foreach ($headerColumns as $columnName) {
+                    $cell = $sheet->getCellByColumnAndRow($columnIndex, $dataRow);
+                    
+                    // Set the value from the row data, ensuring to skip any columns that don't exist
+                    if (property_exists($rowData, $columnName)) {
+                        $cell->setValue($rowData->{$columnName});
+                    } else {
+                        $cell->setValue('');
+                    }
+
                     $columnIndex++;
                 }
                 $dataRow++;
             }
 
-            // Generate the Excel file buffer
-            ob_start(); // Start output buffering
+    
+            ob_start(); 
             $writer = IOFactory::createWriter($spreadsheet, 'Xlsx');
             $writer->save('php://output');
-            $excelData = ob_get_clean(); // Get the buffered output and clean the buffer
-
-            // Set the response headers for file download
+            $excelData = ob_get_clean();
+    
             header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-            header('Content-Disposition: attachment; filename=Trouble Summary.xlsx');
+            header('Content-Disposition: attachment; filename=Trouble_Summary.xlsx');
             header('Cache-Control: max-age=0');
-
-            // Send the Excel file buffer in the response
+    
             return response($excelData);
         } catch (\Exception $error) {
-            // Handle any errors that might occur during export
             return response()->json(['status' => 500, 'error' => 'Failed to generate Excel file']);
         }
     }
+    
+    
 
     public function etrValidation(Request $request)
     {

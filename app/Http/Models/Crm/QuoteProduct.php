@@ -13,8 +13,11 @@ class QuoteProduct extends Model
         'id',
         'created_by',
         'updated_by',
+        'created_at',
+        'updated_at',
         'quote_id',
         'product_name',
+        'part_number',
         'material_type',
         'storage_location',
         'customer_material_number',
@@ -30,10 +33,20 @@ class QuoteProduct extends Model
         'discount',
         'cogs',
         'bottom_price',
-        'pricing_date'
+        'pricing_date',
+        'gp_margin_sales_price',
+        'gp_margin_standard_price',
+        'gp_margin_bottom_price',
+        'material_group_product',
+        'currency_product'
     ];
 
     protected $connection = 'crm';
+
+    public function quote()
+    {
+        return $this->belongsTo(Quote::class, 'quote_id', 'id');
+    }
 
     // // assosiation
     // public function user()

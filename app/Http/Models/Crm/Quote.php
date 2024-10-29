@@ -17,8 +17,10 @@ class Quote extends Model
         'id',
         'created_by',
         'updated_by',
+        'created_at',
+        'updated_at',
         'quote_number_id',
-        'quote_id',
+        'quote_crm_id',
         'quote_number',
         'name',
         'business_type',
@@ -35,14 +37,17 @@ class Quote extends Model
         'work_location_id',
         'opportunity_id',
         'topic',
-        'matrix_approval',
+        'approval_process',
         'quote_status',
         'quote_status_reason',
         'latest_status',
-        'total_gp_margin',
+        'total_gp_margin_sales_price',
+        'total_gp_margin_standard_price',
+        'total_gp_margin_bottom_price',
+        'material_group',
         'approval_id',
-        'total_gp_margin',
-        'total_gp_margin_sales_price'
+        'currency',
+        'total_bottom_price'
     ];
 
     protected $connection = 'crm';
