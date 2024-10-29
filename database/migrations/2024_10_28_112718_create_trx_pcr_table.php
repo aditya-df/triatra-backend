@@ -45,6 +45,7 @@ return new class extends Migration {
             $table->string('illustration');
             $table->string('calculation_price_file');
             $table->string('stripe_down_report_file');
+            $table->string('integration_status')->nullable();
             $table->string('attachment')->nullable();
         });
     }

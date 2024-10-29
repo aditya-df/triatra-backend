@@ -31,9 +31,9 @@ return new class extends Migration
             $table->decimal('total_cogs',15,2)->nullable();
             $table->decimal('total_tax',15,2)->nullable();
             $table->decimal('total_amount',15,2)->nullable();
-            $table->integer('employee_id');
-            $table->integer('customer_id');
-            $table->integer('work_location_id');
+            $table->integer('employee_id')->nullable();
+            $table->integer('customer_id')->nullable();
+            $table->integer('work_location_id')->nullable();
             $table->string('opportunity_id');
             $table->string('topic');
             $table->string('approval_process')->nullable();
@@ -43,9 +43,9 @@ return new class extends Migration
             $table->float('total_gp_margin_sales_price')->nullable();
             $table->float('total_gp_margin_standard_price')->nullable();
             $table->float('total_gp_margin_bottom_price')->nullable();
-            $table->string('currency');
             $table->string('material_group')->nullable(); 
             $table->integer('approval_id')->nullable();
+            $table->string('currency');
             $table->string('total_bottom_price')->nullable();
         });
     }

@@ -24,6 +24,7 @@ return new class extends Migration {
             $table->string('status');
             $table->string('SRO_Number');
             $table->string('SRO_Status');
+            $table->string('integration_status')->nullable();
         });
     }
 
