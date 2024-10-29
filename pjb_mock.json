@@ -1,0 +1,18 @@
+[
+    {
+        "date": "2024-10-28",
+        "pjb_id": "",
+        "pjb_type": "Customer",
+        "quote_number_id": "QUOTE-XXX",
+        "employee_id" : 1,
+        "employee_name" : "WAWAN"
+    },
+    {
+        "date": "2024-10-28",
+        "pjb_id": "PJB-XXX",
+        "pjb_type": "Triatra",
+        "quote_number_id": "QUOTE-XXX",
+        "employee_id" : 1,
+        "employee_name" : "WAWAN"
+    }
+]
