@@ -12,10 +12,10 @@ return new class extends Migration {
     protected $connection = 'crm';
     public function up(): void
     {
-        Schema::connection($this->connection)->create('trx_spk', function (Blueprint $table) {
+        Schema::connection($this->connection)->create('trx_spks', function (Blueprint $table) {
             $table->id();
             $table->timestamps();
-            $table->integer('created_by')->nullable();
+            $table->integer('created_by');
             $table->integer('updated_by')->nullable();
             $table->unsignedInteger('quote_id');
             $table->foreign('quote_id')->references('id')->on('trx_quotes');

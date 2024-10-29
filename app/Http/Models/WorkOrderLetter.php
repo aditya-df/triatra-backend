@@ -4,29 +4,32 @@ namespace App\Http\Models;
 use Illuminate\database\Eloquent\Model;
 use App\Http\Models\Crm\Quote;
 
-class JobOrderProduct extends Model
+class WorkOrderLetter extends Model
 {
     // Define your model properties and relationships here.
 
-    protected $table = 'trx_spk_product'; // Set the table name if it's different.
+    protected $table = 'trx_spks'; // Set the table name if it's different.
 
     protected $fillable = [
         'id',
+        'quote_id',
         'created_by',
         'updated_by',
         'created_at',
         'updated_at',
-        'spk_id',
-        'spk_product_crm_id',
-        'quote_product_id',
-        'quantity'
+        'spk_header_crm_id',
+        'spk_number',
+        'status',
+        'SRO_Number',
+        'SRO_Status',
+        'integration_status'
     ];
 
     protected $connection = 'crm';
 
-    public function spk()
+    public function quote()
     {
-        return $this->belongsTo(JobOrder::class, 'spk_id', 'id');
+        return $this->belongsTo(Quote::class, 'quote_id', 'id');
     }
 
     // // assosiation

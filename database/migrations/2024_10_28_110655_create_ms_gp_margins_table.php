@@ -15,7 +15,7 @@ return new class extends Migration {
         Schema::connection($this->connection)->create('ms_gp_margins', function (Blueprint $table) {
             $table->id();
             $table->timestamps();
-            $table->integer('created_by')->nullable();
+            $table->integer('created_by');
             $table->integer('updated_by')->nullable();
             $table->unsignedInteger('work_location_id');
             $table->foreign('work_location_id')->references('id')->on('main.ms_work_locations');

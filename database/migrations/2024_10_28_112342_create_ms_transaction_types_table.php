@@ -15,7 +15,7 @@ return new class extends Migration {
         Schema::connection($this->connection)->create('ms_transaction_types', function (Blueprint $table) {
             $table->id();
             $table->timestamps();
-            $table->integer('created_by')->nullable();
+            $table->integer('created_by');
             $table->integer('updated_by')->nullable();
             $table->string('description');
         });

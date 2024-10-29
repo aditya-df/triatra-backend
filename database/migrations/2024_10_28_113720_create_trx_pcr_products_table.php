@@ -15,7 +15,7 @@ return new class extends Migration {
         Schema::connection($this->connection)->create('trx_pcr_products', function (Blueprint $table) {
             $table->id();
             $table->timestamps();
-            $table->integer('created_by')->nullable();
+            $table->integer('created_by');
             $table->integer('updated_by')->nullable();
             $table->unsignedInteger('pcr_id');
             $table->foreign('pcr_id')->references('id')->on('trx_pcr');
