@@ -13,12 +13,12 @@ return new class extends Migration {
     public function up(): void
     {
         Schema::connection($this->connection)->create('trx_spk_products', function (Blueprint $table) {
-            $table->id();
+            $table->increments('id');
             $table->timestamps();
             $table->integer('created_by');
             $table->integer('updated_by')->nullable();
             $table->unsignedInteger('spk_id');
-            $table->foreign('spk_id')->references('id')->on('trx_spk');
+            $table->foreign('spk_id')->references('id')->on('trx_spks');
             $table->string('spk_product_crm_id');
             $table->unsignedInteger('quote_product_id');
             $table->foreign('quote_product_id')->references('id')->on('trx_quote_products');
