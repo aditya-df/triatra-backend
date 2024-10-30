@@ -17,8 +17,7 @@ return new class extends Migration {
             $table->timestamps();
             $table->integer('created_by');
             $table->integer('updated_by')->nullable();
-            $table->unsignedInteger('work_location_id');
-            $table->foreign('work_location_id')->references('id')->on('main.ms_work_locations');
+            $table->integer('work_location_id');
             $table->unsignedInteger('transaction_type_id');
             $table->foreign('transaction_type_id')->references('id')->on('ms_transaction_types');
             $table->float('gp_margin_standard_price');

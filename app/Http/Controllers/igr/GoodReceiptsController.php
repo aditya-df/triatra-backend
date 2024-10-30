@@ -934,8 +934,9 @@ class GoodReceiptsController extends BaseController
                     if ($materialDoc != '' && $matDocYear != '0000') {
                         $f_commit = $c->getFunction('BAPI_TRANSACTION_COMMIT');
                         $f_commit->invoke();
-                        sleep(2);
-                        $material_doc_details = $this->getDataMaterialDoc($materialDoc, $matDocYear);
+                        sleep(3);
+                        
+                        $material_doc_details = $this->getDataMaterialDoc($materialDoc, date("Y"));
                         
                         foreach ($all_data_good_item_gr as $keys => $value) {
                             $headerId = array_keys($value)[0];
@@ -1065,7 +1066,7 @@ class GoodReceiptsController extends BaseController
         $options = ['use_function_desc_cache' => false];
         $sap_connection = new SapConnection($this->sapConfig, $options);
 
-        $sap_function = $sap_connection->getFunction('BAPI_GOODSMVI_GETDETAIL');
+        $sap_function = $sap_connection->getFunction('BAPI_GOODSMVT_GETDETAIL');
         $result_query = $sap_function->invoke(
             [
                 "MATERIALDOCUMENT" => $material_doc_no,

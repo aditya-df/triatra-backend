@@ -18,7 +18,7 @@ return new class extends Migration {
             $table->integer('created_by');
             $table->integer('updated_by')->nullable();
             $table->unsignedInteger('pcr_id');
-            $table->foreign('pcr_id')->references('id')->on('trx_pcr');
+            $table->foreign('pcr_id')->references('id')->on('trx_pcrs');
             $table->unsignedInteger('quote_product_id');
             $table->foreign('quote_product_id')->references('id')->on('trx_quote_products');
             $table->float('gp_margin_standard_price');

@@ -43,10 +43,10 @@ return new class extends Migration
             $table->float('total_gp_margin_sales_price')->nullable();
             $table->float('total_gp_margin_standard_price')->nullable();
             $table->float('total_gp_margin_bottom_price')->nullable();
+            $table->string('total_bottom_price')->nullable();
             $table->string('material_group')->nullable(); 
             $table->integer('approval_id')->nullable();
             $table->string('currency');
-            $table->string('total_bottom_price')->nullable();
         });
     }
 
