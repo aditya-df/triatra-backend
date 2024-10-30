@@ -1066,7 +1066,7 @@ class GoodReceiptsController extends BaseController
         $options = ['use_function_desc_cache' => false];
         $sap_connection = new SapConnection($this->sapConfig, $options);
 
-        $sap_function = $sap_connection->getFunction('BAPI_GOODSMVI_GETDETAIL');
+        $sap_function = $sap_connection->getFunction('BAPI_GOODSMVT_GETDETAIL');
         $result_query = $sap_function->invoke(
             [
                 "MATERIALDOCUMENT" => $material_doc_no,
