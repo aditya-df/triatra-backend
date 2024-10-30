@@ -26,7 +26,6 @@ class PriceCalculationRequestProducts extends Model
         'integration_status'
     ];
 
-    // TODO: db connection
     protected $connection = 'crm';
 
     public function quoteProduct()

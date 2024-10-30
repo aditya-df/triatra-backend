@@ -46,7 +46,6 @@ class PriceCalculationRequest extends Model
         'attachment'
     ];
 
-    // TODO: db connection
     protected $connection = 'crm';
 
     public function quote()

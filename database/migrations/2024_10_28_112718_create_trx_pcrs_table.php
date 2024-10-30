@@ -13,7 +13,7 @@ return new class extends Migration {
     public function up(): void
     {
         Schema::connection($this->connection)->create('trx_pcrs', function (Blueprint $table) {
-            $table->id();
+            $table->increments('id');
             $table->timestamps();
             $table->integer('created_by');
             $table->integer('updated_by')->nullable();
