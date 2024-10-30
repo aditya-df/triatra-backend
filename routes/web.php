@@ -140,6 +140,38 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
         'uses' => 'CustomerStoragesController@uploadFile',
     ]);
 
+    // Gross Profit Margins
+    $router->post('/gp-margin/index', [
+        // 'middleware' => 'access:GP MARGINS - INDEX',
+        'uses' => 'GrossProfitStandardPricesController@index',
+    ]);
+    $router->post('/gp-margin/transaction-type', [
+        // 'middleware' => 'access:GP MARGINS - CREATE',
+        'uses' => 'GrossProfitStandardPricesController@getTransactionTypes',
+    ]);
+    $router->post('/gp-margin/site', [
+        // 'middleware' => 'access:GP MARGINS - CREATE',
+        'uses' => 'GrossProfitStandardPricesController@getSiteByName',
+    ]);
+    $router->post('/gp-margin/create', [
+        // 'middleware' => 'access:GP MARGINS - CREATE',
+        'uses' => 'GrossProfitStandardPricesController@create',
+    ]);
+    $router->put('/gp-margin/update/{id}', [
+        // 'middleware' => 'access:GP MARGINS - UPDATE',
+        'uses' => 'GrossProfitStandardPricesController@update',
+    ]);
+    $router->delete('/gp-margin/delete/{id}', [
+        // 'middleware' => 'access:GP MARGINS - DELETE',
+        'uses' => 'GrossProfitStandardPricesController@delete',
+    ]);
+
+    // PCR
+    $router->post('/pcr/index', [
+        // 'middleware' => 'access:PCR - INDEX',
+        'uses' => 'PriceCalculationRequestsController@index',
+    ]);
+
     //not yet used
     $router->post('/operationsuggestions', 'OperationSuggestionsController@index');
     $router->get('/billinglists', 'BillingListsController@index');
