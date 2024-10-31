@@ -3134,17 +3134,13 @@ class ApprovalsController extends BaseController
                 ->withServiceAccount(base_path('firebase_credentials.json'))
                 ->createMessaging();
     
-            $notification = [
-                'title' => $title,
-                'body' => strip_tags($message), 
-            ];
-    
             $cloudMessage = CloudMessage::withTarget('token', $token)
-                ->withNotification($notification)
-                ->withData(array_merge($data, [
+                ->withData([
+                    'title' => 'Approval Request',
+                    'body' => strip_tags($message),
                     'click_action' => 'NOTIFICATION_CLICK',
                     'link' => 'https://dikantor-mobile.triatra.co.id/'
-                ]));
+                ]);
     
             $response = $firebase->send($cloudMessage);
     

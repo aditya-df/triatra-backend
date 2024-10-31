@@ -74,7 +74,7 @@
                 $activity = "10";
                 $control_key = "INT";
                 $work_center = "SERVICE";
-                $description = "TEST1";
+                $description = "CRM - TEST OPERATION";
                 $language = "EN";
                 
                 $error_log = "error:configuration SAP";
@@ -102,12 +102,20 @@
 
                     $error_log = "error:access function SAP";
                     $f = $c->getFunction('BAPI_ALM_ORDER_MAINTAIN');
-                    if (preg_match('/[a-zA-Z]/', $equipment)) {
-                        // ketika terdapat karakter huruf SN tidak perlu di convert menjadi int untuk menghilangkan 0 didepan
+                    
+                    if ($equipment == '') {
+                        
                     } else {
-                        $equipment = str_pad($equipment,18,"0",STR_PAD_LEFT);
-                        $serial_no = str_pad($serial_no,18,"0",STR_PAD_LEFT);
+                        if (preg_match('/[a-zA-Z]/', $equipment)) {
+                            // ketika terdapat karakter huruf SN tidak perlu di convert menjadi int untuk menghilangkan 0 didepan
+                        } else {
+                            $equipment = str_pad($equipment,18,"0",STR_PAD_LEFT);
+                            $serial_no = str_pad($serial_no,18,"0",STR_PAD_LEFT);
+                        }
                     }
+                    
+
+                    // return $equipment; exit();
                     $result_query = $f->invoke([
                         'IT_METHODS' => [
                                             [
@@ -146,7 +154,7 @@
                                                 ]
                                             ],
                         'IT_HEADER_UP' =>   [
-                                            [ 
+                                                [ 
                                                     "ORDERID" => "X",
                                                     "MN_WK_CTR" => "X",
                                                     "PLANT" => "X",

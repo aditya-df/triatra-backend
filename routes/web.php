@@ -17,6 +17,9 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
         return $router->app->version();
     });
 
+    //test-email
+    $router->post('/send-email-website', 'MailController@sendEmailForWebTriatra');
+
     // PJB Endpoint
     $router->post('/purchase-agreement/crm', 'crm\PurchaseAgreementController@insertFromCrm');
     $router->put('/purchase-agreement/request/{id}', 'crm\PurchaseAgreementController@requestPurchaseAgreement');
