@@ -19,7 +19,8 @@ return new class extends Migration
             $table->integer('queue');
 
             //dokumen attachment untuk addendum
-            $table->string("attachment");
+            $table->string("adm_pjb_sign_bod")->nullable();
+            $table->string("adm_pjb_sign_customer")->nullable();
             // end
 
             $table->foreignId('purchase_agreement_id')->nullable();

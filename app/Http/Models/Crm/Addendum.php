@@ -15,6 +15,8 @@ class Addendum extends Model {
         "field_table",
         "value",
         "queue",
+        "adm_pjb_sign_bod",
+        "adm_pjb_sign_customer",
         "purchase_agreement_id",
     ];
 

@@ -11,7 +11,12 @@ class PurchaseAgreementProduct extends Model {
 
     protected $fillable = [
         "id",
-        "estimate_date",
+        "quote_product_id",
+        "quantity",
+        "term_of_payment",
+        "location_delivery",
+        "estimate_delivery",
+        "incoterm",
         "purchase_agreement_id"
     ];
 
@@ -23,5 +28,15 @@ class PurchaseAgreementProduct extends Model {
     public function purchaseAgreement(): BelongsTo
     {
         return $this->belongsTo(PurchaseAgreement::class,'purchase_agreement_id', 'id');
+    }
+
+    /**
+     * Get the quoteProduct that owns the PurchaseAgreementProduct
+     *
+     * @return \Illuminate\Database\Eloquent\Relations\BelongsTo
+     */
+    public function quoteProduct(): BelongsTo
+    {
+        return $this->belongsTo(QuoteProduct::class,'quote_product_id', 'id');
     }
 }

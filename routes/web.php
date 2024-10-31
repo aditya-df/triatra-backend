@@ -20,6 +20,10 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     // PJB Endpoint
     $router->post('/purchase-agreement/crm', 'crm\PurchaseAgreementController@insertFromCrm');
     $router->put('/purchase-agreement/request/{id}', 'crm\PurchaseAgreementController@requestPurchaseAgreement');
+    $router->get("/purchase-agreement",'crm\PurchaseAgreementController@purchaseAgreementList');
+    $router->get("/purchase-agreement/{id}",'crm\PurchaseAgreementController@purchaseAgreementDetail');
+    $router->put("/purchase-agreement/edit/{id}",'crm\PurchaseAgreementController@editPurchaseAgreement');
+    $router->get('/purchase-agreement/attachment/download/{id}', 'crm\PurchaseAgreementController@getAttachment');
 
     // VHS - mobile
     $router->post('/vhs/index-mobile', 'VendorHeldStocksController@getTotalTransaction');
