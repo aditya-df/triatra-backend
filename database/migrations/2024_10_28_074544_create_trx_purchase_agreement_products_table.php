@@ -13,7 +13,7 @@ return new class extends Migration
     public function up(): void
     {
         Schema::connection($this->connection)->create('trx_purchase_agreement_products', function (Blueprint $table) {
-            $table->id();
+            $table->increments('id');
             $table->integer('estimate_delivery')->nullable();
             $table->integer("quantity")->nullable();
             $table->string("term_of_payment")->nullable();

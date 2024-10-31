@@ -44,6 +44,7 @@ class PurchaseAgreementController extends Controller{
                     $purchase_agreement->pjb_type = $value['pjb_type'];
                     $purchase_agreement->quote_id = $quote->id;
                     $purchase_agreement->status = "In Progress";
+                    $purchase_agreement->customer_id = $quote->customer_id;
 
                     if ($value['pjb_type'] === "Triatra") {
                         $purchase_agreement->aggrement_number = $value['pjb_id'];
@@ -96,7 +97,7 @@ class PurchaseAgreementController extends Controller{
 
         $userId = $auth->userId;
 
-        $purchaseAgreement = PurchaseAgreement::where('id', $id)->first();
+        $purchaseAgreement = PurchaseAgreement::with("quote","product")->where('id', $id)->first();
         if (!$purchaseAgreement) {
             return response()->json([
                 'message' => 'Purchase Agreement not found'
@@ -120,10 +121,8 @@ class PurchaseAgreementController extends Controller{
             'products.*.term_of_payment' => 'required',
             'products.*.location_delivery' => 'required',
             'products.*.incoterm' => 'required',
-            'quote_id' => 'required',
             'type_payment' => 'required',
             'down_payment' => 'required',
-            'pjb_type' => 'required',
         ]);
 
         $filename = "";
@@ -136,13 +135,7 @@ class PurchaseAgreementController extends Controller{
             }
         }
 
-        $product = $request->products[0]['product'];
-        $quantity = $request->products[0]['quantity'];
-        $specification = $request->products[0]['specification'];
-        $term_of_condition = $request->products[0]['term_of_condition'];
-        $location_delivery = $request->products[0]['location_delivery'];
-
-        $get_emp = Employee::where('employee_id', $purchaseAgreement->employee_id)->first();
+        $get_emp = Employee::where('employee_id', $purchaseAgreement->quote->employee_id)->first();
 
         DB::beginTransaction();
 
@@ -154,24 +147,22 @@ class PurchaseAgreementController extends Controller{
                 "seller_address" => $request->seller_address,
                 "seller_province" => $request->seller_province,
                 "seller_city" => $request->seller_city,
-                "seller_sub_district" => $request->seller_sub_district,
+                "seller_district" => $request->seller_district,
                 "seller_postal_code" => $request->seller_postal_code,
                 "customer_id" => $request->customer_id,
-                "product" => $product,
-                "quantity" => $quantity,
-                "specification" => $specification,
-                "term_of_condition" => $term_of_condition,
-                "location_delivery" => $location_delivery,
-                "quote_id" => $request->quote_id,
                 "type_payment" => $request->type_payment,
                 "down_payment" => $request->down_payment,
-                "attachment_pjb_by_customer" => $filename,
+                "pjb_customer" => $filename,
                 "created_by" => $userId,
             ]);
 
             foreach ($request->products as $product) {
                 $purchaseAgreement->products()->create([
-                    "estimate_date" => $product['estimate_date'],
+                    "quantity" => $product['quantity'],
+                    "term_of_payment" => $product['term_of_payment'],
+                    "location_delivery" => $product['location_delivery'],
+                    "estimate_delivery" => $product['estimate_delivery'],
+                    "incoterm" => $product['incoterm'],
                 ]);
             }
 
