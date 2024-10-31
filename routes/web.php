@@ -17,6 +17,17 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
         return $router->app->version();
     });
 
+    //test-email
+    $router->post('/send-email-website', 'MailController@sendEmailForWebTriatra');
+
+    // PJB Endpoint
+    $router->post('/purchase-agreement/crm', 'crm\PurchaseAgreementController@insertFromCrm');
+    $router->put('/purchase-agreement/request/{id}', 'crm\PurchaseAgreementController@requestPurchaseAgreement');
+    $router->get("/purchase-agreement",'crm\PurchaseAgreementController@purchaseAgreementList');
+    $router->get("/purchase-agreement/{id}",'crm\PurchaseAgreementController@purchaseAgreementDetail');
+    $router->put("/purchase-agreement/edit/{id}",'crm\PurchaseAgreementController@editPurchaseAgreement');
+    $router->get('/purchase-agreement/attachment/download/{id}', 'crm\PurchaseAgreementController@getAttachment');
+
     // VHS - mobile
     $router->post('/vhs/index-mobile', 'VendorHeldStocksController@getTotalTransaction');
     $router->post('/vhs/get-recent-wr', 'VendorHeldStocksController@getRecentWR');
@@ -147,11 +158,11 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     $router->get('/timesheetapprovals', 'TimesheetsController@approval');
     //not yet used
 
-    $router->post('/pricelists', 'PriceListsController@index'); //for get price list from sap    
-    $router->post('/costprices', 'CostPricesController@index'); //for get map from sap   
+    $router->post('/pricelists', 'PriceListsController@index'); //for get price list from sap
+    $router->post('/costprices', 'CostPricesController@index'); //for get map from sap
     $router->post('/serviceorders/create', 'ServiceOrdersController@create'); //for create sro
     $router->post('/serviceorders/teco', 'ServiceOrdersController@teco'); //for teco sro
-    $router->post('/salesorders', 'SalesOrdersController@index'); //to create so     
+    $router->post('/salesorders', 'SalesOrdersController@index'); //to create so
 
 
     $router->get('/landing', 'LandingsController@index');
@@ -282,7 +293,7 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     ]);
 
     $router->get('/approval/latest-approval', [
-        'middleware' => 'access:APPROVAL MONITORING - INDEX', 
+        'middleware' => 'access:APPROVAL MONITORING - INDEX',
         'uses' => 'ApprovalsController@latestApproval',
     ]);
 
@@ -332,67 +343,67 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     ]);
 
     $router->post('/approval/mtc-technical-approval-detail', [
-        'middleware' => 'access:APPROVAL MONITORING - INDEX', 
+        'middleware' => 'access:APPROVAL MONITORING - INDEX',
         'uses' => 'ApprovalsController@showDetailMtcTechical',
     ]);
 
     $router->get('/approval/latest-approval', [
-        'middleware' => 'access:APPROVAL MONITORING - INDEX', 
+        'middleware' => 'access:APPROVAL MONITORING - INDEX',
         'uses' => 'ApprovalsController@latestApproval',
     ]);
 
     $router->get('/approval/list-pending-ordno', [
-        'middleware' => 'access:APPROVAL MONITORING - INDEX', 
+        'middleware' => 'access:APPROVAL MONITORING - INDEX',
         'uses' => 'ApprovalsController@listPendingOrderNumber',
     ]);
 
     $router->post('/approval/list-pending-approval-mtc', [
-        'middleware' => 'access:APPROVAL MONITORING - INDEX', 
+        'middleware' => 'access:APPROVAL MONITORING - INDEX',
         'uses' => 'ApprovalsController@listPendingApvMtc',
     ]);
 
     $router->post('/approval/list-summary-approval-mtc', [
-        'middleware' => 'access:APPROVAL MONITORING - INDEX', 
+        'middleware' => 'access:APPROVAL MONITORING - INDEX',
         'uses' => 'ApprovalsController@listSummaryApprovalMtc',
     ]);
 
     $router->post('/approval/list-summary-activity-mtc', [
-        'middleware' => 'access:APPROVAL MONITORING - INDEX', 
+        'middleware' => 'access:APPROVAL MONITORING - INDEX',
         'uses' => 'ApprovalsController@listSummaryActivityMtc',
     ]);
 
     $router->post('/approval/approve-mtc-technical', [
-        'middleware' => 'access:APPROVAL MONITORING - INDEX', 
+        'middleware' => 'access:APPROVAL MONITORING - INDEX',
         'uses' => 'ApprovalsController@approveMtcTechnical',
     ]);
 
     $router->post('/approval/reject-mtc-technical', [
-        'middleware' => 'access:APPROVAL MONITORING - INDEX', 
+        'middleware' => 'access:APPROVAL MONITORING - INDEX',
         'uses' => 'ApprovalsController@rejectMtcTechnical',
     ]);
 
     $router->post('/approval/cancel-mtc-technical', [
-        'middleware' => 'access:APPROVAL MONITORING - INDEX', 
+        'middleware' => 'access:APPROVAL MONITORING - INDEX',
         'uses' => 'ApprovalsController@cancelMtcTechnical',
     ]);
 
     $router->post('/approval/reject-cancel-mtc-technical', [
-        'middleware' => 'access:APPROVAL MONITORING - INDEX', 
+        'middleware' => 'access:APPROVAL MONITORING - INDEX',
         'uses' => 'ApprovalsController@rejectCancelMtcTechnical',
     ]);
 
     $router->post('/approval/list-pending-approval-sales-price', [
-        'middleware' => 'access:APPROVAL MONITORING - INDEX', 
+        'middleware' => 'access:APPROVAL MONITORING - INDEX',
         'uses' => 'ApprovalsController@listPendingApvSalesPrice',
     ]);
 
     $router->post('/approval/approve-sales-price', [
-        'middleware' => 'access:APPROVAL MONITORING - INDEX', 
+        'middleware' => 'access:APPROVAL MONITORING - INDEX',
         'uses' => 'ApprovalsController@approveSalesPrice',
     ]);
 
     $router->post('/approval/reject-sales-price', [
-        'middleware' => 'access:APPROVAL MONITORING - INDEX', 
+        'middleware' => 'access:APPROVAL MONITORING - INDEX',
         'uses' => 'ApprovalsController@rejectSalesPrice',
     ]);
 
@@ -619,7 +630,7 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     ]);
     // End UT site
 
-    // Start Delivery Stage 
+    // Start Delivery Stage
     $router->post('/delivery-stage/table-all', [
         'middleware' => 'access:DELIVERY STAGES - INDEX',
         'uses' => 'DeliveryStagesController@showAllTable',
@@ -649,7 +660,7 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
         'middleware' => 'access:DELIVERY STAGES - UPLOAD',
         'uses' => 'DeliveryStagesController@uploadFile',
     ]);
-    // End Delivery Stage 
+    // End Delivery Stage
 
     // Start Fowarder
     $router->post('/forwarders/table-all', [
@@ -683,20 +694,20 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
 
     // $router->get('/forwarders/download-template', 'DeliveryStagesController@downloadTemplate');
     // $router->post('/delivery-goods/import-data', [
-    //     'middleware' => 'access:DELIVERY STAGES - UPLOAD', 
+    //     'middleware' => 'access:DELIVERY STAGES - UPLOAD',
     //     'uses' => 'DeliveryStagesController@uploadFile',
     // ]);
     // End Fowarder
 
     // Start PO GR History
-    
+
     $router->post('/pogrhistories/search_po', [
-        'middleware' => 'access:PURCHASE ORDER RECEIPT - INDEX', 
+        'middleware' => 'access:PURCHASE ORDER RECEIPT - INDEX',
         'uses' => 'PoGrHistorisController@search_po',
     ]);
     // $router->post('/pogrhistories/search_po', 'PoGrHistorisController@search_po');
 
-    
+
     $router->post('/pogrhistories/gr_po', [
         'middleware' => 'access:PURCHASE ORDER RECEIPT - CREATE',
         'uses' => 'PoGrHistorisController@gr_po',
@@ -839,30 +850,30 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     ]);
 
     $router->get('/mtc/mtc-technicals/count-pending-mtc_tech', [
-        'middleware' => 'access:EMPLOYEE TIME CARDS - INDEX', 
+        'middleware' => 'access:EMPLOYEE TIME CARDS - INDEX',
         'uses' => 'mtc\MtcTechnicalsController@countPendingMtcTech',
     ]);
 
     $router->post('/mtc/mtc-technicals/download-mtc-tech', [
-        'middleware' => 'access:EMPLOYEE TIME CARDS - INDEX', 
+        'middleware' => 'access:EMPLOYEE TIME CARDS - INDEX',
         'uses' => 'mtc\MtcTechnicalsController@downloadMtcTechnical',
     ]);
 
     $router->post('/mtc/mtc-technicals/get-sro-list', [
-        'middleware' => 'access:EMPLOYEE TIME CARDS - INDEX', 
+        'middleware' => 'access:EMPLOYEE TIME CARDS - INDEX',
         'uses' => 'mtc\MtcTechnicalsController@getSroList',
     ]);
 
     $router->get('/mtc/mtc-technicals/get-token-upload-mtc-tech', [
-        'middleware' => 'access:HISTORY MTC - INDEX', 
+        'middleware' => 'access:HISTORY MTC - INDEX',
         'uses' => 'mtc\MtcTechnicalsController@getTokenUploadMtcTech',
     ]);
 
     $router->post('/mtc/mtc-technicals/get-data-table', [
-        'middleware' => 'access:HISTORY MTC - INDEX', 
+        'middleware' => 'access:HISTORY MTC - INDEX',
         'uses' => 'mtc\MtcTechnicalsController@getDataTable',
     ]);
-    
+
     $router->post('/mtc/mtc-technicals/import-data', [
         'middleware' => 'access:HISTORY MTC - UPLOAD',
         'uses' => 'mtc\MtcTechnicalsController@uploadFile',
@@ -875,34 +886,34 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
 
     // End MTC TECHNICAL
 
-    // Start Vendor Invoice 
+    // Start Vendor Invoice
     $router->post('/vin/vendor-invoice/get-vendorinvoice-data', [
-        'middleware' => 'access:VENDOR INVOICE - INDEX', 
+        'middleware' => 'access:VENDOR INVOICE - INDEX',
         'uses' => 'vin\VendorInvoiceController@showAllTable',
     ]);
 
     $router->post('/vin/vendor-invoice/get-vendorinvoice-lines', [
-        'middleware' => 'access:VENDOR INVOICE - INDEX', 
+        'middleware' => 'access:VENDOR INVOICE - INDEX',
         'uses' => 'vin\VendorInvoiceController@getVinLines',
     ]);
 
     $router->post('/vin/vendor-invoice/get-count-invoicedata', [
-        'middleware' => 'access:VENDOR INVOICE - INDEX', 
+        'middleware' => 'access:VENDOR INVOICE - INDEX',
         'uses' => 'vin\VendorInvoiceController@countVendorInvoice',
     ]);
 
     $router->post('/vin/vendor-invoice/submit-vendorinvoice', [
-        'middleware' => 'access:VENDOR INVOICE - CREATE', 
+        'middleware' => 'access:VENDOR INVOICE - CREATE',
         'uses' => 'vin\VendorInvoiceController@submitVin',
     ]);
 
     $router->post('/vin/vendor-invoice/update-vendorinvoice-lines', [
-        'middleware' => 'access:VENDOR INVOICE - UPDATE', 
+        'middleware' => 'access:VENDOR INVOICE - UPDATE',
         'uses' => 'vin\VendorInvoiceController@updateVendorInvoice',
     ]);
 
     $router->get('/vin/vendor-invoice/get-tabledatavin', [
-        'middleware' => 'access:VENDOR INVOICE - INDEX', 
+        'middleware' => 'access:VENDOR INVOICE - INDEX',
         'uses' => 'vin\VendorInvoiceController@tableDataVin',
     ]);
     // End Vendor Invoice
@@ -910,43 +921,43 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
 
     // Start Integrated Good Receipt
     $router->post('/igr/good-receipts/table-all', [
-        'middleware' => 'access:PURCHASE ORDER RECEIPT - INDEX', 
+        'middleware' => 'access:PURCHASE ORDER RECEIPT - INDEX',
         'uses' => 'igr\GoodReceiptsController@showAllTable',
     ]);
     $router->post('/igr/good-receipts/get-work-location', [
-        'middleware' => 'access:PURCHASE ORDER RECEIPT - INDEX', 
+        'middleware' => 'access:PURCHASE ORDER RECEIPT - INDEX',
         'uses' => 'igr\GoodReceiptsController@getWorkLocation',
     ]);
 
     $router->post('/igr/good-receipts/get-gr-data', [
-        'middleware' => 'access:PURCHASE ORDER RECEIPT - INDEX', 
+        'middleware' => 'access:PURCHASE ORDER RECEIPT - INDEX',
         'uses' => 'igr\GoodReceiptsController@getGRData',
     ]);
 
     $router->post('/igr/good-receipts/incoming-new-data', 'igr\GoodReceiptsController@incomingNewData');
 
     $router->post('/igr/good-receipts/edit-po-number', [
-        'middleware' => 'access:PURCHASE ORDER RECEIPT - UPDATE', 
+        'middleware' => 'access:PURCHASE ORDER RECEIPT - UPDATE',
         'uses' => 'igr\GoodReceiptsController@editPoNumber',
     ]);
 
     $router->post('/igr/good-receipts/get-gr-data-histories', [
-        'middleware' => 'access:PURCHASE ORDER RECEIPT - INDEX', 
+        'middleware' => 'access:PURCHASE ORDER RECEIPT - INDEX',
         'uses' => 'igr\GoodReceiptsController@getGRHistories',
     ]);
 
     $router->post('/igr/good-receipts/delete-gr-data', [
-        'middleware' => 'access:PURCHASE ORDER RECEIPT - DELETE', 
+        'middleware' => 'access:PURCHASE ORDER RECEIPT - DELETE',
         'uses' => 'igr\GoodReceiptsController@deleteGR',
     ]);
 
     $router->post('/igr/good-receipts/export-data', [
-        'middleware' => 'access:PURCHASE ORDER RECEIPT - INDEX', 
+        'middleware' => 'access:PURCHASE ORDER RECEIPT - INDEX',
         'uses' => 'igr\GoodReceiptsController@exportData',
     ]);
 
     $router->post('/igr/good-receipts/submit-gr', [
-        'middleware' => 'access:PURCHASE ORDER RECEIPT - CREATE', 
+        'middleware' => 'access:PURCHASE ORDER RECEIPT - CREATE',
         'uses' => 'igr\GoodReceiptsController@submitGR',
     ]);
 
@@ -954,27 +965,27 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     $router->get('/igr/good-receipts/attachments/{filename}', 'igr\GoodReceiptsController@getAttachments');
     // End Integrated Good Receipt
 
-  
+
     // Start Back Date MTC Technical
 
     $router->get('/mtc/mtc-technicals/getAll-backdates', 'mtc\MtcTechnicalBackdatesController@getAll');
 
     $router->post('/mtc/mtc-technicals/getAll-pagination-backdates', [
-        'middleware' => 'access:MTC TECHNICAL BACK DATE ALLOWANCE - INDEX', 
+        'middleware' => 'access:MTC TECHNICAL BACK DATE ALLOWANCE - INDEX',
         'uses' => 'mtc\MtcTechnicalBackdatesController@getAll',
     ]);
 
     $router->post('/mtc/mtc-technicals/create-backdates', [
-        'middleware' => 'access:MTC TECHNICAL BACK DATE ALLOWANCE - CREATE', 
+        'middleware' => 'access:MTC TECHNICAL BACK DATE ALLOWANCE - CREATE',
         'uses' => 'mtc\MtcTechnicalBackdatesController@createBackdate',
     ]);
- 
-    // End Back Date MTC Technical 
+
+    // End Back Date MTC Technical
 
     // Start Quote
-    
+
     $router->get('/crm/quotes/list-type-sales-price', [
-        'middleware' => 'access:EMPLOYEE TIME CARDS - INDEX', 
+        'middleware' => 'access:EMPLOYEE TIME CARDS - INDEX',
         'uses' => 'crm\QuotesController@listTypeSalesPrice',
     ]);
 

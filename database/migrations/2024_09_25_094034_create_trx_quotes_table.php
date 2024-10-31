@@ -25,6 +25,8 @@ return new class extends Migration
             $table->string('business_type');
             $table->string('transaction_type');
             $table->string('transaction_sub_type');
+            $table->string('service_category')->nullable();
+            $table->string('job_type')->nullable();
             $table->decimal('total_sales_price',15,2)->nullable();
             $table->decimal('total_standard_price',15,2)->nullable();
             $table->float('total_discount')->nullable();
@@ -43,10 +45,10 @@ return new class extends Migration
             $table->float('total_gp_margin_sales_price')->nullable();
             $table->float('total_gp_margin_standard_price')->nullable();
             $table->float('total_gp_margin_bottom_price')->nullable();
+            $table->string('total_bottom_price')->nullable();
             $table->string('material_group')->nullable(); 
             $table->integer('approval_id')->nullable();
             $table->string('currency');
-            $table->string('total_bottom_price')->nullable();
         });
     }
 

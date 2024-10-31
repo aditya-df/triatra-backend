@@ -12,10 +12,10 @@ return new class extends Migration {
     protected $connection = 'crm';
     public function up(): void
     {
-        Schema::connection($this->connection)->create('trx_pcr', function (Blueprint $table) {
-            $table->id();
+        Schema::connection($this->connection)->create('trx_pcrs', function (Blueprint $table) {
+            $table->increments('id');
             $table->timestamps();
-            $table->integer('created_by')->nullable();
+            $table->integer('created_by');
             $table->integer('updated_by')->nullable();
             $table->unsignedInteger('quote_id');
             $table->foreign('quote_id')->references('id')->on('trx_quotes');
@@ -24,8 +24,7 @@ return new class extends Migration {
             $table->string('attachment_pcr');
             $table->string('need_support_ho');
             $table->string('latest_status');
-            $table->unsignedInteger('approval_id');
-            $table->foreign('approval_id')->references('id')->on('main.trx_approvals')->nullable();
+            $table->integer('approval_id');
             $table->float('total_gp_margin_standard_price');
             $table->float('total_gp_margin_bottom_price');
             $table->decimal('total_standard_price', 15, 2);
