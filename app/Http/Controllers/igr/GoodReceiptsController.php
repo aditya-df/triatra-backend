@@ -1078,8 +1078,8 @@ class GoodReceiptsController extends BaseController
     }
 
     function getMATDNumberFromMaterialDocData($data, $material_number, $po_number) {
-        if (isset($data['GOODSMVT_ITEM'])) {
-            foreach ($data['GOODSMVT_ITEM'] as $item) {
+        if (isset($data['GOODSMVT_ITEMS'])) {
+            foreach ($data['GOODSMVT_ITEMS'] as $item) {
                 if ($item['MATERIAL'] === $material_number && $item['PO_NUMBER'] == $po_number) {
                     return $item['MATD'];
                 }
