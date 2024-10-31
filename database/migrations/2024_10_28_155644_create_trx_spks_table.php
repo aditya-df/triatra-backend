@@ -22,8 +22,10 @@ return new class extends Migration {
             $table->string('spk_header_crm_id');
             $table->string('spk_number');
             $table->string('status');
-            $table->string('SRO_Number');
-            $table->string('SRO_Status');
+            $table->string('sro_Number');
+            $table->string('sro_Status');
+            $table->string('spk_reference');
+            $table->string('attachment')->nullable();
             $table->string('integration_status')->nullable();
         });
     }
