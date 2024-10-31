@@ -14,7 +14,7 @@ return new class extends Migration
     {
         Schema::connection($this->connection)->create('trx_purchase_agreement_products', function (Blueprint $table) {
             $table->id();
-            $table->date('estimate_delivery')->nullable();
+            $table->integer('estimate_delivery')->nullable();
             $table->integer("quantity")->nullable();
             $table->string("term_of_payment")->nullable();
             $table->text("location_delivery")->nullable();

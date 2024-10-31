@@ -6,6 +6,7 @@ use App\Http\Models\Approval;
 use App\Http\Models\Employee;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class PurchaseAgreement extends Model {
     protected $table = 'trx_purchase_agreements';
@@ -67,5 +68,15 @@ class PurchaseAgreement extends Model {
     public function approval(): BelongsTo
     {
         return $this->belongsTo(Approval::class,'approval_id','id');
+    }
+
+    /**
+     * Get the product that owns the PurchaseAgreement
+     *
+     * @return \Illuminate\Database\Eloquent\Relations\BelongsTo
+     */
+    public function products(): HasMany
+    {
+        return $this->hasMany(PurchaseAgreementProduct::class,'purchase_agreement_id','id');
     }
 }

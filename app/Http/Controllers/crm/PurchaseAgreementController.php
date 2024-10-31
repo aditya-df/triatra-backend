@@ -7,6 +7,7 @@ use App\Http\Controllers\GlobalController;
 use App\Http\Controllers\TransactionApprovalTrait;
 use App\Http\Models\Crm\PurchaseAgreement;
 use App\Http\Models\Crm\Quote;
+use App\Http\Models\Crm\QuoteProduct;
 use App\Http\Models\Employee;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -26,42 +27,52 @@ class PurchaseAgreementController extends Controller{
     function insertFromCrm(Request $request):JsonResponse {
         $data = $request->all();
         if ($data) {
-            foreach ($data as $value) {
-                $quote_number_id = $value['quote_number_id'];
+            try {
+                foreach ($data as $value) {
+                    $quote_number_id = $value['quote_number_id'];
 
-                $quote = Quote::where('quote_number_id', $quote_number_id)->first();
-                if (!$quote) {
-                   return response()->json([
-                          'message' => 'Quote not found'
-                     ], 404);
+                    $quote = Quote::where('quote_number_id', $quote_number_id)->first();
+                    $quoteProduct = QuoteProduct::where('quote_id', $quote->id)->get();
+                    if (!$quote || !$quoteProduct) {
+                        return response()->json([
+                            'message' => 'Quote not found'
+                        ], 404);
+                    }
+
+                    //bulk insert into purchase agreement
+                    $purchase_agreement = new PurchaseAgreement();
+                    $purchase_agreement->pjb_type = $value['pjb_type'];
+                    $purchase_agreement->quote_id = $quote->id;
+                    $purchase_agreement->status = "In Progress";
+
+                    if ($value['pjb_type'] === "Triatra") {
+                        $purchase_agreement->aggrement_number = $value['pjb_id'];
+                    }
+
+                    if ($purchase_agreement->save()) {
+                        foreach ($quoteProduct as $product) {
+                            $purchase_agreement->products()->create([
+                                "quote_product_id" => $product->id,
+                                "quantity" => $product->quantity,
+                            ]);
+                        }
+                        return response()->json([
+                            'message' => 'Purchase Agreement created successfully'
+                        ]);
+                    } else {
+                        return response()->json([
+                            'message' => 'Failed to create Purchase Agreement'
+                        ], 500);
+                    }
                 }
-
-                $get_emp = Employee::where('employee_id', $value['employee_id'])->first();
-
-                //bulk insert into purchase agreement
-                $purchase_agreement = new PurchaseAgreement();
-                $purchase_agreement->pjb_type = $value['pjb_type'];
-                $purchase_agreement->quote_id = $quote->id;
-                $purchase_agreement->status = "In Progress";
-                $purchase_agreement->employee_id = $get_emp->id;
-
-                if ($value['pjb_type'] === "Triatra") {
-                    $purchase_agreement->aggrement_number = $value['pjb_id'];
-                }
-
-                if ($purchase_agreement->save()) {
-                    return response()->json([
-                        'message' => 'Purchase Agreement created successfully'
-                    ]);
-                } else {
-                    return response()->json([
-                        'message' => 'Failed to create Purchase Agreement'
-                    ], 500);
-                }
+                return response()->json([
+                    'message' => 'Purchase Agreement Controller'
+                ]);
+            } catch (\Exception $e) {
+                return response()->json([
+                    'message' => $e->getMessage()
+                ], 500);
             }
-            return response()->json([
-                'message' => 'Purchase Agreement Controller'
-            ]);
         } else {
             return response()->json([
                 'message' => "Data is empty"
@@ -99,16 +110,16 @@ class PurchaseAgreementController extends Controller{
             'seller_address' => 'required',
             'seller_province' => 'required',
             'seller_city' => 'required',
-            'seller_sub_district' => 'required',
+            'seller_district' => 'required',
             'seller_postal_code' => 'required',
             'customer_id' => 'required',
             'products' => 'required|array|min:1', // make sure products is an array and has at least 1 item,
-            'products.*.product' => 'required',
+            'products.*.quote_product_id' => 'required',
             'products.*.quantity' => 'required',
-            'products.*.specification' => 'required',
-            'products.*.estimate_date' => 'required|date',
-            'products.*.term_of_condition' => 'required',
+            'products.*.estimate_delivery' => 'required',
+            'products.*.term_of_payment' => 'required',
             'products.*.location_delivery' => 'required',
+            'products.*.incoterm' => 'required',
             'quote_id' => 'required',
             'type_payment' => 'required',
             'down_payment' => 'required',
