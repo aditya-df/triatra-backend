@@ -17,6 +17,9 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
         return $router->app->version();
     });
 
+    //test-email
+    $router->post('/send-email-website', 'MailController@sendEmailForWebTriatra');
+
     // VHS - mobile
     $router->post('/vhs/index-mobile', 'VendorHeldStocksController@getTotalTransaction');
     $router->post('/vhs/get-recent-wr', 'VendorHeldStocksController@getRecentWR');
