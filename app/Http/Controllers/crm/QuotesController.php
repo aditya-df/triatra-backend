@@ -145,11 +145,11 @@ class QuotesController extends BaseController
                                 
                                 $bodyMail = "
                                             <div style='margin: 20px; font-family: Arial, sans-serif; color: #333; max-width: 600px;'>
-                                                <p>Dear ".$position.">,</p>
+                                                <p>Dear ".$position.",</p>
                                                 <p>Please review and approve the sales price for the following quote, as the sales price is below the standard:</p>
 
                                                 <div style='display: flex; align-items: center; margin-bottom: 20px;'>
-                                                    <img src='https://ui-avatars.com/api/?name=".$save_quote->employee->full_name.">' 
+                                                    <img src='https://ui-avatars.com/api/?name=".$save_quote->employee->full_name."' 
                                                         alt='".$save_quote->employee->full_name.">' 
                                                         style='border-radius: 50%; width: 48px; height: 48px; margin-right: 10px;'>
                                                     <div>
@@ -163,31 +163,31 @@ class QuotesController extends BaseController
                                                     <table style='width: 100%; border-collapse: collapse; background-color: #FFFFFF; border-radius: 8px; overflow: hidden;'>
                                                         <tr style='background-color: #f0f0f0;'>
                                                             <th style='text-align: left; padding: 10px; font-weight: normal;'>Quote</th>
-                                                            <td style='padding: 10px;'>".$save_quote->quote_number."></td>
+                                                            <td style='padding: 10px;'>".$save_quote->quote_number."</td>
                                                         </tr>
                                                         <tr>
                                                             <th style='text-align: left; padding: 10px; font-weight: normal;'>Requester</th>
-                                                            <td style='padding: 10px;'>".$save_quote->employee->full_name."></td>
+                                                            <td style='padding: 10px;'>".$save_quote->employee->full_name."</td>
                                                         </tr>
                                                         <tr style='background-color: #f0f0f0;'>
                                                             <th style='text-align: left; padding: 10px; font-weight: normal;'>Datetime</th>
-                                                            <td style='padding: 10px;'>".$save_quote->created_at."></td>
+                                                            <td style='padding: 10px;'>".$save_quote->created_at."</td>
                                                         </tr>
                                                         <tr>
                                                             <th style='text-align: left; padding: 10px; font-weight: normal;'>Transaction Type</th>
-                                                            <td style='padding: 10px;'>".$save_quote->transaction_type."></td>
+                                                            <td style='padding: 10px;'>".$save_quote->transaction_type."</td>
                                                         </tr>
                                                         <tr style='background-color: #f0f0f0;'>
                                                             <th style='text-align: left; padding: 10px; font-weight: normal;'>Opportunity Topic</th>
-                                                            <td style='padding: 10px;'>".$save_quote->topic."></td>
+                                                            <td style='padding: 10px;'>".$save_quote->topic."</td>
                                                         </tr>
                                                         <tr>
                                                             <th style='text-align: left; padding: 10px; font-weight: normal;'>Sold to Party</th>
-                                                            <td style='padding: 10px;'>".$save_quote->customer->company_name."></td>
+                                                            <td style='padding: 10px;'>".$save_quote->customer->company_name."</td>
                                                         </tr>
                                                         <tr style='background-color: #f0f0f0;'>
                                                             <th style='text-align: left; padding: 10px; font-weight: normal;'>Site Triatra</th>
-                                                            <td style='padding: 10px;'>".$save_quote->workLocation->sname."></td>
+                                                            <td style='padding: 10px;'>".$save_quote->workLocation->sname."</td>
                                                         </tr>
                                                         <tr>
                                                         <th style='text-align: left; padding: 10px; font-weight: normal;'>Total Standard Price</th>
@@ -213,12 +213,13 @@ class QuotesController extends BaseController
                                                 </div>
 
                                                 <!-- Approval Button -->
-                                                <div style='margin-top: 20px;'>
-                                                    <a href='".env('URL_MOBILE')." ?>/approval-sales-price/' target='_blank'
-                                                    style='display: inline-block; padding: 12px 24px; font-size: 16px; color: white; background-color: #FB7B70; border-radius: 5px; text-decoration: none;'>
+                                                <div style=' margin-top: 20px;'>
+                                                    <a href='". env('URL_MOBILE') ."/approval-sales-price/' target='_blank'
+                                                        style='display: inline-block; padding: 12px 24px; font-size: 16px; color: white; background-color: #FB7B70; border-radius: 5px; text-decoration: none;'>
                                                         Click here to access
                                                     </a>
                                                 </div>
+
 
                                                 <!-- Footer -->
                                                 <p style='margin-top: 20px;'>Approval is required before proceeding. Thank you for your prompt attention to this matter.</p>
