@@ -254,13 +254,22 @@ class PurchaseAgreementController extends Controller{
         if ($status == 'active') {
             $purchaseAgreement = PurchaseAgreement::with("products.quoteProduct")->where('latest_status', 'Fully Approved')->orWhere("latest_status", "Completed")->paginate($per_page);
         } else {
-            dd($data_user);
-            $purchaseAgreement = DB::table("crm-db.trx_purchase_agreements")->join("main-db.trx_approvals",'trx_purchase_agreements.approval_id','=','trx_approvals.id')
-                ->where('trx_approvals.employee_id', $get_emp->id)
-                ->where('trx_approvals.processed', 'waiting')
-                ->orWhere('trx_approvals.processed', 'rejected')
-                ->select('purchase_agreements.*')
-                ->paginate($per_page);
+
+            $position_name = $data_user["findOra"]->position->sname;
+            if ($position_name === "BUSINESS CONSULTANT") {
+                $purchaseAgreement = PurchaseAgreement::with("products.quoteProduct")->where('latest_status', "!=",'Fully Approved')->orWhere("latest_status", "!=","Completed")->paginate($per_page);
+            } else {
+                $purchaseAgreement = PurchaseAgreement::with(['products.quoteProduct'])
+                    ->join('main-db.trx_approvals', 'trx_purchase_agreements.approval_id', '=', 'trx_approvals.id')
+                    ->where('trx_approvals.employee_id', $get_emp->id)
+                    ->where(function ($query) {
+                        $query->where('trx_approvals.processed', 'waiting')
+                            ->orWhere('trx_approvals.processed', 'rejected');
+                    })
+                    ->select('trx_purchase_agreements.*')
+                    ->paginate($per_page);
+
+            }
         }
 
         return response()->json([
