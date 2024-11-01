@@ -28,6 +28,9 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     $router->put("/purchase-agreement/edit/{id}",'crm\PurchaseAgreementController@editPurchaseAgreement');
     $router->get('/purchase-agreement/attachment/download/{id}', 'crm\PurchaseAgreementController@getAttachment');
 
+    //PJB Addendum
+    $router->post('/purchase-agreement/addendum/new','crm\PurchaseAgreementController@newAddendum');
+
     // VHS - mobile
     $router->post('/vhs/index-mobile', 'VendorHeldStocksController@getTotalTransaction');
     $router->post('/vhs/get-recent-wr', 'VendorHeldStocksController@getRecentWR');

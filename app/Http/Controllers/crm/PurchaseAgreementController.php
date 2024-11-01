@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Controllers\GlobalController;
 use App\Http\Controllers\TransactionApprovalTrait;
 use App\Http\Models\Crm\PurchaseAgreement;
+use App\Http\Models\Crm\PurchaseAgreementProduct;
 use App\Http\Models\Crm\Quote;
 use App\Http\Models\Crm\QuoteProduct;
 use App\Http\Models\Employee;
@@ -33,41 +34,51 @@ class PurchaseAgreementController extends Controller{
 
                     $quote = Quote::where('quote_number_id', $quote_number_id)->first();
                     $quoteProduct = QuoteProduct::where('quote_id', $quote->id)->get();
+                    $get_emp = Employee::where('id', $quote->employee_id)->first();
                     if (!$quote || !$quoteProduct) {
                         return response()->json([
                             'message' => 'Quote not found'
                         ], 404);
                     }
 
+                    DB::beginTransaction();
+
                     //bulk insert into purchase agreement
                     $purchase_agreement = new PurchaseAgreement();
+                    $purchase_agreement->request_date = $value['date'];
                     $purchase_agreement->pjb_type = $value['pjb_type'];
                     $purchase_agreement->quote_id = $quote->id;
                     $purchase_agreement->latest_status = "In Progress";
                     $purchase_agreement->customer_id = $quote->customer_id;
-
-                    if ($value['pjb_type'] === "Triatra") {
-                        $purchase_agreement->aggrement_number = $value['pjb_id'];
-                    }
+                    $purchase_agreement->created_by = $get_emp->user_id;
+                    $purchase_agreement->agreement_number = $value['pjb_id'];
+                    $purchase_agreement->type_payment = "";
+                    $purchase_agreement->down_payment = 0;
 
                     if ($purchase_agreement->save()) {
                         foreach ($quoteProduct as $product) {
                             $purchase_agreement->products()->create([
                                 "quote_product_id" => $product->id,
                                 "quantity" => $product->quantity,
+                                "term_of_payment" => "",
+                                "location_delivery" => "",
+                                "estimate_delivery" => 0,
+                                "incoterm" => "",
+                                "created_by" => $get_emp->user_id,
                             ]);
                         }
-                        return response()->json([
-                            'message' => 'Purchase Agreement created successfully'
-                        ]);
+
+                        DB::commit();
                     } else {
+                        DB::rollBack();
                         return response()->json([
                             'message' => 'Failed to create Purchase Agreement'
                         ], 500);
                     }
                 }
+
                 return response()->json([
-                    'message' => 'Purchase Agreement Controller'
+                    'message' => 'Purchase Agreement created successfully'
                 ]);
             } catch (\Exception $e) {
                 return response()->json([
@@ -98,7 +109,7 @@ class PurchaseAgreementController extends Controller{
 
         $userId = $auth->userId;
 
-        $purchaseAgreement = PurchaseAgreement::with("quote","product")->where('id', $id)->first();
+        $purchaseAgreement = PurchaseAgreement::with("quote","products")->where('id', $id)->first();
         if (!$purchaseAgreement) {
             return response()->json([
                 'message' => 'Purchase Agreement not found'
@@ -137,61 +148,80 @@ class PurchaseAgreementController extends Controller{
             }
         }
 
-        $get_emp = Employee::where('employee_id', $purchaseAgreement->quote->employee_id)->first();
+        $get_emp = Employee::where('id', $purchaseAgreement->quote->employee_id)->first();
 
         DB::beginTransaction();
 
         try {
-            $purchaseAgreement = $purchaseAgreement->update([
-                "agreement_number" => $request->agreement_number,
-                "request_date" => $request->request_date,
-                "seller_name" => $request->seller_name,
-                "seller_address" => $request->seller_address,
-                "seller_province" => $request->seller_province,
-                "seller_city" => $request->seller_city,
-                "seller_district" => $request->seller_district,
-                "seller_postal_code" => $request->seller_postal_code,
-                "customer_id" => $request->customer_id,
-                "type_payment" => $request->type_payment,
-                "down_payment" => $request->down_payment,
-                "pjb_customer" => $filename,
-                "created_by" => $userId,
-                "updated_by" => $userId,
-            ]);
+            $purchaseAgreement->request_date = $request->request_date;
+            $purchaseAgreement->agreement_number = $request->agreement_number;
+            $purchaseAgreement->seller_name = $request->seller_name;
+            $purchaseAgreement->seller_address = $request->seller_address;
+            $purchaseAgreement->seller_province = $request->seller_province;
+            $purchaseAgreement->seller_city = $request->seller_city;
+            $purchaseAgreement->seller_district = $request->seller_district;
+            $purchaseAgreement->seller_postal_code = $request->seller_postal_code;
+            $purchaseAgreement->customer_id = $request->customer_id;
+            $purchaseAgreement->type_payment = $request->type_payment;
+            $purchaseAgreement->down_payment = $request->down_payment;
+            $purchaseAgreement->pjb_customer = $filename;
+            $purchaseAgreement->created_by = $userId;
+            $purchaseAgreement->updated_by = $userId;
+//            $purchaseAgreement = $purchaseAgreement->update([
+//                "agreement_number" => $request->agreement_number,
+//                "request_date" => $request->request_date,
+//                "seller_name" => $request->seller_name,
+//                "seller_address" => $request->seller_address,
+//                "seller_province" => $request->seller_province,
+//                "seller_city" => $request->seller_city,
+//                "seller_district" => $request->seller_district,
+//                "seller_postal_code" => $request->seller_postal_code,
+//                "customer_id" => $request->customer_id,
+//                "type_payment" => $request->type_payment,
+//                "down_payment" => $request->down_payment,
+//                "pjb_customer" => $filename,
+//                "created_by" => $userId,
+//                "updated_by" => $userId,
+//            ]);
 
             foreach ($request->products as $product) {
-                $purchaseAgreement->products()->where("id",$product['id'])->update([
-                    "quote_product_id" => $product['quote_product_id'],
-                    "quantity" => $product['quantity'],
-                    "term_of_payment" => $product['term_of_payment'],
-                    "location_delivery" => $product['location_delivery'],
-                    "estimate_delivery" => $product['estimate_delivery'],
-                    "incoterm" => $product['incoterm'],
-                    "updated_by" => $userId,
-                    "created_by" => $userId,
-                ]);
+                try {
+                    PurchaseAgreementProduct::where("id",$product['id'])->update([
+                        "quote_product_id" => $product['quote_product_id'],
+                        "quantity" => $product['quantity'],
+                        "term_of_payment" => $product['term_of_payment'],
+                        "location_delivery" => $product['location_delivery'],
+                        "estimate_delivery" => $product['estimate_delivery'],
+                        "incoterm" => $product['incoterm'],
+                        "updated_by" => $userId,
+                        "created_by" => $userId,
+                    ]);
+                } catch (\Exception $e) {
+                    DB::rollBack();
+                    return response()->json([
+                        'message' => $e->getMessage()
+                    ], 500);
+                }
             }
 
-            $approval = $this->addNewApproval("Purchase Agreement", $get_emp->user_id, $get_emp->user_id,$get_emp->id,25, date("Y-m-d"),$purchaseAgreement->id,1, "");
+            $approval = $this->addNewApproval("PJB", $get_emp->user_id, $get_emp->user_id,$get_emp->id,25, date("Y-m-d"),$id,1, "");
 
             if (!$approval['status']) {
-                $purchaseAgreement->products()->delete();
-                $purchaseAgreement->delete();
-
                 DB::rollBack();
                 return response()->json([
                     'message' => 'Failed to request Purchase Agreement'
                 ], 500);
             }
-            $purchaseAgreement->update([
-                "approval_id" => $approval->id,
-                "latest_status" => "Pending by Sales Manager"
-            ]);
+
+            $purchaseAgreement->approval_id = $approval['values']->id;
+            $purchaseAgreement->latest_status = "Pending by Sales Manager";
+            $purchaseAgreement->save();
 
             DB::commit();
 
             return response()->json([
-                'message' => 'Request Purchase Agreement Successfully!'
+                'message' => 'Request Purchase Agreement Successfully!',
+                'data' => $purchaseAgreement
             ],201);
         } catch (\Exception $e) {
             DB::rollBack();
@@ -218,14 +248,19 @@ class PurchaseAgreementController extends Controller{
 
         $userId = $auth->userId;
         $status = $request->status;
+        $per_page = $request->per_page;
         $get_emp = Employee::where('user_id', $userId)->first();
 
         if ($status == 'active') {
-            $purchaseAgreement = PurchaseAgreement::where('latest_status', 'Fully Approved')->orWhere("latest_status", "Completed")->get();
+            $purchaseAgreement = PurchaseAgreement::with("products.quoteProduct")->where('latest_status', 'Fully Approved')->orWhere("latest_status", "Completed")->paginate($per_page);
         } else {
-            $purchaseAgreement = PurchaseAgreement::whereHas('approval', function ($query) use ($get_emp) {
-                $query->where('employee_id', $get_emp->id)->where('status', 'waiting')->orWhere('status','rejected');
-            })->where("latest_status",'In Progress')->get();
+            dd($data_user);
+            $purchaseAgreement = DB::table("crm-db.trx_purchase_agreements")->join("main-db.trx_approvals",'trx_purchase_agreements.approval_id','=','trx_approvals.id')
+                ->where('trx_approvals.employee_id', $get_emp->id)
+                ->where('trx_approvals.processed', 'waiting')
+                ->orWhere('trx_approvals.processed', 'rejected')
+                ->select('purchase_agreements.*')
+                ->paginate($per_page);
         }
 
         return response()->json([
@@ -248,7 +283,7 @@ class PurchaseAgreementController extends Controller{
            ],401);
         }
 
-        $purchaseAgreement = PurchaseAgreement::with("quote","product")->where('id', $id)->first();
+        $purchaseAgreement = PurchaseAgreement::with("quote.employee","products.quoteProduct","customer")->where('id', $id)->first();
         if (!$purchaseAgreement) {
             return response()->json([
                 'message' => 'Purchase Agreement not found'
@@ -389,5 +424,22 @@ class PurchaseAgreementController extends Controller{
                 'message' => $e->getMessage()
             ], 500);
         }
+    }
+
+    function newAddendum(Request $request) {
+        $bearerToken = $request->bearerToken();
+        if (!$bearerToken) {
+            return response()->json([
+                'message' => 'Authentication required!'
+            ], 401);
+        }
+        $auth = (object) $this->globalController->auth($bearerToken);
+        if(isset($auth->original['error'])) {
+            return response()->json([
+                "message" => 'Token Verification failed!'
+            ],401);
+        }
+
+        $purchase_agreement_id = $request->purchase_agreement_id;
     }
 }
