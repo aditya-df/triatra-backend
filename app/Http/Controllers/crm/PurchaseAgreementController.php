@@ -43,7 +43,7 @@ class PurchaseAgreementController extends Controller{
                     $purchase_agreement = new PurchaseAgreement();
                     $purchase_agreement->pjb_type = $value['pjb_type'];
                     $purchase_agreement->quote_id = $quote->id;
-                    $purchase_agreement->status = "In Progress";
+                    $purchase_agreement->latest_status = "In Progress";
                     $purchase_agreement->customer_id = $quote->customer_id;
 
                     if ($value['pjb_type'] === "Triatra") {
@@ -95,6 +95,7 @@ class PurchaseAgreementController extends Controller{
            ],401);
         }
 
+
         $userId = $auth->userId;
 
         $purchaseAgreement = PurchaseAgreement::with("quote","product")->where('id', $id)->first();
@@ -115,6 +116,7 @@ class PurchaseAgreementController extends Controller{
             'seller_postal_code' => 'required',
             'customer_id' => 'required',
             'products' => 'required|array|min:1', // make sure products is an array and has at least 1 item,
+            'products.*.id' => 'required',
             'products.*.quote_product_id' => 'required',
             'products.*.quantity' => 'required',
             'products.*.estimate_delivery' => 'required',
@@ -157,7 +159,8 @@ class PurchaseAgreementController extends Controller{
             ]);
 
             foreach ($request->products as $product) {
-                $purchaseAgreement->products()->create([
+                $purchaseAgreement->products()->where("id",$product['id'])->update([
+                    "quote_product_id" => $product['quote_product_id'],
                     "quantity" => $product['quantity'],
                     "term_of_payment" => $product['term_of_payment'],
                     "location_delivery" => $product['location_delivery'],
@@ -166,7 +169,7 @@ class PurchaseAgreementController extends Controller{
                 ]);
             }
 
-            $approval = $this->addNewApproval("Purchase Agreement", $get_emp->user_id, $get_emp->user_id,$get_emp->id,0, date("Y-m-d"),$purchaseAgreement->id,1, "");
+            $approval = $this->addNewApproval("Purchase Agreement", $get_emp->user_id, $get_emp->user_id,$get_emp->id,25, date("Y-m-d"),$purchaseAgreement->id,1, "");
 
             if (!$approval['status']) {
                 $purchaseAgreement->products()->delete();
@@ -179,7 +182,7 @@ class PurchaseAgreementController extends Controller{
             }
             $purchaseAgreement->update([
                 "approval_id" => $approval->id,
-                "status" => "Pending by Sales Manager"
+                "latest_status" => "Pending by Sales Manager"
             ]);
 
             DB::commit();
@@ -208,17 +211,18 @@ class PurchaseAgreementController extends Controller{
                "message" => 'Token Verification failed!'
            ],401);
         }
+        $data_user = $this->globalController->get_info_user($auth->userId);
 
         $userId = $auth->userId;
         $status = $request->status;
         $get_emp = Employee::where('user_id', $userId)->first();
 
         if ($status == 'active') {
-            $purchaseAgreement = PurchaseAgreement::where('status', 'Fully Approved')->orWhere("status", "Completed")->get();
+            $purchaseAgreement = PurchaseAgreement::where('latest_status', 'Fully Approved')->orWhere("status", "Completed")->get();
         } else {
             $purchaseAgreement = PurchaseAgreement::whereHas('approval', function ($query) use ($get_emp) {
                 $query->where('employee_id', $get_emp->id)->where('status', 'waiting')->orWhere('status','rejected');
-            })->where("status",'In Progress')->get();
+            })->where("latest_status",'In Progress')->get();
         }
 
         return response()->json([
@@ -241,7 +245,7 @@ class PurchaseAgreementController extends Controller{
            ],401);
         }
 
-        $purchaseAgreement = PurchaseAgreement::with("quote","employee")->where('id', $id)->first();
+        $purchaseAgreement = PurchaseAgreement::with("quote","product")->where('id', $id)->first();
         if (!$purchaseAgreement) {
             return response()->json([
                 'message' => 'Purchase Agreement not found'
@@ -276,13 +280,13 @@ class PurchaseAgreementController extends Controller{
         }
 
         if ($purchaseAgreement->status === "Fully Approved") {
-            $path = app()->basePath("public/uploads/purchase_agreement/".$purchaseAgreement->attachment_signed_pjb_bod);
+            $path = app()->basePath("public/uploads/purchase_agreement/".$purchaseAgreement->file_pjb_sign_bod);
             return response()->download($path);
         } else if ($purchaseAgreement->status === "Completed") {
-            $path = app()->basePath("public/uploads/purchase_agreement/".$purchaseAgreement->attachment_signed_pjb_customer);
+            $path = app()->basePath("public/uploads/purchase_agreement/".$purchaseAgreement->file_pjb_sign_customer);
             return response()->download($path);
         } else {
-            $path = app()->basePath("public/uploads/purchase_agreement/".$purchaseAgreement->attachment_pjb_by_customer);
+            $path = app()->basePath("public/uploads/purchase_agreement/".$purchaseAgreement->pjb_customer);
             return response()->download($path);
         }
 
@@ -318,27 +322,69 @@ class PurchaseAgreementController extends Controller{
             'seller_address' => 'required',
             'seller_province' => 'required',
             'seller_city' => 'required',
-            'seller_sub_district' => 'required',
+            'seller_district' => 'required',
             'seller_postal_code' => 'required',
             'customer_id' => 'required',
             'products' => 'required|array|min:1', // make sure products is an array and has at least 1 item,
-            'products.*.product' => 'required',
+            'products.*.id' => 'required',
+            'products.*.quote_product_id' => 'required',
             'products.*.quantity' => 'required',
-            'products.*.specification' => 'required',
-            'products.*.estimate_date' => 'required|date',
-            'products.*.term_of_condition' => 'required',
+            'products.*.estimate_delivery' => 'required',
+            'products.*.term_of_payment' => 'required',
             'products.*.location_delivery' => 'required',
-            'quote_id' => 'required',
+            'products.*.incoterm' => 'required',
             'type_payment' => 'required',
             'down_payment' => 'required',
-            'pjb_type' => 'required',
         ]);
 
+        $filename = $purchaseAgreement->pjb_customer;
         if ($request->hasFile("attachment")) {
             $file = $request->file("attachment");
             $filename = $userId . '-' . time() . '_' . uniqid() . '.' . $file->getClientOriginalExtension();
             $file->move(app()->basePath("public/uploads/purchase_agreement"),$filename);
             $request['attachment_pjb_by_customer'] = $filename;
+        }
+
+        DB::beginTransaction();
+
+        try {
+            $purchaseAgreement = $purchaseAgreement->update([
+                "agreement_number" => $request->agreement_number,
+                "request_date" => $request->request_date,
+                "seller_name" => $request->seller_name,
+                "seller_address" => $request->seller_address,
+                "seller_province" => $request->seller_province,
+                "seller_city" => $request->seller_city,
+                "seller_district" => $request->seller_district,
+                "seller_postal_code" => $request->seller_postal_code,
+                "customer_id" => $request->customer_id,
+                "type_payment" => $request->type_payment,
+                "down_payment" => $request->down_payment,
+                "pjb_customer" => $filename,
+                "created_by" => $userId,
+            ]);
+
+            foreach ($request->products as $product) {
+                $purchaseAgreement->products()->where("id",$product['id'])->update([
+                    "quote_product_id" => $product['quote_product_id'],
+                    "quantity" => $product['quantity'],
+                    "term_of_payment" => $product['term_of_payment'],
+                    "location_delivery" => $product['location_delivery'],
+                    "estimate_delivery" => $product['estimate_delivery'],
+                    "incoterm" => $product['incoterm'],
+                ]);
+            }
+
+            DB::commit();
+
+            return response()->json([
+                'message' => 'Request Purchase Agreement Successfully!'
+            ],201);
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return response()->json([
+                'message' => $e->getMessage()
+            ], 500);
         }
     }
 }
