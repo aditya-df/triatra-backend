@@ -150,10 +150,10 @@ class QuotesController extends BaseController
 
                                                 <div style='display: flex; align-items: center; margin-bottom: 20px;'>
                                                     <img src='https://ui-avatars.com/api/?name=".$save_quote->employee->full_name."' 
-                                                        alt='".$save_quote->employee->full_name.">' 
+                                                        alt='".$save_quote->employee->full_name."' 
                                                         style='border-radius: 50%; width: 48px; height: 48px; margin-right: 10px;'>
                                                     <div>
-                                                        <strong style='display: block;'>".$save_quote->employee->full_name."></strong>
+                                                        <strong style='display: block;'>".$save_quote->employee->full_name."</strong>
                                                         <span style='color: #888;'>Requester</span>
                                                     </div>
                                                 </div>
@@ -213,7 +213,7 @@ class QuotesController extends BaseController
                                                 </div>
 
                                                 <!-- Approval Button -->
-                                                <div style=' margin-top: 20px;'>
+                                                <div style=' margin-top: 20px; text-align: center;'>
                                                     <a href='". env('URL_MOBILE') ."/approval-sales-price/' target='_blank'
                                                         style='display: inline-block; padding: 12px 24px; font-size: 16px; color: white; background-color: #FB7B70; border-radius: 5px; text-decoration: none;'>
                                                         Click here to access
