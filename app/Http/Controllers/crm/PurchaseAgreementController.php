@@ -156,6 +156,7 @@ class PurchaseAgreementController extends Controller{
                 "down_payment" => $request->down_payment,
                 "pjb_customer" => $filename,
                 "created_by" => $userId,
+                "updated_by" => $userId,
             ]);
 
             foreach ($request->products as $product) {
@@ -166,6 +167,8 @@ class PurchaseAgreementController extends Controller{
                     "location_delivery" => $product['location_delivery'],
                     "estimate_delivery" => $product['estimate_delivery'],
                     "incoterm" => $product['incoterm'],
+                    "updated_by" => $userId,
+                    "created_by" => $userId,
                 ]);
             }
 
@@ -218,7 +221,7 @@ class PurchaseAgreementController extends Controller{
         $get_emp = Employee::where('user_id', $userId)->first();
 
         if ($status == 'active') {
-            $purchaseAgreement = PurchaseAgreement::where('latest_status', 'Fully Approved')->orWhere("status", "Completed")->get();
+            $purchaseAgreement = PurchaseAgreement::where('latest_status', 'Fully Approved')->orWhere("latest_status", "Completed")->get();
         } else {
             $purchaseAgreement = PurchaseAgreement::whereHas('approval', function ($query) use ($get_emp) {
                 $query->where('employee_id', $get_emp->id)->where('status', 'waiting')->orWhere('status','rejected');
