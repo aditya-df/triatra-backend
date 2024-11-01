@@ -144,88 +144,91 @@ class QuotesController extends BaseController
                                 $position = $position_name[0];
                                 
                                 $bodyMail = "
-                                            <div style='margin: 20px; font-family: Arial, sans-serif; color: #333;'>
-                                                <p>Dear  $position; ,</p>
+                                            <div style='margin: 20px; font-family: Arial, sans-serif; color: #333; max-width: 600px;'>
+                                                <p>Dear <?php echo htmlspecialchars($position) ?>,</p>
                                                 <p>Please review and approve the sales price for the following quote, as the sales price is below the standard:</p>
 
                                                 <div style='display: flex; align-items: center; margin-bottom: 20px;'>
-                                                    <img src='https://ui-avatars.com/api/?name=<?php echo urlencode($save_quote->employee->full_name); ?> &size=48' 
-                                                        alt='user' style='border-radius: 50%; width: 48px; height: 48px; margin-right: 10px;'>
+                                                    <img src='https://ui-avatars.com/api/?name=<?php echo urlencode($save_quote->employee->full_name) ?>' 
+                                                        alt='<?php echo htmlspecialchars($save_quote->employee->full_name) ?>' 
+                                                        style='border-radius: 50%; width: 48px; height: 48px; margin-right: 10px;'>
                                                     <div>
-                                                        <strong style='display: block;'> $save_quote->employee->full_name; </strong>
+                                                        <strong style='display: block;'><?php echo htmlspecialchars($save_quote->employee->full_name) ?></strong>
                                                         <span style='color: #888;'>Requester</span>
                                                     </div>
                                                 </div>
 
-                                               <div style='background-color: #FFFFFF; border-radius: 10px; padding: 20px; border: 1px solid #e0e0e0;'>
-                                                  <h3 style='margin-top: 0; font-size: 18px; padding-bottom: 10px;'>Request Detail:</h3>
+                                                <div style='background-color: #FFFFFF; border-radius: 10px; padding: 20px; border: 1px solid #e0e0e0;'>
+                                                    <h3 style='margin-top: 0; font-size: 18px; padding-bottom: 10px;'>Request Detail:</h3>
                                                     <table style='width: 100%; border-collapse: collapse; background-color: #FFFFFF; border-radius: 8px; overflow: hidden;'>
                                                         <tr style='background-color: #f0f0f0;'>
                                                             <th style='text-align: left; padding: 10px; font-weight: normal;'>Quote</th>
-                                                            <td style='padding: 10px;'> $save_quote->quote_number; </td>
+                                                            <td style='padding: 10px;'><?php echo htmlspecialchars($save_quote->quote_number) ?></td>
                                                         </tr>
                                                         <tr>
                                                             <th style='text-align: left; padding: 10px; font-weight: normal;'>Requester</th>
-                                                            <td style='padding: 10px;'> $save_quote->employee->full_name; </td>
+                                                            <td style='padding: 10px;'><?php echo htmlspecialchars($save_quote->employee->full_name) ?></td>
                                                         </tr>
                                                         <tr style='background-color: #f0f0f0;'>
                                                             <th style='text-align: left; padding: 10px; font-weight: normal;'>Datetime</th>
-                                                            <td style='padding: 10px;'> $save_quote->created_at; </td>
+                                                            <td style='padding: 10px;'><?php echo htmlspecialchars($save_quote->created_at) ?></td>
                                                         </tr>
                                                         <tr>
                                                             <th style='text-align: left; padding: 10px; font-weight: normal;'>Transaction Type</th>
-                                                            <td style='padding: 10px;'> $save_quote->transaction_type; </td>
+                                                            <td style='padding: 10px;'><?php echo htmlspecialchars($save_quote->transaction_type) ?></td>
                                                         </tr>
                                                         <tr style='background-color: #f0f0f0;'>
                                                             <th style='text-align: left; padding: 10px; font-weight: normal;'>Opportunity Topic</th>
-                                                            <td style='padding: 10px;'> $save_quote->topic; </td>
+                                                            <td style='padding: 10px;'><?php echo htmlspecialchars($save_quote->topic) ?></td>
                                                         </tr>
                                                         <tr>
                                                             <th style='text-align: left; padding: 10px; font-weight: normal;'>Sold to Party</th>
-                                                            <td style='padding: 10px;'> $save_quote->customer->company_name; </td>
+                                                            <td style='padding: 10px;'><?php echo htmlspecialchars($save_quote->customer->company_name) ?></td>
                                                         </tr>
                                                         <tr style='background-color: #f0f0f0;'>
                                                             <th style='text-align: left; padding: 10px; font-weight: normal;'>Site Triatra</th>
-                                                            <td style='padding: 10px;'> $save_quote->workLocation->sname; </td>
+                                                            <td style='padding: 10px;'><?php echo htmlspecialchars($save_quote->workLocation->sname) ?></td>
                                                         </tr>
                                                         <tr>
                                                             <th style='text-align: left; padding: 10px; font-weight: normal;'>Total Standard Price</th>
-                                                            <td style='padding: 10px;'> $save_quote->currency . ' ' . number_format($save_quote->total_standard_price, 2); </td>
+                                                            <td style='padding: 10px;'><?php echo htmlspecialchars($save_quote->currency) ?> <?php echo number_format($save_quote->total_standard_price, 2) ?></td>
                                                         </tr>
                                                         <tr style='background-color: #f0f0f0;'>
                                                             <th style='text-align: left; padding: 10px; font-weight: normal;'>Total Sales Price</th>
-                                                            <td style='padding: 10px;'> $save_quote->currency . ' ' . number_format($save_quote->total_sales_price, 2); </td>
+                                                            <td style='padding: 10px;'><?php echo htmlspecialchars($save_quote->currency) ?> <?php echo number_format($save_quote->total_sales_price, 2) ?></td>
                                                         </tr>
                                                         <tr>
                                                             <th style='text-align: left; padding: 10px; font-weight: normal;'>Total %GP Standard Price</th>
-                                                            <td style='padding: 10px;'> number_format($save_quote->total_gp_margin_standard_price, 2); %</td>
+                                                            <td style='padding: 10px;'><?php echo number_format($save_quote->total_gp_margin_standard_price, 2) ?>%</td>
                                                         </tr>
                                                         <tr style='background-color: #f0f0f0;'>
                                                             <th style='text-align: left; padding: 10px; font-weight: normal;'>Total %Discount</th>
-                                                            <td style='padding: 10px;'> number_format($save_quote->total_discount, 2); %</td>
+                                                            <td style='padding: 10px;'><?php echo number_format($save_quote->total_discount, 2) ?>%</td>
                                                         </tr>
                                                         <tr>
                                                             <th style='text-align: left; padding: 10px; font-weight: normal;'>Total %GP Sales Price</th>
-                                                            <td style='padding: 10px;'> number_format($save_quote->total_gp_margin_sales_price, 2); %</td>
+                                                            <td style='padding: 10px;'><?php echo number_format($save_quote->total_gp_margin_sales_price, 2) ?>%</td>
                                                         </tr>
-                                                </table>
-                                            </div>
+                                                    </table>
+                                                </div>
 
                                                 <!-- Approval Button -->
-                                                <div style=' margin-top: 20px;'>
-                                                    <a href='https://dikantor-mobile-dev.triatra.co.id/approval-sales-price/' target='_blank'
+                                                <div style='margin-top: 20px;'>
+                                                    <a href='{{ env('URL_MOBILE') }}/approval-sales-price/' target='_blank'
                                                     style='display: inline-block; padding: 12px 24px; font-size: 16px; color: white; background-color: #FB7B70; border-radius: 5px; text-decoration: none;'>
-                                                    Click here to access
+                                                        Click here to access
                                                     </a>
                                                 </div>
 
                                                 <!-- Footer -->
                                                 <p style='margin-top: 20px;'>Approval is required before proceeding. Thank you for your prompt attention to this matter.</p>
                                                 <p>Thank you!</p>
-                                                <strong><p>Best regards,<br>Sales Division<br>PT Triatra Sinergia Pratama</p></strong>
+                                                <strong>
+                                                    <p>Best regards,<br>Sales Division<br>PT Triatra Sinergia Pratama</p>
+                                                </strong>
                                             </div>
-
-                                    ";
+                                        </div>
+                                ";
 
                                 $san = $this->addnewApproval('Sales Price '.$transaction_type, $get_emp->user_id, $get_emp->user_id,  $get_emp->id, $get_work_loc->id, date('Y-m-d'), $save_quote->id, 1, $bodyMail);
                                 
