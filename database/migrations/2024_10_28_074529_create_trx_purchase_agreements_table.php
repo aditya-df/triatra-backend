@@ -14,12 +14,18 @@ return new class extends Migration
     {
         Schema::connection($this->connection)->create('trx_purchase_agreements', function (Blueprint $table) {
             $table->increments('id');
-            $table->string('agreement_number')->nullable();
-            $table->date('request_date')->nullable();
-            $table->text("type_payment")->nullable();
-            $table->decimal("down_payment",15,2)->nullable();
+            $table->timestamps();
+            $table->integer('created_by');
+            $table->integer('updated_by')->nullable();
+            $table->unsignedInteger('quote_id');
+            $table->foreign('quote_id')->references('id')->on('trx_quotes');
+            $table->integer('customer_id');
+            $table->string('agreement_number');
+            $table->date('request_date');
+            $table->text("type_payment");
+            $table->decimal("down_payment",15,2);
             $table->text("remark_delivery")->nullable();
-            $table->enum("pjb_type", ["Customer", "Triatra"])->nullable();
+            $table->enum("pjb_type", ["Customer", "Triatra"]);
             $table->decimal("penalty",15,2)->nullable();
             $table->decimal("voucher",15,2)->nullable();
             $table->text("note")->nullable();
@@ -41,15 +47,7 @@ return new class extends Migration
             $table->string("file_pjb_sign_customer")->nullable();
             // end
 
-            $table->foreignId('customer_id')->nullable();
-            $table->foreign('customer_id')->references('id')->on('customer.ms_customers');
-            $table->foreignId('quote_id')->nullable();
-            $table->foreign('quote_id')->references('id')->on('trx_quotes');
-            $table->foreignId('approval_id')->nullable();
-            $table->foreign('approval_id')->references('id')->on('main.trx_approvals');
-            $table->integer('created_by')->nullable();
-            $table->integer('updated_by')->nullable();
-            $table->timestamps();
+            $table->integer('approval_id')->nullable();
         });
     }
 
