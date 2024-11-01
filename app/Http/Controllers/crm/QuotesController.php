@@ -23,6 +23,7 @@ use App\Http\Models\WorkLocation;
 use App\Http\Models\Customer;
 use Kreait\Firebase\Factory;
 use Kreait\Firebase\Messaging\CloudMessage;
+use Illuminate\Support\Facades\Log;
 
 class QuotesController extends BaseController
 {
@@ -226,7 +227,7 @@ class QuotesController extends BaseController
 
                                     ";
 
-                                $san = $this->addnewApproval('Sales Price Direct Component', $get_emp->user_id, $get_emp->user_id,  $get_emp->id, $get_work_loc->id, date('Y-m-d'), $save_quote->id, 1, $bodyMail);
+                                $san = $this->addnewApproval('Sales Price '.$transaction_type, $get_emp->user_id, $get_emp->user_id,  $get_emp->id, $get_work_loc->id, date('Y-m-d'), $save_quote->id, 1, $bodyMail);
                                 
                                 if (!$san['status']) {
                                     Quote::find($save_quote->id)->delete();
@@ -237,6 +238,7 @@ class QuotesController extends BaseController
                                     
                                     return response()->json(['data' => $data], 200);
                                 }
+
 
                                 $existingData = Quote::findOrFail($save_quote->id);
                                 $existingData->approval_id = $san['values']->id;
