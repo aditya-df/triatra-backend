@@ -21,11 +21,11 @@ return new class extends Migration
             $table->foreign('quote_product_id')->references('id')->on('trx_quote_products');
             $table->unsignedInteger('purchase_agreement_id');
             $table->foreign('purchase_agreement_id')->references('id')->on('trx_purchase_agreements');
-            $table->integer('estimate_delivery');
+            $table->integer('estimate_delivery')->nullable();
             $table->integer("quantity");
-            $table->string("term_of_payment");
-            $table->text("location_delivery");
-            $table->string("incoterm");
+            $table->string("term_of_payment")->nullable();
+            $table->text("location_delivery")->nullable();
+            $table->string("incoterm")->nullable();
         });
     }
 
