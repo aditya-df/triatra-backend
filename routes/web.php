@@ -171,6 +171,14 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
         // 'middleware' => 'access:PCR - INDEX',
         'uses' => 'PriceCalculationRequestsController@index',
     ]);
+    $router->post('/pcr/save-approval', [
+        // 'middleware' => 'access:PCR - INDEX',
+        'uses' => 'PriceCalculationRequestsController@saveApproval',
+    ]);
+    $router->get('/pcr/{id}', [
+        // 'middleware' => 'access:PCR - INDEX',
+        'uses' => 'PriceCalculationRequestsController@getById',
+    ]);
 
     //not yet used
     $router->post('/operationsuggestions', 'OperationSuggestionsController@index');

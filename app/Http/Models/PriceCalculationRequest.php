@@ -8,7 +8,7 @@ class PriceCalculationRequest extends Model
 {
     // Define your model properties and relationships here.
 
-    protected $table = 'trx_pcr'; // Set the table name if it's different.
+    protected $table = 'trx_pcrs'; // Set the table name if it's different.
 
     protected $fillable = [
         'id',
@@ -17,7 +17,7 @@ class PriceCalculationRequest extends Model
         'updated_by',
         'created_at',
         'updated_at',
-        'pcr_header_crm_id',
+        'pcr_header_id_crm',
         'pcr_description',
         'attachment_pcr',
         'need_support_ho',
@@ -43,7 +43,7 @@ class PriceCalculationRequest extends Model
         'calculation_price_file',
         'stripe_down_report_file',
         'integration_status',
-        'attachment'
+        'attachment_quote_lembar_2'
     ];
 
     protected $connection = 'crm';
@@ -56,6 +56,11 @@ class PriceCalculationRequest extends Model
     public function approval()
     {
         return $this->belongsTo(Approval::class, 'approval_id', 'id');
+    }
+
+    public function products()
+    {
+        return $this->hasMany(PriceCalculationRequestProducts::class, 'pcr_id');
     }
 
     // // assosiation
