@@ -937,7 +937,7 @@ class GoodReceiptsController extends BaseController
                         sleep(3);
                         
                         $material_doc_details = $this->getDataMaterialDoc($materialDoc, date("Y"));
-                        
+
                         foreach ($all_data_good_item_gr as $keys => $value) {
                             $headerId = array_keys($value)[0];
                             foreach ($value as $data_gr) {
@@ -1081,7 +1081,7 @@ class GoodReceiptsController extends BaseController
         if (isset($data['GOODSMVT_ITEMS'])) {
             foreach ($data['GOODSMVT_ITEMS'] as $item) {
                 if ($item['MATERIAL'] === $material_number && $item['PO_NUMBER'] == $po_number) {
-                    return $item['MATD'];
+                    return $item['MATDOC_ITM'];
                 }
             }
         }
