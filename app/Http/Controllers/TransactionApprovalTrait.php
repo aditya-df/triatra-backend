@@ -28,7 +28,7 @@ trait TransactionApprovalTrait
         $flow = Flow::where('flow_name', $type)->first();
 
         if (!$flow) {
-            return ['status' => true, 'values' => '... contact IT now!', 'workflow' => $type];
+            return ['status' => false, 'values' => '... contact IT now!', 'workflow' => $type];
         }
 
         $workflowHead = Workflow::where(['flow_id' => $flow->id, 'work_location_id' => $locationId])
