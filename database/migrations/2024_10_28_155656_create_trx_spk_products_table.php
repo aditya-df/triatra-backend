@@ -20,9 +20,16 @@ return new class extends Migration {
             $table->unsignedInteger('spk_id');
             $table->foreign('spk_id')->references('id')->on('trx_spks');
             $table->string('spk_product_crm_id');
-            $table->unsignedInteger('quote_product_id');
-            $table->foreign('quote_product_id')->references('id')->on('trx_quote_products');
             $table->integer('quantity');
+            $table->decimal('cogs',15,2);
+            $table->decimal('standard_price',15,2);
+            $table->decimal('sales_price',15,2);
+            $table->decimal('amount_standard_price',15,2);
+            $table->decimal('amount_sales_price',15,2);
+            $table->decimal('tax',15,2);
+            $table->decimal('extended_amount',15,2);
+            $table->float('gp_margin_standard_price');
+            $table->float('gp_margin_sales_price');
         });
     }
 
