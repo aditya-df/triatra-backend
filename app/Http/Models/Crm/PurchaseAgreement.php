@@ -1,0 +1,82 @@
+<?php
+
+namespace App\Http\Models\Crm;
+
+use App\Http\Models\Approval;
+use App\Http\Models\Employee;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+class PurchaseAgreement extends Model {
+    protected $table = 'trx_purchase_agreements';
+    protected $connection = 'crm';
+
+    protected $fillable = [
+        "id",
+        "pjb_type",
+        "latest_status",
+        "agreement_number",
+        "request_date",
+        "type_payment",
+        "down_payment",
+        "remark_delivery",
+        "penalty",
+        "voucher",
+        "note",
+        "seller_name",
+        "seller_address",
+        "seller_province",
+        "seller_city",
+        "seller_district",
+        "seller_postal_code",
+        "pjb_customer",
+        "file_pjb_sign_bod",
+        "file_pjb_sign_customer",
+        "customer_id",
+        "quote_id",
+        "approval_id",
+        "created_by",
+        "updated_by"
+    ];
+
+    /**
+     * Get the employee that owns the PurchaseAgreement
+     *
+     * @return \Illuminate\Database\Eloquent\Relations\BelongsTo
+     */
+    public function employee(): BelongsTo
+    {
+        return $this->belongsTo(Employee::class,'employee_id','id');
+    }
+
+    /**
+     * Get the quote that owns the PurchaseAgreement
+     *
+     * @return \Illuminate\Database\Eloquent\Relations\BelongsTo
+     */
+    public function quote(): BelongsTo
+    {
+        return $this->belongsTo(Quote::class,'quote_id','id');
+    }
+
+    /**
+     * Get the approval that owns the PurchaseAgreement
+     *
+     * @return \Illuminate\Database\Eloquent\Relations\BelongsTo
+     */
+    public function approval(): BelongsTo
+    {
+        return $this->belongsTo(Approval::class,'approval_id','id');
+    }
+
+    /**
+     * Get the product that owns the PurchaseAgreement
+     *
+     * @return \Illuminate\Database\Eloquent\Relations\BelongsTo
+     */
+    public function products(): HasMany
+    {
+        return $this->hasMany(PurchaseAgreementProduct::class,'purchase_agreement_id','id');
+    }
+}

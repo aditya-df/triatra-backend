@@ -1543,7 +1543,7 @@ class DeliveryGoodsController extends BaseController
                 install.km_installed, 
                 install.unit_condition,
                 install.updated_at as input_installed_at,
-                install.created_by as input_installed_by, 
+                users_install.name as input_installed_by,
                 warrant.period_month as warranty_period_month, 
                 warrant.hour_meter as warranty_hour_meter, 
                 install.remark as installation_remark, 
@@ -1564,13 +1564,13 @@ class DeliveryGoodsController extends BaseController
             LEFT JOIN
                 `core-db`.trx_goods_receipts AS deliveryGr ON trx_delivered_goods.id = deliveryGr.delivered_good_id
             LEFT JOIN
-                `core-db`.trx_installations AS install ON trx_delivered_goods.id = install.delivered_good_id -- Join ke tabel trx_installations berdasarkan delivered_good_id
+                `core-db`.trx_installations AS install ON trx_delivered_goods.id = install.delivered_good_id 
             LEFT JOIN
                 `core-db`.ms_std_warranties AS warrant ON install.std_warranty_id = warrant.id
             LEFT JOIN
-                `core-db`.trx_dc_returns AS dc ON trx_delivered_goods.id = dc.delivered_good_id
-            LEFT JOIN
                 `core-db`.users AS users_install ON install.created_by = users_install.id 
+            LEFT JOIN
+                `core-db`.trx_dc_returns AS dc ON trx_delivered_goods.id = dc.delivered_good_id
             WHERE
                 business_type = '" . $type . "' ". ($whereCondition ? ' AND (' . $whereCondition .')' : '') . "
             ORDER BY
@@ -1621,10 +1621,13 @@ class DeliveryGoodsController extends BaseController
                 $columnIndex = 1; // Reset column index for each row
                 foreach ($headerColumns as $columnName) {
                     $cell = $sheet->getCellByColumnAndRow($columnIndex, $dataRow);
-                    
                     // Set the value from the row data, ensuring to skip any columns that don't exist
                     $cell->setValue($rowData->{$columnName} ?? '');
-    
+
+                    // Example for handling specific formatting
+                    if ($columnName == 'for_stock') {
+                        $cell->setValue($rowData->{$columnName} == 1 ? 'Yes' : 'No');
+                    }
     
                     $columnIndex++;
                 }
@@ -1635,7 +1638,7 @@ class DeliveryGoodsController extends BaseController
             ob_start();
             $writer = IOFactory::createWriter($spreadsheet, 'Xlsx');
             $writer->save('php://output');
-            $excelData = ob_get_clean();
+            $excelData = ob_get_clean();    
     
             // Set the response headers for file download
             header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
