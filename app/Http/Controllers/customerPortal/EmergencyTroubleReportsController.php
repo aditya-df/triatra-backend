@@ -1434,7 +1434,8 @@ class EmergencyTroubleReportsController extends BaseController
             $sortVal = $pagination['sortVal'] ?? 'asc';
             $filters = $pagination['filters'] ?? null;
             $type = $pagination['type'];
-    
+
+            // Build your where condition based on filters
             $whereCondition = '';
             if ($filters) {
                 $filterObj = json_decode($filters, true);
@@ -1444,49 +1445,25 @@ class EmergencyTroubleReportsController extends BaseController
             $dataQuery = "
             SELECT
                 trx_etr_forms.*, 
-                trx_etr_forms.id,
-                trx_etr_forms.created_at,
-                etrDelivery.ship_to_party AS ship_to_party_actual,
                 deliveryLocation.sname AS site_triatra,
-                trx_etr_forms.created_at AS submitted_at,
-                trx_etr_forms.etr_no,
-                trx_etr_forms.latest_status,
-                trx_etr_forms.serial_numbers,
-                trx_etr_forms.created_by,
-                trx_etr_forms.reported_by,
-                trx_etr_forms.job_position,
-                trx_etr_forms.trouble_date,
-                trx_etr_forms.trouble_hm,
-                trx_etr_forms.trouble_km,
-                trx_etr_forms.lifetime_comp,
-                trx_etr_forms.symptom,
-                trx_etr_forms.unit_condition,
-                trx_etr_forms.analysis,
-                trx_etr_forms.part_no_caused,
-                trx_etr_forms.correction_made,
-                trx_etr_forms.conclusion,
-                trx_etr_forms.etr_attachment,
-                etrLogValidated.created_at AS validated_date,
+                etrDelivery.created_at AS submitted_at,
+                etrDelivery.serial_numbers,
+                etrDelivery.material_number,
+                etrDelivery.material_desc,
+
+                createdByUser.name AS created_by_name,
+        
                 etrLogValidated.remark AS validated_remark,
-                trx_etr_forms.sro_warranty,
-                trx_etr_forms.resolution,
-                etrLogResolution.created_at AS resolution_date,
-                etrLogResolution.remark AS resolution_remark,
-                trx_etr_forms.resolution_progress,
-                trx_etr_forms.technical_decision,
-                etrLogTechnicalDecision.created_at AS technical_decision_date,
                 etrLogTechnicalDecision.remark AS technical_decision_remark,
-                trx_etr_forms.tfr_attachment,
-                trx_etr_forms.final_decision,
-                etrLogFinalDecision.created_at AS final_decision_date,
+                etrLogClosed.remark AS closed_remark,
                 etrLogFinalDecision.remark AS final_decision_remark,
-                trx_etr_forms.backup_product_id,
-                trx_etr_forms.po_backup_submitted_date,
-                trx_etr_forms.po_backup,
-                trx_etr_forms.po_backup_date,
-                trx_etr_forms.po_backup_evidence,
+        
+                etrLogValidated.created_at AS validated_date,
+                etrLogResolution.created_at AS resolution_date,
+                etrLogTechnicalDecision.created_at AS technical_decision_date,
                 etrLogClosed.created_at AS closed_date,
-                etrLogClosed.remark AS closed_remark
+                etrLogFinalDecision.created_at AS final_decision_date
+        
             FROM
                 trx_etr_forms
             LEFT JOIN
@@ -1495,102 +1472,111 @@ class EmergencyTroubleReportsController extends BaseController
                 trx_delivered_goods AS etrDelivery ON etrInstallation.delivered_good_id = etrDelivery.id
             LEFT JOIN
                 `main-db`.ms_work_locations AS deliveryLocation ON etrDelivery.work_location_id = deliveryLocation.id
+            LEFT JOIN
+                `core-db`.ms_ut_sites AS deliverySite ON etrDelivery.ut_site_id = deliverySite.id
+            LEFT JOIN
+                `core-db`.users AS createdByUser ON trx_etr_forms.created_by = createdByUser.id
+
+        
             LEFT JOIN (
                 SELECT
                     etr_form_id,
-                    created_at,
-                    remark
+                    MAX(id) AS max_id
                 FROM
                     trx_etr_logs
                 WHERE
                     status = 'validated'
-                ORDER BY
-                    id DESC
-            ) AS etrLogValidated ON trx_etr_forms.id = etrLogValidated.etr_form_id
+                GROUP BY
+                    etr_form_id
+            ) AS validatedLog ON trx_etr_forms.id = validatedLog.etr_form_id
+            LEFT JOIN trx_etr_logs AS etrLogValidated ON validatedLog.max_id = etrLogValidated.id
+        
             LEFT JOIN (
                 SELECT
                     etr_form_id,
-                    created_at,
-                    remark
+                    MAX(id) AS max_id
                 FROM
                     trx_etr_logs
                 WHERE
                     status = 'resolution'
-                ORDER BY
-                    id DESC
-            ) AS etrLogResolution ON trx_etr_forms.id = etrLogResolution.etr_form_id
+                GROUP BY
+                    etr_form_id
+            ) AS resolutionLog ON trx_etr_forms.id = resolutionLog.etr_form_id
+            LEFT JOIN trx_etr_logs AS etrLogResolution ON resolutionLog.max_id = etrLogResolution.id
+        
             LEFT JOIN (
                 SELECT
                     etr_form_id,
-                    created_at,
-                    remark
+                    MAX(id) AS max_id
                 FROM
                     trx_etr_logs
                 WHERE
                     status = 'technical_decision'
-                ORDER BY
-                    id DESC
-            ) AS etrLogTechnicalDecision ON trx_etr_forms.id = etrLogTechnicalDecision.etr_form_id
+                GROUP BY
+                    etr_form_id
+            ) AS technicalDecisionLog ON trx_etr_forms.id = technicalDecisionLog.etr_form_id
+            LEFT JOIN trx_etr_logs AS etrLogTechnicalDecision ON technicalDecisionLog.max_id = etrLogTechnicalDecision.id
+        
             LEFT JOIN (
                 SELECT
                     etr_form_id,
-                    created_at,
-                    remark
-                FROM
-                    trx_etr_logs
-                WHERE
-                    status = 'final_decision'
-                ORDER BY
-                    id DESC
-            ) AS etrLogFinalDecision ON trx_etr_forms.id = etrLogFinalDecision.etr_form_id
-            LEFT JOIN (
-                SELECT
-                    etr_form_id,
-                    created_at,
-                    remark
+                    MAX(id) AS max_id
                 FROM
                     trx_etr_logs
                 WHERE
                     status = 'closed'
-                ORDER BY
-                    id DESC
-            ) AS etrLogClosed ON trx_etr_forms.id = etrLogClosed.etr_form_id
+                GROUP BY
+                    etr_form_id
+            ) AS closedLog ON trx_etr_forms.id = closedLog.etr_form_id
+            LEFT JOIN trx_etr_logs AS etrLogClosed ON closedLog.max_id = etrLogClosed.id
+        
+            LEFT JOIN (
+                SELECT
+                    etr_form_id,
+                    MAX(id) AS max_id
+                FROM
+                    trx_etr_logs
+                WHERE
+                    status = 'final_decision'
+                GROUP BY
+                    etr_form_id
+            ) AS finalDecisionLog ON trx_etr_forms.id = finalDecisionLog.etr_form_id
+            LEFT JOIN trx_etr_logs AS etrLogFinalDecision ON finalDecisionLog.max_id = etrLogFinalDecision.id
             WHERE
-                etrDelivery.business_type = '" . $type . "' ". ($whereCondition ? ' AND (' . $whereCondition .')' : '') . "
+                etrDelivery.business_type = '" . $type . "' " . ($whereCondition ? ' AND (' . $whereCondition .')' : '') . "
             ORDER BY
                 $sortCol $sortVal
         ";
-    
+        
             $trxData = DB::connection('core-slave')->select($dataQuery);
     
             $spreadsheet = new Spreadsheet();
             $sheet = $spreadsheet->getActiveSheet();
     
             $headerColumns = [
-                'id', 'created_at', 'ship_to_party_actual', 'site_triatra', 'submitted_at', 'etr_no', 'latest_status', 'serial_numbers',
-                'created_by', 'reported_by', 'job_position', 'trouble_date', 'trouble_hm', 'trouble_km', 'lifetime_comp', 'symptom', 'unit_condition',
+                'id', 'created_at', 'site_triatra', 'submitted_at', 'etr_no', 'latest_status', 'serial_numbers', 'material_number', 'material_desc',
+                'created_by_name', 'reported_by', 'job_position', 'trouble_date', 'trouble_hm', 'trouble_km', 'lifetime_comp', 'symptom', 'unit_condition',
                 'analysis', 'part_no_caused', 'correction_made', 'conclusion', 'etr_attachment', 'validated_date', 'validated_remark',
                 'sro_warranty', 'resolution', 'resolution_date', 'resolution_remark', 'resolution_progress', 'technical_decision', 'technical_decision_date',
-                'technical_decision_remark', 'tfr_attachment', 'final_decision', 'final_decision_date', 'final_decision_remark', 'backup_product_id', 'po_backup_submitted_date',
+                'technical_decision_remark', 'tfr_attachment', 'final_decision', 'final_decision_date', 'final_decision_remark', 'backup_product_id', 'po_backup_date',
                 'po_backup', 'po_backup_date', 'po_backup_evidence', 'closed_date', 'closed_remark'
             ];
     
-          // Set header row
-          $headerRow = 1;
-          $columnIndex = 1;
-          foreach ($headerColumns as $columnName) {
-              $cell = $sheet->getCellByColumnAndRow($columnIndex, $headerRow);
-              $cell->setValue($columnName);
-  
-              // Set background color for the header row
-              $style = $cell->getStyle();
-              $style->getFill()->setFillType(Fill::FILL_SOLID);
-              $style->getFill()->getStartColor()->setARGB('FFA0A0A0');
-  
-              $columnIndex++;
-          }
+            // Set header row
+            $headerRow = 1;
+            $columnIndex = 1;
+            foreach ($headerColumns as $columnName) {
+                $cell = $sheet->getCellByColumnAndRow($columnIndex, $headerRow);
+                $cell->setValue($columnName);
 
-           
+                // Set background color for the header row
+                $style = $cell->getStyle();
+                $style->getFill()->setFillType(Fill::FILL_SOLID);
+                $style->getFill()->getStartColor()->setARGB('FFA0A0A0');
+
+                $columnIndex++;
+            }
+
             // Add data rows based on the defined header order
             $dataRow = $headerRow + 1;
             foreach ($trxData as $rowData) {
@@ -1599,17 +1585,17 @@ class EmergencyTroubleReportsController extends BaseController
                     $cell = $sheet->getCellByColumnAndRow($columnIndex, $dataRow);
                     
                     // Set the value from the row data, ensuring to skip any columns that don't exist
-                    $cell->setValue($rowData->{$columnName} ?? '');
-    
-                    // Example for handling specific formatting
-                    if ($columnName == 'for_stock') {
-                        $cell->setValue($rowData->{$columnName} == 1 ? 'Yes' : 'No');
+                    if (property_exists($rowData, $columnName)) {
+                        $cell->setValue($rowData->{$columnName});
+                    } else {
+                        $cell->setValue('');
                     }
-    
+
                     $columnIndex++;
                 }
                 $dataRow++;
             }
+
     
             ob_start(); 
             $writer = IOFactory::createWriter($spreadsheet, 'Xlsx');
