@@ -28,6 +28,7 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     $router->put("/purchase-agreement/edit/{id}",'crm\PurchaseAgreementController@editPurchaseAgreement');
     $router->get('/purchase-agreement/attachment/download/{id}', 'crm\PurchaseAgreementController@getAttachment');
     $router->get('/purchase-agreement/system-config/seller','crm\PurchaseAgreementController@getSeller');
+    $router->post('/purchase-agreement/approve','crm\PurchaseAgreementController@AcceptApproval');
 
     //PJB Addendum
     $router->post('/purchase-agreement/addendum/new','crm\PurchaseAgreementController@newAddendum');
@@ -1043,7 +1044,7 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
 
     // Email
     $router->post('/send-mail-notification', 'MailController@sendUserToAdminAndAdminToUser');
-    $router->post('/send-mail-forgot', 'MailController@SendForgotPassword'); 
+    $router->post('/send-mail-forgot', 'MailController@SendForgotPassword');
     // END Email
 
 });
