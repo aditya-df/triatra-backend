@@ -92,4 +92,32 @@ class MailController extends Controller
         Log::info('Sent admin response email to user successfully');
         return response()->json(['message' => 'Emails sent successfully'], 200);
     }
+
+
+    public function SendForgotPassword(Request $request)
+    {
+        $parameter = $request->all();
+        
+        $mail_to = $parameter["mail_to"];
+        $subject = $parameter['subject'];
+        $body = $parameter["body"];
+        
+        $findEmployee = Employee::where('office_email', $mail_to)->first();
+        $link_forgot = new EmailQueue();
+        $link_reset = 'https://triatra.dev2.webarq.net/admin-panel/'; 
+        $link_forgot->recipient_email = $mail_to;
+        $link_forgot->subject = $subject;
+        $link_forgot->user_id_target = $findEmployee->user->id;
+        $link_forgot->email_body_custom = "$body <a href=\"$link_reset\" style=\"color: #007bff; text-decoration: none;\">Reset Your Password</a>";
+        $link_forgot->action_from = "forgot_password";
+        $link_forgot->status_send = false;
+        $link_forgot->created_by = $findEmployee->user->id;
+        $link_forgot->save();        
+
+        return response()->json(['message' => 'Email sent successfully']);
+
+    }
+
+
+
 }

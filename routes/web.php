@@ -1001,12 +1001,9 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
 
     // End Quote
 
-    // FCM TOKEN
-
-    $router->post('/send-approval-notification/{flowName}', 'NotificationController@sendApprovalNotification');
-
-
-
-    // END FCM TOKEN
+    // Email
+    $router->post('/send-mail-notification', 'MailController@sendUserToAdminAndAdminToUser');
+    $router->post('/send-mail-forgot', 'MailController@SendForgotPassword'); 
+    // END Email
 
 });
