@@ -10,6 +10,7 @@ use App\Http\Models\Crm\PurchaseAgreementProduct;
 use App\Http\Models\Crm\Quote;
 use App\Http\Models\Crm\QuoteProduct;
 use App\Http\Models\Employee;
+use App\Models\SystemConfig;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -25,6 +26,119 @@ class PurchaseAgreementController extends Controller{
         $this->globalController = $globalController;
     }
 
+    private function buildCustomWhereClause($filterObj)
+    {
+        $rules = $filterObj['filters']["rules"];
+        $combinator = $filterObj['filters']["combinator"];
+
+        $conditions = collect($rules)->map(function ($rule) {
+            if (isset($rule['rules'])) {
+                // Handle nested rules
+                $nestedConditions = $this->buildCustomWhereClause($rule);
+                return "($nestedConditions)";
+            } else {
+                $field = $rule['field'];
+                $value = $rule['value'];
+                $operator = $rule['operator'];
+                $condition = '';
+
+                switch ($operator) {
+                    case '=':
+                        $operatorValue = '=';
+                        break;
+                    case '!=':
+                        $operatorValue = '<>';
+                        break;
+                    case '>':
+                        $operatorValue = '>';
+                        break;
+                    case '<':
+                        $operatorValue = '<';
+                        break;
+                    case '>=':
+                        $operatorValue = '>=';
+                        break;
+                    case '<=':
+                        $operatorValue = '<=';
+                        break;
+                    case 'contains':
+                        $operatorValue = 'LIKE';
+                        if ($field == 'quote_id') {
+                            $condition = "trx_quotes.quote_number_id_crm LIKE '%$value%'";
+                        }
+                        if ($field == 'latest_status') {
+                            $condition = "trx_purchase_agreements.latest_status LIKE '%$value%'";
+                        }
+                        if ($field == 'pjb_id') {
+                            $condition = "trx_purchase_agreements.agreement_number LIKE '%$value%'";
+                        }
+                        if ($field == 'pjb_type') {
+                            $condition = "trx_purchase_agreements.pjb_type LIKE '%$value%'";
+                        }
+                        if ($field == 'request_date') {
+                            $condition = "trx_purchase_agreements.request_date LIKE '%$value%'";
+                        }
+                        break;
+                    case 'beginsWith':
+                        $operatorValue = 'LIKE';
+                        if ($field == 'quote_id') {
+                            $condition = "trx_quotes.quote_number_id_crm LIKE '$value%'";
+                        }
+                        if ($field == 'latest_status') {
+                            $condition = "trx_purchase_agreements.latest_status LIKE '$value%'";
+                        }
+                        if ($field == 'pjb_id') {
+                            $condition = "trx_purchase_agreements.agreement_number LIKE '$value%'";
+                        }
+                        if ($field == 'pjb_type') {
+                            $condition = "trx_purchase_agreements.pjb_type LIKE '$value%'";
+                        }
+                        if ($field == 'request_date') {
+                            $condition = "trx_purchase_agreements.request_date LIKE '$value%'";
+                        }
+                        break;
+//                    case 'endsWith':
+//                        $operatorValue = 'LIKE';
+//                        if ($field == 'quote_id') {
+//                            $condition = "trx_quotes.quote_number LIKE '%$value'";
+//                        }
+//                        break;
+//                    case 'null':
+//                        $operatorValue = 'IS';
+//                        if ($field == 'quote_id') {
+//                            $condition = "trx_quotes.quote_number IS NULL";
+//                        }
+//                        break;
+//                    case 'notNull':
+//                        $operatorValue = 'IS NOT';
+//                        if ($field == 'quote_id') {
+//                            $condition = "trx_quotes.quote_number IS NOT NULL";
+//                        }
+//                        break;
+//                    // Add more cases for other operators as needed
+                }
+
+                if ($condition) {
+                    return $condition;
+                } else {
+                    if ($field == 'quote_id') {
+                        return "trx_quotes.quote_number_id_crm $operatorValue '$value'";
+                    } elseif ($field == 'latest_status') {
+                        return "trx_purchase_agreements.latest_status $operatorValue '$value'";
+                    } elseif ($field == 'pjb_id') {
+                        return "trx_purchase_agreements.agreement_number $operatorValue '$value'";
+                    } else if ($field == 'pjb_type') {
+                        return "trx_purchase_agreements.pjb_type $operatorValue '$value'";
+                    } else if ($field == 'request_date') {
+                        return "trx_purchase_agreements.request_date $operatorValue '$value'";
+                    }
+                }
+            }
+        });
+
+        return $conditions->implode(" $combinator ");
+    }
+
     function insertFromCrm(Request $request):JsonResponse {
         $data = $request->all();
         if ($data) {
@@ -32,7 +146,7 @@ class PurchaseAgreementController extends Controller{
                 foreach ($data as $value) {
                     $quote_number_id = $value['quote_number_id'];
 
-                    $quote = Quote::where('quote_number_id', $quote_number_id)->first();
+                    $quote = Quote::where('quote_number_id_crm', $quote_number_id)->first();
                     $quoteProduct = QuoteProduct::where('quote_id', $quote->id)->get();
                     $get_emp = Employee::where('id', $quote->employee_id)->first();
                     if (!$quote || !$quoteProduct) {
@@ -245,37 +359,260 @@ class PurchaseAgreementController extends Controller{
            ],401);
         }
         $data_user = $this->globalController->get_info_user($auth->userId);
-
         $userId = $auth->userId;
-        $status = $request->status;
-        $per_page = $request->per_page;
         $get_emp = Employee::where('user_id', $userId)->first();
 
-        if ($status == 'active') {
-            $purchaseAgreement = PurchaseAgreement::with("products.quoteProduct")->where('latest_status', 'Fully Approved')->orWhere("latest_status", "Completed")->paginate($per_page);
-        } else {
+        $status = $request->status;
+        $per_page = $request->per_page;
+        $page = $request->page;
+        $sort_by = "";
+        $sort_type = $request->sort_type ?? 'asc';
+        $filters = $request->filters;
 
-            $position_name = $data_user["findOra"]->position->sname;
-            if ($position_name === "BUSINESS CONSULTANT") {
-                $purchaseAgreement = PurchaseAgreement::with("products.quoteProduct")->where('latest_status', "!=",'Fully Approved')->orWhere("latest_status", "!=","Completed")->paginate($per_page);
-            } else {
-                $purchaseAgreement = PurchaseAgreement::with(['products.quoteProduct'])
-                    ->join('main-db.trx_approvals', 'trx_purchase_agreements.approval_id', '=', 'trx_approvals.id')
-                    ->where('trx_approvals.employee_id', $get_emp->id)
-                    ->where(function ($query) {
-                        $query->where('trx_approvals.processed', 'waiting')
-                            ->orWhere('trx_approvals.processed', 'rejected');
-                    })
-                    ->select('trx_purchase_agreements.*')
-                    ->paginate($per_page);
-
-            }
+        switch ($sort_by) {
+            case 'quote_id':
+                $sort_by = 'trx_quotes.quote_number_id_crm';
+                break;
+            case 'latest_status':
+                $sort_by = 'trx_purchase_agreements.latest_status';
+                break;
+            case 'pjb_id':
+                $sort_by = 'trx_purchase_agreements.agreement_number';
+                break;
+            case 'pjb_type':
+                $sort_by = 'trx_purchase_agreements.pjb_type';
+                break;
+            case 'request_date':
+                $sort_by = 'trx_purchase_agreements.request_date';
+                break;
+            default:
+                $sort_by = 'trx_purchase_agreements.id';
+                break;
         }
 
-        return response()->json([
-            'message' => 'Purchase Agreement List',
-            'data' => $purchaseAgreement
-        ]);
+        $offset = ($page - 1) * $per_page;
+        $paginationEmpty = [
+            'currentPage' => (int) $page,
+            'pageSize' => (int) $per_page,
+            'totalPages' => 1,
+            'totalRecord' => 0,
+        ];
+        $related = [
+            [
+                'model' => 'trx_quotes',
+                'fields' => ['quote_number_id', 'quote_number_id_crm'],
+            ],
+        ];
+
+        $sort_type = in_array(strtolower($sort_type), ['asc', 'desc']) ? $sort_type : 'asc';
+
+        $whereCondition = '';
+        if ($filters) {
+            $filterObj = json_decode($filters, true);
+            $whereCondition = $this->buildCustomWhereClause($filterObj);
+        }
+
+        $countQuery = "SELECT COUNT(*) as total FROM trx_purchase_agreements LEFT JOIN trx_quotes ON trx_purchase_agreements.quote_id = trx_quotes.id";
+        $dataQuery = "
+                SELECT DISTINCT
+                    trx_purchase_agreements.id,
+                    trx_quotes.quote_number_id_crm,
+                    trx_purchase_agreements.agreement_number,
+                    trx_purchase_agreements.request_date,
+                    trx_purchase_agreements.latest_status,
+                    trx_purchase_agreements.pjb_type,
+                    trx_quote_products.product_name
+                FROM
+                    trx_purchase_agreements
+                LEFT JOIN trx_quotes ON trx_purchase_agreements.quote_id = trx_quotes.id
+                LEFT JOIN trx_purchase_agreement_products ON trx_purchase_agreements.id = trx_purchase_agreement_products.purchase_agreement_id
+                LEFT JOIN trx_quote_products ON trx_purchase_agreement_products.quote_product_id = trx_quote_products.id
+            ";
+
+        if ($status == 'active') {
+            $specialWhere = "(trx_purchase_agreements.latest_status = 'Fully Approved' OR trx_purchase_agreements.latest_status = 'Completed')";
+            if ($whereCondition || $specialWhere) {
+                $countQuery .= " WHERE ";
+                $conditions = [];
+                if ($whereCondition) {
+                    $conditions[] = $whereCondition;
+                }
+                if ($specialWhere) {
+                    $conditions[] = $specialWhere;
+                }
+
+                $countQuery .= implode(' AND ', $conditions);
+            }
+            $countQuery .= ";";
+            $totalCount = DB::connection('crm')->select($countQuery)[0]->total;
+
+            if ($whereCondition || $specialWhere) {
+                $dataQuery .= " WHERE ";
+                $conditions = [];
+                if ($whereCondition) {
+                    $conditions[] = $whereCondition;
+                }
+                if ($specialWhere) {
+                    $conditions[] = $specialWhere;
+                }
+                $dataQuery .= implode(" AND ", $conditions);
+            }
+
+            $dataQuery .= " ORDER BY $sort_by $sort_type LIMIT $per_page OFFSET $offset;";
+            $purchaseAgreement = DB::connection('crm')->select($dataQuery);
+
+            $pagination = [
+                'currentPage' => $page,
+                'pageSize' => $per_page,
+                'totalPages' => ceil(($totalCount ? $totalCount : 1) / $per_page),
+                'totalRecord' => $totalCount,
+            ];
+
+            if ($totalCount > 0) {
+                return response()->json([
+                    'data' => $purchaseAgreement,
+                    'pagination' => $pagination,
+                    'related' => $related,
+                ]);
+            } else {
+                return response()->json([
+                    'data' => null,
+                    'pagination' => $paginationEmpty,
+                    'related' => $related,
+                ]);
+            }
+        } else {
+            $position_name = $data_user["findOra"]->position->sname;
+            if ($position_name === "BUSINESS CONSULTANT") {
+                $specialWhere = "(trx_purchase_agreements.latest_status != 'Fully Approved' OR trx_purchase_agreements.latest_status != 'Completed') AND (trx_quotes.employee_id = $get_emp->id)";
+                if ($whereCondition || $specialWhere) {
+                    $countQuery .= " WHERE ";
+                    $conditions = [];
+                    if ($whereCondition) {
+                        $conditions[] = $whereCondition;
+                    }
+                    if ($specialWhere) {
+                        $conditions[] = $specialWhere;
+                    }
+
+                    $countQuery .= implode(' AND ', $conditions);
+                }
+                $countQuery .= ";";
+                $totalCount = DB::connection('crm')->select($countQuery)[0]->total;
+                if ($whereCondition) {
+                    $dataQuery .= " WHERE ";
+                    $conditions = [];
+                    if ($whereCondition) {
+                        $conditions[] = $whereCondition;
+                    }
+                    if ($specialWhere) {
+                        $conditions[] = $specialWhere;
+                    }
+                    $dataQuery .= implode(" AND ", $conditions);
+                }
+
+                $dataQuery .= " ORDER BY $sort_by $sort_type LIMIT $per_page OFFSET $offset;";
+                $purchaseAgreement = DB::connection('crm')->select($dataQuery);
+
+                $pagination = [
+                    'currentPage' => $page,
+                    'pageSize' => $per_page,
+                    'totalPages' => ceil(($totalCount ? $totalCount : 1) / $per_page),
+                    'totalRecord' => $totalCount,
+                ];
+
+                if ($totalCount > 0) {
+                    return response()->json([
+                        'data' => $purchaseAgreement,
+                        'pagination' => $pagination,
+                        'related' => $related,
+                    ]);
+                } else {
+                    return response()->json([
+                        'data' => null,
+                        'pagination' => $paginationEmpty,
+                        'related' => $related,
+                    ]);
+                }
+            } else {
+                $specialWhere = "(trx_purchase_agreements.approval_id IS NOT NULL AND trx_approvals.employee_id = $get_emp->id)";
+                $countQuery = "
+                SELECT COUNT(*) as total
+                FROM trx_purchase_agreements
+                    LEFT JOIN trx_quotes ON trx_purchase_agreements.quote_id = trx_quotes.id
+                    LEFT JOIN trx_purchase_agreement_products ON trx_purchase_agreements.id = trx_purchase_agreement_products.purchase_agreement_id
+                    LEFT JOIN trx_quote_products ON trx_quotes.id = trx_quote_products.quote_id
+                    LEFT JOIN `main-db`.trx_approvals ON  trx_purchase_agreements.approval_id = `main-db`.trx_approvals.id
+                ";
+
+                if ($whereCondition || $specialWhere) {
+                    $countQuery .= " WHERE ";
+                    $conditions = [];
+                    if ($whereCondition) {
+                        $conditions[] = $whereCondition;
+                    }
+                    if ($specialWhere) {
+                        $conditions[] = $specialWhere;
+                    }
+
+                    $countQuery .= implode(' AND ', $conditions);
+                }
+                $countQuery .= ";";
+                $totalCount = DB::connection('crm')->select($countQuery)[0]->total;
+
+                $dataQuery = "
+                SELECT DISTINCT  trx_purchase_agreements.id,
+                                 trx_quotes.quote_number_id_crm,
+                                 trx_purchase_agreements.agreement_number,
+                                 trx_purchase_agreements.request_date,
+                                 trx_purchase_agreements.latest_status,
+                                 trx_purchase_agreements.pjb_type,
+                                 trx_quote_products.product_name
+                FROM trx_purchase_agreements
+                    LEFT JOIN trx_quotes ON trx_purchase_agreements.quote_id = trx_quotes.id
+                    LEFT JOIN trx_purchase_agreement_products ON trx_purchase_agreements.id = trx_purchase_agreement_products.purchase_agreement_id
+                    LEFT JOIN trx_quote_products ON trx_quotes.id = trx_quote_products.quote_id
+                    LEFT JOIN `main-db`.trx_approvals ON  trx_purchase_agreements.approval_id = `main-db`.trx_approvals.id
+                ";
+
+                if ($whereCondition || $specialWhere) {
+                    $dataQuery .= " WHERE ";
+                    $conditions = [];
+                    if ($whereCondition) {
+                        $conditions[] = $whereCondition;
+                    }
+                    if ($specialWhere) {
+                        $conditions[] = $specialWhere;
+                    }
+                    $dataQuery .= implode(" AND ", $conditions);
+                }
+
+                $dataQuery .= " ORDER BY $sort_by $sort_type LIMIT $per_page OFFSET $offset;";
+                $purchaseAgreement = DB::connection('crm')->select($dataQuery);
+
+
+                $pagination = [
+                    'currentPage' => $page,
+                    'pageSize' => $per_page,
+                    'totalPages' => ceil(($totalCount ? $totalCount : 1) / $per_page),
+                    'totalRecord' => $totalCount,
+                ];
+
+                if ($totalCount > 0) {
+                    return response()->json([
+                        'data' => $purchaseAgreement,
+                        'pagination' => $pagination,
+                        'related' => $related,
+                    ]);
+                } else {
+                    return response()->json([
+                        'data' => null,
+                        'pagination' => $paginationEmpty,
+                        'related' => $related,
+                    ]);
+                }
+            }
+        }
     }
 
     function purchaseAgreementDetail(Request $request, $id): JsonResponse {
@@ -450,5 +787,37 @@ class PurchaseAgreementController extends Controller{
         }
 
         $purchase_agreement_id = $request->purchase_agreement_id;
+    }
+
+    function getSeller(Request $request)
+    {
+        $id = $request->system_conf_id;
+        $idArray = explode(",", $id);
+
+        $result = SystemConfig::whereIn('id', $idArray)->get();
+
+        $data = [];
+        foreach ($result as $item) {
+            switch ($item['name_space']) {
+                case "PJB Seller Name" :
+                    $data['seller_name'] = $item['value'];
+                    break;
+                case "PJB Seller Address" :
+                    $data['seller_address'] = $item['value'];
+                    break;
+                case "PJB Seller Province" :
+                    $data['seller_province'] = $item['value'];
+                    break;
+                case "PJB Seller City" :
+                    $data['seller_city'] = $item['value'];
+                    break;
+                case "PJB Seller District" :
+                    $data['seller_district'] = $item['value'];
+                    break;
+            }
+        }
+        return response()->json([
+            'data' => $data
+        ]);
     }
 }

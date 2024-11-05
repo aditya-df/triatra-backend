@@ -27,6 +27,7 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     $router->get("/purchase-agreement/{id}",'crm\PurchaseAgreementController@purchaseAgreementDetail');
     $router->put("/purchase-agreement/edit/{id}",'crm\PurchaseAgreementController@editPurchaseAgreement');
     $router->get('/purchase-agreement/attachment/download/{id}', 'crm\PurchaseAgreementController@getAttachment');
+    $router->get('/purchase-agreement/system-config/seller','crm\PurchaseAgreementController@getSeller');
 
     //PJB Addendum
     $router->post('/purchase-agreement/addendum/new','crm\PurchaseAgreementController@newAddendum');
