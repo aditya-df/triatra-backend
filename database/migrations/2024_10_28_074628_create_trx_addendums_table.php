@@ -19,16 +19,27 @@ return new class extends Migration
             $table->foreign('purchase_agreement_id')->references('id')->on('trx_purchase_agreements');
             $table->integer('created_by');
             $table->integer('updated_by')->nullable();
-            $table->string('pjb_table');
-            $table->string('field_table');
-            $table->text('value');
-            $table->integer('queue');
-
-            //dokumen attachment untuk addendum
-            $table->string("adm_pjb_sign_bod")->nullable();
-            $table->string("adm_pjb_sign_customer")->nullable();
-            // end
-
+            $table->integer('customer_id');
+            $table->string('pjb_type');
+            $table->string('latest_status');
+            $table->string('agreement_number');
+            $table->date('request_date');
+            $table->string('seller_name');
+            $table->text('seller_address');
+            $table->string('seller_province');
+            $table->string('seller_city');
+            $table->string('seller_district');
+            $table->string('seller_postal_code');
+            $table->text('type_payment');
+            $table->decimal('down_payment',15,2);
+            $table->text('remark_delivery')->nullable();
+            $table->decimal('penalty',15,2)->nullable();
+            $table->decimal('voucher',15,2)->nullable();
+            $table->text('note')->nullable();
+            $table->integer('approval_id')->nullable();
+            $table->string('pjb_customer')->nullable();
+            $table->string('file_pjb_sign_bod')->nullable();
+            $table->string('file_pjb_sign_customer')->nullable();
         });
     }
 
