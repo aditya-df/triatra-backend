@@ -14,6 +14,11 @@ return new class extends Migration
     {
         Schema::connection($this->connection)->create('trx_addendums', function (Blueprint $table) {
             $table->increments('id');
+            $table->timestamps();
+            $table->unsignedInteger('purchase_agreement_id');
+            $table->foreign('purchase_agreement_id')->references('id')->on('trx_purchase_agreements');
+            $table->integer('created_by');
+            $table->integer('updated_by')->nullable();
             $table->string('pjb_table');
             $table->string('field_table');
             $table->text('value');
@@ -24,9 +29,6 @@ return new class extends Migration
             $table->string("adm_pjb_sign_customer")->nullable();
             // end
 
-            $table->foreignId('purchase_agreement_id')->nullable();
-            $table->foreign('purchase_agreement_id')->references('id')->on('trx_purchase_agreements');
-            $table->timestamps();
         });
     }
 

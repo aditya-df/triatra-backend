@@ -35,6 +35,11 @@ class Approval extends Model
     {
         return $this->belongsTo(OrganizationAssignment::class, 'ora_id', 'id');
     }
+
+    public function workflowDetail()
+    {
+        return $this->belongsTo(WorkflowDetail::class, 'workflow_detail_id', 'id');
+    }
     
     // // assosiation
     // public function user()

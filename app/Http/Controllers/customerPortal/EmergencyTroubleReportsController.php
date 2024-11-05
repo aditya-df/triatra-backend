@@ -1450,6 +1450,8 @@ class EmergencyTroubleReportsController extends BaseController
                 etrDelivery.serial_numbers,
                 etrDelivery.material_number,
                 etrDelivery.material_desc,
+
+                createdByUser.name AS created_by_name,
         
                 etrLogValidated.remark AS validated_remark,
                 etrLogTechnicalDecision.remark AS technical_decision_remark,
@@ -1472,6 +1474,9 @@ class EmergencyTroubleReportsController extends BaseController
                 `main-db`.ms_work_locations AS deliveryLocation ON etrDelivery.work_location_id = deliveryLocation.id
             LEFT JOIN
                 `core-db`.ms_ut_sites AS deliverySite ON etrDelivery.ut_site_id = deliverySite.id
+            LEFT JOIN
+                `core-db`.users AS createdByUser ON trx_etr_forms.created_by = createdByUser.id
+
         
             LEFT JOIN (
                 SELECT
@@ -1550,7 +1555,7 @@ class EmergencyTroubleReportsController extends BaseController
     
             $headerColumns = [
                 'id', 'created_at', 'site_triatra', 'submitted_at', 'etr_no', 'latest_status', 'serial_numbers', 'material_number', 'material_desc',
-                'created_by', 'reported_by', 'job_position', 'trouble_date', 'trouble_hm', 'trouble_km', 'lifetime_comp', 'symptom', 'unit_condition',
+                'created_by_name', 'reported_by', 'job_position', 'trouble_date', 'trouble_hm', 'trouble_km', 'lifetime_comp', 'symptom', 'unit_condition',
                 'analysis', 'part_no_caused', 'correction_made', 'conclusion', 'etr_attachment', 'validated_date', 'validated_remark',
                 'sro_warranty', 'resolution', 'resolution_date', 'resolution_remark', 'resolution_progress', 'technical_decision', 'technical_decision_date',
                 'technical_decision_remark', 'tfr_attachment', 'final_decision', 'final_decision_date', 'final_decision_remark', 'backup_product_id', 'po_backup_date',
