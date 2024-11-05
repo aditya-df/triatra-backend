@@ -9,9 +9,10 @@ return new class extends Migration
     /**
      * Run the migrations.
      */
+    protected  $connection = "crm";
     public function up(): void
     {
-        Schema::create('trx_addendum_products', function (Blueprint $table) {
+        Schema::connection($this->connection)->create('trx_addendum_products', function (Blueprint $table) {
             $table->increments("id");
             $table->integer('created_by');
             $table->integer('updated_by')->nullable();
