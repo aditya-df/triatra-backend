@@ -147,7 +147,10 @@ class PriceCalculationRequestsController extends Controller
                 $save_pcr->latest_status = "Submitted";
 
                 if ($save_quote->save()) {
-                    $san = $this->addnewApproval($save_quote, $save_pcr, $get_emp->user_id, $get_emp->user_id, $get_emp->id, $get_work_loc->id, date('Y-m-d'), $save_quote->id, 1);
+                    $save_pcr->quote_id = $save_quote->id;
+                    $save_pcr->save();
+
+                    $san = $this->addnewApproval($save_quote, $save_pcr, $get_emp->user_id, $get_emp->user_id, $get_emp->id, $get_work_loc->id, date('Y-m-d'), $save_pcr->id, 1);
                     if (!$san['status']) {
                         Quote::find($save_quote->id)->delete();
                         // return response()->json(['status' => 500, 'values' => $san]);
@@ -160,19 +163,17 @@ class PriceCalculationRequestsController extends Controller
 
                     $existingData = Quote::findOrFail($save_quote->id);
                     $existingData->approval_id = $san['values']->id;
+                    $existingPCR = PriceCalculationRequest::findOrFail($save_pcr->id);
+                    $existingPCR->approval_id = $san['values']->id;
 
                     // Kirim notifikasi
                     $this->sendFCMNotification(
                         $existingData->approval->employee->user->fcm_token,
-                        'Please review and approve the sales price for quote ' . $save_quote->quote_number
+                        'Please review and approve the price calculation for id ' . $existingPCR->pcr_header_id_crm
                     );
 
                     $existingData->save();
-
-                    $save_pcr->quote_id = $existingData->id;
-                    $save_pcr->approval_id = $existingData->approval_id;
-
-                    $save_pcr->save();
+                    $existingPCR->save();
 
                     $item_product = $parameter["items"];
                     for ($i = 0; $i < count($item_product); $i++) {
@@ -438,7 +439,7 @@ class PriceCalculationRequestsController extends Controller
         $newApproval->created_by = $userId;
         $newApproval->created_at = $currentDateTime;
         $newApproval->updated_at = $currentDateTime;
-        $Quote = Quote::find($trxId);
+        $Quote = Quote::find($savedPCR->quote_id);
         $SalesName = $Quote->employee->full_name;
         $nameExplode = explode(' ', $SalesName);
         $SalesName = $nameExplode[0];
