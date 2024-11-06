@@ -368,6 +368,7 @@ class GoodReceiptsController extends BaseController
                 trx_po_headers ON max_id_per_po.max_id = trx_po_headers.id
             LEFT JOIN 
                 ms_vendors AS vendor ON trx_po_headers.vendor_id = vendor.id
+            JOIN trx_po_invoices as invoice ON trx_po_headers.id = invoice.trx_po_headers_id
             " . ($whereCondition ? 'WHERE ' . $whereCondition : '') . ";
         ";
 
@@ -415,6 +416,7 @@ class GoodReceiptsController extends BaseController
                 trx_po_headers ON max_id_per_po.max_id = trx_po_headers.id
             LEFT JOIN 
                 ms_vendors AS vendor ON trx_po_headers.vendor_id = vendor.id
+            JOIN trx_po_invoices AS invoice ON trx_po_headers.id = invoice.trx_po_headers_id
             " . ($whereCondition ? 'WHERE ' . $whereCondition : '') . "
             ORDER BY
                 CASE 
@@ -428,6 +430,7 @@ class GoodReceiptsController extends BaseController
                 $pageSize
             OFFSET
                 $offset;";
+
 
         try{
             $data = DB::connection('vicon')->select($dataQuery);
@@ -696,7 +699,7 @@ class GoodReceiptsController extends BaseController
             $whereCondition = '';
             if ($filters) {
                 $filterObj = json_decode($filters, true);
-                $whereCondition = buildCustomWhereClause($filterObj);
+                $whereCondition = $this->buildCustomWhereClause($filterObj);
             }
 
             // Build your select statement dynamically based on fieldValues
@@ -720,16 +723,48 @@ class GoodReceiptsController extends BaseController
 
             // Construct your query
             $dataQuery = "
+            WITH max_id_per_po AS (
                 SELECT
-                    $select
+                    no_po,
+                    MAX(trx_po_headers.id) AS max_id,
+                    (SELECT work_location_id FROM trx_po_gr_histories WHERE trx_po_gr_histories.po_no = trx_po_headers.no_po COLLATE utf8mb4_unicode_ci limit 1 ) as work_location_id
                 FROM
                     trx_po_headers
-                LEFT JOIN 
-                    ms_vendors AS vendor ON trx_po_headers.vendor_id = vendor.id
-                    " . ($whereCondition ? 'WHERE ' . $whereCondition . " AND " . ($specialWhere ? $specialWhere : '') : ($specialWhere ?  'WHERE ' . $specialWhere : '')) . "
-                ORDER BY
-                    $sortCol $sortVal
-            ";
+                JOIN trx_po_invoices ON trx_po_invoices.trx_po_headers_id = trx_po_headers.id
+                GROUP BY
+                    no_po,
+                    trx_po_invoices.consignment_no
+            )
+            SELECT
+                trx_po_headers.id,
+                trx_po_headers.no_po as no_po,
+                trx_po_headers.created_at,
+                trx_po_headers.created_by,
+                trx_po_headers.updated_at,
+                trx_po_headers.updated_by,
+                vendor.vendor_name AS vendor_name,
+                DATE_FORMAT(trx_po_headers.po_date, '%d %M %Y') AS po_date,
+                (SELECT COUNT(id) 
+                FROM trx_po_gr_histories 
+                WHERE trx_po_headers_id = trx_po_headers.id) as po_item,
+                trx_po_headers.status,
+                (select consignment_no from trx_po_invoices where trx_po_invoices.trx_po_headers_id = max_id_per_po.max_id limit 1 ) as consignment_no
+            FROM
+                max_id_per_po
+            JOIN
+                trx_po_headers ON max_id_per_po.max_id = trx_po_headers.id
+            LEFT JOIN 
+                ms_vendors AS vendor ON trx_po_headers.vendor_id = vendor.id
+            JOIN trx_po_invoices AS invoice ON trx_po_headers.id = invoice.trx_po_headers_id
+            " . ($whereCondition ? 'WHERE ' . $whereCondition : '') . " 
+            ORDER BY
+                CASE 
+                    WHEN trx_po_headers.status = 'invalid' THEN 1
+                    WHEN trx_po_headers.status = 'open' THEN 2
+                    WHEN trx_po_headers.status = 'submit' THEN 3
+                    ELSE 4
+                END,
+                $sortCol $sortVal;";
 
             // Execute your query
             $BackdatesData = DB::connection('vicon')->select($dataQuery);
@@ -1244,10 +1279,16 @@ class GoodReceiptsController extends BaseController
                         $operatorValue = 'LIKE';
                         if ($field == 'vendor_name') {
                             $condition = "vendor.vendor_name LIKE '%$value%'";
-                        } elseif ($field == 'total_po_item') {
+                        } elseif ($field == 'po_item') {
                             $condition = "(SELECT COUNT(id) FROM trx_po_gr_histories WHERE trx_po_headers_id = trx_po_headers.id) LIKE '%$value%'";
                         } elseif ($field == 'consignment_no') {
                             $condition = "invoice.consignment_no LIKE '%$value%'";
+                        } elseif ($field == 'po_date'){
+                            $condition = "DATE(trx_po_headers.po_date) LIKE STR_TO_DATE('%$value%', '%d %M %Y')";
+                        } elseif ($field == 'created_at'){
+                            $condition = "DATE(trx_po_headers.created_at) LIKE STR_TO_DATE('%$value%', '%d %M %Y')";
+                        } elseif ($field == 'updated_at'){
+                            $condition = "DATE(trx_po_headers.updated_at) LIKE STR_TO_DATE('%$value%', '%d %M %Y')";
                         } else {
                             $condition = "trx_po_headers.$field LIKE '%$value%'";
                         }
@@ -1256,10 +1297,16 @@ class GoodReceiptsController extends BaseController
                         $operatorValue = 'ILIKE';
                         if ($field == 'vendor_name') {
                             $condition = "vendor.vendor_name ILIKE '$value%'";
-                        } elseif ($field == 'total_po_item') {
+                        } elseif ($field == 'po_item') {
                             $condition = "(SELECT COUNT(id) FROM trx_po_gr_histories WHERE trx_po_headers_id = trx_po_headers.id) ILIKE '$value%'";
                         } elseif ($field == 'consignment_no') {
                             $condition = "invoice.consignment_no ILIKE '$value%'";
+                        } elseif ($field == 'po_date'){
+                            $condition = "DATE(trx_po_headers.po_date) ILIKE STR_TO_DATE('$value%', '%d %M %Y')";
+                        } elseif ($field == 'created_at'){
+                            $condition = "DATE(trx_po_headers.created_at) ILIKE STR_TO_DATE('$value%', '%d %M %Y')";
+                        } elseif ($field == 'updated_at'){
+                            $condition = "DATE(trx_po_headers.updated_at) ILIKE STR_TO_DATE('$value%', '%d %M %Y')";
                         } else {
                             $condition = "trx_po_headers.$field ILIKE '$value%'";
                         }
@@ -1268,10 +1315,16 @@ class GoodReceiptsController extends BaseController
                         $operatorValue = 'ILIKE';
                         if ($field == 'vendor_name') {
                             $condition = "vendor.vendor_name ILIKE '%$value'";
-                        } elseif ($field == 'total_po_item') {
+                        } elseif ($field == 'po_item') {
                             $condition = "(SELECT COUNT(id) FROM trx_po_gr_histories WHERE trx_po_headers_id = trx_po_headers.id) ILIKE '%$value'";
                         } elseif ($field == 'consignment_no') {
                             $condition = "invoice.consignment_no ILIKE '%$value'";
+                        } elseif ($field == 'po_date'){
+                            $condition = "DATE(trx_po_headers.po_date) ILIKE STR_TO_DATE('%$value', '%d %M %Y')";
+                        } elseif ($field == 'created_at'){
+                            $condition = "DATE(trx_po_headers.created_at) ILIKE STR_TO_DATE('%$value', '%d %M %Y')";
+                        } elseif ($field == 'updated_at'){
+                            $condition = "DATE(trx_po_headers.updated_at) ILIKE STR_TO_DATE('%$value', '%d %M %Y')";
                         } else {
                             $condition = "trx_po_headers.$field ILIKE '%$value'";
                         }
@@ -1280,10 +1333,16 @@ class GoodReceiptsController extends BaseController
                         $operatorValue = 'IS';
                         if ($field == 'vendor_name') {
                             $condition = "vendor.vendor_name IS NULL";
-                        } elseif ($field == 'total_po_item') {
+                        } elseif ($field == 'po_item') {
                             $condition = "(SELECT COUNT(id) FROM trx_po_gr_histories WHERE trx_po_headers_id = trx_po_headers.id) IS NULL";
                         } elseif ($field == 'consignment_no') {
                             $condition = "invoice.consignment_no IS NULL";
+                        } elseif ($field == 'po_date'){
+                            $condition = "DATE(trx_po_headers.po_date) IS NULL";
+                        } elseif ($field == 'created_at'){
+                            $condition = "DATE(trx_po_headers.created_at) IS NULL";
+                        } elseif ($field == 'updated_at'){
+                            $condition = "DATE(trx_po_headers.updated_at) IS NULL";
                         } else {
                             $condition = "trx_po_headers.$field IS NULL";
                         }
@@ -1292,17 +1351,61 @@ class GoodReceiptsController extends BaseController
                         $operatorValue = 'IS NOT';
                         if ($field == 'vendor_name') {
                             $condition = "vendor.vendor_name IS NOT NULL";
-                        } elseif ($field == 'total_po_item') {
+                        } elseif ($field == 'po_item') {
                             $condition = "(SELECT COUNT(id) FROM trx_po_gr_histories WHERE trx_po_headers_id = trx_po_headers.id) IS NOT NULL";
                         } elseif ($field == 'consignment_no') {
                             $condition = "invoice.consignment_no IS NOT NULL";
+                        } elseif ($field == 'po_date'){
+                            $condition = "DATE(trx_po_headers.po_date) IS NOT NULL";
+                        } elseif ($field == 'created_at'){
+                            $condition = "DATE(trx_po_headers.created_at) IS NOT NULL";
+                        } elseif ($field == 'updated_at'){
+                            $condition = "DATE(trx_po_headers.updated_at) IS NOT NULL";
                         } else {
                             $condition = "trx_po_headers.$field IS NOT NULL";
                         }
                         break;
+                    
+                    case 'between':
+                        $operatorValue = 'BETWEEN';
+                        $values = explode(',', $value);
+                        if ($field == 'vendor_name') {
+                            $condition = "vendor.vendor_name BETWEEN '$values[0]' AND '$values[1]'";
+                        } elseif ($field == 'po_item') {
+                            $condition = "(SELECT COUNT(id) FROM trx_po_gr_histories WHERE trx_po_headers_id = trx_po_headers.id) BETWEEN '$values[0]' AND '$values[1]'";
+                        } elseif ($field == 'consignment_no') {
+                            $condition = "invoice.consignment_no BETWEEN '$values[0]' AND '$values[1]'";
+                        } elseif ($field == 'po_date'){
+                            $condition = "DATE(trx_po_headers.po_date) BETWEEN STR_TO_DATE('$values[0]', '%d %M %Y') AND STR_TO_DATE('$values[1]', '%d %M %Y')";
+                        } elseif ($field == 'created_at'){
+                            $condition = "DATE(trx_po_headers.created_at) BETWEEN STR_TO_DATE('$values[0]', '%d %M %Y') AND STR_TO_DATE('$values[1]', '%d %M %Y')";
+                        } elseif ($field == 'updated_at'){
+                            $condition = "DATE(trx_po_headers.updated_at) BETWEEN STR_TO_DATE('$values[0]', '%d %M %Y') AND STR_TO_DATE('$values[1]', '%d %M %Y')";
+                        } else {
+                            $condition = "trx_po_headers.$field BETWEEN '$values[0]' AND '$values[1]'";
+                        }
+                        break;
+                    case 'notBetween':
+                        $operatorValue = 'NOT BETWEEN';
+                        $values = explode(',', $value);
+                        if ($field == 'vendor_name') {
+                            $condition = "vendor.vendor_name NOT BETWEEN '$values[0]' AND '$values[1]'";
+                        } elseif ($field == 'po_item') {
+                            $condition = "(SELECT COUNT(id) FROM trx_po_gr_histories WHERE trx_po_headers_id = trx_po_headers.id) NOT BETWEEN '$values[0]' AND '$values[1]'";
+                        } elseif ($field == 'consignment_no') {
+                            $condition = "invoice.consignment_no NOT BETWEEN '$values[0]' AND '$values[1]'";
+                        } elseif ($field == 'po_date'){
+                            $condition = "DATE(trx_po_headers.po_date) NOT BETWEEN STR_TO_DATE('$values[0]', '%d %M %Y') AND STR_TO_DATE('$values[1]', '%d %M %Y')";
+                        } elseif ($field == 'created_at'){
+                            $condition = "DATE(trx_po_headers.created_at) NOT BETWEEN STR_TO_DATE('$values[0]', '%d %M %Y') AND STR_TO_DATE('$values[1]', '%d %M %Y')";
+                        } elseif ($field == 'updated_at'){
+                            $condition = "DATE(trx_po_headers.updated_at) NOT BETWEEN STR_TO_DATE('$values[0]', '%d %M %Y') AND STR_TO_DATE('$values[1]', '%d %M %Y')";
+                        } else {
+                            $condition = "trx_po_headers.$field NOT BETWEEN '$values[0]' AND '$values[1]'";
+                        }
+                        break;
                         // Add more cases for other operators as needed
                 }
-
                 if ($condition) {
                     return $condition;
                 } else {
@@ -1310,8 +1413,14 @@ class GoodReceiptsController extends BaseController
                         return "vendor.vendor_name $operatorValue '$value'";
                     } elseif ($field == 'consignment_no') {
                         return "invoice.consignment_no $operatorValue '$value'";
-                    } elseif ($field == 'total_po_item') {
-                        return "(SELECT COUNT(id) FROM trx_po_gr_histories WHERE trx_po_headers_id = trx_po_headers.id) IS NOT NULL $operatorValue '$value'";
+                    } elseif ($field == 'po_item') {
+                        return "(SELECT COUNT(id) FROM trx_po_gr_histories WHERE trx_po_headers_id = trx_po_headers.id) $operatorValue '$value'";
+                    } elseif ($field == 'po_date'){
+                        return "DATE(trx_po_headers.po_date) $operatorValue STR_TO_DATE('$value', '%d %M %Y')";
+                    } elseif ($field == 'created_at'){
+                        return "DATE(trx_po_headers.created_at) $operatorValue STR_TO_DATE('$value', '%d %M %Y')";
+                    } elseif ($field == 'updated_at'){
+                        return "DATE(trx_po_headers.updated_at) $operatorValue STR_TO_DATE('$value', '%d %M %Y')";
                     } else {
                         return "trx_po_headers.$field $operatorValue '$value'";
                     }
