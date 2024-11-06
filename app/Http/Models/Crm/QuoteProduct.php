@@ -22,7 +22,7 @@ class QuoteProduct extends Model
         'storage_location',
         'customer_material_number',
         'description',
-        'quote_product_id',
+        'quote_product_id_crm',
         'quote_product_reference',
         'sales_price',
         'quantity',
@@ -38,7 +38,8 @@ class QuoteProduct extends Model
         'gp_margin_standard_price',
         'gp_margin_bottom_price',
         'material_group_product',
-        'currency_product'
+        'currency_product',
+        'serial_number_product'
     ];
 
     protected $connection = 'crm';

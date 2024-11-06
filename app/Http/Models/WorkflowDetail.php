@@ -21,6 +21,11 @@ class WorkflowDetail extends Model
 
     protected $connection = 'main';
 
+    public function position()
+    {
+        return $this->belongsTo(Position::class, 'position_id_included', 'id');
+    }
+
     // // assosiation
     // public function user()
     // {
