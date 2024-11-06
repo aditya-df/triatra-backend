@@ -961,7 +961,7 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
         'uses' => 'vin\VendorInvoiceController@tableDataVin',
     ]);
     $router->post('/vin/vendor-invoice/export-data', [
-        'middleware' => 'access:VENDOR dINVOICE - INDEX',
+        'middleware' => 'access:VENDOR INVOICE - INDEX',
         'uses' => 'vin\VendorInvoiceController@exportDatatoExcel',
     ]);
     // End Vendor Invoice
