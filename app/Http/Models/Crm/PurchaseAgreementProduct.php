@@ -17,7 +17,9 @@ class PurchaseAgreementProduct extends Model {
         "location_delivery",
         "estimate_delivery",
         "incoterm",
-        "purchase_agreement_id"
+        "purchase_agreement_id",
+        "created_by",
+        "updated_by",
     ];
 
     /**
