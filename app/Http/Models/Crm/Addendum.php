@@ -1,0 +1,80 @@
+<?php
+
+namespace App\Http\Models\Crm;
+
+use App\Http\Models\Approval;
+use App\Http\Models\Customer;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+class Addendum extends Model {
+    protected $table = 'trx_addendums';
+    protected $connection = 'crm';
+
+    protected $fillable = [
+        "id",
+        "customer_id",
+        "request_date",
+        "type_payment",
+        "down_payment",
+        "remark_delivery",
+        "pjb_type",
+        "penalty",
+        "voucher",
+        "note",
+        "latest_status",
+        "seller_name",
+        "seller_address",
+        "seller_province",
+        "seller_city",
+        "seller_district",
+        "seller_postal_code",
+        "pjb_customer",
+        "file_pjb_sign_bod",
+        "file_pjb_sign_customer",
+        "approval_id",
+        "queue",
+        "rev_addm_id",
+        "purchase_agreement_id",
+    ];
+
+    /**
+     * Get the purchaseAgreement that owns the Addendum
+     *
+     * @return \Illuminate\Database\Eloquent\Relations\BelongsTo
+     */
+    public function purchaseAgreement(): BelongsTo
+    {
+        return $this->belongsTo(PurchaseAgreement::class,'purchase_agreement_id', 'id');
+    }
+
+    /**
+     * Get the customer that owns the Addendum
+     *
+     * @return \Illuminate\Database\Eloquent\Relations\BelongsTo
+     */
+    public function customer(): BelongsTo
+    {
+        return $this->belongsTo(Customer::class,'customer_id','id');
+    }
+
+    /**
+     * Get the approval that owns the Addendum
+     *
+     * @return \Illuminate\Database\Eloquent\Relations\BelongsTo
+     */
+    public function approval(): BelongsTo
+    {
+        return $this->belongsTo(Approval::class,'approval_id','id');
+    }
+
+    /**
+     * Get the revAddm that owns the Addendum
+     *
+     * @return \Illuminate\Database\Eloquent\Relations\BelongsTo
+     */
+    public function revAddm(): BelongsTo
+    {
+        return $this->belongsTo(Addendum::class,'rev_addm_id','id');
+    }
+}

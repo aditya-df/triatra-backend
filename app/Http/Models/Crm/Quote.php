@@ -6,6 +6,7 @@ use App\Http\Models\Approval;
 use App\Http\Models\WorkLocation;
 use App\Http\Models\Employee;
 use App\Http\Models\Customer;
+use App\Http\Models\PriceCalculationRequest;
 
 class Quote extends Model
 {
@@ -19,13 +20,16 @@ class Quote extends Model
         'updated_by',
         'created_at',
         'updated_at',
-        'quote_number_id',
-        'quote_crm_id',
-        'quote_number',
-        'name',
+        'quote_number_id_crm',
+        'quote_id_crm',
+        'quote_no_crm',
+        'quote_name_crm',
+        'quote_description',
         'business_type',
         'transaction_type',
         'transaction_sub_type',
+        'service_category',
+        'job_type',
         'total_sales_price',
         'total_standard_price',
         'total_discount',
@@ -38,8 +42,8 @@ class Quote extends Model
         'opportunity_id',
         'topic',
         'approval_process',
-        'quote_status',
-        'quote_status_reason',
+        'quote_status_crm',
+        'quote_status_reason_crm',
         'latest_status',
         'total_gp_margin_sales_price',
         'total_gp_margin_standard_price',
@@ -47,6 +51,7 @@ class Quote extends Model
         'material_group',
         'approval_id',
         'currency',
+        'serial_number',
         'total_bottom_price'
     ];
 

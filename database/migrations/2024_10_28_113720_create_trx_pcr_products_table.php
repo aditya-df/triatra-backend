@@ -21,11 +21,15 @@ return new class extends Migration {
             $table->foreign('pcr_id')->references('id')->on('trx_pcrs');
             $table->unsignedInteger('quote_product_id');
             $table->foreign('quote_product_id')->references('id')->on('trx_quote_products');
-            $table->float('gp_margin_standard_price');
-            $table->decimal('gp_margin_bottom_price', 15, 2);
-            $table->decimal('standard_price', 15, 2);
-            $table->decimal('cogs', 15, 2);
-            $table->decimal('bottom_price', 15, 2);
+            $table->string('pcr_product_id_crm');
+            $table->integer('quantity');
+            $table->decimal('cogs',15,2)->nullable();
+            $table->decimal('bottom_price',15,2)->nullable();
+            $table->decimal('standard_price',15,2)->nullable();
+            $table->float('gp_margin_bottom_price')->nullable();
+            $table->float('gp_margin_standard_price')->nullable();
+            $table->decimal('amount_bottom_price',15,2)->nullable();
+            $table->decimal('amount_standard_price',15,2)->nullable();
             $table->string('integration_status')->nullable();
         });
     }
