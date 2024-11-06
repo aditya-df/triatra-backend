@@ -637,7 +637,7 @@ class TimeReportsController extends BaseController
             foreach ($dataPresensi as $presensi) {
                 $temp_data = array();
                 $temp_data[] = $presensi->nrp;
-                $temp_data[] = date('mm/dd/yyyy', strtotime($presensi->check_date));
+                $temp_data[] = date('m/d/yy', strtotime($presensi->check_date));
                 $temp_data[] = date('H:i', strtotime($presensi->time_in_out));
 
                 $dataRows[] = $temp_data;
