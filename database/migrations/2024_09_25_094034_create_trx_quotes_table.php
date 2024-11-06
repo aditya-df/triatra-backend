@@ -33,7 +33,7 @@ return new class extends Migration
             $table->string('service_category');
             $table->string('job_type');
             $table->string('topic');
-            $table->string('material_group');
+            $table->string('material_group')->nullable();
             $table->string('currency');
             $table->string('serial_number')->nullable();
             $table->decimal('total_cogs',15,2)->nullable();
