@@ -3,6 +3,7 @@
 namespace App\Http\Models\Crm;
 
 use App\Http\Models\Approval;
+use App\Http\Models\Customer;
 use App\Http\Models\Employee;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -41,13 +42,13 @@ class PurchaseAgreement extends Model {
     ];
 
     /**
-     * Get the employee that owns the PurchaseAgreement
+     * Get the customer that owns the PurchaseAgreement
      *
      * @return \Illuminate\Database\Eloquent\Relations\BelongsTo
      */
-    public function employee(): BelongsTo
+    public function customer(): BelongsTo
     {
-        return $this->belongsTo(Employee::class,'employee_id','id');
+        return $this->belongsTo(Customer::class,'customer_id','id');
     }
 
     /**

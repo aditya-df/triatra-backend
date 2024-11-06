@@ -39,10 +39,10 @@ return new class extends Migration {
             $table->text('scope_resp_company')->nullable();
             $table->text('scope_resp_customer')->nullable();
             $table->string('illustration')->nullable();
-            $table->string('calculation_price_file');
-            $table->string('stripe_down_report_file');
+            $table->string('calculation_price_file')->nullable();
+            $table->string('stripe_down_report_file')->nullable();
             $table->string('integration_status')->nullable();
-            $table->string('lates_status');
+            $table->string('latest_status');
             $table->integer('approval_id')->nullable();
             $table->string('attachment_pcr')->nullable();
             $table->string('attachment_quote_lembar_2')->nullable();

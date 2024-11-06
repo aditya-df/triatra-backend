@@ -18,7 +18,6 @@ class TransactionTypes extends Model
         'description'
     ];
 
-    // TODO: db connection
     protected $connection = 'crm';
 
     // // assosiation
