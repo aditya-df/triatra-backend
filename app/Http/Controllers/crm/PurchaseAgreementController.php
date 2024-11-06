@@ -15,13 +15,20 @@ use App\Http\Models\EmailQueue;
 use App\Http\Models\Employee;
 use App\Http\Models\Flow;
 use App\Http\Models\OrganizationAssignment;
+use App\Http\Models\PoGrHistory;
 use App\Http\Models\Presence;
+use App\Http\Models\PriceCalculationRequest;
+use App\Http\Models\SpbDetail;
+use App\Http\Models\SpbHeader;
+use App\Http\Models\SpbLog;
 use App\Http\Models\Workflow;
 use App\Http\Models\WorkflowDetail;
 use App\Models\SystemConfig;
+use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class PurchaseAgreementController extends Controller{
@@ -208,7 +215,6 @@ class PurchaseAgreementController extends Controller{
                 ->where('ms_workflow_details.level', $levelProcess)
                 ->leftJoin('ms_workflows as detailData', 'ms_workflow_details.workflow_id', '=', 'detailData.id')
                 ->first();
-
 
             if (!$workflow) {
                 return ['status' => true, 'finish' => true, 'values' => 'Done approve', 'workflow' => $type, 'notes' => 'at select workflow'];
@@ -462,8 +468,7 @@ class PurchaseAgreementController extends Controller{
                "message" => 'Token Verification failed!'
            ],401);
         }
-
-
+        $data_user = $this->globalController->get_info_user($auth->userId);
         $userId = $auth->userId;
 
         $purchaseAgreement = PurchaseAgreement::with("quote","products")->where('id', $id)->first();
@@ -561,7 +566,7 @@ class PurchaseAgreementController extends Controller{
                 }
             }
 
-            $approval = $this->addNewApproval("PJB", $get_emp->user_id, $get_emp->user_id,$get_emp->id,25, date("Y-m-d"),$id,1, "");
+            $approval = $this->addNewApproval("PJB", $get_emp->user_id, $data_user['findOra']->id,$get_emp->id,25, date("Y-m-d"),$id,1, "");
 
             if (!$approval['status']) {
                 DB::rollBack();
@@ -742,7 +747,7 @@ class PurchaseAgreementController extends Controller{
                 }
                 $countQuery .= ";";
                 $totalCount = DB::connection('crm')->select($countQuery)[0]->total;
-                if ($whereCondition) {
+                if ($whereCondition || $specialWhere) {
                     $dataQuery .= " WHERE ";
                     $conditions = [];
                     if ($whereCondition) {
@@ -982,36 +987,74 @@ class PurchaseAgreementController extends Controller{
             $request['attachment_pjb_by_customer'] = $filename;
         }
 
+        $get_emp = Employee::where('id', $purchaseAgreement->quote->employee_id)->first();
         DB::beginTransaction();
 
         try {
-            $purchaseAgreement = $purchaseAgreement->update([
-                "agreement_number" => $request->agreement_number,
-                "request_date" => $request->request_date,
-                "seller_name" => $request->seller_name,
-                "seller_address" => $request->seller_address,
-                "seller_province" => $request->seller_province,
-                "seller_city" => $request->seller_city,
-                "seller_district" => $request->seller_district,
-                "seller_postal_code" => $request->seller_postal_code,
-                "customer_id" => $request->customer_id,
-                "type_payment" => $request->type_payment,
-                "down_payment" => $request->down_payment,
-                "pjb_customer" => $filename,
-                "created_by" => $userId,
-            ]);
+            $purchaseAgreement->request_date = $request->request_date;
+            $purchaseAgreement->agreement_number = $request->agreement_number;
+            $purchaseAgreement->seller_name = $request->seller_name;
+            $purchaseAgreement->seller_address = $request->seller_address;
+            $purchaseAgreement->seller_province = $request->seller_province;
+            $purchaseAgreement->seller_city = $request->seller_city;
+            $purchaseAgreement->seller_district = $request->seller_district;
+            $purchaseAgreement->seller_postal_code = $request->seller_postal_code;
+            $purchaseAgreement->customer_id = $request->customer_id;
+            $purchaseAgreement->type_payment = $request->type_payment;
+            $purchaseAgreement->down_payment = $request->down_payment;
+            $purchaseAgreement->pjb_customer = $filename;
+            $purchaseAgreement->updated_by = $userId;
+//            $purchaseAgreement = $purchaseAgreement->update([
+//                "agreement_number" => $request->agreement_number,
+//                "request_date" => $request->request_date,
+//                "seller_name" => $request->seller_name,
+//                "seller_address" => $request->seller_address,
+//                "seller_province" => $request->seller_province,
+//                "seller_city" => $request->seller_city,
+//                "seller_district" => $request->seller_district,
+//                "seller_postal_code" => $request->seller_postal_code,
+//                "customer_id" => $request->customer_id,
+//                "type_payment" => $request->type_payment,
+//                "down_payment" => $request->down_payment,
+//                "pjb_customer" => $filename,
+//                "created_by" => $userId,
+//            ]);
 
             foreach ($request->products as $product) {
-                $purchaseAgreement->products()->where("id",$product['id'])->update([
-                    "quote_product_id" => $product['quote_product_id'],
-                    "quantity" => $product['quantity'],
-                    "term_of_payment" => $product['term_of_payment'],
-                    "location_delivery" => $product['location_delivery'],
-                    "estimate_delivery" => $product['estimate_delivery'],
-                    "incoterm" => $product['incoterm'],
-                ]);
+                try {
+                    PurchaseAgreementProduct::where("id",$product['id'])->update([
+                        "quote_product_id" => $product['quote_product_id'],
+                        "quantity" => $product['quantity'],
+                        "term_of_payment" => $product['term_of_payment'],
+                        "location_delivery" => $product['location_delivery'],
+                        "estimate_delivery" => $product['estimate_delivery'],
+                        "incoterm" => $product['incoterm'],
+                        "updated_by" => $userId,
+                        "created_by" => $userId,
+                    ]);
+                } catch (\Exception $e) {
+                    DB::rollBack();
+                    return response()->json([
+                        'message' => $e->getMessage()
+                    ], 500);
+                }
             }
 
+            if (Str::contains($purchaseAgreement->latest_status, "rejected") || Str::contains($purchaseAgreement->latest_status,"Rejected")) {
+                $approval = $this->addNewApproval("PJB", $get_emp->user_id, $get_emp->user_id,$get_emp->id,25, date("Y-m-d"),$id,1, "");
+
+                if (!$approval['status']) {
+                    DB::rollBack();
+                    return response()->json([
+                        'message' => 'Failed to update Purchase Agreement'
+                    ], 500);
+                }
+
+                $purchaseAgreement->approval_id = $approval['values']->id;
+                $purchaseAgreement->latest_status = "Pending approval by Sales Manager";
+            }
+
+            $purchaseAgreement->save();
             DB::commit();
 
             return response()->json([
@@ -1194,5 +1237,155 @@ class PurchaseAgreementController extends Controller{
         }
         DB::commit();
         return response()->json(['status' => 200, 'values' => 'Success Approved!']);
+    }
+
+    public function RejectApproval(Request $request) {
+        $bearerToken = $request->bearerToken();
+        if (!$bearerToken) {
+            return response()->json([
+                'message' => 'Authentication required!'
+            ], 401);
+        }
+        $auth = (object) $this->globalController->auth($bearerToken);
+        if(isset($auth->original['error'])) {
+            return response()->json([
+                "message" => 'Token Verification failed!'
+            ],401);
+        }
+        $userId = $auth->userId;
+
+        $requestData = $request->all();
+        $approvalIdList = $requestData['id'];
+        $type = $requestData['type'];
+        $statusNew = 'rejected';
+
+        DB::beginTransaction();
+        for ($s = 0; $s < count($approvalIdList); $s++) {
+            $approvalId = $approvalIdList[$s];
+
+            // approval data
+            $approvalData = Approval::select('trx_approvals.*', 'detailData.level')
+                ->where('trx_approvals.id', $approvalId)
+                ->leftJoin('ms_workflow_details as detailData', 'trx_approvals.workflow_detail_id', '=', 'detailData.id')
+                ->first();
+
+            if (!$approvalData) {
+                return response()->json(['status' => 500, 'values' => 'no approval data found!']);
+            }
+
+            $levelProcess = $approvalData->level + 1;
+
+            if ($approvalData->flow_name === "PJB") {
+                if ($type == "approval-pjb") {
+                    $trxData = PurchaseAgreement::with("quote")->where('id', $approvalData->trx_id)->first();
+                } else {
+                    $trxData = Addendum::with("purchaseAgreement.quote")->where('id', $approvalData->trx_id)->first();
+                }
+
+                if (!$trxData) {
+                    return response()->json(['status' => 500, 'values' => 'No transaction found!']);
+                }
+            }
+
+
+            // update aproval_id
+            $existingData = Approval::findOrFail($approvalId);
+            $existingData->processed = $statusNew;
+            $existingData->save();
+            if ($approvalData->flow_name === "PJB") {
+                try {
+                    $status = "";
+                    if ($trxData->latest_status == "Pending approval by BOD") {
+                        $status = "Rejected by BOD";
+                    } else {
+                        switch ($approvalData->level) {
+                            case 2 :
+                                $status = "Rejected by Sales Manager";
+                                break;
+                            case 3:
+                                $status = "Rejected by Marketing Manager";
+                                break;
+                            case 4:
+                                $status = "Rejected by Finance Manager";
+                                break;
+                            default:
+                                $status = "Rejected by Legal";
+                                break;
+                        }
+                    }
+
+                    if ($type == "approval-pjb") {
+                        $existingResult = PurchaseAgreement::findOrFail($approvalData->trx_id);
+                    } else {
+                        $existingResult = Addendum::findOrFail($approvalData->trx_id);
+                    }
+
+                    $existingResult->latest_status = $status;
+                    $existingResult->save();
+                } catch (\Exception $e) {
+                    DB::rollBack();
+                    return response()->json(['status' => 500, 'values' => "Error when running approval process"]);
+                }
+            }
+        }
+
+        DB::commit();
+        return response()->json(['status' => 200, 'values' => 'Rejected Successfully!']);
+    }
+
+    public function approvalMonitoring(Request $request) {
+        $year = $request->year;
+        $month = $request->month;
+
+        $query = "
+            SELECT COUNT(*) as total FROM trx_purchase_agreements WHERE YEAR(created_at) = $year AND MONTH(created_at) = $month
+        ";
+
+        $whereOutstanding = $query." AND (latest_status != 'Fully Approved' OR latest_status != 'Completed')";
+        $whereCompleted = $query." AND (latest_status = 'Fully Approved' OR latest_status = 'Completed')";
+        $whereBySales = $query." AND latest_status REGEXP '(^|[^a-zA-Z])sales([^a-zA-Z]|$)'";
+        $whereByFinance = $query." AND latest_status REGEXP '(^|[^a-zA-Z])finance([^a-zA-Z]|$)'";
+        $whereByLegal = $query." AND latest_status REGEXP '(^|[^a-zA-Z])legal([^a-zA-Z]|$)'";
+        $whereByBod = $query." AND latest_status REGEXP '(^|[^a-zA-Z])bod([^a-zA-Z]|$)'";
+
+        $data["outstanding"] = DB::connection("crm")->select($whereOutstanding)[0]->total;
+        $data["completed"] = DB::connection("crm")->select($whereCompleted)[0]->total;
+        $data['sales'] = DB::connection("crm")->select($whereBySales)[0]->total;
+        $data['finance'] = DB::connection("crm")->select($whereByFinance)[0]->total;
+        $data['legal'] = DB::connection("crm")->select($whereByLegal)[0]->total;
+        $data['bod'] = DB::connection("crm")->select($whereByBod)[0]->total;
+
+        return response()->json([
+            "data" => $data
+        ]);
+    }
+
+    public function approvalSummary(Request $request) {
+        $bearerToken = $request->bearerToken();
+        if (!$bearerToken) {
+            return response()->json([
+                'message' => 'Authentication required!'
+            ], 401);
+        }
+        $auth = (object) $this->globalController->auth($bearerToken);
+        if(isset($auth->original['error'])) {
+            return response()->json([
+                "message" => 'Token Verification failed!'
+            ],401);
+        }
+        $data_user = $this->globalController->get_info_user($auth->userId);
+        $userId = $auth->userId;
+        $get_emp = Employee::where('user_id', $userId)->first();
+
+        $query =  "
+            SELECT COUNT(*) as total FROM trx_purchase_agreements
+                LEFT JOIN `main-db`.trx_approvals ON  trx_purchase_agreements.approval_id = `main-db`.trx_approvals.id
+            WHERE `main-db`.trx_approvals.employee_id = $get_emp->id
+        ";
+
+        $countApproval = DB::connection("crm")->select($query)[0]->total;
+        return response()->json([
+            "countApproval" => $countApproval
+        ]);
     }
 }
