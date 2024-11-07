@@ -359,6 +359,22 @@ class PurchaseAgreementController extends Controller{
         }
     }
 
+    public function getAllPrice($purchaseAgreement) {
+        $totalQuantity = PurchaseAgreementProduct::where("purchase_agreement_id",$purchaseAgreement->id)->sum("quantity");
+
+        $grossPrice = (float) $purchaseAgreement->quote->total_sales_price;
+        $perUnitPrice = $grossPrice / $totalQuantity;
+        $totalTax = $grossPrice * 0.11;
+        $totalPrice = $grossPrice + $totalTax;
+
+        return [
+            "gross_price" => $grossPrice,
+            "per_unit_price" => $perUnitPrice,
+            "total_tax" => $totalTax,
+            "total_price" => $totalPrice
+        ];
+    }
+
     function insertFromCrm(Request $request):JsonResponse {
         $data = $request->all();
         if ($data) {
@@ -2049,5 +2065,23 @@ class PurchaseAgreementController extends Controller{
         $domPdf->render();
 
         return $domPdf->stream('generated-pdf.pdf');
+    }
+
+    public function calculateAmount(Request $request, $id) {
+        $purchaseAgreement = PurchaseAgreement::with("quote")->findOrFail($id);
+        if (!$purchaseAgreement) {
+            return response()->json([
+                "message" => "PJB Not Found"
+            ]);
+        }
+
+        $price = $this->getAllPrice($purchaseAgreement);
+
+        return response()->json([
+            "gross_price" => $price["gross_price"],
+            "per_unit_price" => $price["per_unit_price"],
+            "total_tax" => $price['total_tax'],
+            "total_price" => $price["total_price"]
+        ]);
     }
 }
