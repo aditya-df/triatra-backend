@@ -1165,7 +1165,7 @@ class ApprovalsController extends BaseController
                             </tr>
                             <tr>
                                 <th style=' text-align: left; padding: 8px;'>Status</th>
-                                <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->quote->approval_process . "</td>
+                                <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->quote->approval_process_sales_price . "</td>
                             </tr>
                         </table>
                         <br><br>
@@ -2940,7 +2940,7 @@ class ApprovalsController extends BaseController
 
         for ($i = 0; $i < count($approval_id); $i++) {
             $data_sales_price = Quote::where('approval_id', '=', $approval_id[$i])->first();
-            $exp_apv_process = explode(',', $data_sales_price->approval_process);
+            $exp_apv_process = explode(',', $data_sales_price->approval_process_sales_price);
             $check_apv_process = count($exp_apv_process);
 
             $message = 'Request Approval';
@@ -3188,7 +3188,7 @@ class ApprovalsController extends BaseController
                             </tr>
                            <tr style='background-color: #f0f0f0;'>
                                <th style='text-align: left; padding: 10px; font-weight: normal;'>Approval Step</th>
-                                <td style='padding: 10px;'>" . $data_sales_price->approval_process . "</td>
+                                <td style='padding: 10px;'>" . $data_sales_price->approval_process_sales_price . "</td>
                             </tr>
                             </table>
                         </div>
@@ -3249,7 +3249,7 @@ class ApprovalsController extends BaseController
                                 ";
 
                     $currentDateTime = date('Y-m-d H:i:s');
-                    $Quote = $data_sales_price->quote_number;
+                    $Quote = $data_sales_price->quote_no_crm;
                     $SalesName = $data_sales_price->employee->full_name;
                     $nameExplode = explode(' ', $SalesName);
                     $name = $nameExplode[0];
@@ -3298,7 +3298,7 @@ class ApprovalsController extends BaseController
                             );
 
                             $url_update_sales_price_before = SystemConfig::where('id', '72')->first()->value; //dev&prod
-                            $url_update_sales_price = str_replace("<quote_crm_id>", $data_sales_price->quote_number_id, $url_update_sales_price_before);
+                            $url_update_sales_price = str_replace("<quote_crm_id>", $data_sales_price->quote_number_id_crm, $url_update_sales_price_before);
                             $ch = curl_init();
                             $payload = json_encode($data);
 
@@ -3354,8 +3354,8 @@ class ApprovalsController extends BaseController
                         $data = array(
                             "subject" => $next_status_for_crm,
                             "isdocument" => false,
-                            "notetext" => "Quote Approval Process for " . $data_sales_price->quote_number . " has been " . $next_status_for_crm,
-                            "objectid_quote@odata.bind" => "/quotes(kre_quote_id='" . $data_sales_price->quote_number_id . "')",
+                            "notetext" => "Quote Approval Process for " . $data_sales_price->quote_no_crm . " has been " . $next_status_for_crm,
+                            "objectid_quote@odata.bind" => "/quotes(kre_quote_id='" . $data_sales_price->quote_number_id_crm . "')",
                             "objecttypecode" => "quote"
                         );
 
@@ -3389,7 +3389,7 @@ class ApprovalsController extends BaseController
                             $data_result['error_process'][] = array('message' => "error log crm : " . $decode3->error);
                             $count_error++;
                         } else {
-                            $data_result['success_process'][] = array('message' => "Success Update Data $data_sales_price->quote_number on CRM");
+                            $data_result['success_process'][] = array('message' => "Success Update Data $data_sales_price->quote_no_crm on CRM");
                         }
                     }
                 } else {
@@ -3472,7 +3472,7 @@ class ApprovalsController extends BaseController
                     WHERE a.processed = 'waiting' AND a.ora_id = $ora_id AND lower(q.transaction_type) = '" . strtolower($data['transaction_type']) . "'";
 
         if (isset($data['search'])) {
-            $query = $query . " AND (lower(q.quote_number) LIKE '%" . $data['search'] . "%' OR lower(q.transaction_type) LIKE '%" . $data['search'] . "%' OR lower(e.full_name) LIKE '%" . $data['search'] . "%' OR lower(q.topic) LIKE '%" . $data['search'] . "%')";
+            $query = $query . " AND (lower(q.quote_no_crm) LIKE '%" . $data['search'] . "%' OR lower(q.transaction_type) LIKE '%" . $data['search'] . "%' OR lower(e.full_name) LIKE '%" . $data['search'] . "%' OR lower(q.topic) LIKE '%" . $data['search'] . "%')";
         }
 
         if (isset($data['filter'])) {
@@ -3593,7 +3593,7 @@ class ApprovalsController extends BaseController
                             </tr>
                              <tr style='background-color: #f0f0f0;'>
                                <th style='text-align: left; padding: 10px; font-weight: normal;'>Approval Step</th>
-                                <td style='padding: 10px;'>".$data_sales_price->approval_process."</td>
+                                <td style='padding: 10px;'>".$data_sales_price->approval_process_sales_price."</td>
                             </tr>
                         </table>
                         </div>
@@ -3615,7 +3615,7 @@ class ApprovalsController extends BaseController
                             <table style='width: 100%; border-collapse: collapse; background-color: #FFFFFF; border-radius: 8px; overflow: hidden;'>
                              <tr style='background-color: #f0f0f0;'>
                                <th style='text-align: left; padding: 10px; font-weight: normal;'>Quote</th>
-                                <td style='padding: 10px;'>". $data_sales_price->quote_number."</td>
+                                <td style='padding: 10px;'>". $data_sales_price->quote_no_crm."</td>
                             </tr>
                             <tr>
                                <th style='text-align: left; padding: 10px; font-weight: normal;'>Requester</th>
@@ -3659,7 +3659,7 @@ class ApprovalsController extends BaseController
             $findEmployee = Employee::where('id', $data_sales_price->employee_id)->first();
 
             $currentDateTime = date('Y-m-d H:i:s');
-            $Quote = $data_sales_price->quote_number;
+            $Quote = $data_sales_price->quote_no_crm;
             $type = $data_sales_price->transaction_type;
 
             $newMail = new EmailQueue;
@@ -3709,7 +3709,7 @@ class ApprovalsController extends BaseController
                         );
 
                         $url_update_sales_price_before = SystemConfig::where('id', '72')->first()->value; //dev&prod
-                        $url_update_sales_price = str_replace("<quote_crm_id>", $data_sales_price->quote_number_id, $url_update_sales_price_before);
+                        $url_update_sales_price = str_replace("<quote_crm_id>", $data_sales_price->quote_number_id_crm, $url_update_sales_price_before);
                         $ch = curl_init();
                         $payload = json_encode($data);
 
@@ -3759,8 +3759,8 @@ class ApprovalsController extends BaseController
                                 $data = array(
                                     "subject" => $next_status,
                                     "isdocument" => false,
-                                    "notetext" => "Quote Approval Process for " . $data_sales_price->quote_number . " has been " . $next_status,
-                                    "objectid_quote@odata.bind" => "/quotes(kre_quote_id='" . $data_sales_price->quote_number_id . "')",
+                                    "notetext" => "Quote Approval Process for " . $data_sales_price->quote_no_crm . " has been " . $next_status,
+                                    "objectid_quote@odata.bind" => "/quotes(kre_quote_id='" . $data_sales_price->quote_number_id_crm . "')",
                                     "objecttypecode" => "quote"
                                 );
 
@@ -3794,7 +3794,7 @@ class ApprovalsController extends BaseController
                                     $data_result['error_process'][] = array('message' => "error log crm : " . $decode3->error);
                                     $count_error++;
                                 } else {
-                                    $data_result['success_process'][] = array('message' => "Success Update Data $data_sales_price->quote_number on CRM");
+                                    $data_result['success_process'][] = array('message' => "Success Update Data $data_sales_price->quote_no_crm on CRM");
                                 }
                             }
                         }

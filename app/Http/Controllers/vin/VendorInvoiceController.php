@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\DB;
 use DateTime;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
+use PhpOffice\PhpSpreadsheet\IOFactory;
 
 use App\Http\Models\Igr\{Header, Lines, Invoice, Vendor, Status};
 use App\Http\Models\Vin\{VinHeader, VinLines};
@@ -162,15 +163,15 @@ class VendorInvoiceController extends BaseController
         SELECT
             trx_vin_headers.id,
             trx_vin_headers.no_po as no_po,
-            DATE_FORMAT(trx_vin_headers.created_at, '%Y-%m-%d') as created_at,
+            DATE_FORMAT(trx_vin_headers.created_at, '%d %M %Y') as created_at,
             trx_vin_headers.created_by,
-            DATE_FORMAT(trx_vin_headers.updated_at, '%Y-%m-%d') as updated_at,
+            DATE_FORMAT(trx_vin_headers.updated_at, '%d %M %Y') as updated_at,
             trx_vin_headers.updated_by,
             vendor.vendor_name AS vendor_name,
             trx_vin_headers.status,
             trx_vin_headers.bus_area,
             trx_vin_headers.no_invoice as no_invoice, 
-            DATE_FORMAT(trx_vin_headers.posting_date, '%Y-%m-%d') as posting_date,
+            DATE_FORMAT(trx_vin_headers.posting_date, '%d %M %Y') as posting_date,
             trx_vin_headers.no_document,
             DATE_FORMAT(trx_vin_headers.invoice_date, '%d %M %Y') as invoice_date,
             DATE_FORMAT(trx_vin_headers.received_date, '%d %M %Y') as received_date,
@@ -207,6 +208,7 @@ class VendorInvoiceController extends BaseController
         OFFSET
             $offset;
         ";
+        // dd($dataQuery);
         try{
             $data = DB::connection('vicon')->select($dataQuery);
         }catch(Exception $e){
@@ -714,108 +716,144 @@ class VendorInvoiceController extends BaseController
     
     public function exportDatatoExcel(Request $request)
     {
-        // $requestData = $request->all();
-        $userId = $request->attributes->get('userAuth');
-        // $userId = 434;
-        
-        /*------------------------------------------------------------------*/
-        /* get info user login in Global 
-            findNrp -> data from table user
-            findEmp -> data from table Employee
-            findOra -> data from table OrganizationAssignment
-            findEwt -> data from table EmployeeWorktime
-            to call data : $data_user['findEmp']->id
-        */
-        $data_user = $this->globalController->get_info_user($userId);
+        try{
+            // $requestData = $request->all();
+            $userId = $request->attributes->get('userAuth');
+            // $userId = 434;
+            
+            /*------------------------------------------------------------------*/
+            /* get info user login in Global 
+                findNrp -> data from table user
+                findEmp -> data from table Employee
+                findOra -> data from table OrganizationAssignment
+                findEwt -> data from table EmployeeWorktime
+                to call data : $data_user['findEmp']->id
+            */
+            $data_user = $this->globalController->get_info_user($userId);
 
-        if ($data_user['status'] == 500) {
-            return response()->json(['status' => 500, 'values' => $data_user['values']]);
+            if ($data_user['status'] == 500) {
+                return response()->json(['status' => 500, 'values' => $data_user['values']]);
+            }
+            /*------------------------------------------------------------------*/
+            $pagination = $request->input('pagination');
+            $columns = $pagination['columns'];
+            $sortCol = $pagination['sortCol'] ?? 'id';
+            $sortVal = $pagination['sortVal'] ?? 'asc';
+            $filters = $pagination['filters'] ?? null;
+            $status = $pagination['status'] ?? null;
+
+            $whereCondition = '';
+            if ($filters) {
+                $filterObj = json_decode($filters, true);
+                $whereCondition = $this->buildCustomWhereClause($filterObj);
+            }
+
+            if ($status) {
+                $statusCondition = "trx_vin_headers.status = '$status'";
+                $whereCondition = $whereCondition ? $whereCondition . " AND " . $statusCondition : $statusCondition;
+            }
+
+            $fieldValues = array_column($columns, 'field');
+
+            $dataQuery = "
+            SELECT
+                trx_vin_headers.id,
+                trx_vin_headers.no_po as no_po,
+                DATE_FORMAT(trx_vin_headers.created_at, '%d %M %Y') as created_at,
+                trx_vin_headers.created_by,
+                DATE_FORMAT(trx_vin_headers.updated_at, '%d %M %Y') as updated_at,
+                trx_vin_headers.updated_by,
+                vendor.vendor_name AS vendor_name,
+                trx_vin_headers.status,
+                trx_vin_headers.bus_area,
+                trx_vin_headers.no_invoice as no_invoice, 
+                DATE_FORMAT(trx_vin_headers.posting_date, '%d %M %Y') as posting_date,
+                trx_vin_headers.no_document,
+                DATE_FORMAT(trx_vin_headers.invoice_date, '%d %M %Y') as invoice_date,
+                DATE_FORMAT(trx_vin_headers.received_date, '%d %M %Y') as received_date,
+                SUM(trx_vin_lines.amount) as total_amount
+            FROM
+                trx_vin_headers
+            LEFT JOIN
+                trx_vin_lines ON trx_vin_headers.id = trx_vin_lines.trx_vin_headers_id         
+            LEFT JOIN 
+                ms_vendors AS vendor ON trx_vin_headers.vendor_id = vendor.id
+            LEFT JOIN 
+                trx_po_invoices AS invoices ON trx_vin_headers.no_po = invoices.po_no
+                AND trx_vin_headers.no_invoice = invoices.invoice_no
+            " . ($whereCondition ? 'WHERE ' . $whereCondition : '') . "
+            GROUP BY
+                trx_vin_headers.id,
+                trx_vin_headers.no_po,
+                trx_vin_headers.created_at,
+                trx_vin_headers.created_by,
+                trx_vin_headers.updated_at,
+                trx_vin_headers.updated_by,
+                vendor.vendor_name,
+                trx_vin_headers.status,
+                trx_vin_headers.bus_area,
+                trx_vin_headers.no_invoice, 
+                trx_vin_headers.posting_date,
+                trx_vin_headers.no_document,
+                trx_vin_headers.invoice_date,
+                trx_vin_headers.received_date
+            ORDER BY
+                $sortCol $sortVal
+            ";
+            // Execute your query
+            $BackdatesData = DB::connection('vicon')->select($dataQuery);
+
+            // Create a new Excel workbook and worksheet
+            $workbook = new Spreadsheet();
+            $worksheet = $workbook->getActiveSheet();
+
+            // Set headers and populate the Excel file with data similar to your logic
+            $headerRow = []; // Array to hold headers
+
+            foreach ($fieldValues as $column) {
+                $headerRow[] = $column; // Assuming 'label' represents column headers
+            }
+
+            $dataRows = [];
+            $dataRows[] = $headerRow;
+            // Add data rows to the worksheet
+            foreach ($BackdatesData as $data) {
+                $rowData = []; // Array to hold row data
+                foreach ($fieldValues as $column) {
+                    $rowData[] = $data->{$column}; // Assuming 'field' represents column data
+                }
+                $dataRows[] = $rowData;
+            }
+
+            $worksheet->fromArray($dataRows);
+
+            // Apply styles to the first row (header row)
+            $headerStyle = [
+                'font' => ['bold' => true],
+                'fill' => [
+                    'fillType' => 'solid',
+                    'startColor' => ['argb' => '87CEEB'], // Sky background color
+                ],
+            ];
+            $worksheet->getStyle('A1:' . $worksheet->getHighestColumn() . '1')->applyFromArray($headerStyle);
+
+            // Generate the Excel file buffer
+            ob_start(); // Start output buffering
+            $writer = IOFactory::createWriter($workbook, 'Xlsx');
+            $writer->save('php://output');
+            $excelData = ob_get_clean(); // Get the buffered output and clean the buffer
+
+            // Set the response headers for file download
+            header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+            header('Content-Disposition: attachment; filename=Vendor Invoice Data.xlsx');
+            header('Cache-Control: max-age=0');
+
+            // Send the Excel file buffer in the response
+            return response($excelData);
+        } catch (\Exception $error) {
+            // Handle any errors that might occur during export
+            return response()->json(['status' => 500, 'error' => 'Failed to generate Excel file']);
         }
-        /*------------------------------------------------------------------*/
-        $pagination = $request->input('pagination');
-        $columns = $pagination['columns'];
-        $sortCol = $pagination['sortCol'] ?? 'id';
-        $sortVal = $pagination['sortVal'] ?? 'asc';
-        $filters = $pagination['filters'] ?? null;
-        $status = $pagination['status'] ?? null;
-
-        $whereCondition = '';
-        if ($filters) {
-            $filterObj = json_decode($filters, true);
-            $whereCondition = $this->buildCustomWhereClause($filterObj);
-        }
-
-        if ($status) {
-            $statusCondition = "trx_vin_headers.status = '$status'";
-            $whereCondition = $whereCondition ? $whereCondition . " AND " . $statusCondition : $statusCondition;
-        }
-
-        $fieldValues = array_column($columns, 'field');
-
-        $dataQuery = "
-        SELECT
-            trx_vin_headers.id,
-            trx_vin_headers.no_po as no_po,
-            DATE_FORMAT(trx_vin_headers.created_at, '%Y-%m-%d') as created_at,
-            trx_vin_headers.created_by,
-            DATE_FORMAT(trx_vin_headers.updated_at, '%Y-%m-%d') as updated_at,
-            trx_vin_headers.updated_by,
-            vendor.vendor_name AS vendor_name,
-            trx_vin_headers.status,
-            trx_vin_headers.bus_area,
-            trx_vin_headers.no_invoice as no_invoice, 
-            DATE_FORMAT(trx_vin_headers.posting_date, '%Y-%m-%d') as posting_date,
-            trx_vin_headers.no_document,
-            DATE_FORMAT(trx_vin_headers.invoice_date, '%Y-%m-%d') as invoice_date,
-            DATE_FORMAT(trx_vin_headers.received_date, '%Y-%m-%d') as received_date,
-            SUM(trx_vin_lines.amount) as total_amount
-        FROM
-            trx_vin_headers
-        LEFT JOIN
-            trx_vin_lines ON trx_vin_headers.id = trx_vin_lines.trx_vin_headers_id         
-        LEFT JOIN 
-            ms_vendors AS vendor ON trx_vin_headers.vendor_id = vendor.id
-        LEFT JOIN 
-            trx_po_invoices AS invoices ON trx_vin_headers.no_po = invoices.po_no
-            AND trx_vin_headers.no_invoice = invoices.invoice_no
-        " . ($whereCondition ? 'WHERE ' . $whereCondition : '') . "
-        GROUP BY
-            trx_vin_headers.id,
-            trx_vin_headers.no_po,
-            trx_vin_headers.created_at,
-            trx_vin_headers.created_by,
-            trx_vin_headers.updated_at,
-            trx_vin_headers.updated_by,
-            vendor.vendor_name,
-            trx_vin_headers.status,
-            trx_vin_headers.bus_area,
-            trx_vin_headers.no_invoice, 
-            trx_vin_headers.posting_date,
-            trx_vin_headers.no_document,
-            trx_vin_headers.invoice_date,
-            trx_vin_headers.received_date
-        ORDER BY
-            $sortCol $sortVal
-        ";
-        $data = DB::connection('vicon')->select($dataQuery);
-
-        // $pagination = [
-        //     'currentPage' => $page,
-        //     'pageSize' => $pageSize,
-        //     'totalPages' => ceil(($totalCount ? $totalCount : 1) / $pageSize),
-        //     'totalRecord' => $totalCount,
-        // ];
-        // if (count($data) > 0) {
-        //     $connectionRespond = ['data' => $data, 'pagination' => $pagination, 'related' => $related];
-        //     return response()->json(['status' => 200, 'values' => $connectionRespond]);
-        // } else {
-        //     $connectionRespond = ['data' => [$dataNull], 'pagination' => $paginationEmpty, 'related' => $related];
-        //     return response()->json(['status' => 200, 'values' => $connectionRespond]);
-        // }
-
-        //Create an object new Spreadsheet
-        $spreadsheet = new Spreadsheet();
-        $sheet = $spreadsheet->getActiveSheet();
     }
     private function buildCustomWhereClause($filterObj)
     {
@@ -860,6 +898,18 @@ class VendorInvoiceController extends BaseController
                             $condition = "(SELECT COUNT(id) FROM trx_vin_headers WHERE id = trx_vin_headers.id) LIKE '%$value%'";
                         } elseif ($field == 'status') {
                             $condition = "(SELECT COUNT(id) FROM trx_vin_headers WHERE id = trx_vin_headers.status) LIKE '%$value%'";
+                        } elseif ($field == 'total_amount'){
+                            $condition = "(SELECT SUM(amount) FROM trx_vin_lines WHERE trx_vin_lines.trx_vin_headers_id = trx_vin_headers.id) LIKE '%$value%'";
+                        } elseif ($field == 'invoice_date'){
+                            $condition = "trx_vin_headers.invoice_date LIKE STR_TO_DATE('%$value%', '%d %M %Y')";
+                        } elseif ($field == 'received_date'){
+                            $condition = "DATE(trx_vin_headers.received_date) LIKE STR_TO_DATE('%$value%', '%d %M %Y')";
+                        } elseif ($field == 'posting_date'){
+                            $condition = "DATE(trx_vin_headers.posting_date) LIKE STR_TO_DATE('%$value%', '%d %M %Y')";
+                        } elseif ($field == 'created_at'){
+                            $condition = "DATE(trx_vin_headers.created_at) LIKE STR_TO_DATE('%$value%', '%d %M %Y')";
+                        } elseif ($field == 'updated_at'){
+                            $condition = "DATE(trx_vin_headers.updated_at) LIKE STR_TO_DATE('%$value%', '%d %M %Y')";
                         } else {
                             $condition = "trx_vin_headers.$field LIKE '%$value%'";
                         }
@@ -871,7 +921,19 @@ class VendorInvoiceController extends BaseController
                         } elseif ($field == 'total_po_item') {
                             $condition = "(SELECT COUNT(id) FROM trx_vin_headers WHERE id = trx_vin_headers.id) ILIKE '$value%'";
                         } elseif ($field == 'status') {
-                            $condition = "(SELECT COUNT(id) FROM trx_vin_headers WHERE id = trx_vin_headers.status) LIKE '%$value%'";
+                            $condition = "(SELECT COUNT(id) FROM trx_vin_headers WHERE id = trx_vin_headers.status) ILIKE '$value%'";
+                        } elseif ($field == 'total_amount'){
+                            $condition = "(SELECT SUM(amount) FROM trx_vin_lines WHERE trx_vin_lines.trx_vin_headers_id = trx_vin_headers.id) ILIKE '$value%'";
+                        } elseif ($field == 'invoice_date'){
+                            $condition = "trx_vin_headers.invoice_date ILIKE STR_TO_DATE('$value%', '%d %M %Y')";
+                        } elseif ($field == 'received_date'){
+                            $condition = "DATE(trx_vin_headers.received_date) ILIKE STR_TO_DATE('$value%', '%d %M %Y')";
+                        } elseif ($field == 'posting_date'){
+                            $condition = "DATE(trx_vin_headers.posting_date) ILIKE STR_TO_DATE('$value%', '%d %M %Y')";
+                        } elseif ($field == 'created_at'){
+                            $condition = "DATE(trx_vin_headers.created_at) ILIKE STR_TO_DATE('$value%', '%d %M %Y')";
+                        } elseif ($field == 'updated_at'){
+                            $condition = "DATE(trx_vin_headers.updated_at) ILIKE STR_TO_DATE('$value%', '%d %M %Y')";
                         } else {
                             $condition = "trx_vin_headers.$field ILIKE '$value%'";
                         }
@@ -883,7 +945,19 @@ class VendorInvoiceController extends BaseController
                         } elseif ($field == 'total_po_item') {
                             $condition = "(SELECT COUNT(id) FROM trx_vin_headers WHERE id = trx_vin_headers.id) ILIKE '%$value'";
                         } elseif ($field == 'status') {
-                            $condition = "(SELECT COUNT(id) FROM trx_vin_headers WHERE id = trx_vin_headers.status) LIKE '%$value%'";
+                            $condition = "(SELECT COUNT(id) FROM trx_vin_headers WHERE id = trx_vin_headers.status) ILIKE '%$value'";
+                        } elseif ($field == 'total_amount'){
+                            $condition = "(SELECT SUM(amount) FROM trx_vin_lines WHERE trx_vin_lines.trx_vin_headers_id = trx_vin_headers.id) ILIKE '%$value'";
+                        } elseif ($field == 'invoice_date'){
+                            $condition = "trx_vin_headers.invoice_date ILIKE STR_TO_DATE('%$value', '%d %M %Y')";
+                        } elseif ($field == 'received_date'){
+                            $condition = "DATE(trx_vin_headers.received_date) ILIKE STR_TO_DATE('%$value', '%d %M %Y')";
+                        } elseif ($field == 'posting_date'){
+                            $condition = "DATE(trx_vin_headers.posting_date) ILIKE STR_TO_DATE('%$value', '%d %M %Y')";
+                        } elseif ($field == 'created_at'){
+                            $condition = "DATE(trx_vin_headers.created_at) ILIKE STR_TO_DATE('%$value', '%d %M %Y')";
+                        } elseif ($field == 'updated_at'){
+                            $condition = "DATE(trx_vin_headers.updated_at) ILIKE STR_TO_DATE('%$value', '%d %M %Y')";
                         } else {
                             $condition = "trx_vin_headers.$field ILIKE '%$value'";
                         }
@@ -895,7 +969,19 @@ class VendorInvoiceController extends BaseController
                         } elseif ($field == 'total_po_item') {
                             $condition = "(SELECT COUNT(id) FROM trx_vin_headers WHERE  id = trx_vin_headers.id) IS NULL";
                         } elseif ($field == 'status') {
-                            $condition = "(SELECT COUNT(id) FROM trx_vin_headers WHERE id = trx_vin_headers.status) LIKE '%$value%'";
+                            $condition = "(SELECT COUNT(id) FROM trx_vin_headers WHERE id = trx_vin_headers.status) IS NULL";
+                        } elseif ($field == 'total_amount'){
+                            $condition = "(SELECT SUM(amount) FROM trx_vin_lines WHERE trx_vin_lines.trx_vin_headers_id = trx_vin_headers.id) IS NULL";
+                        } elseif ($field == 'invoice_date'){
+                            $condition = "trx_vin_headers.invoice_date IS NULL";
+                        } elseif ($field == 'received_date'){
+                            $condition = "DATE(trx_vin_headers.received_date) IS NULL";
+                        } elseif ($field == 'posting_date'){
+                            $condition = "DATE(trx_vin_headers.posting_date) IS NULL";
+                        } elseif ($field == 'created_at'){
+                            $condition = "DATE(trx_vin_headers.created_at) IS NULL";
+                        } elseif ($field == 'updated_at'){
+                            $condition = "DATE(trx_vin_headers.updated_at) IS NULL";
                         } else {
                             $condition = "trx_vin_headers.$field IS NULL";
                         }
@@ -907,9 +993,71 @@ class VendorInvoiceController extends BaseController
                         } elseif ($field == 'total_po_item') {
                             $condition = "(SELECT COUNT(id) FROM trx_vin_headers WHERE id = trx_vin_headers.id) IS NOT NULL";
                         } elseif ($field == 'status') {
-                            $condition = "(SELECT COUNT(id) FROM trx_vin_headers WHERE id = trx_vin_headers.status) LIKE '%$value%'";
+                            $condition = "(SELECT COUNT(id) FROM trx_vin_headers WHERE id = trx_vin_headers.status) IS NOT NULL";
+                        } elseif ($field == 'total_amount'){
+                            $condition = "(SELECT SUM(amount) FROM trx_vin_lines WHERE trx_vin_lines.trx_vin_headers_id = trx_vin_headers.id) IS NOT NULL";
+                        } elseif ($field == 'invoice_date'){
+                            $condition = "trx_vin_headers.invoice_date IS NOT NULL";
+                        } elseif ($field == 'received_date'){
+                            $condition = "DATE(trx_vin_headers.received_date) IS NOT NULL";
+                        } elseif ($field == 'posting_date'){
+                            $condition = "DATE(trx_vin_headers.posting_date) IS NOT NULL";
+                        } elseif ($field == 'created_at'){
+                            $condition = "DATE(trx_vin_headers.created_at) IS NOT NULL";
+                        } elseif ($field == 'updated_at'){
+                            $condition = "DATE(trx_vin_headers.updated_at) IS NOT NULL";
                         } else {
                             $condition = "trx_vin_headers.$field IS NOT NULL";
+                        }
+                        break;
+                    case 'between':
+                        $operatorValue = 'BETWEEN';
+                        $values = explode(',', $value);
+                        if ($field == 'vendor_name') {
+                            $condition = "vendor.vendor_name BETWEEN '$values[0]' AND '$values[1]'";
+                        } elseif ($field == 'total_po_item') {
+                            $condition = "(SELECT COUNT(id) FROM trx_vin_headers WHERE id = trx_vin_headers.id) BETWEEN '$values[0]' AND '$values[1]'";
+                        } elseif ($field == 'status') {
+                            $condition = "(SELECT COUNT(id) FROM trx_vin_headers WHERE id = trx_vin_headers.status) BETWEEN '$values[0]' AND '$values[1]'";
+                        } elseif ($field == 'total_amount'){
+                            $condition = "(SELECT SUM(amount) FROM trx_vin_lines WHERE trx_vin_lines.trx_vin_headers_id = trx_vin_headers.id) BETWEEN '$values[0]' AND '$values[1]'";
+                        } elseif ($field == 'invoice_date'){
+                            $condition = "trx_vin_headers.invoice_date BETWEEN STR_TO_DATE('$values[0]', '%d %M %Y') AND STR_TO_DATE('$values[1]', '%d %M %Y')";
+                        } elseif ($field == 'received_date'){
+                            $condition = "DATE(trx_vin_headers.received_date) BETWEEN STR_TO_DATE('$values[0]', '%d %M %Y') AND STR_TO_DATE('$values[1]', '%d %M %Y')";
+                        } elseif ($field == 'posting_date'){
+                            $condition = "DATE(trx_vin_headers.posting_date) BETWEEN STR_TO_DATE('$values[0]', '%d %M %Y') AND STR_TO_DATE('$values[1]', '%d %M %Y')";
+                        } elseif ($field == 'created_at'){
+                            $condition = "DATE(trx_vin_headers.created_at) BETWEEN STR_TO_DATE('$values[0]', '%d %M %Y') AND STR_TO_DATE('$values[1]', '%d %M %Y')";
+                        } elseif ($field == 'updated_at'){
+                            $condition = "DATE(trx_vin_headers.updated_at) BETWEEN STR_TO_DATE('$values[0]', '%d %M %Y') AND STR_TO_DATE('$values[1]', '%d %M %Y')";
+                        } else {
+                            $condition = "trx_vin_headers.$field BETWEEN '$values[0]' AND '$values[1]'";
+                        }
+                        break;
+                    case 'notBetween':
+                        $operatorValue = 'NOT BETWEEN';
+                        $values = explode(',', $value);
+                        if ($field == 'vendor_name') {
+                            $condition = "vendor.vendor_name NOT BETWEEN '$values[0]' AND '$values[1]'";
+                        } elseif ($field == 'total_po_item') {
+                            $condition = "(SELECT COUNT(id) FROM trx_vin_headers WHERE id = trx_vin_headers.id) NOT BETWEEN '$values[0]' AND '$values[1]'";
+                        } elseif ($field == 'status') {
+                            $condition = "(SELECT COUNT(id) FROM trx_vin_headers WHERE id = trx_vin_headers.status) NOT BETWEEN '$values[0]' AND '$values[1]'";
+                        } elseif ($field == 'total_amount'){
+                            $condition = "(SELECT SUM(amount) FROM trx_vin_lines WHERE trx_vin_lines.trx_vin_headers_id = trx_vin_headers.id) NOT BETWEEN '$values[0]' AND '$values[1]'";
+                        } elseif ($field == 'invoice_date'){
+                            $condition = "trx_vin_headers.invoice_date NOT BETWEEN STR_TO_DATE('$values[0]', '%d %M %Y') AND STR_TO_DATE('$values[1]', '%d %M %Y')";
+                        } elseif ($field == 'received_date'){
+                            $condition = "DATE(trx_vin_headers.received_date) NOT BETWEEN STR_TO_DATE('$values[0]', '%d %M %Y') AND STR_TO_DATE('$values[1]', '%d %M %Y')";
+                        } elseif ($field == 'posting_date'){
+                            $condition = "DATE(trx_vin_headers.posting_date) NOT BETWEEN STR_TO_DATE('$values[0]', '%d %M %Y') AND STR_TO_DATE('$values[1]', '%d %M %Y')";
+                        } elseif ($field == 'created_at'){
+                            $condition = "DATE(trx_vin_headers.created_at) NOT BETWEEN STR_TO_DATE('$values[0]', '%d %M %Y') AND STR_TO_DATE('$values[1]', '%d %M %Y')";
+                        } elseif ($field == 'updated_at'){
+                            $condition = "DATE(trx_vin_headers.updated_at) NOT BETWEEN STR_TO_DATE('$values[0]', '%d %M %Y') AND STR_TO_DATE('$values[1]', '%d %M %Y')";
+                        } else {
+                            $condition = "trx_vin_headers.$field NOT BETWEEN '$values[0]' AND '$values[1]'";
                         }
                         break;
                         // Add more cases for other operators as needed
@@ -921,9 +1069,21 @@ class VendorInvoiceController extends BaseController
                     if ($field == 'vendor_name') {
                         return "vendor.vendor_name $operatorValue '$value'";
                     } elseif ($field == 'total_po_item') {
-                        return "(SELECT COUNT(id) FROM trx_vin_headers WHERE id = trx_vin_headers.id) IS NOT NULL $operatorValue '$value'";
+                        return "(SELECT COUNT(id) FROM trx_vin_headers WHERE id = trx_vin_headers.id) $operatorValue '$value'";
                     } elseif ($field == 'status') {
-                        $condition = "(SELECT COUNT(id) FROM trx_vin_headers WHERE id = trx_vin_headers.status) LIKE '%$value%'";
+                        return $condition = "(SELECT COUNT(id) FROM trx_vin_headers WHERE id = trx_vin_headers.status) $operatorValue '$value'";
+                    } elseif ($field == 'total_amount'){
+                        return $condition = "(SELECT SUM(amount) FROM trx_vin_lines WHERE trx_vin_lines.trx_vin_headers_id = trx_vin_headers.id) $operatorValue '$value'";
+                    } elseif ($field == 'invoice_date'){
+                        return $condition = "trx_vin_headers.invoice_date $operatorValue STR_TO_DATE('$value', '%d %M %Y')";
+                    } elseif ($field == 'received_date'){
+                        return $condition = "DATE(trx_vin_headers.received_date) $operatorValue STR_TO_DATE('$value', '%d %M %Y')";
+                    } elseif ($field == 'posting_date'){
+                        return $condition = "DATE(trx_vin_headers.posting_date) $operatorValue STR_TO_DATE('$value', '%d %M %Y')";
+                    } elseif ($field == 'created_at'){
+                        return $condition = "DATE(trx_vin_headers.created_at) $operatorValue STR_TO_DATE('$value', '%d %M %Y')";
+                    } elseif ($field == 'posting_date'){
+                        return $condition = "DATE(trx_vin_headers.posting_date) $operatorValue STR_TO_DATE('$value', '%d %M %Y')";
                     } else {
                         return "trx_vin_headers.$field $operatorValue '$value'";
                     }

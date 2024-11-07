@@ -27,6 +27,10 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     $router->get("/purchase-agreement/{id}",'crm\PurchaseAgreementController@purchaseAgreementDetail');
     $router->put("/purchase-agreement/edit/{id}",'crm\PurchaseAgreementController@editPurchaseAgreement');
     $router->get('/purchase-agreement/attachment/download/{id}', 'crm\PurchaseAgreementController@getAttachment');
+    $router->get('/purchase-agreement/system-config/seller','crm\PurchaseAgreementController@getSeller');
+
+    //PJB Addendum
+    $router->post('/purchase-agreement/addendum/new','crm\PurchaseAgreementController@newAddendum');
 
     // VHS - mobile
     $router->post('/vhs/index-mobile', 'VendorHeldStocksController@getTotalTransaction');
@@ -960,6 +964,10 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
         'middleware' => 'access:VENDOR INVOICE - INDEX',
         'uses' => 'vin\VendorInvoiceController@tableDataVin',
     ]);
+    $router->post('/vin/vendor-invoice/export-data', [
+        'middleware' => 'access:VENDOR INVOICE - INDEX',
+        'uses' => 'vin\VendorInvoiceController@exportDatatoExcel',
+    ]);
     // End Vendor Invoice
 
 
@@ -1042,8 +1050,11 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     // End Quote
 
     // Email
-    $router->post('/send-mail-notification', 'MailController@sendUserToAdminAndAdminToUser');
+
+    $router->post('/send-mail-notification', 'MailController@sendEmailForWebTriatra');
     $router->post('/send-mail-forgot', 'MailController@SendForgotPassword'); 
+    $router->get('/reset-password', 'MailController@ResetPassword');
+    
     // END Email
 
 });

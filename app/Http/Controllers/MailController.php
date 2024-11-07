@@ -6,6 +6,9 @@ use Illuminate\Http\Request;
 use App\Http\Models\EmailQueue;
 use App\Http\Models\Employee;
 use Illuminate\Support\Facades\Log;
+use App\Http\Controllers\bcrypt;
+use Illuminate\Support\Str;
+
 
 class MailController extends Controller
 {
@@ -34,6 +37,7 @@ class MailController extends Controller
         $userToAdminEmail = new EmailQueue();
         $userToAdminEmail->recipient_email = $mailTo;
         $userToAdminEmail->subject = $subject;
+        $userToAdminEmail->email_type = 'triatra';
         $userToAdminEmail->user_id_target = $employee->user->id;
         $userToAdminEmail->email_body_custom = "<p>Name: $name<br/><br/>Phone: $phone<br/><br/>Body: $body</p>";
         $userToAdminEmail->action_from = 'user_to_admin';
@@ -55,6 +59,7 @@ class MailController extends Controller
             'email_body' => $bodyAdminToUser,
             'source' => 'To User',
             'user_id_target' => $employee->user->id,
+            'email_type' => 'triatra',
         ];
 
         Log::info('Sending admin response email to user', ['data' => $data]);
@@ -90,34 +95,95 @@ class MailController extends Controller
         }
 
         Log::info('Sent admin response email to user successfully');
-        return response()->json(['message' => 'Emails sent successfully'], 200);
+        return response()->json(['message' => 'Email sent successfully'], 200);
     }
 
 
     public function SendForgotPassword(Request $request)
     {
-        $parameter = $request->all();
-        
-        $mail_to = $parameter["mail_to"];
-        $subject = $parameter['subject'];
-        $body = $parameter["body"];
-        
-        $findEmployee = Employee::where('office_email', $mail_to)->first();
-        $link_forgot = new EmailQueue();
-        $link_reset = 'https://triatra.dev2.webarq.net/admin-panel/'; 
-        $link_forgot->recipient_email = $mail_to;
-        $link_forgot->subject = $subject;
-        $link_forgot->user_id_target = $findEmployee->user->id;
-        $link_forgot->email_body_custom = "$body <a href=\"$link_reset\" style=\"color: #007bff; text-decoration: none;\">Reset Your Password</a>";
-        $link_forgot->action_from = "forgot_password";
-        $link_forgot->status_send = false;
-        $link_forgot->created_by = $findEmployee->user->id;
-        $link_forgot->save();        
 
-        return response()->json(['message' => 'Email sent successfully']);
+        $mailTo = $request->input('mail_to');
+        $subject = $request->input('subject');
+        $body = $request->input('body');
+        
 
+        $employee = Employee::where('office_email', $mailTo)->first();
+
+        if (!$employee) {
+            return response()->json(['error' => 'Employee not found'], 404);
+        }
+
+        // Tautan reset password
+        $linkReset = url('/api2/reset-password?mail_to=' . urlencode($mailTo));
+        // Kirim email
+        $emailQueue = new EmailQueue();
+        $emailQueue->recipient_email = $mailTo;
+        $emailQueue->subject = $subject;
+        $emailQueue->email_type = 'triatra';
+        $emailQueue->user_id_target = $employee->user->id;
+        $emailQueue->email_body_custom = "
+                <div style='font-family: Arial, sans-serif; max-width: 600px; margin: auto; background-color: #FFFFFF; border-radius: 8px;'>
+                        <div style='text-align: center;'>
+                            <p style='color: #666;'>There was a request to reset your password!</p>
+                        </div>
+                        <div style='text-align: center; margin: 20px 0;'>
+                            <a href=\"$linkReset\" style='display: inline-block; padding: 10px 20px; background-color: #E50000; color: #fff; font-size: 16px; text-decoration: none; '>
+                                Reset Your Password
+                            </a>
+                        </div>
+                        $body
+                    </div>
+                ";
+        $emailQueue->action_from = 'forgot_password';
+        $emailQueue->status_send = false;
+        $emailQueue->created_by = $employee->user->id;
+        $emailQueue->save();
+
+
+        return response()->json(['message' => 'Reset password email sent successfully']);
     }
 
+    public function ResetPassword(Request $request)
+    {
+        $mailTo = $request->input('mail_to');
+        $employee = Employee::where('office_email', $mailTo)->first();
 
+        if (!$employee) {
+            return response()->json(['error' => 'Employee not found'], 404);
+        }
+
+        // Generate new password
+        $newPassword = 'GDSAJjkHSDS';
+
+        // custom body email
+        $bodyCustomEmail = "<p style='color: #666; text-align: left;'>Pop this code into the app to set a new password. Didn’t ask for a reset? No worries, just ignore this email!.</p> <p style='color: #666; text-align: left; margin-top: 20px;'>Best regards,<br /><strong>PT Triatra Sinergia Pratama</strong></p>";
+
+        $subject = "Your New Password";
+        $body = "       
+                <div style='font-family: Arial, sans-serif; max-width: 600px; margin: auto; background-color: #FFFFFF; border-radius: 8px;'>
+                    <div style='text-align: center;'>
+                        <p style='color: #666;'>Looks like you’re resetting your password. Use this code to get it done:</p>
+                    </div>
+                    <div style='text-align: center; margin: 20px 0;'>
+                        <div style='font-family: Poppins, Arial;  font-weight: 700; display: inline-block; padding: 10px 20px; background-color: #DDDDDD; color: #444444; text-decoration: none; font-size: 16px;'>
+                            $newPassword
+                        </div>
+                    </div>
+                    $bodyCustomEmail
+                </div>";
+
+        $emailQueue = new EmailQueue();
+        $emailQueue->recipient_email = $mailTo;
+        $emailQueue->subject = $subject;
+        $emailQueue->email_type = 'triatra';
+        $emailQueue->user_id_target = $employee->user->id;
+        $emailQueue->email_body_custom = $body;
+        $emailQueue->action_from = "reset_password";
+        $emailQueue->status_send = false;
+        $emailQueue->created_by = $employee->user->id;
+        $emailQueue->save();
+
+        return response()->json(['message' => 'New password email sent successfully']);
+    }
 
 }
