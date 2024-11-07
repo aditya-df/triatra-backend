@@ -25,13 +25,14 @@ class MailController extends Controller
         $phone = $parameter["phone"];
         $body = $parameter["body"];
 
-        // Find target employee
-        $employee = Employee::where('office_email', $mailTo)->first();
+        // Find the first existing employee by ascending ID
+        $employee = Employee::orderBy('id', 'asc')->first();
 
         if (!$employee) {
-            Log::error('Failed to find employee by office email', ['email' => $mailTo]);
+            Log::error('Failed to find any employee in the database');
             return response()->json(['error' => 'Employee not found'], 404);
         }
+
 
         // User to Admin Email
         $userToAdminEmail = new EmailQueue();
