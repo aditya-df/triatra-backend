@@ -763,14 +763,13 @@ class ApprovalsController extends BaseController
                     break;
 
                 case 'PCR':
-                    $existingDataPCR = PriceCalculationRequest::findOrFail($approvalData->trx_id);
+                    $existingDataPCR = PriceCalculationRequest::with(['approval.organization.position', 'quote'])
+                    ->findOrFail($approvalData->trx_id);
+
                     $status_approve = '';
                     if ($existingDataPCR->latest_status == "Submitted") {
-                        $existingDataPCR->latest_status = "Approved";
+                        $existingDataPCR->latest_status = "Approved by " . $existingDataPCR->approval->organization->position->sname;
                         $status_approve = 'Confirmed';
-                    } else {
-                        $existingDataPCR->latest_status = "Canceled";
-                        $status_approve = 'Canceled';
                     }
 
                     $existingDataPCR->updated_by = $userId;
@@ -782,8 +781,6 @@ class ApprovalsController extends BaseController
                         return response()->json(['status' => 500, 'values' => 'No employee found!']);
                     }
 
-
-                    // TODO: kolom status ambil dari mana?
                     $bodyMail = "
                         <div style='margin: 20px; font-family: Arial, sans-serif;'>
                             <p>Dear " . $existingDataPCR->quote->employee->full_name . ",</p>
@@ -801,7 +798,7 @@ class ApprovalsController extends BaseController
                                 </tr>
                                 <tr>
                                     <th style='text-align: left; padding: 8px;'>Status</th>
-                                    <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->quote->approval_process . "</td>
+                                    <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->latest_status . "</td>
                                 </tr>
                             </table>
                             
@@ -1139,9 +1136,10 @@ class ApprovalsController extends BaseController
 
                     break;
                 case 'PCR':
-                    $existingDataPCR = PriceCalculationRequest::findOrFail($approvalData->trx_id);
+                    $existingDataPCR = PriceCalculationRequest::with(['approval.organization.position', 'quote'])
+                    ->findOrFail($approvalData->trx_id);
 
-                    $existingDataPCR->latest_status = "Rejected";
+                    $existingDataPCR->latest_status = "Rejected by " . $existingDataPCR->approval->organization->position->sname;
                     $existingDataPCR->save();
                     DB::commit();
 
@@ -1150,7 +1148,6 @@ class ApprovalsController extends BaseController
                         return response()->json(['status' => 500, 'values' => 'No employee found!']);
                     }
 
-                    // TODO: kolom status ambil dari mana?
                     $bodyMail = "
                         <div style='margin: 20px; font-family: Arial, sans-serif;'>
                         <p>Dear " . $existingDataPCR->quote->employee->full_name . "</p>
@@ -1160,7 +1157,7 @@ class ApprovalsController extends BaseController
                         <table style='width: 100%; border-collapse: collapse;'>
                             <tr>
                                 <th style=' text-align: left; padding: 8px;'>Approver</th>
-                                <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->quote->approval->employee->full_name . "</td>
+                                <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->quote->approval->employee->full_name . " - " . $existingDataPCR->quote->approval->organization->position->sname . "</td>
                             </tr>
                             <tr>
                                 <th style=' text-align: left; padding: 8px;'>Datetime Approval</th>
