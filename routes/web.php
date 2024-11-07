@@ -33,7 +33,6 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     $router->get('/purchase-agreement/approval/approval-monitoring','crm\PurchaseAgreementController@approvalMonitoring');
     $router->get('/purchase-agreement/approval/approval-summary','crm\PurchaseAgreementController@approvalSummary');
     $router->get("/purchase-agreement/pdf/generate-pdf",'crm\PurchaseAgreementController@generatePdf');
-    $router->get('/purchase-agreement/amount/calculate/{id}', 'crm\PurchaseAgreementController@calculateAmount');
 
     //PJB Addendum
     $router->post('/purchase-agreement/addendum/new','crm\PurchaseAgreementController@newAddendum');
