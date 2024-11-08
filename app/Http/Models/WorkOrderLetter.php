@@ -32,6 +32,16 @@ class WorkOrderLetter extends Model
         return $this->belongsTo(Quote::class, 'quote_id', 'id');
     }
 
+    public function approval()
+    {
+        return $this->belongsTo(Approval::class, 'approval_id', 'id');
+    }
+
+    public function products()
+    {
+        return $this->hasMany(WorkOrderLetterProduct::class, 'spk_id');
+    }
+
     // // assosiation
     // public function user()
     // {

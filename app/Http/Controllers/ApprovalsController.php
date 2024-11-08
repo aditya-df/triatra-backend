@@ -763,104 +763,174 @@ class ApprovalsController extends BaseController
                     break;
 
                 case 'PCR':
+                    $existingData->updated_by = $userId;
                     $existingDataPCR = PriceCalculationRequest::with(['approval.organization.position', 'quote'])
-                    ->findOrFail($approvalData->trx_id);
+                        ->findOrFail($approvalData->trx_id);
 
-                    $status_approve = '';
-                    if ($existingDataPCR->latest_status == "Submitted") {
-                        $existingDataPCR->latest_status = "Approved by " . $existingDataPCR->approval->organization->position->sname;
-                        $status_approve = 'Confirmed';
+                    if ($existingDataPCR->latest_status != "Submitted") {
+                        $data['result'] = null;
+                        $data['message'] = 'PCR is not in the correct status!';
+                        return response()->json(['data' => $data], 400);
                     }
 
-                    $existingDataPCR->updated_by = $userId;
-                    $existingDataPCR->save();
-                    DB::commit();
-
-                    $findEmployee = Employee::where('user_id', $existingDataPCR->created_by)->first();
-                    if (!$findEmployee) {
-                        return response()->json(['status' => 500, 'values' => 'No employee found!']);
+                    // Update to crm
+                    $status_token = 'on_process';
+                    $limit_loop = 0;
+                    while ($status_token == 'on_process' && $limit_loop < 10) {
+                        $get_token_crm = $this->globalController->get_token_crm_triatra();
+                        if ($get_token_crm != 'failed get token') {
+                            $status_token = 'finish';
+                            // break;
+                        }
+                        $limit_loop++;
                     }
 
-                    $bodyMail = "
-                        <div style='margin: 20px; font-family: Arial, sans-serif;'>
-                            <p>Dear " . $existingDataPCR->quote->employee->full_name . ",</p>
-                            <p>We are pleased to inform you that your price calculation request for the following product/service has been confirmed as a valid request.</p>
-                            <p>The price calculation process will now proceed.</p>
-                            <h3>Approval Detail:</h3>
-                            <table style='width: 100%; border-collapse: collapse;'>
-                                <tr>
-                                    <th style='text-align: left; padding: 8px;'>Approver</th>
-                                    <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->quote->approval->employee->full_name . " - " . $existingDataPCR->quote->approval->organization->position->sname . "</td>
-                                </tr>
-                                <tr>
-                                    <th style='text-align: left; padding: 8px;'>Datetime Approval</th>
-                                    <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->quote->created_at . "</td>
-                                </tr>
-                                <tr>
-                                    <th style='text-align: left; padding: 8px;'>Status</th>
-                                    <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->latest_status . "</td>
-                                </tr>
-                            </table>
-                            
-                            <br>
-                            <br>
-                            
-                            <h3>Request Detail:</h3>
-                            <table style='width: 100%; border-collapse: collapse;'>
-                                <tr>
-                                    <th style='text-align: left; padding: 8px;'>PCR ID</th>
-                                    <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->pcr_header_crm_id . "</td>
-                                </tr>
-                                <tr>
-                                    <th style='text-align: left; padding: 8px;'>Quote</th>
-                                    <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->quote->quote_number . "</td>
-                                </tr>
-                                <tr>
-                                    <th style='text-align: left; padding: 8px;'>Requester</th>
-                                    <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->quote->employee->full_name . "</td>
-                                </tr>
-                                <tr>
-                                <th style='text-align: left; padding: 8px;'>Datetime</th>
-                                <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->quote->created_at . "</td>
-                                </tr>
-                                <tr>
-                                <th style='text-align: left; padding: 8px;'>Business Type</th>
-                                <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->quote->business_type . "</td>
-                                </tr>
-                                <tr>
-                                <th style='text-align: left; padding: 8px;'>Transaction Type</th>
-                                <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->quote->transaction_type . "</td>
-                                </tr>
-                                <tr>
-                                    <th style='text-align: left; padding: 8px;'>Opportunity Topic</th>
-                                    <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->quote->topic . "</td>
-                                </tr>
-                                <tr>
-                                <th style='text-align: left; padding: 8px;'>Site Triatra</th>
-                                <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->quote->workLocation->sname . "</td>
-                                </tr>
-                            </table>
-                            <br>
-                            <p>Thank you for ensuring the completeness of the request.</p>
-                            <br>
-                            <p>Thank you!</p>
-                            <strong><p>Best regards,<br>Marketing Division<br>PT Triatra Sinergia Pratama</p></strong>
-                        </div>
-                    ";
+                    if ($status_token == 'finish') {
+                        // Do something with the response (e.g., display or process it)
+                        $token = $get_token_crm;
 
-                    $currentDateTime = date('Y-m-d H:i:s');
-                    $newMail = new EmailQueue;
-                    $newMail->recipient_email = $findEmployee->office_email;
-                    $newMail->subject = $status_approve . " - Price Calculation Request_" . $existingDataPCR->pcr_header_crm_id . "_" . $existingDataPCR->quote->employee->full_name . "_" . $existingDataPCR->quote->transaction_type;
-                    $newMail->user_id_target = $findEmployee->user_id;
-                    $newMail->email_body_custom = $bodyMail;
-                    $newMail->action_from = 'approval';
-                    $newMail->status_send = false;
-                    $newMail->created_by = $userId;
-                    $newMail->created_at = $currentDateTime;
-                    $newMail->updated_at = $currentDateTime;
+                        $payload = array(
+                            'kre_validity_to' => null,
+                            'kre_pricing_date' => null,
+                            'kre_pcr_status' => 3,
+                            'kre_lead_time' => null,
+                            'kre_delivery_term' => null,
+                            'kre_waranty' => null,
+                            'kre_url_attachment' => null,
+                        );
+                        $payload = json_encode($payload);
 
-                    $newMail->save();
+                        // Update PCR Detail
+                        $url = SystemConfig::where('id', '84')->first()->value; //dev&prod
+                        $url = str_replace('<pcr_header_id_crm>', $existingDataPCR->pcr_header_id_crm, $url);
+                        $ch = curl_init();
+
+                        curl_setopt($ch, CURLOPT_URL, $url);
+                        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+                        curl_setopt($ch, CURLOPT_CUSTOMREQUEST, 'PATCH');
+                        curl_setopt($ch, CURLOPT_POSTFIELDS, $payload);
+                        curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+                        curl_setopt($ch, CURLOPT_HTTPHEADER, array(
+                            'Content-type: application/json',
+                            'Authorization: Bearer ' . $token
+                        ));
+
+                        $response3 = curl_exec($ch);
+                        if (curl_errno($ch)) {
+                            $existingData->processed = 'waiting';
+                            $existingData->save();
+                            return response()->json(['status' => 200, 'values' => 'cURL error: ' . curl_error($ch)]);
+
+                        }
+
+                        curl_close($ch);
+                        $decode3 = json_decode($response3);
+
+                        if (isset($decode3->error)) {
+                            // Handle the case where the cURL request failed
+                            $existingData->processed = 'waiting';
+                            $existingData->save();
+
+                            $data['result'] = "error crm : " . $decode3->error;
+                            $data['message'] = 'Failed to approve PCR!';
+                            return response()->json(['data' => $data], 500);
+                        } else {
+                            $existingDataPCR->latest_status = "Approved by " . $existingDataPCR->approval->organization->position->sname;
+                            $existingDataPCR->updated_by = $userId;
+                            $existingDataPCR->save();
+                            DB::commit();
+
+                            $findEmployee = Employee::where('user_id', $existingDataPCR->created_by)->first();
+                            if (!$findEmployee) {
+                                return response()->json(['status' => 500, 'values' => 'No employee found!']);
+                            }
+
+                            $bodyMail = "
+                                        <div style='margin: 20px; font-family: Arial, sans-serif;'>
+                                            <p>Dear " . $existingDataPCR->quote->employee->full_name . ",</p>
+                                            <p>We are pleased to inform you that your price calculation request for the following product/service has been confirmed as a valid request.</p>
+                                            <p>The price calculation process will now proceed.</p>
+                                            <h3>Approval Detail:</h3>
+                                            <table style='width: 100%; border-collapse: collapse;'>
+                                                <tr>
+                                                    <th style='text-align: left; padding: 8px;'>Approver</th>
+                                                    <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->quote->approval->employee->full_name . " - " . $existingDataPCR->quote->approval->organization->position->sname . "</td>
+                                                </tr>
+                                                <tr>
+                                                    <th style='text-align: left; padding: 8px;'>Datetime Approval</th>
+                                                    <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->quote->created_at . "</td>
+                                                </tr>
+                                                <tr>
+                                                    <th style='text-align: left; padding: 8px;'>Status</th>
+                                                    <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->latest_status . "</td>
+                                                </tr>
+                                            </table>
+                                            
+                                            <br>
+                                            <br>
+                                            
+                                            <h3>Request Detail:</h3>
+                                            <table style='width: 100%; border-collapse: collapse;'>
+                                                <tr>
+                                                    <th style='text-align: left; padding: 8px;'>PCR ID</th>
+                                                    <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->pcr_header_crm_id . "</td>
+                                                </tr>
+                                                <tr>
+                                                    <th style='text-align: left; padding: 8px;'>Quote</th>
+                                                    <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->quote->quote_number . "</td>
+                                                </tr>
+                                                <tr>
+                                                    <th style='text-align: left; padding: 8px;'>Requester</th>
+                                                    <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->quote->employee->full_name . "</td>
+                                                </tr>
+                                                <tr>
+                                                <th style='text-align: left; padding: 8px;'>Datetime</th>
+                                                <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->quote->created_at . "</td>
+                                                </tr>
+                                                <tr>
+                                                <th style='text-align: left; padding: 8px;'>Business Type</th>
+                                                <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->quote->business_type . "</td>
+                                                </tr>
+                                                <tr>
+                                                <th style='text-align: left; padding: 8px;'>Transaction Type</th>
+                                                <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->quote->transaction_type . "</td>
+                                                </tr>
+                                                <tr>
+                                                    <th style='text-align: left; padding: 8px;'>Opportunity Topic</th>
+                                                    <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->quote->topic . "</td>
+                                                </tr>
+                                                <tr>
+                                                <th style='text-align: left; padding: 8px;'>Site Triatra</th>
+                                                <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->quote->workLocation->sname . "</td>
+                                                </tr>
+                                            </table>
+                                            <br>
+                                            <p>Thank you for ensuring the completeness of the request.</p>
+                                            <br>
+                                            <p>Thank you!</p>
+                                            <strong><p>Best regards,<br>Marketing Division<br>PT Triatra Sinergia Pratama</p></strong>
+                                        </div>
+                                    ";
+
+                            $currentDateTime = date('Y-m-d H:i:s');
+                            $newMail = new EmailQueue;
+                            $newMail->recipient_email = $findEmployee->office_email;
+                            $newMail->subject = "Confirmed - Price Calculation Request_" . $existingDataPCR->pcr_header_crm_id . "_" . $existingDataPCR->quote->employee->full_name . "_" . $existingDataPCR->quote->transaction_type;
+                            $newMail->user_id_target = $findEmployee->user_id;
+                            $newMail->email_body_custom = $bodyMail;
+                            $newMail->action_from = 'approval';
+                            $newMail->status_send = false;
+                            $newMail->created_by = $userId;
+                            $newMail->created_at = $currentDateTime;
+                            $newMail->updated_at = $currentDateTime;
+
+                            $newMail->save();
+                        }
+                    } else {
+                        $data['result'] = NULL;
+                        $data['message'] = 'Failed to get crm token!';
+                        return response()->json(['data' => $data], 500);
+                    }
                     break;
                 case 'Overtimes':
                     // Code for type B
@@ -1136,100 +1206,175 @@ class ApprovalsController extends BaseController
 
                     break;
                 case 'PCR':
+                    $existingData->updated_by = $userId;
                     $existingDataPCR = PriceCalculationRequest::with(['approval.organization.position', 'quote'])
-                    ->findOrFail($approvalData->trx_id);
+                        ->findOrFail($approvalData->trx_id);
 
-                    $existingDataPCR->latest_status = "Rejected by " . $existingDataPCR->approval->organization->position->sname;
-                    $existingDataPCR->save();
-                    DB::commit();
-
-                    $findEmployee = Employee::where('user_id', $existingDataPCR->created_by)->first();
-                    if (!$findEmployee) {
-                        return response()->json(['status' => 500, 'values' => 'No employee found!']);
+                    if ($existingDataPCR->latest_status != "Submitted") {
+                        $data['result'] = null;
+                        $data['message'] = 'PCR is not in the correct status!';
+                        return response()->json(['data' => $data], 400);
                     }
 
-                    $bodyMail = "
-                        <div style='margin: 20px; font-family: Arial, sans-serif;'>
-                        <p>Dear " . $existingDataPCR->quote->employee->full_name . "</p>
-                        <p>We regret to inform you that your price calculation request for the following product/service has been rejected due to incomplete information in your submission.</p>
-                        
-                        <h3>Approval Detail:</h3>
-                        <table style='width: 100%; border-collapse: collapse;'>
-                            <tr>
-                                <th style=' text-align: left; padding: 8px;'>Approver</th>
-                                <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->quote->approval->employee->full_name . " - " . $existingDataPCR->quote->approval->organization->position->sname . "</td>
-                            </tr>
-                            <tr>
-                                <th style=' text-align: left; padding: 8px;'>Datetime Approval</th>
-                                <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->quote->created_at . "</td>
-                            </tr>
-                            <tr>
-                                <th style=' text-align: left; padding: 8px;'>Status</th>
-                                <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->quote->approval_process_sales_price . "</td>
-                            </tr>
-                        </table>
-                        <br><br>
-                        <h3>Request Detail:</h3>
-                        <table style='width: 100%; border-collapse: collapse;'>
-                            <tr>
-                                    <th style='text-align: left; padding: 8px;'>PCR ID</th>
-                                    <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->pcr_header_crm_id . "</td>
-                                </tr>
-                                <tr>
-                                    <th style='text-align: left; padding: 8px;'>Quote</th>
-                                    <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->quote->quote_number . "</td>
-                                </tr>
-                                <tr>
-                                    <th style='text-align: left; padding: 8px;'>Requester</th>
-                                    <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->quote->employee->full_name . "</td>
-                                </tr>
-                                <tr>
-                                <th style='text-align: left; padding: 8px;'>Datetime</th>
-                                <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->quote->created_at . "</td>
-                                </tr>
-                                <tr>
-                                <th style='text-align: left; padding: 8px;'>Business Type</th>
-                                <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->quote->business_type . "</td>
-                                </tr>
-                                <tr>
-                                <th style='text-align: left; padding: 8px;'>Transaction Type</th>
-                                <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->quote->transaction_type . "</td>
-                                </tr>
-                                <tr>
-                                    <th style='text-align: left; padding: 8px;'>Opportunity Topic</th>
-                                    <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->quote->topic . "</td>
-                                </tr>
-                                <tr>
-                                <th style='text-align: left; padding: 8px;'>Site Triatra</th>
-                                <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->quote->workLocation->sname . "</td>
-                                </tr>
-                        </table>
-                        <br>
-                        <p>Please provide the necessary information and submit a new request for price calculation.</p>
-                        <br>
-                        <p>Thank you!</p>
-                        <br>
-                        <strong><p>Best regards,<br>Marketing Division<br>PT Triatra Sinergia Pratama</p></strong>
-                    </div>
-            ";
+                    // Update to crm
+                    $status_token = 'on_process';
+                    $limit_loop = 0;
+                    while ($status_token == 'on_process' && $limit_loop < 10) {
+                        $get_token_crm = $this->globalController->get_token_crm_triatra();
+                        if ($get_token_crm != 'failed get token') {
+                            $status_token = 'finish';
+                            // break;
+                        }
+                        $limit_loop++;
+                    }
+
+                    if ($status_token == 'finish') {
+                        // Do something with the response (e.g., display or process it)
+                        $token = $get_token_crm;
+
+                        $payload = array(
+                            'kre_validity_to' => null,
+                            'kre_pricing_date' => null,
+                            'kre_pcr_status' => 5,
+                            'kre_lead_time' => null,
+                            'kre_delivery_term' => null,
+                            'kre_waranty' => null,
+                            'kre_url_attachment' => null,
+                        );
+                        $payload = json_encode($payload);
+
+                        // Update PCR Detail
+                        $url = SystemConfig::where('id', '84')->first()->value; //dev&prod
+                        $url = str_replace('<pcr_header_id_crm>', $existingDataPCR->pcr_header_id_crm, $url);
+                        $ch = curl_init();
+
+                        curl_setopt($ch, CURLOPT_URL, $url);
+                        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+                        curl_setopt($ch, CURLOPT_CUSTOMREQUEST, 'PATCH');
+                        curl_setopt($ch, CURLOPT_POSTFIELDS, $payload);
+                        curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+                        curl_setopt($ch, CURLOPT_HTTPHEADER, array(
+                            'Content-type: application/json',
+                            'Authorization: Bearer ' . $token
+                        ));
+
+                        $response3 = curl_exec($ch);
+                        if (curl_errno($ch)) {
+                            $existingData->processed = 'waiting';
+                            $existingData->save();
+                            return response()->json(['status' => 200, 'values' => 'cURL error: ' . curl_error($ch)]);
+                        }
+
+                        curl_close($ch);
+                        $decode3 = json_decode($response3);
+
+                        if (isset($decode3->error)) {
+                            // Handle the case where the cURL request failed
+                            $existingData->processed = 'waiting';
+                            $existingData->save();
+
+                            $data['result'] = "error crm : " . $decode3->error;
+                            $data['message'] = 'Failed to reject PCR!';
+                            return response()->json(['data' => $data], 500);
+                        } else {
+                            $existingDataPCR->latest_status = "Rejected by " . $existingDataPCR->approval->organization->position->sname;
+                            $existingDataPCR->updated_by = $userId;
+                            $existingDataPCR->save();
+                            DB::commit();
+
+                            $findEmployee = Employee::where('user_id', $existingDataPCR->created_by)->first();
+                            if (!$findEmployee) {
+                                return response()->json(['status' => 500, 'values' => 'No employee found!']);
+                            }
+
+                            $bodyMail = "
+                                        <div style='margin: 20px; font-family: Arial, sans-serif;'>
+                                        <p>Dear " . $existingDataPCR->quote->employee->full_name . "</p>
+                                        <p>We regret to inform you that your price calculation request for the following product/service has been rejected due to incomplete information in your submission.</p>
+                                        
+                                        <h3>Approval Detail:</h3>
+                                        <table style='width: 100%; border-collapse: collapse;'>
+                                            <tr>
+                                                <th style=' text-align: left; padding: 8px;'>Approver</th>
+                                                <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->quote->approval->employee->full_name . " - " . $existingDataPCR->quote->approval->organization->position->sname . "</td>
+                                            </tr>
+                                            <tr>
+                                                <th style=' text-align: left; padding: 8px;'>Datetime Approval</th>
+                                                <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->quote->created_at . "</td>
+                                            </tr>
+                                            <tr>
+                                                <th style=' text-align: left; padding: 8px;'>Status</th>
+                                                <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->quote->approval_process_sales_price . "</td>
+                                            </tr>
+                                        </table>
+                                        <br><br>
+                                        <h3>Request Detail:</h3>
+                                        <table style='width: 100%; border-collapse: collapse;'>
+                                            <tr>
+                                                    <th style='text-align: left; padding: 8px;'>PCR ID</th>
+                                                    <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->pcr_header_crm_id . "</td>
+                                                </tr>
+                                                <tr>
+                                                    <th style='text-align: left; padding: 8px;'>Quote</th>
+                                                    <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->quote->quote_number . "</td>
+                                                </tr>
+                                                <tr>
+                                                    <th style='text-align: left; padding: 8px;'>Requester</th>
+                                                    <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->quote->employee->full_name . "</td>
+                                                </tr>
+                                                <tr>
+                                                <th style='text-align: left; padding: 8px;'>Datetime</th>
+                                                <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->quote->created_at . "</td>
+                                                </tr>
+                                                <tr>
+                                                <th style='text-align: left; padding: 8px;'>Business Type</th>
+                                                <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->quote->business_type . "</td>
+                                                </tr>
+                                                <tr>
+                                                <th style='text-align: left; padding: 8px;'>Transaction Type</th>
+                                                <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->quote->transaction_type . "</td>
+                                                </tr>
+                                                <tr>
+                                                    <th style='text-align: left; padding: 8px;'>Opportunity Topic</th>
+                                                    <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->quote->topic . "</td>
+                                                </tr>
+                                                <tr>
+                                                <th style='text-align: left; padding: 8px;'>Site Triatra</th>
+                                                <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->quote->workLocation->sname . "</td>
+                                                </tr>
+                                        </table>
+                                        <br>
+                                        <p>Please provide the necessary information and submit a new request for price calculation.</p>
+                                        <br>
+                                        <p>Thank you!</p>
+                                        <br>
+                                        <strong><p>Best regards,<br>Marketing Division<br>PT Triatra Sinergia Pratama</p></strong>
+                                    </div>
+                            ";
 
 
-                    $findEmployee = Employee::where('id', $existingDataPCR->quote->employee_id)->first();
+                            $findEmployee = Employee::where('id', $existingDataPCR->quote->employee_id)->first();
 
-                    $currentDateTime = date('Y-m-d H:i:s');
+                            $currentDateTime = date('Y-m-d H:i:s');
 
-                    $newMail = new EmailQueue;
-                    $newMail->recipient_email = $findEmployee->office_email;
-                    $newMail->subject = 'Rejected - Price Calculation Request_' . $existingDataPCR->pcr_header_crm_id . "_" . $existingDataPCR->quote->employee->full_name . "_" . $existingDataPCR->quote->transaction_type;
-                    $newMail->user_id_target = $findEmployee->user_id;
-                    $newMail->email_body_custom = $bodyMail;
-                    $newMail->action_from = 'approval';
-                    $newMail->status_send = false;
-                    $newMail->created_by = $userId;
-                    $newMail->created_at = $currentDateTime;
-                    $newMail->updated_at = $currentDateTime;
+                            $newMail = new EmailQueue;
+                            $newMail->recipient_email = $findEmployee->office_email;
+                            $newMail->subject = 'Rejected - Price Calculation Request_' . $existingDataPCR->pcr_header_crm_id . "_" . $existingDataPCR->quote->employee->full_name . "_" . $existingDataPCR->quote->transaction_type;
+                            $newMail->user_id_target = $findEmployee->user_id;
+                            $newMail->email_body_custom = $bodyMail;
+                            $newMail->action_from = 'approval';
+                            $newMail->status_send = false;
+                            $newMail->created_by = $userId;
+                            $newMail->created_at = $currentDateTime;
+                            $newMail->updated_at = $currentDateTime;
 
-                    $newMail->save();
+                            $newMail->save();
+                        }
+                    } else {
+                        $data['result'] = NULL;
+                        $data['message'] = 'Failed to get crm token!';
+                        return response()->json(['data' => $data], 500);
+                    }
 
                     break;
                 case 'Overtimes':
@@ -3048,15 +3193,15 @@ class ApprovalsController extends BaseController
             } else {
                 $bodyMail = "
                                    <div style='margin: 20px; font-family: Arial, sans-serif; color: #333; max-width: 600px;'>
-                                                    <p>Dear ".$position.",</p>
+                                                    <p>Dear " . $position . ",</p>
                                                     <p>Please review and approve the sales price for the following quote, as the sales price is below the standard:</p>
 
                                                     <div style='display: flex; align-items: center; margin-bottom: 20px;'>
-                                                        <img src='https://ui-avatars.com/api/?name=".$data_sales_price->employee->full_name."' 
-                                                            alt='".$data_sales_price->employee->full_name."' 
+                                                        <img src='https://ui-avatars.com/api/?name=" . $data_sales_price->employee->full_name . "' 
+                                                            alt='" . $data_sales_price->employee->full_name . "' 
                                                             style='border-radius: 50%; width: 48px; height: 48px; margin-right: 10px;'>
                                                         <div>
-                                                            <strong style='display: block;'>".$data_sales_price->employee->full_name."</strong>
+                                                            <strong style='display: block;'>" . $data_sales_price->employee->full_name . "</strong>
                                                             <span style='color: #888;'>Requester</span>
                                                         </div>
                                                     </div>
@@ -3066,58 +3211,58 @@ class ApprovalsController extends BaseController
                                                         <table style='width: 100%; border-collapse: collapse; background-color: #FFFFFF; border-radius: 8px; overflow: hidden;'>
                                                             <tr style='background-color: #f0f0f0;'>
                                                                 <th style='text-align: left; padding: 10px; font-weight: normal;'>Quote</th>
-                                                                <td style='padding: 10px;'>".$data_sales_price->quote_number."</td>
+                                                                <td style='padding: 10px;'>" . $data_sales_price->quote_number . "</td>
                                                             </tr>
                                                             <tr>
                                                                 <th style='text-align: left; padding: 10px; font-weight: normal;'>Requester</th>
-                                                                <td style='padding: 10px;'>".$data_sales_price->employee->full_name."</td>
+                                                                <td style='padding: 10px;'>" . $data_sales_price->employee->full_name . "</td>
                                                             </tr>
                                                             <tr style='background-color: #f0f0f0;'>
                                                                 <th style='text-align: left; padding: 10px; font-weight: normal;'>Datetime</th>
-                                                                <td style='padding: 10px;'>".$data_sales_price->created_at."</td>
+                                                                <td style='padding: 10px;'>" . $data_sales_price->created_at . "</td>
                                                             </tr>
                                                             <tr>
                                                                 <th style='text-align: left; padding: 10px; font-weight: normal;'>Transaction Type</th>
-                                                                <td style='padding: 10px;'>".$data_sales_price->transaction_type."</td>
+                                                                <td style='padding: 10px;'>" . $data_sales_price->transaction_type . "</td>
                                                             </tr>
                                                             <tr style='background-color: #f0f0f0;'>
                                                                 <th style='text-align: left; padding: 10px; font-weight: normal;'>Opportunity Topic</th>
-                                                                <td style='padding: 10px;'>".$data_sales_price->topic."</td>
+                                                                <td style='padding: 10px;'>" . $data_sales_price->topic . "</td>
                                                             </tr>
                                                             <tr>
                                                                 <th style='text-align: left; padding: 10px; font-weight: normal;'>Sold to Party</th>
-                                                                <td style='padding: 10px;'>".$data_sales_price->customer->company_name."</td>
+                                                                <td style='padding: 10px;'>" . $data_sales_price->customer->company_name . "</td>
                                                             </tr>
                                                             <tr style='background-color: #f0f0f0;'>
                                                                 <th style='text-align: left; padding: 10px; font-weight: normal;'>Site Triatra</th>
-                                                                <td style='padding: 10px;'>".$data_sales_price->workLocation->sname."</td>
+                                                                <td style='padding: 10px;'>" . $data_sales_price->workLocation->sname . "</td>
                                                             </tr>
                                                             <tr>
                                                             <th style='text-align: left; padding: 10px; font-weight: normal;'>Total Standard Price</th>
-                                                            <td style='padding: 10px;'> ".$data_sales_price->currency . " " . number_format($data_sales_price->total_standard_price, 2)." </td>
+                                                            <td style='padding: 10px;'> " . $data_sales_price->currency . " " . number_format($data_sales_price->total_standard_price, 2) . " </td>
                                                         </tr>
                                                         <tr style='background-color: #f0f0f0;'>
                                                             <th style='text-align: left; padding: 10px; font-weight: normal;'>Total Sales Price</th>
-                                                            <td style='padding: 10px;'> ".$data_sales_price->currency . " " . number_format($data_sales_price->total_sales_price, 2)." </td>
+                                                            <td style='padding: 10px;'> " . $data_sales_price->currency . " " . number_format($data_sales_price->total_sales_price, 2) . " </td>
                                                         </tr>
                                                         <tr>
                                                             <th style='text-align: left; padding: 10px; font-weight: normal;'>Total %GP Standard Price</th>
-                                                            <td style='padding: 10px;'> ".number_format($data_sales_price->total_gp_margin_standard_price, 2)." %</td>
+                                                            <td style='padding: 10px;'> " . number_format($data_sales_price->total_gp_margin_standard_price, 2) . " %</td>
                                                         </tr>
                                                         <tr style='background-color: #f0f0f0;'>
                                                             <th style='text-align: left; padding: 10px; font-weight: normal;'>Total %Discount</th>
-                                                            <td style='padding: 10px;'> ".number_format($data_sales_price->total_discount, 2)." %</td>
+                                                            <td style='padding: 10px;'> " . number_format($data_sales_price->total_discount, 2) . " %</td>
                                                         </tr>
                                                         <tr>
                                                             <th style='text-align: left; padding: 10px; font-weight: normal;'>Total %GP Sales Price</th>
-                                                            <td style='padding: 10px;'> ".number_format($data_sales_price->total_gp_margin_sales_price, 2)." %</td>
+                                                            <td style='padding: 10px;'> " . number_format($data_sales_price->total_gp_margin_sales_price, 2) . " %</td>
                                                         </tr>
                                                         </table>
                                                     </div>
 
                                                     <!-- Approval Button -->
                                                     <div style=' margin-top: 20px; align-item: center;'>
-                                                        <a href='". env('URL_MOBILE') ."/approval-sales-price/' target='_blank'
+                                                        <a href='" . env('URL_MOBILE') . "/approval-sales-price/' target='_blank'
                                                             style='display: inline-block; padding: 12px 24px; font-size: 16px; color: white; background-color: #FB7B70; border-radius: 5px; text-decoration: none;'>
                                                             Click here to access
                                                         </a>
@@ -3134,9 +3279,9 @@ class ApprovalsController extends BaseController
                                             </div>
 
                 ";
-    
-                $san = $this->addnewApproval('Sales Price Direct Component', $data_sales_price->created_by, $data_sales_price->created_by,  $data_sales_price->employee_id, 25, date('Y-m-d'), $data_sales_price->id, $level_apv_ho, $bodyMail);
-                
+
+                $san = $this->addnewApproval('Sales Price Direct Component', $data_sales_price->created_by, $data_sales_price->created_by, $data_sales_price->employee_id, 25, date('Y-m-d'), $data_sales_price->id, $level_apv_ho, $bodyMail);
+
                 if (!$san['status']) {
                     return response()->json(['status' => 500, 'values' => $san]);
                 }
@@ -3165,11 +3310,11 @@ class ApprovalsController extends BaseController
                         <p>We are pleased to inform you that the sales price for the following quote has been approved:</p>
 
                            <div style='display: flex; align-items: center; margin-bottom: 20px;'>
-                                 <img src='https://ui-avatars.com/api/?name=".$data_sales_price->approval->employee->full_name."' 
-                                    alt='".$data_sales_price->approval->employee->full_name."' 
+                                 <img src='https://ui-avatars.com/api/?name=" . $data_sales_price->approval->employee->full_name . "' 
+                                    alt='" . $data_sales_price->approval->employee->full_name . "' 
                                     style='border-radius: 50%; width: 48px; height: 48px; margin-right: 10px;'>
                                     <div>
-                                        <strong style='display: block;'>".$data_sales_price->approval->employee->full_name."</strong>
+                                        <strong style='display: block;'>" . $data_sales_price->approval->employee->full_name . "</strong>
                                         <span style='color: #888;'>Requester</span>
                                     </div>
                             </div>
@@ -3180,7 +3325,7 @@ class ApprovalsController extends BaseController
                          <table style='width: 100%; border-collapse: collapse; background-color: #FFFFFF; border-radius: 8px; overflow: hidden;'>
                             <tr style='background-color: #f0f0f0;'>
                                 <th style='text-align: left; padding: 10px; font-weight: normal;'>Approver</th>
-                                 <td style='padding: 10px;'>" . $data_sales_price->approval->employee->full_name . " - ".$data_sales_price->approval->organization->position->sname."</td>
+                                 <td style='padding: 10px;'>" . $data_sales_price->approval->employee->full_name . " - " . $data_sales_price->approval->organization->position->sname . "</td>
                             </tr>
                             <tr>
                                <th style='text-align: left; padding: 10px; font-weight: normal;'>Datetime Approval</th>
@@ -3195,11 +3340,11 @@ class ApprovalsController extends BaseController
                         
                         <br>
                          <div style='display: flex; align-items: center; margin-bottom: 20px;'>
-                                 <img src='https://ui-avatars.com/api/?name=".$data_sales_price->employee->full_name."' 
-                                    alt='".$data_sales_price->employee->full_name."' 
+                                 <img src='https://ui-avatars.com/api/?name=" . $data_sales_price->employee->full_name . "' 
+                                    alt='" . $data_sales_price->employee->full_name . "' 
                                     style='border-radius: 50%; width: 48px; height: 48px; margin-right: 10px;'>
                                     <div>
-                                        <strong style='display: block;'>".$save_quote->employee->full_name."</strong>
+                                        <strong style='display: block;'>" . $save_quote->employee->full_name . "</strong>
                                         <span style='color: #888;'>Requester</span>
                                     </div>
                             </div>
@@ -3566,15 +3711,15 @@ class ApprovalsController extends BaseController
 
             $bodyMail = "
                         <div style='margin: 20px; font-family: Arial, sans-serif; color: #333; max-width: 600px;'>
-                        <p>Dear ".$data_sales_price->employee->full_name."</p>
+                        <p>Dear " . $data_sales_price->employee->full_name . "</p>
                         <p>We regret to inform you that the sales price for the following quote has been rejected:</p>
                         
                         <div style='display: flex; align-items: center; margin-bottom: 20px;'>
-                                <img src='https://ui-avatars.com/api/?name=".$data_sales_price->approval->employee->full_name."' 
-                                    alt='".$data_sales_price->approval->employee->full_name."' 
+                                <img src='https://ui-avatars.com/api/?name=" . $data_sales_price->approval->employee->full_name . "' 
+                                    alt='" . $data_sales_price->approval->employee->full_name . "' 
                                     style='border-radius: 50%; width: 48px; height: 48px; margin-right: 10px;'>
                                 <div>
-                                <strong style='display: block;'>".$data_sales_price->approval->employee->full_name."</strong>
+                                <strong style='display: block;'>" . $data_sales_price->approval->employee->full_name . "</strong>
                                 <span style='color: #888;'>Requester</span>
                             </div>
                         </div>
@@ -3585,26 +3730,26 @@ class ApprovalsController extends BaseController
                          <table style='width: 100%; border-collapse: collapse; background-color: #FFFFFF; border-radius: 8px; overflow: hidden;'>
                           <tr style='background-color: #f0f0f0;'>
                                <th style='text-align: left; padding: 10px; font-weight: normal;'>Approver</th>
-                                <td style='padding: 10px;'>". $data_sales_price->approval->employee->full_name."</td>
+                                <td style='padding: 10px;'>" . $data_sales_price->approval->employee->full_name . "</td>
                             </tr>
                             <tr>
                                <th style='text-align: left; padding: 10px; font-weight: normal;'>Datetime Approval</th>
-                                <td style='padding: 10px;'>".$data_sales_price->created_at."</td>
+                                <td style='padding: 10px;'>" . $data_sales_price->created_at . "</td>
                             </tr>
                              <tr style='background-color: #f0f0f0;'>
                                <th style='text-align: left; padding: 10px; font-weight: normal;'>Approval Step</th>
-                                <td style='padding: 10px;'>".$data_sales_price->approval_process_sales_price."</td>
+                                <td style='padding: 10px;'>" . $data_sales_price->approval_process_sales_price . "</td>
                             </tr>
                         </table>
                         </div>
 
                         <br>
                           <div style='display: flex; align-items: center; margin-bottom: 20px;'>
-                                <img src='https://ui-avatars.com/api/?name=".$data_sales_price->employee->full_name."' 
-                                    alt='".$data_sales_price->employee->full_name."' 
+                                <img src='https://ui-avatars.com/api/?name=" . $data_sales_price->employee->full_name . "' 
+                                    alt='" . $data_sales_price->employee->full_name . "' 
                                     style='border-radius: 50%; width: 48px; height: 48px; margin-right: 10px;'>
                                 <div>
-                                <strong style='display: block;'>".$data_sales_price->employee->full_name."</strong>
+                                <strong style='display: block;'>" . $data_sales_price->employee->full_name . "</strong>
                                 <span style='color: #888;'>Requester</span>
                             </div>
                         </div>
@@ -3615,35 +3760,35 @@ class ApprovalsController extends BaseController
                             <table style='width: 100%; border-collapse: collapse; background-color: #FFFFFF; border-radius: 8px; overflow: hidden;'>
                              <tr style='background-color: #f0f0f0;'>
                                <th style='text-align: left; padding: 10px; font-weight: normal;'>Quote</th>
-                                <td style='padding: 10px;'>". $data_sales_price->quote_no_crm."</td>
+                                <td style='padding: 10px;'>" . $data_sales_price->quote_no_crm . "</td>
                             </tr>
                             <tr>
                                <th style='text-align: left; padding: 10px; font-weight: normal;'>Requester</th>
-                                <td style='padding: 10px;'>". $data_sales_price->employee->full_name."</td>
+                                <td style='padding: 10px;'>" . $data_sales_price->employee->full_name . "</td>
                             </tr>
                              <tr style='background-color: #f0f0f0;'>
                                <th style='text-align: left; padding: 10px; font-weight: normal;'>Datetime</th>
-                                <td style='padding: 10px;'>". $data_sales_price->created_at."</td>
+                                <td style='padding: 10px;'>" . $data_sales_price->created_at . "</td>
                             </tr>
                             <tr>
                                <th style='text-align: left; padding: 10px; font-weight: normal;'>Transaction Type</th>
-                                <td style='padding: 10px;'>". $data_sales_price->transaction_type."</td>
+                                <td style='padding: 10px;'>" . $data_sales_price->transaction_type . "</td>
                             </tr>
                              <tr style='background-color: #f0f0f0;'>
                                <th style='text-align: left; padding: 10px; font-weight: normal;'>Opportunity Topic</th>
-                                <td style='padding: 10px;'>". $data_sales_price->topic."</td>
+                                <td style='padding: 10px;'>" . $data_sales_price->topic . "</td>
                             </tr>
                             <tr>
                                <th style='text-align: left; padding: 10px; font-weight: normal;'>Site Triatra</th>
-                                <td style='padding: 10px;'>". $data_sales_price->workLocation->sname."</td>
+                                <td style='padding: 10px;'>" . $data_sales_price->workLocation->sname . "</td>
                             </tr>
                              <tr style='background-color: #f0f0f0;'>
                                <th style='text-align: left; padding: 10px; font-weight: normal;'>Total Sales Price</th>
-                                <td style='padding: 10px;'>". $data_sales_price->total_sales_price."</td>
+                                <td style='padding: 10px;'>" . $data_sales_price->total_sales_price . "</td>
                             </tr>
                             <tr>
                                <th style='text-align: left; padding: 10px; font-weight: normal;'>Total Standard Price</th>
-                               <td style='padding: 10px;'>". $data_sales_price->total_standard_price."</td>
+                               <td style='padding: 10px;'>" . $data_sales_price->total_standard_price . "</td>
                             </tr>
                         </table>
                         <div>
