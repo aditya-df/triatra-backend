@@ -39,4 +39,14 @@ class PurchaseAgreementProduct extends Model {
     {
         return $this->belongsTo(PurchaseAgreement::class,'purchase_agreement_id', 'id');
     }
+
+    /**
+     * Get the quoteProduct that owns the PurchaseAgreementProduct
+     *
+     * @return \Illuminate\Database\Eloquent\Relations\BelongsTo
+     */
+    public function quoteProduct(): BelongsTo
+    {
+        return $this->belongsTo(QuoteProduct::class,'quote_product_id', 'id');
+    }
 }
