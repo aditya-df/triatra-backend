@@ -32,7 +32,6 @@ return new class extends Migration
             $table->string('seller_postal_code');
             $table->text('type_payment');
             $table->decimal('down_payment',15,2);
-            $table->integer("total_quantity")->default(0);
             $table->text('remark_delivery')->nullable();
             $table->decimal('penalty',15,2)->nullable();
             $table->decimal('voucher',15,2)->nullable();
