@@ -27,7 +27,13 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     $router->get("/purchase-agreement/{id}",'crm\PurchaseAgreementController@purchaseAgreementDetail');
     $router->put("/purchase-agreement/edit/{id}",'crm\PurchaseAgreementController@editPurchaseAgreement');
     $router->get('/purchase-agreement/attachment/download/{id}', 'crm\PurchaseAgreementController@getAttachment');
+    $router->post("/purchase-agreement/attachment/upload/{id}",'crm\PurchaseAgreementController@uploadAttachment');
     $router->get('/purchase-agreement/system-config/seller','crm\PurchaseAgreementController@getSeller');
+    $router->post('/purchase-agreement/approve','crm\PurchaseAgreementController@AcceptApproval');
+    $router->post('/purchase-agreement/reject', 'crm\PurchaseAgreementController@RejectApproval');
+    $router->get('/purchase-agreement/approval/approval-monitoring','crm\PurchaseAgreementController@approvalMonitoring');
+    $router->get('/purchase-agreement/approval/approval-summary','crm\PurchaseAgreementController@approvalSummary');
+    $router->get("/purchase-agreement/pdf/generate-pdf/{id}",'crm\PurchaseAgreementController@generatePdf');
 
     //PJB Addendum
     $router->post('/purchase-agreement/addendum/new','crm\PurchaseAgreementController@newAddendum');
@@ -1043,7 +1049,7 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
 
     // Email
     $router->post('/send-mail-notification', 'MailController@sendUserToAdminAndAdminToUser');
-    $router->post('/send-mail-forgot', 'MailController@SendForgotPassword'); 
+    $router->post('/send-mail-forgot', 'MailController@SendForgotPassword');
     // END Email
 
 });

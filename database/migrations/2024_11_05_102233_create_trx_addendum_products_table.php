@@ -20,9 +20,9 @@ return new class extends Migration
             $table->foreign('quote_product_id')->references('id')->on('trx_quote_products');
             $table->unsignedInteger('addendum_id');
             $table->foreign('addendum_id')->references('id')->on('trx_addendums');
-            $table->integer('estimate_delivery');
+            $table->date('estimate_delivery');
+            $table->date("start_production");
             $table->integer("quantity");
-            $table->string("term_of_payment");
             $table->text("location_delivery");
             $table->string("incoterm");
             $table->timestamps();
