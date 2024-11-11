@@ -210,12 +210,6 @@ trait TransactionApprovalTrait
         $newApproval->created_by = $userId;
         $newApproval->created_at = $currentDateTime;
         $newApproval->updated_at = $currentDateTime;
-        $Quote = Quote::find($trxId);
-        $QuoteNumber = $Quote->quote_number;
-        $SalesName = $Quote->employee->full_name;
-        $nameExplode = explode(' ', $SalesName);
-        $SalesName = $nameExplode[0];
-        $Type = $Quote->transaction_type;
         
         DB::beginTransaction();
 
@@ -233,6 +227,13 @@ trait TransactionApprovalTrait
                     $subject = 'Approval Form MTC Technical';
                     break;
                 case 'Sales Price Direct Component':
+                    $Quote = Quote::find($trxId);
+                    $QuoteNumber = $Quote->quote_number;
+                    $SalesName = $Quote->employee->full_name;
+                    $nameExplode = explode(' ', $SalesName);
+                    $SalesName = $nameExplode[0];
+                    $Type = $Quote->transaction_type;
+                    
                     $subject = 'RequestApproval-SalesPrice-' .$QuoteNumber. '-' .$SalesName. '-' .$Type;
                     break;
                 default:
