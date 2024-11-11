@@ -45,7 +45,9 @@ return new class extends Migration
             $table->string("file_pjb_sign_bod")->nullable();
             $table->string("file_pjb_sign_customer")->nullable();
             // end
-
+            $table->integer("leadtime_production");
+            $table->text("reject_reason")->nullable();
+            $table->text("term_of_payment")->nullable();
             $table->integer('approval_id')->nullable();
             $table->integer('queue')->default(1);
             $table->unsignedInteger("rev_addm_id")->nullable();
