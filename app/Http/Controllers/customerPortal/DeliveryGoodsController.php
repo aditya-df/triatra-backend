@@ -1519,14 +1519,65 @@ class DeliveryGoodsController extends BaseController
                 $filterObj = json_decode($filters, true);
                 $whereCondition = $this->buildCustomWhereClause($filterObj);
             }
+
+            $userId = $request->attributes->get('userAuth');
+
+            // find nrp
+            $findNrp = user::where('id', $userId)->first();
+    
+            if (!$findNrp) {
+                return response()->json(['status' => 500, 'values' => 'No User found!']);
+            }
+    
+            // Find the employee by NRP
+            $findEmployee = Employee::where('nrp', $findNrp->username)->first();
+    
+            if (!$findEmployee) {
+                return response()->json(['status' => 500, 'values' => 'No employee found!']);
+            }
+
+            // Check organization assignments
+            $findOra = OrganizationAssignment::where([
+                'employee_id' => $findEmployee->id,
+                'default_ora' => true
+            ])->first();
+
+            if (!$findOra) {
+                return response()->json(['status' => 500, 'values' => 'No assignment found. Please contact HC!']);
+            }
+
+
+            $firstWhere = '';
+        
+            // Find config if special user
+            $configSpecialUser = SystemConfig::where('id', 31)->first();
+            if (!$configSpecialUser) {
+                return response()->json(['status' => 500, 'values' => 'Config (Person allow to see all transaction data (MSN)) is missing. Please contact IT!']);
+            }
+    
+            $specialUserArray = explode(',', $configSpecialUser->value);
+            // Check if $empId exists in the array
+            if (in_array($findEmployee->id, $specialUserArray)) {
+                // do nothing
+            } else {
+                // Find config to see all data
+                $configAllowSeeAll = SystemConfig::where('id', 26)->first();
+                if (!$configAllowSeeAll) {
+                    return response()->json(['status' => 500, 'values' => 'Config allow location is missing. Please contact IT!']);
+                }
+    
+                if ($configAllowSeeAll->value != $findOra->work_location_id) {
+                    $firstWhere = " AND trx_delivered_goods.work_location_id = " . $findOra->work_location_id;
+                }
+            }
+            
     
             // Construct your query
             $dataQuery = "
             SELECT
                 trx_delivered_goods.*, 
-                deliveryLocation.sname as location_name, 
                 deliverySite.site_name,
-                deliverySite.site_name as site_triatra, 
+                deliveryLocation.sname as site_triatra, 
                 deliveryGr.received_date, 
                 deliveryGr.doc_gr_no, 
                 deliveryGr.condition, 
@@ -1572,7 +1623,7 @@ class DeliveryGoodsController extends BaseController
             LEFT JOIN
                 `core-db`.trx_dc_returns AS dc ON trx_delivered_goods.id = dc.delivered_good_id
             WHERE
-                business_type = '" . $type . "' ". ($whereCondition ? ' AND (' . $whereCondition .')' : '') . "
+                business_type = '" . $type . "' ". $firstWhere . ($whereCondition ? ' AND (' . $whereCondition .')' : '') . "
             ORDER BY
                 $sortCol $sortVal
         ";
@@ -1621,14 +1672,28 @@ class DeliveryGoodsController extends BaseController
                 $columnIndex = 1; // Reset column index for each row
                 foreach ($headerColumns as $columnName) {
                     $cell = $sheet->getCellByColumnAndRow($columnIndex, $dataRow);
-                    // Set the value from the row data, ensuring to skip any columns that don't exist
+
+                    // Check if column name is one of the columns that should have date format
+                    // if (in_array($columnName, ['po_customer_date', 'gi_date', 'received_date', 'installation_date', 'sent_at'])) {
+                    //     $rawDate = Carbon::createFromFormat('Y-m-d', $value);
+                    //     $formattedDate = $rawDate->format('j F Y');
+                    //     $cell->setValue($formattedDate);
+                    // } else 
                     $cell->setValue($rowData->{$columnName} ?? '');
 
                     // Example for handling specific formatting
-                    if ($columnName == 'for_stock') {
-                        $cell->setValue($rowData->{$columnName} == 1 ? 'Yes' : 'No');
+                    if($columnName == 'for_stock') {
+                        if($value == 1) {
+                            $forStock = 'Yes';
+                        } else {
+                            $forStock = 'No';
+                        }
+                        $cell->setValue($forStock);
+                    } else {
+                        // Set normal value for other columns
+                        $cell->setValue($value);
                     }
-    
+
                     $columnIndex++;
                 }
                 $dataRow++;

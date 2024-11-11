@@ -1050,8 +1050,11 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     // End Quote
 
     // Email
-    $router->post('/send-mail-notification', 'MailController@sendUserToAdminAndAdminToUser');
-    $router->post('/send-mail-forgot', 'MailController@SendForgotPassword');
+    $router->post('/send-mail-notification', 'MailController@sendEmailForWebTriatra');
+
+    $router->post('/send-mail-forgot', 'MailController@SendForgotPassword'); 
+    
+    $router->get('/reset-password', 'MailController@ResetPassword');
     // END Email
 
 });
