@@ -36,6 +36,9 @@ return new class extends Migration
             $table->decimal('penalty',15,2)->nullable();
             $table->decimal('voucher',15,2)->nullable();
             $table->text('note')->nullable();
+            $table->integer("leadtime_production");
+            $table->text("reject_reason")->nullable();
+            $table->text("term_of_payment")->nullable();
             $table->integer('approval_id')->nullable();
             $table->string('pjb_customer')->nullable();
             $table->string('file_pjb_sign_bod')->nullable();
