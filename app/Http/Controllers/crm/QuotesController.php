@@ -52,47 +52,68 @@ class QuotesController extends BaseController
 
                     if ($auth->nrp == 'E0000001' || $auth->nrp == 'EKT7A5XZ') {
                         if ($date_now < date('Ymd H:i:s', $date)) {
-                            $quote_number_id = $parameter["quote_number_id"];
-                            $quote_crm_id = $parameter["quote_id"];
-                            $quote_number = $parameter["quote_number"];
-                            $name = $parameter["name"];
-                            $business_type = $parameter["business_type"];
-                            $transaction_type = $parameter["transaction_type"];
-                            $transaction_sub_type = $parameter["transaction_sub_type"];
-                            $total_sales_price = $parameter["total_sales_price"];
-                            $total_standard_price = $parameter["total_standard_price"];
-                            $total_discount = $parameter["total_discount"];
-                            $total_cogs = $parameter["total_cogs"];
-                            $total_tax = $parameter["total_tax"];
-                            $total_amount = $parameter["total_amount"];
+
+                            $opportunity_id_crm = $parameter['opportunity_id_crm'];
+                            $quote_number_id_crm = $parameter['quote_number_id_crm'];
+                            $quote_id_crm = $parameter['quote_id_crm'];
+                            $quote_no_crm = $parameter['quote_no_crm'];
+                            $quote_name_crm = $parameter['quote_name_crm'];
+                            $quote_description = $parameter['quote_description'];
+                            $business_type = $parameter['business_type'];
+                            $transaction_type = $parameter['transaction_type'];
+                            $transaction_sub_type = $parameter['transaction_sub_type'];
+                            $service_category = $parameter['service_category'];
+                            $job_type = $parameter['job_type'];
+                            $topic = $parameter['topic'];
+                            $currency = $parameter['currency'];
+                            $serial_number = $parameter['serial_number'];
+                            $total_cogs = $parameter['total_cogs'];
+                            $total_bottom_price = $parameter['total_bottom_price'];
+                            $total_standard_price = $parameter['total_standard_price'];
+                            $total_sales_price = $parameter['total_sales_price'];
+                            $total_tax = $parameter['total_tax'];
+                            $total_extended_amount = $parameter['total_extended_amount'];
+                            $total_discount = $parameter['total_discount'];
+                            $total_gp_margin_sales_price = $parameter['total_gp_margin_sales_price'];
+                            $total_gp_margin_standard_price = $parameter['total_gp_margin_standard_price'];
+                            $total_gp_margin_bottom_price = $parameter['total_gp_margin_bottom_price'];
+                            $approval_process_sales_price = strtoupper($parameter['approval_process_sales_price']);
+                            $quote_status_crm = $parameter['quote_status_crm'];
+                            $quote_status_reason_crm = $parameter['quote_status_reason_crm'];
+
                             $owner = $parameter["owner"];
                             $sold_to_party = $parameter["sold_to_party"];
                             $site = $parameter["site"];
-                            $opportunity_id = $parameter["opportunity_id"];
-                            $topic = $parameter["topic"];
-                            $approval_process = strtoupper($parameter["approval_process"]);
-                            $quote_status = $parameter["quote_status"];
-                            $quote_status_reason = $parameter["quote_status_reason"];
-                            $total_gp_margin_sales_price = $parameter["total_gp_margin_sales_price"];
-                            $total_gp_margin_standard_price = $parameter["total_gp_margin_standard_price"];
-                            $total_gp_margin_bottom_price = $parameter["total_gp_margin_bottom_price"];
-                            $currency = $parameter["currency"];
 
                             $save_quote = new Quote;
-                            $save_quote->quote_number_id = $quote_number_id;
-                            $save_quote->quote_crm_id = $quote_crm_id;
-                            $save_quote->quote_number = $quote_number;
-                            $save_quote->name = $name;
+
+                            $save_quote->opportunity_id_crm = $opportunity_id_crm;
+                            $save_quote->quote_number_id_crm = $quote_number_id_crm;
+                            $save_quote->quote_id_crm = $quote_id_crm;
+                            $save_quote->quote_no_crm = $quote_no_crm;
+                            $save_quote->quote_name_crm = $quote_name_crm;
+                            $save_quote->quote_description = $quote_description;
                             $save_quote->business_type = $business_type;
                             $save_quote->transaction_type = $transaction_type;
                             $save_quote->transaction_sub_type = $transaction_sub_type;
-                            $save_quote->total_sales_price = $total_sales_price;
-                            $save_quote->total_standard_price = $total_standard_price;
-                            $save_quote->total_discount = $total_discount;
+                            $save_quote->service_category = $service_category;
+                            $save_quote->job_type = $job_type;
+                            $save_quote->topic = $topic;
+                            $save_quote->currency = $currency;
+                            $save_quote->serial_number = $serial_number;
                             $save_quote->total_cogs = $total_cogs;
+                            $save_quote->total_bottom_price = $total_bottom_price;
+                            $save_quote->total_standard_price = $total_standard_price;
+                            $save_quote->total_sales_price = $total_sales_price;
                             $save_quote->total_tax = $total_tax;
-                            $save_quote->total_amount = $total_amount;
+                            $save_quote->total_extended_amount = $total_extended_amount;
+                            $save_quote->total_discount = $total_discount;
+                            $save_quote->total_gp_margin_sales_price = $total_gp_margin_sales_price;
+                            $save_quote->total_gp_margin_standard_price = $total_gp_margin_standard_price;
                             $save_quote->total_gp_margin_bottom_price = $total_gp_margin_bottom_price;
+                            $save_quote->approval_process_sales_price = $approval_process_sales_price;
+                            $save_quote->quote_status_crm = $quote_status_crm;
+                            $save_quote->quote_status_reason_crm = $quote_status_reason_crm;
 
                             $get_emp = Employee::where('nrp', '=', $owner)->first();
                             if ($get_emp) {
@@ -124,23 +145,16 @@ class QuotesController extends BaseController
                                 
                                 return response()->json(['data' => $data], 200);
                             }
-
-                            $save_quote->opportunity_id = $opportunity_id;
-                            $save_quote->topic = $topic;
-                            $save_quote->approval_process = $approval_process;
-                            $save_quote->quote_status = $quote_status;
-                            $save_quote->quote_status_reason = $quote_status_reason;
-                            $save_quote->latest_status = "Submitted";
-                            $save_quote->total_gp_margin_sales_price = $total_gp_margin_sales_price;
-                            $save_quote->total_gp_margin_standard_price = $total_gp_margin_standard_price;
-                            $save_quote->currency = $currency;
                             
                             if (isset($parameter["material_group"])) {
                                 $save_quote->material_group = $parameter["material_group"];
                             }
+                            
+                            $save_quote->latest_status = "Submitted";
+                            
 
                             if ($save_quote->save()) {
-                                $position_name = explode(', ', $approval_process);
+                                $position_name = explode(', ', $approval_process_sales_price);
                                 $position = $position_name[0];
                                 
                                 $bodyMail = "
@@ -163,7 +177,7 @@ class QuotesController extends BaseController
                                                         <table style='width: 100%; border-collapse: collapse; background-color: #FFFFFF; border-radius: 8px; overflow: hidden;'>
                                                             <tr style='background-color: #f0f0f0;'>
                                                                 <th style='text-align: left; padding: 10px; font-weight: normal;'>Quote</th>
-                                                                <td style='padding: 10px;'>".$save_quote->quote_number."</td>
+                                                                <td style='padding: 10px;'>".$save_quote->quote_no_crm."</td>
                                                             </tr>
                                                             <tr>
                                                                 <th style='text-align: left; padding: 10px; font-weight: normal;'>Requester</th>
@@ -250,60 +264,67 @@ class QuotesController extends BaseController
                                 // Kirim notifikasi
                                 $this->sendFCMNotification(
                                     $existingData->approval->employee->user->fcm_token, 
-                                    'Please review and approve the sales price for quote ' . $save_quote->quote_number
+                                    'Please review and approve the sales price for quote ' . $save_quote->quote_no_crm
                                 );
 
                                 $existingData->save();
 
                                 $item_product = $parameter["items"];
                                 for ($i=0; $i < count($item_product); $i++) { 
-                                    $product_name = $item_product[$i]["product_name"];
-                                    $part_number = $item_product[$i]["part_number"];
-                                    $material_type = $item_product[$i]["material_type"];
-                                    $storage_location = $item_product[$i]["storage_location"];
-                                    $customer_material_number = $item_product[$i]["customer_material_number"];
-                                    $description = $item_product[$i]["description"];
-                                    $quote_product_id = $item_product[$i]["quote_product_id"];
-                                    $quote_product_reference = $item_product[$i]["quote_product_reference"];
-                                    $sales_price = $item_product[$i]["sales_price"];
-                                    $quantity = $item_product[$i]["quantity"];
-                                    $amount = $item_product[$i]["amount"];
-                                    $tax = $item_product[$i]["tax"];
-                                    $extended_amount = $item_product[$i]["extended_amount"];
-                                    $standard_prices = $item_product[$i]["standard_prices"];
-                                    $discount = $item_product[$i]["discount"];
-                                    $cogs = $item_product[$i]["cogs"];
-                                    $bottom_price = $item_product[$i]["bottom_price"];
-                                    $pricing_date = $item_product[$i]["pricing_date"];
-                                    $gp_margin_sales_price = $item_product[$i]["gp_margin_sales_price"];
-                                    $gp_margin_standard_price = $item_product[$i]["gp_margin_standard_price"];
-                                    $gp_margin_bottom_price = $item_product[$i]["gp_margin_bottom_price"];  
-                                    $currency_product = $item_product[$i]["currency_product"];  
+                                    $product_name = $item_product[$i]['product_name'];
+                                    $part_number = $item_product[$i]['part_number'];
+                                    $material_type = $item_product[$i]['material_type'];
+                                    $storage_location = $item_product[$i]['storage_location'];
+                                    $quote_product_id_crm = $item_product[$i]['quote_product_id_crm'];
+                                    $quote_product_reference = $item_product[$i]['quote_product_reference'];
+                                    $currency_product = $item_product[$i]['currency_product'];
+                                    $quantity = $item_product[$i]['quantity'];
+                                    $customer_material_number = $item_product[$i]['customer_material_number'];
+                                    $product_description = $item_product[$i]['product_description'];
+                                    $serial_number_product = $item_product[$i]['serial_number_product'];
+                                    $cogs = $item_product[$i]['cogs'];
+                                    $bottom_price = $item_product[$i]['bottom_price'];
+                                    $standard_price = $item_product[$i]['standard_price'];
+                                    $sales_price = $item_product[$i]['sales_price'];
+                                    $amount_bottom_price = $item_product[$i]['amount_bottom_price'];
+                                    $amount_standard_price = $item_product[$i]['amount_standard_price'];
+                                    $amount_sales_price = $item_product[$i]['amount_sales_price'];
+                                    $tax = $item_product[$i]['tax'];
+                                    $extended_amount = $item_product[$i]['extended_amount'];
+                                    $gp_margin_standard_price = $item_product[$i]['gp_margin_standard_price'];
+                                    $gp_margin_bottom_price = $item_product[$i]['gp_margin_bottom_price'];
+                                    $gp_margin_sales_price = $item_product[$i]['gp_margin_sales_price'];
+                                    $discount = $item_product[$i]['discount'];
+                                    $pricing_date = $item_product[$i]['pricing_date']; 
 
                                     $save_quote_product = new QuoteProduct;
                                     $save_quote_product->quote_id = $save_quote->id;
+                                    
                                     $save_quote_product->product_name = $product_name;
                                     $save_quote_product->part_number = $part_number;
                                     $save_quote_product->material_type = $material_type;
                                     $save_quote_product->storage_location = $storage_location;
-                                    $save_quote_product->customer_material_number = $customer_material_number;
-                                    $save_quote_product->description = $description;
-                                    $save_quote_product->quote_product_id = $quote_product_id;
+                                    $save_quote_product->quote_product_id_crm = $quote_product_id_crm;
                                     $save_quote_product->quote_product_reference = $quote_product_reference;
-                                    $save_quote_product->sales_price = $sales_price;
+                                    $save_quote_product->currency_product = $currency_product;
                                     $save_quote_product->quantity = $quantity;
-                                    $save_quote_product->amount = $amount;
-                                    $save_quote_product->tax = $tax;
-                                    $save_quote_product->extended_amount = $extended_amount;
-                                    $save_quote_product->standard_prices = $standard_prices;
-                                    $save_quote_product->discount = $discount;
+                                    $save_quote_product->customer_material_number = $customer_material_number;
+                                    $save_quote_product->product_description = $product_description;
+                                    $save_quote_product->serial_number_product = $serial_number_product;
                                     $save_quote_product->cogs = $cogs;
                                     $save_quote_product->bottom_price = $bottom_price;
-                                    $save_quote_product->pricing_date = $pricing_date;
-                                    $save_quote_product->gp_margin_sales_price = $gp_margin_sales_price;
+                                    $save_quote_product->standard_price = $standard_price;
+                                    $save_quote_product->sales_price = $sales_price;
+                                    $save_quote_product->amount_bottom_price = $amount_bottom_price;
+                                    $save_quote_product->amount_standard_price = $amount_standard_price;
+                                    $save_quote_product->amount_sales_price = $amount_sales_price;
+                                    $save_quote_product->tax = $tax;
+                                    $save_quote_product->extended_amount = $extended_amount;
                                     $save_quote_product->gp_margin_standard_price = $gp_margin_standard_price;
                                     $save_quote_product->gp_margin_bottom_price = $gp_margin_bottom_price;
-                                    $save_quote_product->currency_product = $currency_product;
+                                    $save_quote_product->gp_margin_sales_price = $gp_margin_sales_price;
+                                    $save_quote_product->discount = $discount;
+                                    $save_quote_product->pricing_date = $pricing_date;
 
                                     if (isset($item_product[$i]["material_group_product"])) {
                                         $save_quote_product->material_group_product = $item_product[$i]["material_group_product"];
