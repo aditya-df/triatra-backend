@@ -11,13 +11,13 @@ class PurchaseAgreementProduct extends Model {
 
     protected $fillable = [
         "id",
-        "quote_product_id",
         "quantity",
-        "term_of_payment",
         "location_delivery",
+        "start_production",
         "estimate_delivery",
         "incoterm",
         "purchase_agreement_id",
+        "quote_product_id",
         "created_by",
         "updated_by",
     ];
