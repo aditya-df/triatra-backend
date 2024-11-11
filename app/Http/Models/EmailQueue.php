@@ -20,6 +20,9 @@ class EmailQueue extends Model
         'email_body_custom',
         'action_from',
         'status_send',
+        'cc_email',
+        'bcc_email',
+        'email_from',
         'attachment_path',
         'file_name',
     ];

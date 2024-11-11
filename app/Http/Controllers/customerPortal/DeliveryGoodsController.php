@@ -1509,7 +1509,7 @@ class DeliveryGoodsController extends BaseController
             $userId = $request->attributes->get('userAuth');
             $pagination = $request->input('pagination');
             $sortCol = $pagination['sortCol'] ?? 'id';
-            $sortVal = $pagination['sortVal'] ??'asc';
+            $sortVal = $pagination['sortVal'] ?? 'asc';
             $filters = $pagination['filters'] ?? null;
             $type = $pagination['type'];
 
