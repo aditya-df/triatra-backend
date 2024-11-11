@@ -3197,15 +3197,6 @@ class ApprovalsController extends BaseController
                         </div>
                         
                         <br>
-                         <div style='display: flex; align-items: center; margin-bottom: 20px;'>
-                                 <img src='https://ui-avatars.com/api/?name=".$data_sales_price->employee->full_name."' 
-                                    alt='".$data_sales_price->employee->full_name."' 
-                                    style='border-radius: 50%; width: 48px; height: 48px; margin-right: 10px;'>
-                                    <div>
-                                        <strong style='display: block;'>".$data_sales_price->employee->full_name."</strong>
-                                        <span style='color: #888;'>Requester</span>
-                                    </div>
-                            </div>
                         
                      <div style='background-color: #FFFFFF; border-radius: 10px; padding: 20px; border: 1px solid #e0e0e0;'>
                               <h3 style='margin-top: 0; font-size: 18px; padding-bottom: 10px;'>Request Detail:</h3>
