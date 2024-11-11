@@ -32,11 +32,13 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     $router->post('/purchase-agreement/approve','crm\PurchaseAgreementController@AcceptApproval');
     $router->post('/purchase-agreement/reject', 'crm\PurchaseAgreementController@RejectApproval');
     $router->get('/purchase-agreement/approval/approval-monitoring','crm\PurchaseAgreementController@approvalMonitoring');
+    $router->get('/purchase-agreement/approval/list-approval-monitoring','crm\PurchaseAgreementController@listApprovalMonitoring');
+    $router->get('/purchase-agreement/approval/list-need-approval','crm\PurchaseAgreementController@listNeedApproval');
     $router->get('/purchase-agreement/approval/approval-summary','crm\PurchaseAgreementController@approvalSummary');
     $router->get("/purchase-agreement/pdf/generate-pdf/{id}",'crm\PurchaseAgreementController@generatePdf');
 
     //PJB Addendum
-    $router->post('/purchase-agreement/addendum/new','crm\PurchaseAgreementController@newAddendum');
+    $router->get('/addendum','crm\AddendumController@addendumList');
 
     // VHS - mobile
     $router->post('/vhs/index-mobile', 'VendorHeldStocksController@getTotalTransaction');
