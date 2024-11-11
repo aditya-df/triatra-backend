@@ -3202,7 +3202,7 @@ class ApprovalsController extends BaseController
                                     alt='".$data_sales_price->employee->full_name."' 
                                     style='border-radius: 50%; width: 48px; height: 48px; margin-right: 10px;'>
                                     <div>
-                                        <strong style='display: block;'>".$save_quote->employee->full_name."</strong>
+                                        <strong style='display: block;'>".$data_sales_price->employee->full_name."</strong>
                                         <span style='color: #888;'>Requester</span>
                                     </div>
                             </div>
