@@ -737,7 +737,7 @@ class PurchaseAgreementController extends Controller{
         } else {
             $position_name = $data_user["findOra"]->position->sname;
             if ($position_name === "BUSINESS CONSULTANT") {
-                $specialWhere = "(trx_purchase_agreements.latest_status != 'Fully Approved' OR trx_purchase_agreements.latest_status != 'Completed') AND (trx_quotes.employee_id = $get_emp->id)";
+                $specialWhere = "(trx_purchase_agreements.latest_status != 'Fully Approved' AND trx_purchase_agreements.latest_status != 'Completed') AND (trx_quotes.employee_id = $get_emp->id)";
                 if ($whereCondition || $specialWhere) {
                     $countQuery .= " WHERE ";
                     $conditions = [];
@@ -751,7 +751,6 @@ class PurchaseAgreementController extends Controller{
                     $countQuery .= implode(' AND ', $conditions);
                 }
                 $countQuery .= ";";
-                dd($countQuery);
                 $totalCount = DB::connection('crm')->select($countQuery)[0]->total;
                 if ($whereCondition || $specialWhere) {
                     $dataQuery .= " WHERE ";
@@ -1004,7 +1003,7 @@ class PurchaseAgreementController extends Controller{
                "message" => 'Token Verification failed!'
            ],401);
         }
-
+        $data_user = $this->globalController->get_info_user($auth->userId);
         $userId = $auth->userId;
 
         $purchaseAgreement = PurchaseAgreement::where('id', $id)->first();
@@ -1098,7 +1097,7 @@ class PurchaseAgreementController extends Controller{
             }
 
             if (Str::contains($purchaseAgreement->latest_status, "rejected") || Str::contains($purchaseAgreement->latest_status,"Rejected")) {
-                $approval = $this->addNewApproval("PJB", $get_emp->user_id, $get_emp->user_id,$get_emp->id,25, date("Y-m-d"),$id,1, "");
+                $approval = $this->addNewApproval("PJB", $get_emp->user_id, $data_user['findOra']->id,$get_emp->id,25, date("Y-m-d"),$id,1, "");
 
                 if (!$approval['status']) {
                     DB::rollBack();
@@ -1865,7 +1864,7 @@ class PurchaseAgreementController extends Controller{
                                                 <tr>
                                                     <td>
                                                         <div class="date-and-place">
-                                                            <p>JAKARTA, '.$date->format('d M y').'</p>
+                                                            <p>JAKARTA, '.$currentDate->format('d M y').'</p>
                                                             <p>
                                                                 <b>MENGETAHUI DAN MENYETUJUI</b>
                                                             </p>
@@ -2065,16 +2064,16 @@ class PurchaseAgreementController extends Controller{
                         $status = "Rejected by BOD";
                     } else {
                         switch ($approvalData->level) {
-                            case 2 :
+                            case 1 :
                                 $status = "Rejected by Sales Manager";
                                 break;
-                            case 3:
+                            case 2:
                                 $status = "Rejected by Marketing Manager";
                                 break;
-                            case 4:
+                            case 3:
                                 $status = "Rejected by Finance Manager";
                                 break;
-                            default:
+                            case 4:
                                 $status = "Rejected by Legal";
                                 break;
                         }
