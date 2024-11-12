@@ -21,8 +21,8 @@ return new class extends Migration
             $table->foreign('quote_product_id')->references('id')->on('trx_quote_products');
             $table->unsignedInteger('purchase_agreement_id');
             $table->foreign('purchase_agreement_id')->references('id')->on('trx_purchase_agreements');
-            $table->date('estimate_delivery')->nullable();
             $table->date("start_production")->nullable();
+            $table->date('estimate_delivery')->nullable();
             $table->integer("quantity");
             $table->text("location_delivery")->nullable();
             $table->string("incoterm")->nullable();
