@@ -397,10 +397,10 @@ class PurchaseAgreementController extends Controller{
 
                     DB::beginTransaction();
 
-                    $amount_sales_price = $quote->total_sales_price ?? 0;
-                    $salesPrice = $amount_sales_price / $totalQuantity ;
-                    $tax = $amount_sales_price * 0.11;
-                    $extended_amount = $amount_sales_price + $tax;
+//                    $amount_sales_price = $quote->total_sales_price ?? 0;
+//                    $salesPrice = $amount_sales_price / $totalQuantity ;
+//                    $tax = $amount_sales_price * 0.11;
+//                    $extended_amount = $amount_sales_price + $tax;
 
                     //bulk insert into purchase agreement
                     $purchase_agreement = new PurchaseAgreement();
@@ -419,11 +419,12 @@ class PurchaseAgreementController extends Controller{
                     $purchase_agreement->seller_district = $seller["seller_district"];
                     $purchase_agreement->seller_city = $seller["seller_city"];
                     $purchase_agreement->seller_postal_code = $seller["seller_postal_code"];
-                    $purchase_agreement->sales_price = $salesPrice;
-                    $purchase_agreement->amount_sales_price = $amount_sales_price;
-                    $purchase_agreement->tax = $tax;
-                    $purchase_agreement->extended_amount = $extended_amount;
-//                    $purchase_agreement->leadtime_production = $value["leadtime_production"];
+                    $purchase_agreement->total_quantity = $totalQuantity;
+//                    $purchase_agreement->sales_price = $salesPrice;
+//                    $purchase_agreement->amount_sales_price = $amount_sales_price;
+//                    $purchase_agreement->tax = $tax;
+//                    $purchase_agreement->extended_amount = $extended_amount;
+                    $purchase_agreement->leadtime_production = $value["leadtime_production"];
 
                     if ($purchase_agreement->save()) {
                         foreach ($quoteProduct as $product) {
@@ -432,7 +433,7 @@ class PurchaseAgreementController extends Controller{
                                 "quantity" => $product->quantity,
                                 "term_of_payment" => "",
                                 "location_delivery" => "",
-                                "estimate_delivery" => 0,
+                                "estimate_delivery" => date("Y-m-d"),
                                 "incoterm" => "",
                                 "created_by" => $get_emp->user_id,
                             ]);
