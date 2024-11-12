@@ -563,7 +563,7 @@ class PurchaseAgreementController extends Controller{
                 }
             }
 
-            if ($request->latest_status === "Draft") {
+            if (!$request->latest_status) {
                 $approval = $this->addNewApproval("PJB", $get_emp->user_id, $data_user['findOra']->id,$get_emp->id,25, date("Y-m-d"),$id,1, "");
 
                 if (!$approval['status']) {
@@ -886,7 +886,7 @@ class PurchaseAgreementController extends Controller{
            ],401);
         }
 
-        $purchaseAgreement = PurchaseAgreement::with("quote.employee","products.quoteProduct","customer")->where('id', $id)->first();
+        $purchaseAgreement = PurchaseAgreement::with("quote.employee.organizationAssignments.position","products.quoteProduct","customer")->where('id', $id)->first();
         if (!$purchaseAgreement) {
             return response()->json([
                 'message' => 'Purchase Agreement not found'
@@ -1227,7 +1227,7 @@ class PurchaseAgreementController extends Controller{
                         return response()->json(['status' => 500, 'values' => 'No ORA data found!']);
                     }
 
-                    $findEmployee = Employee::where('id', $trxData->quote->employee_id)->first();
+                    $findEmployee = Employee::where('id', $trxData->quote->employee_id ?? $trxData->purchaseAgreement->quote->employee_id)->first();
                     if (!$findEmployee) {
                         return response()->json(['status' => 500, 'values' => 'No employee found!']);
                     }
@@ -1239,6 +1239,7 @@ class PurchaseAgreementController extends Controller{
                         return response()->json(['status' => 500, 'values' => $san]);
                     }
                 } catch (\Exception $e) {
+                    dd($e->getMessage());
                     DB::rollback();
                     return response()->json(['status' => 500, 'values' => "Error when running approval process"]);
                 }
@@ -2331,6 +2332,7 @@ class PurchaseAgreementController extends Controller{
                 "message" => 'Token Verification failed!'
             ],401);
         }
+        $data_user = $this->globalController->get_info_user($auth->userId);
         $userId = $auth->userId;
         $employee = Employee::where("user_id",$userId)->first();
 
@@ -2397,7 +2399,12 @@ class PurchaseAgreementController extends Controller{
             $whereCondition = $this->buildCustomWhereClause($filterObj);
         }
 
-        $specialWhere = "(trx_approvals.processed = 'waiting' AND trx_approvals.employee_id = $get_emp->id)";
+        $position_name = $data_user["findOra"]->position->sname;
+        if ($position_name === "LEGAL ASSOCIATE") {
+            $specialWhere = "((trx_approvals.processed = 'waiting' AND trx_approvals.employee_id = $get_emp->id) OR trx_purchase_agreements.latest_status = 'Pending approval by BOD')";
+        } else {
+            $specialWhere = "(trx_approvals.processed = 'waiting' AND trx_approvals.employee_id = $get_emp->id)";
+        }
 
         $countQuery = "
                 SELECT COUNT(DISTINCT  trx_purchase_agreements.id,
@@ -2436,6 +2443,7 @@ class PurchaseAgreementController extends Controller{
                                  trx_purchase_agreements.request_date,
                                  trx_purchase_agreements.latest_status,
                                  trx_purchase_agreements.pjb_type,
+                                 trx_purchase_agreements.approval_id,
                                  trx_quote_products.product_name
                 FROM trx_purchase_agreements
                     LEFT JOIN trx_quotes ON trx_purchase_agreements.quote_id = trx_quotes.id

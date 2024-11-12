@@ -4,7 +4,15 @@ namespace App\Http\Controllers\crm;
 
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\GlobalController;
+use App\Http\Models\Approval;
+use App\Http\Models\Crm\Addendum;
+use App\Http\Models\Crm\AddendumProduct;
+use App\Http\Models\Crm\PurchaseAgreement;
 use App\Http\Models\Employee;
+use App\Http\Models\Flow;
+use App\Http\Models\OrganizationAssignment;
+use App\Http\Models\Workflow;
+use App\Http\Models\WorkflowDetail;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -135,6 +143,206 @@ class AddendumController extends Controller
         return array_filter($data, function($item) use ($parameter, $value) {
             return $item[$parameter] == $value;
         });
+    }
+
+    public function addnewApproval($type, $userId, $oraId, $employeeId, $locationId, $dateProcess, $trxId, $levelProcess, $bodyMail) {
+        // Find approval hierarchy
+        $flow = Flow::where('flow_name', $type)->first();
+
+        if (!$flow) {
+            return ['status' => false, 'values' => '... contact IT now!', 'workflow' => $type];
+        }
+
+        $workflowHead = Workflow::where(['flow_id' => $flow->id, 'work_location_id' => $locationId])
+            ->where('valid_from', '<=', $dateProcess)
+            ->whereNull('valid_to')
+            ->first();
+
+
+        if (!$workflowHead) {
+            $workflowHead = Workflow::where(['flow_id' => $flow->id, 'work_location_id' => $locationId])
+                ->where('valid_to', '>=', $dateProcess)
+                ->first();
+            if (!$workflowHead) {
+                return ['status' => false, 'values' => 'Your location is not yet maintained for workflow!', 'workflow' => $type];
+            }
+        }
+
+        $workflowCount = WorkflowDetail::select(
+            'ms_workflow_details.*',
+            'detailData.id as idworkflow',
+            'detailData.valid_from',
+            'detailData.valid_to',
+            'detailData.flow_id',
+            'detailData.work_location_id'
+        )
+            ->where(['detailData.id' => $workflowHead->id])
+            ->leftJoin('ms_workflows as detailData', 'ms_workflow_details.workflow_id', '=', 'detailData.id')
+            ->orderBy('ms_workflow_details.level')
+            ->get()->toArray();
+
+
+        // Set the maximum level count
+        $maxLevel = count($workflowCount);
+        $approverData = null;
+        $approverPosition = null;
+        $workflowData = null;
+        $notes = '';
+
+        while ($levelProcess <= $maxLevel) {
+            $workflow = WorkflowDetail::select(
+                'ms_workflow_details.*',
+                'detailData.id as idworkflow',
+                'detailData.valid_from',
+                'detailData.valid_to',
+                'detailData.flow_id',
+                'detailData.work_location_id'
+            )
+                ->where(['detailData.id' => $workflowHead->id])
+                ->where('ms_workflow_details.level', $levelProcess)
+                ->leftJoin('ms_workflows as detailData', 'ms_workflow_details.workflow_id', '=', 'detailData.id')
+                ->first();
+
+            if (!$workflow) {
+                return ['status' => true, 'finish' => true, 'values' => 'Done approve', 'workflow' => $type, 'notes' => 'at select workflow'];
+            } else {
+                $approverList = explode(',', $workflow->position_id_included);
+                $FirstApprover = explode('-', $approverList[0]);
+
+                $workflowData = $workflow;
+
+                if ($FirstApprover[0] == 'superior') {
+                    $superiorLevel = $FirstApprover[1];
+                    $findSuperior = null;
+                    $no = 1;
+                    for ($i = 0; $i < $superiorLevel; $i++) {
+                        if ($i == 0) {
+                            $approver = OrganizationAssignment::select('empSpr.id as approver_employee_id', 'empSpr.office_email', 'empSpr.user_id', 'oraSpr.id as approver_ora_id')
+                                ->where('trx_organization_assignments.id', $oraId)
+                                ->where('trx_organization_assignments.end_date', '=', null)
+                                ->leftJoin('trx_organization_assignments as oraSpr', 'trx_organization_assignments.superior_id', '=', 'oraSpr.id')
+                                ->leftJoin('ms_employees as empSpr', 'oraSpr.employee_id', '=', 'empSpr.id')
+                                ->first();
+
+                            $findSuperior = $approver;
+                        } else {
+                            $approver = OrganizationAssignment::select('empSpr.id as approver_employee_id', 'empSpr.office_email', 'empSpr.user_id', 'oraSpr.id as approver_ora_id')
+                                ->where('trx_organization_assignments.id', $findSuperior->approver_ora_id)
+                                ->where('trx_organization_assignments.end_date', '=', null)
+                                ->leftJoin('trx_organization_assignments as oraSpr', 'trx_organization_assignments.superior_id', '=', 'oraSpr.id')
+                                ->leftJoin('ms_employees as empSpr', 'oraSpr.employee_id', '=', 'empSpr.id')
+                                ->first();
+
+                            $findSuperior = $approver;
+                        }
+                        $no++;
+                    }
+
+                    if (!$findSuperior) {
+                        $levelProcess++; // Move to the next level
+                        $notes = 'tidak ada superior';
+                        continue; // Continue to the next iteration of the loop
+                    }
+
+                    $approverPosition = $approverList[0];
+                    $approverData = $findSuperior;
+                    break; // Break the loop if an approver is found for the current level
+                } else { // by position ID
+                    // if ($type == "E-SPB") {
+                    /*
+                        Handle non-superior approvers
+                        ketika pada workflow yang termaintan terdapat lebih dari satu posisi,
+                        maka akan diambil posisi yang paling awal saja
+                        diperhatikan proses maintain workflow yang sesuai dengan lapangan
+                        digunakan pada : Presence (setelah dari Superior), E-SPB
+                    */
+                    $data_approver = OrganizationAssignment::select('empSpr.id as approver_employee_id', 'empSpr.office_email', 'empSpr.user_id', 'trx_organization_assignments.id as approver_ora_id', 'positionOra.sname as position_name', 'trx_organization_assignments.work_location_id as work_location')
+                        ->where('position_id', $approverList[0])
+                        ->where('trx_organization_assignments.end_date', '=', null)
+                        ->leftJoin('ms_employees as empSpr', 'trx_organization_assignments.employee_id', '=', 'empSpr.id')
+                        ->leftJoin('ms_positions as positionOra', 'trx_organization_assignments.position_id', '=', 'positionOra.id')
+                        ->orderBy('trx_organization_assignments.id', 'asc')
+                        ->get()->toArray();
+
+                    if (count($data_approver) < 1) {
+                        return ['status' => false, 'values' => 'Approver Position '.$approverList[0].' is not maintenanced!'];
+                    }
+
+                    $array_data_approver = $this->filterDataArray($data_approver, 'work_location', $locationId);
+
+                    if (count($array_data_approver) < 1) {
+                        return ['status' => false, 'values' => 'Position is not maintenance in Work Location '.$locationId.' !'];
+                    }
+
+                    // Untuk mengurutkan dari approver_employee_id terkecil
+                    usort($array_data_approver, function($a, $b) {
+                        return $a['approver_employee_id'] <=> $b['approver_employee_id'];
+                    });
+
+                    // Mengubah array menjadi JSON string, ketika terdapat lebih dari 1 approver, maka akan diambil yang paling awal
+                    $json = json_encode($array_data_approver[0]);
+
+                    // Mengubah JSON string menjadi stdClass object
+                    $approver = json_decode($json);
+
+                    // print_r($approver); exit();
+                    // } else {
+                    //     $approver = OrganizationAssignment::select('empSpr.id as approver_employee_id', 'empSpr.office_email', 'empSpr.user_id', 'trx_organization_assignments.id as approver_ora_id', 'positionOra.sname as position_name')
+                    //         ->where('position_id', $approverList[0])
+                    //         ->where('work_location_id', $locationId)
+                    //         ->leftJoin('ms_employees as empSpr', 'trx_organization_assignments.employee_id', '=', 'empSpr.id')
+                    //         ->leftJoin('ms_positions as positionOra', 'trx_organization_assignments.position_id', '=', 'positionOra.id')
+                    //         ->first();
+                    // }
+
+
+                    if (!$approver) {
+                        $levelProcess++; // Move to the next level
+                        $notes = $approverList[0].' - '.$locationId;
+                        continue; // Continue to the next iteration of the loop
+                    }
+
+                    $approverPosition = $approver->position_name;
+                    $approverData = $approver;
+                }
+
+                if (!$approverData) {
+                    $levelProcess++; // Move to the next level
+                    $notes = 'tidak ada approver data';
+                    continue; // Continue to the next iteration of the loop
+                }
+                break; // Break the loop if an approver is found for the current level
+            }
+        }
+
+        if ($levelProcess > $maxLevel) {
+            return ['status' => true, 'finish' => true, 'values' => 'Done approve', 'workflow' => $type, 'notes' => 'at '.$notes];
+        }
+
+        $currentDateTime = date('Y-m-d H:i:s');
+
+        $newApproval = new Approval;
+        $newApproval->trx_id = $trxId;
+        $newApproval->flow_name =  $type;
+        $newApproval->workflow_detail_id =  $workflowData->id;
+        $newApproval->processed = 'waiting';
+        $newApproval->ora_id =  $approverData->approver_ora_id;
+        $newApproval->employee_id = $approverData->approver_employee_id;
+        $newApproval->created_by = $userId;
+        $newApproval->created_at = $currentDateTime;
+        $newApproval->updated_at = $currentDateTime;
+
+        DB::beginTransaction();
+
+        try {
+            $newApproval->save();
+            DB::commit();
+
+            return ['status' => true, 'finish' => false, 'values' => $newApproval, 'approverPosition' => $approverPosition];
+        } catch (\Exception $e) {
+            // DB::rollback();
+            return ['status' => false, 'values' => 'An error occurred when creating approval, please contact IT!', 'e' => $e, 'workflow' => $workflowData, 'approver' => $approverData, 'bodyMail' => $bodyMail];
+        }
     }
 
     function addendumList(Request $request): JsonResponse {
@@ -418,6 +626,691 @@ class AddendumController extends Controller
                     ]);
                 }
             }
+        }
+    }
+
+    function addendumDetail(Request $request,$id): JsonResponse {
+        $bearerToken = $request->bearerToken();
+        if (!$bearerToken) {
+            return response()->json([
+                'message' => 'Authentication required!'
+            ], 401);
+        }
+        $auth = (object) $this->globalController->auth($bearerToken);
+        if(isset($auth->original['error'])) {
+            return response()->json([
+                "message" => 'Token Verification failed!'
+            ],401);
+        }
+
+        $addendum = Addendum::with("purchaseAgreement.quote.employee.organizationAssignments.position",'addendumProduct.quoteProduct','revAddm')->where("id",$id)->first();
+        if (!$addendum) {
+            return response()->json([
+                'message' => 'Purchase Agreement not found'
+            ], 404);
+        }
+
+        return response()->json([
+            'message' => 'Purchase Agreement Detail',
+            'data' => $addendum
+        ]);
+    }
+
+    function requestAddendum(Request $request, $id) : JsonResponse {
+        $bearerToken = $request->bearerToken();
+        if (!$bearerToken) {
+            return response()->json([
+                'message' => 'Authentication required!'
+            ], 401);
+        }
+        $auth = (object) $this->globalController->auth($bearerToken);
+        if(isset($auth->original['error'])) {
+            return response()->json([
+                "message" => 'Token Verification failed!'
+            ],401);
+        }
+        $data_user = $this->globalController->get_info_user($auth->userId);
+
+        $userId = $auth->userId;
+        $get_emp = Employee::where('user_id',$userId)->first();
+
+        $this->validate($request, [
+            "customer_id" => "required",
+            "request_date" => "required",
+            "type_payment" => "required",
+            "down_payment" => "required",
+            "remark_delivery" => "required",
+            "pjb_type" => "required",
+            "penalty" => "required",
+            "voucher" => "required",
+            "note" => "required",
+            "seller_name" => "required",
+            "seller_address" => "required",
+            "seller_province" => "required",
+            "seller_city" => "required",
+            "seller_district" => "required",
+            "seller_postal_code" => "required",
+            "sales_price" => "required",
+            "amount_sales_price" => "required",
+            "tax" => "required",
+            "extended_amount" => "required",
+            "addendum_product" => "required",
+            'addendum_product.*.quote_product_id' => 'required',
+            'addendum_product.*.quantity' => 'required',
+            'addendum_product.*.estimate_delivery' => 'required',
+            'addendum_product.*.term_of_payment' => 'required',
+            'addendum_product.*.location_delivery' => 'required',
+            'addendum_product.*.incoterm' => 'required',
+            "leadtime_production" => "required",
+            "addm_type" => "required"
+        ]);
+
+        try {
+            DB::beginTransaction();
+            $newAddendum = new Addendum();
+            $newAddendum->customer_id = $request->customer_id;
+            $newAddendum->request_date = $request->request_date;
+            $newAddendum->type_payment = $request->type_payment;
+            $newAddendum->down_payment = $request->down_payment;
+            $newAddendum->remark_delivery = $request->remark_delivery;
+            $newAddendum->pjb_type = $request->pjb_type;
+            $newAddendum->penalty = $request->penalty;
+            $newAddendum->voucher = $request->voucher;
+            $newAddendum->note = $request->note;
+            $newAddendum->seller_name = $request->seller_name;
+            $newAddendum->seller_address = $request->seller_address;
+            $newAddendum->seller_province = $request->seller_province;
+            $newAddendum->seller_city = $request->seller_city;
+            $newAddendum->seller_district = $request->seller_district;
+            $newAddendum->seller_postal_code = $request->seller_postal_code;
+            $newAddendum->sales_price = $request->sales_price;
+            $newAddendum->amount_sales_price = $request->amount_sales_price;
+            $newAddendum->tax = $request->tax;
+            $newAddendum->extended_amount = $request->extended_amount;
+            $newAddendum->created_by = $userId;
+//        $newAddendum->leadtime_production = $request->leadtime_production;
+
+            if ($request->addm_type === "from_pjb") {
+                $purchaseAgreement = PurchaseAgreement::where("id",$id)->first();
+                $newAddendum->purchase_agreement_id = $purchaseAgreement->id;
+                $newAddendum->queue = 1;
+            } else {
+                $addendum = Addendum::where("id",$id)->first();
+                $newAddendum->rev_addm_id = $addendum->id;
+                $newAddendum->queue = $addendum->queue + 1;
+                $newAddendum->purchase_agreement_id = $addendum->purchase_agreement_id;
+            }
+            $newAddendum->save();
+
+            foreach ($request->addendum_product as $product) {
+                try {
+                    $newAddendumProduct = new AddendumProduct();
+                    $newAddendumProduct->addendum_id = $newAddendum->id;
+                    $newAddendumProduct->quote_product_id = $product['quote_product_id'];
+                    $newAddendumProduct->quantity = $product["quantity"];
+                    $newAddendumProduct->incoterm = $product["incoterm"];
+                    $newAddendumProduct->location_delivery = $product["location_delivery"];
+                    $newAddendumProduct->estimate_delivery = $product["estimate_delivery"];
+                    $newAddendumProduct->term_of_payment = $product["term_of_payment"];
+//                $newAddendumProduct->start_production = $product["start_production"];
+                    $newAddendumProduct->created_by = $userId;
+                    $newAddendumProduct->save();
+                } catch (\Exception $e) {
+                    DB::rollBack();
+                    return response()->json([
+                        "message" => "Failed to request Addendum"
+                    ],500);
+                }
+            }
+
+
+            $approval = $this->addNewApproval("PJB", $get_emp->user_id, $data_user['findOra']->id,$get_emp->id,25, date("Y-m-d"),$newAddendum->id,1, "");
+
+            if (!$approval['status']) {
+                AddendumProduct::where("addendum_id",$newAddendum->id)->delete();
+                Addendum::where("id",$newAddendum->id)->delete();
+                DB::rollBack();
+                return response()->json([
+                    'message' => 'Failed to request Purchase Agreement'
+                ], 500);
+            }
+
+            $newAddendum->approval_id =  $approval['values']->id;
+            $newAddendum->latest_status = "Pending approval by Sales Manager";
+            $newAddendum->save();
+
+            DB::commit();
+            return response()->json([
+                'message' => 'Request PJB Addendum Successfully!',
+                'data' => $newAddendum
+            ],201);
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return response()->json([
+                'message' => 'Failed to request addendum',
+                'error' => $e->getMessage()
+            ], 500);
+        }
+    }
+
+    function getAttachment(Request  $request, $id) {
+        $bearerToken = $request->bearerToken();
+        if (!$bearerToken) {
+            return response()->json([
+                'message' => 'Authentication required!'
+            ], 401);
+        }
+        $auth = (object) $this->globalController->auth($bearerToken);
+        if(isset($auth->original['error'])) {
+            return response()->json([
+                "message" => 'Token Verification failed!'
+            ],401);
+        }
+
+        $addendum = Addendum::where('id', $id)->first();
+        if (!$addendum) {
+            return response()->json([
+                'message' => 'Purchase Agreement not found'
+            ], 404);
+        }
+
+        if ($addendum->latest_status === "Fully Approved") {
+            $path = app()->basePath("public/uploads/purchase_agreement/".$addendum->file_pjb_sign_bod);
+            $file = file_get_contents($path);
+            $type = mime_content_type($path);
+            return response($file)->header('Content-Type', $type);
+        } else if ($addendum->latest_status === "Completed") {
+            $path = app()->basePath("public/uploads/purchase_agreement/".$addendum->file_pjb_sign_customer);
+            $file = file_get_contents($path);
+            $type = mime_content_type($path);
+            return response($file)->header('Content-Type', $type);
+        }
+    }
+
+    function uploadAttachment(Request $request, $id) {
+        $bearerToken = $request->bearerToken();
+        if (!$bearerToken) {
+            return response()->json([
+                'message' => 'Authentication required!'
+            ], 401);
+        }
+        $auth = (object) $this->globalController->auth($bearerToken);
+        if(isset($auth->original['error'])) {
+            return response()->json([
+                "message" => 'Token Verification failed!'
+            ],401);
+        }
+        $userId = $auth->userId;
+
+        $addendum = Addendum::findOrFail($id);
+        if (!$addendum) {
+            return response()->json([
+                'message' => 'Purchase Agreement not found'
+            ], 404);
+        }
+
+        $filename = "";
+        if ($request->hasFile("attachment")) {
+            $file = $request->file("attachment");
+            $filename = $userId . '-' . time() . '_' . uniqid() . '.' . $file->getClientOriginalExtension();
+            $file->move(app()->basePath("public/uploads/addendum"),$filename);
+            $request['attachment_pjb_by_customer'] = $filename;
+        }
+
+        if ($addendum->latest_status === "Pending approval by BOD") {
+            $addendum->file_pjb_sign_bod = $filename;
+            $addendum->latest_status = "Fully Approved";
+        } else if ($addendum->latest_status === "Fully Approved") {
+            $addendum->file_pjb_sign_customer = $filename;
+            $addendum->latest_status = "Completed";
+        }
+
+        $addendum->save();
+        return response()->json([
+            "message" => "Successfully upload attachment",
+            "data" => $filename,
+        ]);
+    }
+
+    function approvalMonitoringSummary(Request $request) : JsonResponse {
+        $year = $request->year;
+        $month = $request->month;
+
+        $query = "
+            SELECT COUNT(*) as total FROM trx_addendums WHERE
+        ";
+
+        if ($year || $month) {
+            $query = $query ." (YEAR(request_date) = $year AND MONTH(request_date) = $month) AND";
+        }
+
+        $whereOutstanding = $query." (latest_status != 'Fully Approved' OR latest_status != 'Completed')";
+        $whereCompleted = $query." (latest_status = 'Fully Approved' OR latest_status = 'Completed')";
+        $whereBySales = $query." latest_status REGEXP '(^|[^a-zA-Z])sales([^a-zA-Z]|$)'";
+        $whereByFinance = $query." latest_status REGEXP '(^|[^a-zA-Z])finance([^a-zA-Z]|$)'";
+        $whereByLegal = $query." latest_status REGEXP '(^|[^a-zA-Z])legal([^a-zA-Z]|$)'";
+        $whereByBod = $query." latest_status REGEXP '(^|[^a-zA-Z])bod([^a-zA-Z]|$)'";
+
+        $data["outstanding"] = DB::connection("crm")->select($whereOutstanding)[0]->total;
+        $data["completed"] = DB::connection("crm")->select($whereCompleted)[0]->total;
+        $data['sales'] = DB::connection("crm")->select($whereBySales)[0]->total;
+        $data['finance'] = DB::connection("crm")->select($whereByFinance)[0]->total;
+        $data['legal'] = DB::connection("crm")->select($whereByLegal)[0]->total;
+        $data['bod'] = DB::connection("crm")->select($whereByBod)[0]->total;
+
+        return response()->json([
+            "data" => $data
+        ]);
+    }
+
+    function approvalSummary(Request $request) : JsonResponse {
+        $bearerToken = $request->bearerToken();
+        if (!$bearerToken) {
+            return response()->json([
+                'message' => 'Authentication required!'
+            ], 401);
+        }
+        $auth = (object) $this->globalController->auth($bearerToken);
+        if(isset($auth->original['error'])) {
+            return response()->json([
+                "message" => 'Token Verification failed!'
+            ],401);
+        }
+        $data_user = $this->globalController->get_info_user($auth->userId);
+        $userId = $auth->userId;
+        $get_emp = Employee::where('user_id', $userId)->first();
+
+        $query =  "
+            SELECT COUNT(*) as total FROM trx_addendums
+                LEFT JOIN `main-db`.trx_approvals ON  trx_addendums.approval_id = `main-db`.trx_approvals.id
+            WHERE `main-db`.trx_approvals.employee_id = $get_emp->id
+        ";
+
+        $countApproval = DB::connection("crm")->select($query)[0]->total;
+        return response()->json([
+            "countApproval" => $countApproval
+        ]);
+    }
+
+    function listApprovalMonitoring(Request $request) : JsonResponse {
+        $bearerToken = $request->bearerToken();
+        if (!$bearerToken) {
+            return response()->json([
+                'message' => 'Authentication required!'
+            ], 401);
+        }
+        $auth = (object) $this->globalController->auth($bearerToken);
+        if(isset($auth->original['error'])) {
+            return response()->json([
+                "message" => 'Token Verification failed!'
+            ],401);
+        }
+        $data_user = $this->globalController->get_info_user($auth->userId);
+        $userId = $auth->userId;
+        $get_emp = Employee::where('user_id', $userId)->first();
+
+        $status = $request->status;
+        $per_page = $request->per_page;
+        $page = $request->page;
+        $sort_by = "";
+        $sort_type = $request->sort_type ?? 'asc';
+        $filters = $request->filters;
+
+        switch ($sort_by) {
+            case 'quote_id':
+                $sort_by = 'trx_quotes.quote_number_id_crm';
+                break;
+            case 'latest_status':
+                $sort_by = 'trx_addendums.latest_status';
+                break;
+            case 'pjb_id':
+                $sort_by = 'trx_purchase_agreements.agreement_number';
+                break;
+            case 'pjb_type':
+                $sort_by = 'trx_addendums.pjb_type';
+                break;
+            case 'request_date':
+                $sort_by = 'trx_addendums.request_date';
+                break;
+            default:
+                $sort_by = 'trx_addendums.id';
+                break;
+        }
+
+        $offset = ($page - 1) * $per_page;
+        $paginationEmpty = [
+            'currentPage' => (int) $page,
+            'pageSize' => (int) $per_page,
+            'totalPages' => 1,
+            'totalRecord' => 0,
+        ];
+        $related = [
+        ];
+
+        $sort_type = in_array(strtolower($sort_type), ['asc', 'desc']) ? $sort_type : 'asc';
+
+        $whereCondition = '';
+        if ($filters) {
+            $filterObj = json_decode($filters, true);
+            $whereCondition = $this->buildCustomWhereClause($filterObj);
+        }
+
+        $countQuery = "
+                SELECT
+                    COUNT(*) as total
+                FROM trx_addendums
+                    LEFT JOIN trx_purchase_agreements ON trx_addendums.purchase_agreement_id = trx_purchase_agreements.id
+                    LEFT JOIN trx_quotes ON trx_purchase_agreements.quote_id = trx_quotes.id";
+        $dataQuery = "
+                SELECT DISTINCT
+                    trx_addendums.id,
+                    trx_quotes.quote_number_id_crm,
+                    trx_purchase_agreements.agreement_number,
+                    trx_addendums.request_date,
+                    trx_addendums.latest_status,
+                    trx_addendums.pjb_type,
+                    trx_quote_products.product_name
+                FROM
+                    trx_addendums
+                LEFT JOIN trx_purchase_agreements ON trx_addendums.purchase_agreement_id = trx_purchase_agreements.id
+                LEFT JOIN trx_quotes ON trx_purchase_agreements.quote_id = trx_quotes.id
+                LEFT JOIN trx_addendum_products ON trx_addendums.id = trx_addendum_products.addendum_id
+                LEFT JOIN trx_quote_products ON trx_addendum_products.quote_product_id = trx_quote_products.id
+            ";
+
+        if ($status == 'active') {
+            $specialWhere = "(trx_addendums.latest_status = 'Fully Approved' OR trx_addendums.latest_status = 'Completed')";
+            if ($whereCondition || $specialWhere) {
+                $countQuery .= " WHERE ";
+                $conditions = [];
+                if ($whereCondition) {
+                    $conditions[] = $whereCondition;
+                }
+                if ($specialWhere) {
+                    $conditions[] = $specialWhere;
+                }
+
+                $countQuery .= implode(' AND ', $conditions);
+            }
+            $countQuery .= ";";
+            $totalCount = DB::connection('crm')->select($countQuery)[0]->total;
+
+            if ($whereCondition || $specialWhere) {
+                $dataQuery .= " WHERE ";
+                $conditions = [];
+                if ($whereCondition) {
+                    $conditions[] = $whereCondition;
+                }
+                if ($specialWhere) {
+                    $conditions[] = $specialWhere;
+                }
+                $dataQuery .= implode(" AND ", $conditions);
+            }
+
+            $dataQuery .= " ORDER BY $sort_by $sort_type LIMIT $per_page OFFSET $offset;";
+            $purchaseAgreement = DB::connection('crm')->select($dataQuery);
+
+            $pagination = [
+                'currentPage' => $page,
+                'pageSize' => $per_page,
+                'totalPages' => ceil(($totalCount ? $totalCount : 1) / $per_page),
+                'totalRecord' => $totalCount,
+            ];
+
+            if ($totalCount > 0) {
+                return response()->json([
+                    'data' => $purchaseAgreement,
+                    'pagination' => $pagination,
+                    'related' => $related,
+                ]);
+            } else {
+                return response()->json([
+                    'data' => null,
+                    'pagination' => $paginationEmpty,
+                    'related' => $related,
+                ]);
+            }
+        } else {
+            $specialWhere = "(trx_addendums.latest_status != 'Fully Approved' AND trx_addendums.latest_status != 'Completed')";
+            $countQuery = "
+                SELECT COUNT(DISTINCT  trx_addendums.id,
+                                 trx_quotes.quote_number_id_crm,
+                                 trx_purchase_agreements.agreement_number,
+                                 trx_addendums.request_date,
+                                 trx_addendums.latest_status,
+                                 trx_addendums.pjb_type,
+                                 trx_quote_products.product_name) as total
+                FROM trx_addendums
+                    LEFT JOIN trx_purchase_agreements ON trx_addendums.purchase_agreement_id = trx_purchase_agreements.id
+                    LEFT JOIN trx_quotes ON trx_purchase_agreements.quote_id = trx_quotes.id
+                    LEFT JOIN trx_addendum_products ON trx_addendums.id = trx_addendum_products.addendum_id
+                    LEFT JOIN trx_quote_products ON trx_quotes.id = trx_quote_products.quote_id
+                    LEFT JOIN `main-db`.trx_approvals ON  trx_addendums.approval_id = `main-db`.trx_approvals.id
+                ";
+
+            if ($whereCondition || $specialWhere) {
+                $countQuery .= " WHERE ";
+                $conditions = [];
+                if ($whereCondition) {
+                    $conditions[] = $whereCondition;
+                }
+                if ($specialWhere) {
+                    $conditions[] = $specialWhere;
+                }
+
+                $countQuery .= implode(' AND ', $conditions);
+            }
+            $countQuery .= ";";
+            $totalCount = DB::connection('crm')->select($countQuery)[0]->total;
+
+            $dataQuery = "
+                SELECT DISTINCT  trx_addendums.id,
+                                 trx_quotes.quote_number_id_crm,
+                                 trx_purchase_agreements.agreement_number,
+                                 trx_addendums.request_date,
+                                 trx_addendums.latest_status,
+                                 trx_addendums.pjb_type,
+                                 trx_quote_products.product_name
+                FROM trx_addendums
+                    LEFT JOIN trx_purchase_agreements ON trx_addendums.purchase_agreement_id = trx_purchase_agreements.id
+                    LEFT JOIN trx_quotes ON trx_purchase_agreements.quote_id = trx_quotes.id
+                    LEFT JOIN trx_addendum_products ON trx_addendums.id = trx_addendum_products.addendum_id
+                    LEFT JOIN trx_quote_products ON trx_quotes.id = trx_quote_products.quote_id
+                    LEFT JOIN `main-db`.trx_approvals ON  trx_addendums.approval_id = `main-db`.trx_approvals.id
+                ";
+
+            if ($whereCondition || $specialWhere) {
+                $dataQuery .= " WHERE ";
+                $conditions = [];
+                if ($whereCondition) {
+                    $conditions[] = $whereCondition;
+                }
+                if ($specialWhere) {
+                    $conditions[] = $specialWhere;
+                }
+                $dataQuery .= implode(" AND ", $conditions);
+            }
+
+            $dataQuery .= " ORDER BY $sort_by $sort_type LIMIT $per_page OFFSET $offset;";
+            $purchaseAgreement = DB::connection('crm')->select($dataQuery);
+
+
+            $pagination = [
+                'currentPage' => $page,
+                'pageSize' => $per_page,
+                'totalPages' => ceil(($totalCount ? $totalCount : 1) / $per_page),
+                'totalRecord' => $totalCount,
+            ];
+
+            if ($totalCount > 0) {
+                return response()->json([
+                    'data' => $purchaseAgreement,
+                    'pagination' => $pagination,
+                    'related' => $related,
+                ]);
+            } else {
+                return response()->json([
+                    'data' => null,
+                    'pagination' => $paginationEmpty,
+                    'related' => $related,
+                ]);
+            }
+        }
+    }
+
+    function listNeedApproval(Request  $request) : JsonResponse {
+        $bearerToken = $request->bearerToken();
+        if (!$bearerToken) {
+            return response()->json([
+                'message' => 'Authentication required!'
+            ], 401);
+        }
+        $auth = (object) $this->globalController->auth($bearerToken);
+        if(isset($auth->original['error'])) {
+            return response()->json([
+                "message" => 'Token Verification failed!'
+            ],401);
+        }
+        $data_user = $this->globalController->get_info_user($auth->userId);
+        $userId = $auth->userId;
+        $get_emp = Employee::where('user_id', $userId)->first();
+
+        $status = $request->status;
+        $per_page = $request->per_page;
+        $page = $request->page;
+        $sort_by = "";
+        $sort_type = $request->sort_type ?? 'asc';
+        $filters = $request->filters;
+
+        switch ($sort_by) {
+            case 'quote_id':
+                $sort_by = 'trx_quotes.quote_number_id_crm';
+                break;
+            case 'latest_status':
+                $sort_by = 'trx_addendums.latest_status';
+                break;
+            case 'pjb_id':
+                $sort_by = 'trx_purchase_agreements.agreement_number';
+                break;
+            case 'pjb_type':
+                $sort_by = 'trx_addendums.pjb_type';
+                break;
+            case 'request_date':
+                $sort_by = 'trx_addendums.request_date';
+                break;
+            default:
+                $sort_by = 'trx_addendums.id';
+                break;
+        }
+
+        $offset = ($page - 1) * $per_page;
+        $paginationEmpty = [
+            'currentPage' => (int) $page,
+            'pageSize' => (int) $per_page,
+            'totalPages' => 1,
+            'totalRecord' => 0,
+        ];
+        $related = [
+        ];
+
+        $sort_type = in_array(strtolower($sort_type), ['asc', 'desc']) ? $sort_type : 'asc';
+
+        $whereCondition = '';
+        if ($filters) {
+            $filterObj = json_decode($filters, true);
+            $whereCondition = $this->buildCustomWhereClause($filterObj);
+        }
+
+        $position_name = $data_user["findOra"]->position->sname;
+        if ($position_name === "LEGAL ASSOCIATE") {
+            $specialWhere = "((trx_approvals.processed = 'waiting' AND trx_approvals.employee_id = $get_emp->id) OR trx_purchase_agreements.latest_status = 'Pending approval by BOD')";
+        } else {
+            $specialWhere = "(trx_approvals.processed = 'waiting' AND trx_approvals.employee_id = $get_emp->id)";
+        }
+
+        $countQuery = "
+                SELECT COUNT(DISTINCT  trx_addendums.id,
+                                 trx_quotes.quote_number_id_crm,
+                                 trx_purchase_agreements.agreement_number,
+                                 trx_addendums.request_date,
+                                 trx_addendums.latest_status,
+                                 trx_addendums.pjb_type,
+                                 trx_quote_products.product_name) as total
+                FROM trx_addendums
+                    LEFT JOIN trx_purchase_agreements ON trx_addendums.purchase_agreement_id = trx_purchase_agreements.id
+                    LEFT JOIN trx_quotes ON trx_purchase_agreements.quote_id = trx_quotes.id
+                    LEFT JOIN trx_addendum_products ON trx_addendums.id = trx_addendum_products.addendum_id
+                    LEFT JOIN trx_quote_products ON trx_quotes.id = trx_quote_products.quote_id
+                    LEFT JOIN `main-db`.trx_approvals ON  trx_addendums.approval_id = `main-db`.trx_approvals.id
+                ";
+
+        if ($whereCondition || $specialWhere) {
+            $countQuery .= " WHERE ";
+            $conditions = [];
+            if ($whereCondition) {
+                $conditions[] = $whereCondition;
+            }
+            if ($specialWhere) {
+                $conditions[] = $specialWhere;
+            }
+
+            $countQuery .= implode(' AND ', $conditions);
+        }
+        $countQuery .= ";";
+        $totalCount = DB::connection('crm')->select($countQuery)[0]->total;
+
+        $dataQuery = "
+                SELECT DISTINCT  trx_addendums.id,
+                                 trx_quotes.quote_number_id_crm,
+                                 trx_purchase_agreements.agreement_number,
+                                 trx_addendums.request_date,
+                                 trx_addendums.latest_status,
+                                 trx_addendums.pjb_type,
+                                 trx_addendums.approval_id,
+                                 trx_quote_products.product_name
+                FROM trx_addendums
+                    LEFT JOIN trx_purchase_agreements ON trx_addendums.purchase_agreement_id = trx_purchase_agreements.id
+                    LEFT JOIN trx_quotes ON trx_purchase_agreements.quote_id = trx_quotes.id
+                    LEFT JOIN trx_addendum_products ON trx_addendums.id = trx_addendum_products.addendum_id
+                    LEFT JOIN trx_quote_products ON trx_quotes.id = trx_quote_products.quote_id
+                    LEFT JOIN `main-db`.trx_approvals ON  trx_addendums.approval_id = `main-db`.trx_approvals.id
+                ";
+
+        if ($whereCondition || $specialWhere) {
+            $dataQuery .= " WHERE ";
+            $conditions = [];
+            if ($whereCondition) {
+                $conditions[] = $whereCondition;
+            }
+            if ($specialWhere) {
+                $conditions[] = $specialWhere;
+            }
+            $dataQuery .= implode(" AND ", $conditions);
+        }
+
+        $dataQuery .= " ORDER BY $sort_by $sort_type LIMIT $per_page OFFSET $offset;";
+        $purchaseAgreement = DB::connection('crm')->select($dataQuery);
+
+
+        $pagination = [
+            'currentPage' => $page,
+            'pageSize' => $per_page,
+            'totalPages' => ceil(($totalCount ? $totalCount : 1) / $per_page),
+            'totalRecord' => $totalCount,
+        ];
+
+        if ($totalCount > 0) {
+            return response()->json([
+                'data' => $purchaseAgreement,
+                'pagination' => $pagination,
+                'related' => $related,
+            ]);
+        } else {
+            return response()->json([
+                'data' => null,
+                'pagination' => $paginationEmpty,
+                'related' => $related,
+            ]);
         }
     }
 }

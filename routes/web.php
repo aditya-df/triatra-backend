@@ -39,6 +39,12 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
 
     //PJB Addendum
     $router->get('/addendum','crm\AddendumController@addendumList');
+    $router->get('/addendum/{id}','crm\AddendumController@addendumDetail');
+    $router->put('/addendum/request/{id}','crm\AddendumController@requestAddendum');
+    $router->get('/addendum/approval/approval-monitoring','crm\AddendumController@approvalMonitoringSummary');
+    $router->get('/addendum/approval/approval-summary','crm\AddendumController@approvalSummary');
+    $router->get('/addendum/approval/list-approval-monitoring','crm\AddendumController@listApprovalMonitoring');
+    $router->get('/addendum/approval/list-need-approval','crm\AddendumController@listNeedApproval');
 
     // VHS - mobile
     $router->post('/vhs/index-mobile', 'VendorHeldStocksController@getTotalTransaction');
@@ -1052,8 +1058,8 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     // Email
     $router->post('/send-mail-notification', 'MailController@sendEmailForWebTriatra');
 
-    $router->post('/send-mail-forgot', 'MailController@SendForgotPassword'); 
-    
+    $router->post('/send-mail-forgot', 'MailController@SendForgotPassword');
+
     $router->get('/reset-password', 'MailController@ResetPassword');
     // END Email
 
