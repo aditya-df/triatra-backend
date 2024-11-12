@@ -36,6 +36,7 @@ return new class extends Migration
             $table->decimal('penalty',15,2)->nullable();
             $table->decimal('voucher',15,2)->nullable();
             $table->text('note')->nullable();
+            $table->integer("total_quantity");
             $table->integer("leadtime_production");
             $table->text("reject_reason")->nullable();
             $table->text("term_of_payment")->nullable();
