@@ -8,14 +8,17 @@ use App\Http\Models\Approval;
 use App\Http\Models\Crm\Addendum;
 use App\Http\Models\Crm\AddendumProduct;
 use App\Http\Models\Crm\PurchaseAgreement;
+use App\Http\Models\Crm\PurchaseAgreementProduct;
 use App\Http\Models\Employee;
 use App\Http\Models\Flow;
 use App\Http\Models\OrganizationAssignment;
+use App\Http\Models\Position;
 use App\Http\Models\Workflow;
 use App\Http\Models\WorkflowDetail;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 class AddendumController extends Controller
 {
@@ -421,7 +424,7 @@ class AddendumController extends Controller
                     trx_purchase_agreements.agreement_number,
                     trx_addendums.request_date,
                     trx_addendums.latest_status,
-                    trx_addendums.pjb_type,
+                    trx_purchase_agreements.pjb_type,
                     trx_quote_products.product_name
                 FROM
                     trx_addendums
@@ -548,7 +551,7 @@ class AddendumController extends Controller
                                  trx_purchase_agreements.agreement_number,
                                  trx_addendums.request_date,
                                  trx_addendums.latest_status,
-                                 trx_addendums.pjb_type,
+                                 trx_purchase_agreements.pjb_type,
                                  trx_quote_products.product_name) as total
                 FROM trx_addendums
                     LEFT JOIN trx_purchase_agreements ON trx_addendums.purchase_agreement_id = trx_purchase_agreements.id
@@ -579,7 +582,7 @@ class AddendumController extends Controller
                                  trx_purchase_agreements.agreement_number,
                                  trx_addendums.request_date,
                                  trx_addendums.latest_status,
-                                 trx_addendums.pjb_type,
+                                 trx_purchase_agreements.pjb_type,
                                  trx_quote_products.product_name
                 FROM trx_addendums
                     LEFT JOIN trx_purchase_agreements ON trx_addendums.purchase_agreement_id = trx_purchase_agreements.id
@@ -679,7 +682,6 @@ class AddendumController extends Controller
             "request_date" => "required",
             "type_payment" => "required",
             "down_payment" => "required",
-            "remark_delivery" => "required",
             "pjb_type" => "required",
             "penalty" => "required",
             "voucher" => "required",
@@ -690,30 +692,26 @@ class AddendumController extends Controller
             "seller_city" => "required",
             "seller_district" => "required",
             "seller_postal_code" => "required",
-            "sales_price" => "required",
-            "amount_sales_price" => "required",
-            "tax" => "required",
-            "extended_amount" => "required",
             "addendum_product" => "required",
             'addendum_product.*.quote_product_id' => 'required',
             'addendum_product.*.quantity' => 'required',
             'addendum_product.*.estimate_delivery' => 'required',
-            'addendum_product.*.term_of_payment' => 'required',
             'addendum_product.*.location_delivery' => 'required',
             'addendum_product.*.incoterm' => 'required',
             "leadtime_production" => "required",
-            "addm_type" => "required"
+            "addm_type" => "required",
+            "total_quantity" => "required"
         ]);
 
         try {
             DB::beginTransaction();
             $newAddendum = new Addendum();
             $newAddendum->customer_id = $request->customer_id;
+            $newAddendum->agreement_number = $request->agreement_number;
             $newAddendum->request_date = $request->request_date;
             $newAddendum->type_payment = $request->type_payment;
             $newAddendum->down_payment = $request->down_payment;
             $newAddendum->remark_delivery = $request->remark_delivery;
-            $newAddendum->pjb_type = $request->pjb_type;
             $newAddendum->penalty = $request->penalty;
             $newAddendum->voucher = $request->voucher;
             $newAddendum->note = $request->note;
@@ -723,12 +721,11 @@ class AddendumController extends Controller
             $newAddendum->seller_city = $request->seller_city;
             $newAddendum->seller_district = $request->seller_district;
             $newAddendum->seller_postal_code = $request->seller_postal_code;
-            $newAddendum->sales_price = $request->sales_price;
-            $newAddendum->amount_sales_price = $request->amount_sales_price;
-            $newAddendum->tax = $request->tax;
-            $newAddendum->extended_amount = $request->extended_amount;
             $newAddendum->created_by = $userId;
-//        $newAddendum->leadtime_production = $request->leadtime_production;
+            $newAddendum->leadtime_production = $request->leadtime_production;
+            $newAddendum->term_of_payment = $request->term_of_payment;
+            $newAddendum->total_quantity = $request->total_quantity;
+            $newAddendum->latest_status = "In Progress";
 
             if ($request->addm_type === "from_pjb") {
                 $purchaseAgreement = PurchaseAgreement::where("id",$id)->first();
@@ -751,8 +748,7 @@ class AddendumController extends Controller
                     $newAddendumProduct->incoterm = $product["incoterm"];
                     $newAddendumProduct->location_delivery = $product["location_delivery"];
                     $newAddendumProduct->estimate_delivery = $product["estimate_delivery"];
-                    $newAddendumProduct->term_of_payment = $product["term_of_payment"];
-//                $newAddendumProduct->start_production = $product["start_production"];
+                    $newAddendumProduct->start_production = $product["start_production"];
                     $newAddendumProduct->created_by = $userId;
                     $newAddendumProduct->save();
                 } catch (\Exception $e) {
@@ -790,6 +786,118 @@ class AddendumController extends Controller
                 'message' => 'Failed to request addendum',
                 'error' => $e->getMessage()
             ], 500);
+        }
+    }
+
+    function editAddendum(Request $request, $id) : JsonResponse {
+        $bearerToken = $request->bearerToken();
+        if (!$bearerToken) {
+            return response()->json([
+                'message' => 'Authentication required!'
+            ], 401);
+        }
+        $auth = (object) $this->globalController->auth($bearerToken);
+        if(isset($auth->original['error'])) {
+            return response()->json([
+                "message" => 'Token Verification failed!'
+            ],401);
+        }
+        $data_user = $this->globalController->get_info_user($auth->userId);
+        $userId = $auth->userId;
+
+        $addendum = Addendum::with("purchaseAgreement.quote")->where('id', $id)->first();
+        if (!$addendum) {
+            return response()->json([
+                'message' => 'Purchase Agreement not found'
+            ], 404);
+        }
+
+        $this->validate($request, [
+            "customer_id" => "required",
+            "request_date" => "required",
+            "type_payment" => "required",
+            "down_payment" => "required",
+            "penalty" => "required",
+            "voucher" => "required",
+            "note" => "required",
+            "seller_name" => "required",
+            "seller_address" => "required",
+            "seller_province" => "required",
+            "seller_city" => "required",
+            "seller_district" => "required",
+            "seller_postal_code" => "required",
+            "addendum_product" => "required",
+            'addendum_product.*.quote_product_id' => 'required',
+            'addendum_product.*.quantity' => 'required',
+            'addendum_product.*.estimate_delivery' => 'required',
+            'addendum_product.*.location_delivery' => 'required',
+            'addendum_product.*.incoterm' => 'required',
+        ]);
+
+        $get_emp = Employee::where('id', $addendum->purchaseAgreement->quote->employee_id)->first();
+        DB::beginTransaction();
+
+        try {
+            $addendum->request_date = $request->request_date;
+            $addendum->agreement_number = $request->agreement_number;
+            $addendum->seller_name = $request->seller_name;
+            $addendum->seller_address = $request->seller_address;
+            $addendum->seller_province = $request->seller_province;
+            $addendum->seller_city = $request->seller_city;
+            $addendum->seller_district = $request->seller_district;
+            $addendum->seller_postal_code = $request->seller_postal_code;
+            $addendum->customer_id = $request->customer_id;
+            $addendum->type_payment = $request->type_payment;
+            $addendum->down_payment = $request->down_payment;
+            $addendum->note = $request->note;
+            $addendum->voucher = $request->voucher;
+            $addendum->penalty = $request->penalty;
+            $addendum->updated_by = $userId;
+
+            foreach ($request->addendum_product as $product) {
+                try {
+                    AddendumProduct::where("id",$product['id'])->update([
+                        "quote_product_id" => $product['quote_product_id'],
+                        "quantity" => $product['quantity'],
+                        "location_delivery" => $product['location_delivery'],
+                        "estimate_delivery" => $product['estimate_delivery'],
+                        "incoterm" => $product['incoterm'],
+                        "updated_by" => $userId,
+                        "created_by" => $userId,
+                    ]);
+                } catch (\Exception $e) {
+                    DB::rollBack();
+                    return response()->json([
+                        'message' => $e->getMessage()
+                    ], 500);
+                }
+            }
+
+            if (Str::contains($addendum->latest_status, "rejected") || Str::contains($addendum->latest_status,"Rejected")) {
+                $approval = $this->addNewApproval("PJB", $get_emp->user_id, $data_user['findOra']->id,$get_emp->id,25, date("Y-m-d"),$id,1, "");
+
+                if (!$approval['status']) {
+                    DB::rollBack();
+                    return response()->json([
+                        'message' => 'Failed to update Purchase Agreement'
+                    ], 500);
+                }
+
+                $addendum->approval_id = $approval['values']->id;
+                $addendum->latest_status = "Pending approval by Sales Manager";
+            }
+
+            $addendum->save();
+            DB::commit();
+
+            return response()->json([
+                'message' => 'Request Purchase Agreement Successfully!'
+            ],201);
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return response()->json([
+                "message" => "Failed to edit addendum"
+            ],500);
         }
     }
 
@@ -1008,7 +1116,7 @@ class AddendumController extends Controller
                     trx_purchase_agreements.agreement_number,
                     trx_addendums.request_date,
                     trx_addendums.latest_status,
-                    trx_addendums.pjb_type,
+                    trx_purchase_agreements.pjb_type,
                     trx_quote_products.product_name
                 FROM
                     trx_addendums
@@ -1078,7 +1186,7 @@ class AddendumController extends Controller
                                  trx_purchase_agreements.agreement_number,
                                  trx_addendums.request_date,
                                  trx_addendums.latest_status,
-                                 trx_addendums.pjb_type,
+                                 trx_purchase_agreements.pjb_type,
                                  trx_quote_products.product_name) as total
                 FROM trx_addendums
                     LEFT JOIN trx_purchase_agreements ON trx_addendums.purchase_agreement_id = trx_purchase_agreements.id
@@ -1109,7 +1217,7 @@ class AddendumController extends Controller
                                  trx_purchase_agreements.agreement_number,
                                  trx_addendums.request_date,
                                  trx_addendums.latest_status,
-                                 trx_addendums.pjb_type,
+                                 trx_purchase_agreements.pjb_type,
                                  trx_quote_products.product_name
                 FROM trx_addendums
                     LEFT JOIN trx_purchase_agreements ON trx_addendums.purchase_agreement_id = trx_purchase_agreements.id
@@ -1234,7 +1342,7 @@ class AddendumController extends Controller
                                  trx_purchase_agreements.agreement_number,
                                  trx_addendums.request_date,
                                  trx_addendums.latest_status,
-                                 trx_addendums.pjb_type,
+                                 trx_purchase_agreements.pjb_type,
                                  trx_quote_products.product_name) as total
                 FROM trx_addendums
                     LEFT JOIN trx_purchase_agreements ON trx_addendums.purchase_agreement_id = trx_purchase_agreements.id
@@ -1265,7 +1373,7 @@ class AddendumController extends Controller
                                  trx_purchase_agreements.agreement_number,
                                  trx_addendums.request_date,
                                  trx_addendums.latest_status,
-                                 trx_addendums.pjb_type,
+                                 trx_purchase_agreements.pjb_type,
                                  trx_addendums.approval_id,
                                  trx_quote_products.product_name
                 FROM trx_addendums
