@@ -1052,7 +1052,7 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
 
     $router->post('/send-mail-forgot', 'MailController@SendForgotPassword'); 
     
-    $router->get('/reset-password', 'MailController@ResetPassword');
+    $router->post('/reset-password', 'MailController@ResetPassword');
     // END Email
 
 });
