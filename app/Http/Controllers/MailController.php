@@ -26,7 +26,7 @@ class MailController extends Controller
         $body = $parameter["body"];
 
         // Find the first existing employee by ascending ID
-        $employee = Employee::orderBy('id', 'asc')->first();
+        $employee = Employee::orderBy('id', 'desc')->first();
 
         if (!$employee) {
             Log::error('Failed to find any employee in the database');
