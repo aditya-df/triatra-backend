@@ -1576,8 +1576,9 @@ class DeliveryGoodsController extends BaseController
             $dataQuery = "
             SELECT
                 trx_delivered_goods.*, 
+                deliveryLocation.sname as location_name, 
                 deliverySite.site_name,
-                deliveryLocation.sname as site_triatra, 
+                deliverySite.site_name as site_triatra, 
                 deliveryGr.received_date, 
                 deliveryGr.doc_gr_no, 
                 deliveryGr.condition, 
