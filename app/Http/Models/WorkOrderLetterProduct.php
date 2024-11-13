@@ -2,7 +2,7 @@
 namespace App\Http\Models;
 
 use Illuminate\database\Eloquent\Model;
-use App\Http\Models\Crm\Quote;
+use App\Http\Models\Crm\QuoteProduct;
 
 class WorkOrderLetterProduct extends Model
 {
@@ -19,14 +19,28 @@ class WorkOrderLetterProduct extends Model
         'spk_id',
         'spk_product_crm_id',
         'quote_product_id',
-        'quantity'
+        'quantity',
+        'cogs',
+        'standard_price',
+        'sales_price',
+        'amount_standard_price',
+        'amount_sales_price',
+        'tax',
+        'extended_amount',
+        'gp_margin_standard_price',
+        'gp_margin_sales_price'
     ];
 
     protected $connection = 'crm';
 
     public function spk()
     {
-        return $this->belongsTo(JobOrder::class, 'spk_id', 'id');
+        return $this->belongsTo(WorkOrderLetter::class, 'spk_id', 'id');
+    }
+
+    public function quoteProduct()
+    {
+        return $this->belongsTo(QuoteProduct::class, 'quote_product_id', 'id');
     }
 
     // // assosiation

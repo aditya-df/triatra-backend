@@ -7,8 +7,8 @@ ini_set('memory_limit', '2G');
 
 use App\Http\Controllers\GlobalController;
 
-use App\Http\Models\GrossProfitMargins;
-use App\Http\Models\TransactionTypes;
+use App\Http\Models\GrossProfitMargin;
+use App\Http\Models\TransactionType;
 use App\Http\Models\WorkLocation;
 use Illuminate\Http\Request;
 // use Illuminate\Support\Facades\Validator;
@@ -280,7 +280,7 @@ class GrossProfitStandardPricesController extends Controller
             $auth = $this->globalController->auth($bearerToken);
             if (!isset($auth->original['error'])) {
                 $description = $parameter["description"] ? strtolower($parameter["description"]) : null;
-                $query = TransactionTypes::query();
+                $query = TransactionType::query();
 
                 if ($description) {
                     $query->whereRaw('description LIKE ?', ["%$description%"]);
@@ -371,7 +371,7 @@ class GrossProfitStandardPricesController extends Controller
                     return response()->json(['data' => $data], 200);
                 }
 
-                $transactionType = TransactionTypes::where("id", $transactionTypeId)->first();
+                $transactionType = TransactionType::where("id", $transactionTypeId)->first();
 
                 if (!$transactionType) {
                     $data['result'] = NULL;
@@ -379,7 +379,7 @@ class GrossProfitStandardPricesController extends Controller
                     return response()->json(['data' => $data], 200);
                 }
 
-                $data = GrossProfitMargins::create([
+                $data = GrossProfitMargin::create([
                     "created_by" => $userId,
                     "updated_by" => $userId,
                     "work_location_id" => $workLocationId,
@@ -426,7 +426,7 @@ class GrossProfitStandardPricesController extends Controller
                 $validTo = $parameter["validTo"];
                 $status = $parameter["status"];
 
-                $query = GrossProfitMargins::where("id", $id);
+                $query = GrossProfitMargin::where("id", $id);
 
                 $gpMargin = $query->first();
 
@@ -444,7 +444,7 @@ class GrossProfitStandardPricesController extends Controller
                     return response()->json(['data' => $data], 200);
                 }
 
-                $transactionType = TransactionTypes::where("id", $transactionTypeId)->first();
+                $transactionType = TransactionType::where("id", $transactionTypeId)->first();
 
                 if (!$transactionType) {
                     $data['result'] = NULL;
@@ -490,7 +490,7 @@ class GrossProfitStandardPricesController extends Controller
         if ($bearerToken != '' && $bearerToken != null) {
             $auth = $this->globalController->auth($bearerToken);
             if (!isset($auth->original['error'])) {
-                $query = GrossProfitMargins::where("id", $id);
+                $query = GrossProfitMargin::where("id", $id);
 
                 $gpMargin = $query->first();
 
