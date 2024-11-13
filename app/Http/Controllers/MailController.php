@@ -24,6 +24,8 @@ class MailController extends Controller
         $name = $parameter["name"];
         $phone = $parameter["phone"];
         $body = $parameter["body"];
+        $cc_email = $parameter["cc_email"];
+        $bcc_email = $parameter["bcc_email"];
 
         // Find the first existing employee by ascending ID
         $employee = Employee::orderBy('id', 'desc')->first();
@@ -37,6 +39,8 @@ class MailController extends Controller
         // User to Admin Email
         $userToAdminEmail = new EmailQueue();
         $userToAdminEmail->recipient_email = $mailTo;
+        $userToAdminEmail->cc_email = $cc_email;
+        $userToAdminEmail->bcc_email = $bcc_email;
         $userToAdminEmail->subject = $subject;
         $userToAdminEmail->email_type = 'triatra';
         $userToAdminEmail->user_id_target = $employee->user->id;
@@ -107,7 +111,6 @@ class MailController extends Controller
         $subject = $request->input('subject');
         $body = $request->input('body');
         $link = $request->input('link');
-        
 
         $employee = Employee::where('office_email', $mailTo)->first();
 
