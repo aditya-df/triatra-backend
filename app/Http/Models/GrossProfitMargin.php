@@ -3,7 +3,7 @@ namespace App\Http\Models;
 
 use Illuminate\database\Eloquent\Model;
 
-class GrossProfitMargins extends Model
+class GrossProfitMargin extends Model
 {
     // Define your model properties and relationships here.
 
@@ -32,7 +32,7 @@ class GrossProfitMargins extends Model
 
     public function transactionTypes()
     {
-        return $this->belongsTo(TransactionTypes::class, 'transaction_type_id', 'id');
+        return $this->belongsTo(TransactionType::class, 'transaction_type_id', 'id');
     }
 
     // // assosiation
