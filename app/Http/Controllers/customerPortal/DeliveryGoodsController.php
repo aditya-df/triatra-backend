@@ -1520,21 +1520,21 @@ class DeliveryGoodsController extends BaseController
                 $whereCondition = $this->buildCustomWhereClause($filterObj);
             }
 
-                 $userId = $request->attributes->get('userAuth');
+            $userId = $request->attributes->get('userAuth');
 
-        // find nrp
-        $findNrp = user::where('id', $userId)->first();
+            // find nrp
+            $findNrp = user::where('id', $userId)->first();
 
-        if (!$findNrp) {
-            return response()->json(['status' => 500, 'values' => 'No User found!']);
-        }
+            if (!$findNrp) {
+                return response()->json(['status' => 500, 'values' => 'No User found!']);
+            }
 
-        // Find the employee by NRP
-        $findEmployee = Employee::where('nrp', $findNrp->username)->first();
+            // Find the employee by NRP
+            $findEmployee = Employee::where('nrp', $findNrp->username)->first();
 
-        if (!$findEmployee) {
-            return response()->json(['status' => 500, 'values' => 'No employee found!']);
-        }
+            if (!$findEmployee) {
+                return response()->json(['status' => 500, 'values' => 'No employee found!']);
+            }
 
             // Check organization assignments
             $findOra = OrganizationAssignment::where([
@@ -1545,7 +1545,6 @@ class DeliveryGoodsController extends BaseController
             if (!$findOra) {
                 return response()->json(['status' => 500, 'values' => 'No assignment found. Please contact HC!']);
             }
-
 
             $firstWhere = '';
         
@@ -1596,7 +1595,7 @@ class DeliveryGoodsController extends BaseController
             LEFT JOIN
                 `core-db`.trx_dc_returns AS dc ON trx_delivered_goods.id = dc.delivered_good_id
             WHERE
-                business_type = '" . $type . "' ". ($whereCondition ? ' AND (' . $whereCondition .')' : '') . "
+                business_type = '" . $type . "' " . $firstWhere . ($whereCondition ? ' AND (' . $whereCondition .')' : '') . "
             ORDER BY
                 $sortCol $sortVal
         ";
