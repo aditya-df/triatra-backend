@@ -215,6 +215,20 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
         'uses' => 'PriceCalculationRequestsController@submitPCR',
     ]);
 
+    // SPK
+    $router->post('/spk/index', [
+        // 'middleware' => 'access:SPK - INDEX',
+        'uses' => 'WorkOrderLettersController@index',
+    ]);
+    $router->post('/spk/save-approval', [
+        // 'middleware' => 'access:SPK - INDEX',
+        'uses' => 'WorkOrderLettersController@saveApproval',
+    ]);
+    $router->get('/spk/{id}', [
+        // 'middleware' => 'access:SPK - INDEX',
+        'uses' => 'WorkOrderLettersController@getById',
+    ]);
+
     //not yet used
     $router->post('/operationsuggestions', 'OperationSuggestionsController@index');
     $router->get('/billinglists', 'BillingListsController@index');

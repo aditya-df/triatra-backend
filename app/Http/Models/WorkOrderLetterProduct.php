@@ -19,7 +19,16 @@ class WorkOrderLetterProduct extends Model
         'spk_id',
         'spk_product_crm_id',
         'quote_product_id',
-        'quantity'
+        'quantity',
+        'cogs',
+        'standard_price',
+        'sales_price',
+        'amount_standard_price',
+        'amount_sales_price',
+        'tax',
+        'extended_amount',
+        'gp_margin_standard_price',
+        'gp_margin_sales_price'
     ];
 
     protected $connection = 'crm';

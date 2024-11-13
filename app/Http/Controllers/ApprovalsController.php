@@ -41,6 +41,8 @@ use App\Http\Controllers\GlobalController;
 use App\Http\Models\Crm\Quote;
 use App\Http\Models\Crm\QuoteProduct;
 use App\Http\Models\PriceCalculationRequest;
+use App\Http\Models\WorkLocation;
+use App\Http\Models\WorkOrderLetter;
 use Kreait\Firebase\Factory;
 use Kreait\Firebase\Messaging\CloudMessage;
 use Illuminate\Support\Facades\Log;
@@ -603,6 +605,7 @@ class ApprovalsController extends BaseController
             // update aproval_id
             $existingData = Approval::findOrFail($approvalId);
             $existingData->processed = 'approved';
+            $existingData->updated_by = $userId;
 
             $existingData->save();
             DB::commit();
@@ -763,175 +766,13 @@ class ApprovalsController extends BaseController
                     break;
 
                 case 'PCR':
-                    $existingData->updated_by = $userId;
-                    $existingDataPCR = PriceCalculationRequest::with(['approval.organization.position', 'quote'])
-                        ->findOrFail($approvalData->trx_id);
-
-                    if ($existingDataPCR->latest_status != "Submitted") {
-                        $data['result'] = null;
-                        $data['message'] = 'PCR is not in the correct status!';
-                        return response()->json(['data' => $data], 400);
-                    }
-
-                    // Update to crm
-                    $status_token = 'on_process';
-                    $limit_loop = 0;
-                    while ($status_token == 'on_process' && $limit_loop < 10) {
-                        $get_token_crm = $this->globalController->get_token_crm_triatra();
-                        if ($get_token_crm != 'failed get token') {
-                            $status_token = 'finish';
-                            // break;
-                        }
-                        $limit_loop++;
-                    }
-
-                    if ($status_token == 'finish') {
-                        // Do something with the response (e.g., display or process it)
-                        $token = $get_token_crm;
-
-                        $payload = array(
-                            'kre_validity_to' => null,
-                            'kre_pricing_date' => null,
-                            'kre_pcr_status' => 3,
-                            'kre_lead_time' => null,
-                            'kre_delivery_term' => null,
-                            'kre_waranty' => null,
-                            'kre_url_attachment' => null,
-                        );
-                        $payload = json_encode($payload);
-
-                        // Update PCR Detail
-                        $url = SystemConfig::where('id', '84')->first()->value; //dev&prod
-                        $url = str_replace('<pcr_header_id_crm>', $existingDataPCR->pcr_header_id_crm, $url);
-                        $ch = curl_init();
-
-                        curl_setopt($ch, CURLOPT_URL, $url);
-                        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-                        curl_setopt($ch, CURLOPT_CUSTOMREQUEST, 'PATCH');
-                        curl_setopt($ch, CURLOPT_POSTFIELDS, $payload);
-                        curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
-                        curl_setopt($ch, CURLOPT_HTTPHEADER, array(
-                            'Content-type: application/json',
-                            'Authorization: Bearer ' . $token
-                        ));
-
-                        $response3 = curl_exec($ch);
-                        if (curl_errno($ch)) {
-                            $existingData->processed = 'waiting';
-                            $existingData->save();
-                            return response()->json(['status' => 200, 'values' => 'cURL error: ' . curl_error($ch)]);
-
-                        }
-
-                        curl_close($ch);
-                        $decode3 = json_decode($response3);
-
-                        if (isset($decode3->error)) {
-                            // Handle the case where the cURL request failed
-                            $existingData->processed = 'waiting';
-                            $existingData->save();
-
-                            $data['result'] = "error crm : " . $decode3->error;
-                            $data['message'] = 'Failed to approve PCR!';
-                            return response()->json(['data' => $data], 500);
-                        } else {
-                            $existingDataPCR->latest_status = "Approved by " . $existingDataPCR->approval->organization->position->sname;
-                            $existingDataPCR->updated_by = $userId;
-                            $existingDataPCR->save();
-                            DB::commit();
-
-                            $findEmployee = Employee::where('user_id', $existingDataPCR->created_by)->first();
-                            if (!$findEmployee) {
-                                return response()->json(['status' => 500, 'values' => 'No employee found!']);
-                            }
-
-                            $bodyMail = "
-                                        <div style='margin: 20px; font-family: Arial, sans-serif;'>
-                                            <p>Dear " . $existingDataPCR->quote->employee->full_name . ",</p>
-                                            <p>We are pleased to inform you that your price calculation request for the following product/service has been confirmed as a valid request.</p>
-                                            <p>The price calculation process will now proceed.</p>
-                                            <h3>Approval Detail:</h3>
-                                            <table style='width: 100%; border-collapse: collapse;'>
-                                                <tr>
-                                                    <th style='text-align: left; padding: 8px;'>Approver</th>
-                                                    <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->quote->approval->employee->full_name . " - " . $existingDataPCR->quote->approval->organization->position->sname . "</td>
-                                                </tr>
-                                                <tr>
-                                                    <th style='text-align: left; padding: 8px;'>Datetime Approval</th>
-                                                    <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->quote->created_at . "</td>
-                                                </tr>
-                                                <tr>
-                                                    <th style='text-align: left; padding: 8px;'>Status</th>
-                                                    <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->latest_status . "</td>
-                                                </tr>
-                                            </table>
-                                            
-                                            <br>
-                                            <br>
-                                            
-                                            <h3>Request Detail:</h3>
-                                            <table style='width: 100%; border-collapse: collapse;'>
-                                                <tr>
-                                                    <th style='text-align: left; padding: 8px;'>PCR ID</th>
-                                                    <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->pcr_header_crm_id . "</td>
-                                                </tr>
-                                                <tr>
-                                                    <th style='text-align: left; padding: 8px;'>Quote</th>
-                                                    <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->quote->quote_number . "</td>
-                                                </tr>
-                                                <tr>
-                                                    <th style='text-align: left; padding: 8px;'>Requester</th>
-                                                    <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->quote->employee->full_name . "</td>
-                                                </tr>
-                                                <tr>
-                                                <th style='text-align: left; padding: 8px;'>Datetime</th>
-                                                <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->quote->created_at . "</td>
-                                                </tr>
-                                                <tr>
-                                                <th style='text-align: left; padding: 8px;'>Business Type</th>
-                                                <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->quote->business_type . "</td>
-                                                </tr>
-                                                <tr>
-                                                <th style='text-align: left; padding: 8px;'>Transaction Type</th>
-                                                <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->quote->transaction_type . "</td>
-                                                </tr>
-                                                <tr>
-                                                    <th style='text-align: left; padding: 8px;'>Opportunity Topic</th>
-                                                    <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->quote->topic . "</td>
-                                                </tr>
-                                                <tr>
-                                                <th style='text-align: left; padding: 8px;'>Site Triatra</th>
-                                                <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->quote->workLocation->sname . "</td>
-                                                </tr>
-                                            </table>
-                                            <br>
-                                            <p>Thank you for ensuring the completeness of the request.</p>
-                                            <br>
-                                            <p>Thank you!</p>
-                                            <strong><p>Best regards,<br>Marketing Division<br>PT Triatra Sinergia Pratama</p></strong>
-                                        </div>
-                                    ";
-
-                            $currentDateTime = date('Y-m-d H:i:s');
-                            $newMail = new EmailQueue;
-                            $newMail->recipient_email = $findEmployee->office_email;
-                            $newMail->subject = "Confirmed - Price Calculation Request_" . $existingDataPCR->pcr_header_crm_id . "_" . $existingDataPCR->quote->employee->full_name . "_" . $existingDataPCR->quote->transaction_type;
-                            $newMail->user_id_target = $findEmployee->user_id;
-                            $newMail->email_body_custom = $bodyMail;
-                            $newMail->action_from = 'approval';
-                            $newMail->status_send = false;
-                            $newMail->created_by = $userId;
-                            $newMail->created_at = $currentDateTime;
-                            $newMail->updated_at = $currentDateTime;
-
-                            $newMail->save();
-                        }
-                    } else {
-                        $data['result'] = NULL;
-                        $data['message'] = 'Failed to get crm token!';
-                        return response()->json(['data' => $data], 500);
-                    }
+                    $this->approvePCR($existingData, $userId, $approvalData, $request);
                     break;
+
+                case 'SPK':
+                    $this->approveSPK($existingData, $userId, $approvalData);
+                    break;
+
                 case 'Overtimes':
                     // Code for type B
                     return response()->json(['status' => 500, 'values' => 'Not maintain yet!']);
@@ -1092,6 +933,13 @@ class ApprovalsController extends BaseController
                         return response()->json(['status' => 500, 'values' => 'No transaction found!']);
                     }
                     break;
+                case 'SPK':
+                    $trxData = WorkOrderLetter::where('id', $approvalData->trx_id)->first();
+
+                    if (!$trxData) {
+                        return response()->json(['status' => 500, 'values' => 'No transaction found!']);
+                    }
+                    break;
                 default:
                     # code...
                     break;
@@ -1101,6 +949,7 @@ class ApprovalsController extends BaseController
             // update aproval_id
             $existingData = Approval::findOrFail($approvalId);
             $existingData->processed = $statusNew;
+            $existingData->updated_by = $userId;
 
             $existingData->save();
             DB::commit();
@@ -1206,176 +1055,11 @@ class ApprovalsController extends BaseController
 
                     break;
                 case 'PCR':
-                    $existingData->updated_by = $userId;
-                    $existingDataPCR = PriceCalculationRequest::with(['approval.organization.position', 'quote'])
-                        ->findOrFail($approvalData->trx_id);
+                    $this->rejectPCR($existingData, $userId, $approvalData);
+                    break;
 
-                    if ($existingDataPCR->latest_status != "Submitted") {
-                        $data['result'] = null;
-                        $data['message'] = 'PCR is not in the correct status!';
-                        return response()->json(['data' => $data], 400);
-                    }
-
-                    // Update to crm
-                    $status_token = 'on_process';
-                    $limit_loop = 0;
-                    while ($status_token == 'on_process' && $limit_loop < 10) {
-                        $get_token_crm = $this->globalController->get_token_crm_triatra();
-                        if ($get_token_crm != 'failed get token') {
-                            $status_token = 'finish';
-                            // break;
-                        }
-                        $limit_loop++;
-                    }
-
-                    if ($status_token == 'finish') {
-                        // Do something with the response (e.g., display or process it)
-                        $token = $get_token_crm;
-
-                        $payload = array(
-                            'kre_validity_to' => null,
-                            'kre_pricing_date' => null,
-                            'kre_pcr_status' => 5,
-                            'kre_lead_time' => null,
-                            'kre_delivery_term' => null,
-                            'kre_waranty' => null,
-                            'kre_url_attachment' => null,
-                        );
-                        $payload = json_encode($payload);
-
-                        // Update PCR Detail
-                        $url = SystemConfig::where('id', '84')->first()->value; //dev&prod
-                        $url = str_replace('<pcr_header_id_crm>', $existingDataPCR->pcr_header_id_crm, $url);
-                        $ch = curl_init();
-
-                        curl_setopt($ch, CURLOPT_URL, $url);
-                        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-                        curl_setopt($ch, CURLOPT_CUSTOMREQUEST, 'PATCH');
-                        curl_setopt($ch, CURLOPT_POSTFIELDS, $payload);
-                        curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
-                        curl_setopt($ch, CURLOPT_HTTPHEADER, array(
-                            'Content-type: application/json',
-                            'Authorization: Bearer ' . $token
-                        ));
-
-                        $response3 = curl_exec($ch);
-                        if (curl_errno($ch)) {
-                            $existingData->processed = 'waiting';
-                            $existingData->save();
-                            return response()->json(['status' => 200, 'values' => 'cURL error: ' . curl_error($ch)]);
-                        }
-
-                        curl_close($ch);
-                        $decode3 = json_decode($response3);
-
-                        if (isset($decode3->error)) {
-                            // Handle the case where the cURL request failed
-                            $existingData->processed = 'waiting';
-                            $existingData->save();
-
-                            $data['result'] = "error crm : " . $decode3->error;
-                            $data['message'] = 'Failed to reject PCR!';
-                            return response()->json(['data' => $data], 500);
-                        } else {
-                            $existingDataPCR->latest_status = "Rejected by " . $existingDataPCR->approval->organization->position->sname;
-                            $existingDataPCR->updated_by = $userId;
-                            $existingDataPCR->save();
-                            DB::commit();
-
-                            $findEmployee = Employee::where('user_id', $existingDataPCR->created_by)->first();
-                            if (!$findEmployee) {
-                                return response()->json(['status' => 500, 'values' => 'No employee found!']);
-                            }
-
-                            $bodyMail = "
-                                        <div style='margin: 20px; font-family: Arial, sans-serif;'>
-                                        <p>Dear " . $existingDataPCR->quote->employee->full_name . "</p>
-                                        <p>We regret to inform you that your price calculation request for the following product/service has been rejected due to incomplete information in your submission.</p>
-                                        
-                                        <h3>Approval Detail:</h3>
-                                        <table style='width: 100%; border-collapse: collapse;'>
-                                            <tr>
-                                                <th style=' text-align: left; padding: 8px;'>Approver</th>
-                                                <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->quote->approval->employee->full_name . " - " . $existingDataPCR->quote->approval->organization->position->sname . "</td>
-                                            </tr>
-                                            <tr>
-                                                <th style=' text-align: left; padding: 8px;'>Datetime Approval</th>
-                                                <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->quote->created_at . "</td>
-                                            </tr>
-                                            <tr>
-                                                <th style=' text-align: left; padding: 8px;'>Status</th>
-                                                <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->quote->approval_process_sales_price . "</td>
-                                            </tr>
-                                        </table>
-                                        <br><br>
-                                        <h3>Request Detail:</h3>
-                                        <table style='width: 100%; border-collapse: collapse;'>
-                                            <tr>
-                                                    <th style='text-align: left; padding: 8px;'>PCR ID</th>
-                                                    <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->pcr_header_crm_id . "</td>
-                                                </tr>
-                                                <tr>
-                                                    <th style='text-align: left; padding: 8px;'>Quote</th>
-                                                    <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->quote->quote_number . "</td>
-                                                </tr>
-                                                <tr>
-                                                    <th style='text-align: left; padding: 8px;'>Requester</th>
-                                                    <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->quote->employee->full_name . "</td>
-                                                </tr>
-                                                <tr>
-                                                <th style='text-align: left; padding: 8px;'>Datetime</th>
-                                                <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->quote->created_at . "</td>
-                                                </tr>
-                                                <tr>
-                                                <th style='text-align: left; padding: 8px;'>Business Type</th>
-                                                <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->quote->business_type . "</td>
-                                                </tr>
-                                                <tr>
-                                                <th style='text-align: left; padding: 8px;'>Transaction Type</th>
-                                                <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->quote->transaction_type . "</td>
-                                                </tr>
-                                                <tr>
-                                                    <th style='text-align: left; padding: 8px;'>Opportunity Topic</th>
-                                                    <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->quote->topic . "</td>
-                                                </tr>
-                                                <tr>
-                                                <th style='text-align: left; padding: 8px;'>Site Triatra</th>
-                                                <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->quote->workLocation->sname . "</td>
-                                                </tr>
-                                        </table>
-                                        <br>
-                                        <p>Please provide the necessary information and submit a new request for price calculation.</p>
-                                        <br>
-                                        <p>Thank you!</p>
-                                        <br>
-                                        <strong><p>Best regards,<br>Marketing Division<br>PT Triatra Sinergia Pratama</p></strong>
-                                    </div>
-                            ";
-
-
-                            $findEmployee = Employee::where('id', $existingDataPCR->quote->employee_id)->first();
-
-                            $currentDateTime = date('Y-m-d H:i:s');
-
-                            $newMail = new EmailQueue;
-                            $newMail->recipient_email = $findEmployee->office_email;
-                            $newMail->subject = 'Rejected - Price Calculation Request_' . $existingDataPCR->pcr_header_crm_id . "_" . $existingDataPCR->quote->employee->full_name . "_" . $existingDataPCR->quote->transaction_type;
-                            $newMail->user_id_target = $findEmployee->user_id;
-                            $newMail->email_body_custom = $bodyMail;
-                            $newMail->action_from = 'approval';
-                            $newMail->status_send = false;
-                            $newMail->created_by = $userId;
-                            $newMail->created_at = $currentDateTime;
-                            $newMail->updated_at = $currentDateTime;
-
-                            $newMail->save();
-                        }
-                    } else {
-                        $data['result'] = NULL;
-                        $data['message'] = 'Failed to get crm token!';
-                        return response()->json(['data' => $data], 500);
-                    }
-
+                case 'SPK':
+                    $this->rejectSPK($existingData, $userId, $approvalData);
                     break;
                 case 'Overtimes':
                     // Code for type B
@@ -3211,7 +2895,7 @@ class ApprovalsController extends BaseController
                                                         <table style='width: 100%; border-collapse: collapse; background-color: #FFFFFF; border-radius: 8px; overflow: hidden;'>
                                                             <tr style='background-color: #f0f0f0;'>
                                                                 <th style='text-align: left; padding: 10px; font-weight: normal;'>Quote</th>
-                                                                <td style='padding: 10px;'>" . $data_sales_price->quote_number . "</td>
+                                                                <td style='padding: 10px;'>" . $data_sales_price->quote_no_crm . "</td>
                                                             </tr>
                                                             <tr>
                                                                 <th style='text-align: left; padding: 10px; font-weight: normal;'>Requester</th>
@@ -3354,7 +3038,7 @@ class ApprovalsController extends BaseController
                         <table style='width: 100%; border-collapse: collapse; background-color: #FFFFFF; border-radius: 8px; overflow: hidden;'>
                              <tr style='background-color: #f0f0f0;'>
                                     <th style='text-align: left; padding: 10px; font-weight: normal;'>Quote</th>
-                                    <td style='padding: 10px;'>" . $data_sales_price->quote_number . "</td>
+                                    <td style='padding: 10px;'>" . $data_sales_price->quote_no_crm . "</td>
                                 </tr>
                                 <tr>
                                      <th style='text-align: left; padding: 10px; font-weight: normal;'>Requester</th>
@@ -3443,7 +3127,7 @@ class ApprovalsController extends BaseController
                             );
 
                             $url_update_sales_price_before = SystemConfig::where('id', '72')->first()->value; //dev&prod
-                            $url_update_sales_price = str_replace("<quote_crm_id>", $data_sales_price->quote_number_id_crm, $url_update_sales_price_before);
+                            $url_update_sales_price = str_replace("<quote_crm_id>", $data_sales_price->quote_no_crm_id_crm, $url_update_sales_price_before);
                             $ch = curl_init();
                             $payload = json_encode($data);
 
@@ -3473,8 +3157,8 @@ class ApprovalsController extends BaseController
                                 $data_result['error_process'][] = array('message' => "error quote crm : " . $decode3->error);
                                 $count_error++;
                             } else {
-                                // return response()->json(['status' => 200, 'values' => "Success Update Data $data_sales_price->quote_number on CRM"]);
-                                // $data['success_process'][] = array('message' => "Success Update Data $data_sales_price->quote_number on CRM");
+                                // return response()->json(['status' => 200, 'values' => "Success Update Data $data_sales_price->quote_no_crm on CRM"]);
+                                // $data['success_process'][] = array('message' => "Success Update Data $data_sales_price->quote_no_crm on CRM");
                             }
                         }
                     }
@@ -3500,7 +3184,7 @@ class ApprovalsController extends BaseController
                             "subject" => $next_status_for_crm,
                             "isdocument" => false,
                             "notetext" => "Quote Approval Process for " . $data_sales_price->quote_no_crm . " has been " . $next_status_for_crm,
-                            "objectid_quote@odata.bind" => "/quotes(kre_quote_id='" . $data_sales_price->quote_number_id_crm . "')",
+                            "objectid_quote@odata.bind" => "/quotes(kre_quote_id='" . $data_sales_price->quote_no_crm_id_crm . "')",
                             "objecttypecode" => "quote"
                         );
 
@@ -3854,7 +3538,7 @@ class ApprovalsController extends BaseController
                         );
 
                         $url_update_sales_price_before = SystemConfig::where('id', '72')->first()->value; //dev&prod
-                        $url_update_sales_price = str_replace("<quote_crm_id>", $data_sales_price->quote_number_id_crm, $url_update_sales_price_before);
+                        $url_update_sales_price = str_replace("<quote_crm_id>", $data_sales_price->quote_no_crm_id_crm, $url_update_sales_price_before);
                         $ch = curl_init();
                         $payload = json_encode($data);
 
@@ -3905,7 +3589,7 @@ class ApprovalsController extends BaseController
                                     "subject" => $next_status,
                                     "isdocument" => false,
                                     "notetext" => "Quote Approval Process for " . $data_sales_price->quote_no_crm . " has been " . $next_status,
-                                    "objectid_quote@odata.bind" => "/quotes(kre_quote_id='" . $data_sales_price->quote_number_id_crm . "')",
+                                    "objectid_quote@odata.bind" => "/quotes(kre_quote_id='" . $data_sales_price->quote_no_crm_id_crm . "')",
                                     "objecttypecode" => "quote"
                                 );
 
@@ -3962,6 +3646,936 @@ class ApprovalsController extends BaseController
 
     }
 
+    private function approvePCR($existingData, $userId, $approvalData, Request $request)
+    {
+        $existingData->updated_by = $userId;
+        $existingDataPCR = PriceCalculationRequest::with(['approval.organization.position', 'quote'])
+            ->findOrFail($approvalData->trx_id);
+
+        if ($existingDataPCR->latest_status != "Submitted") {
+            $data['result'] = null;
+            $data['message'] = 'PCR is not in the correct status!';
+            return response()->json(['data' => $data], 400);
+        }
+
+        // Update to crm
+        $status_token = 'on_process';
+        $limit_loop = 0;
+        while ($status_token == 'on_process' && $limit_loop < 10) {
+            $get_token_crm = $this->globalController->get_token_crm_triatra();
+            if ($get_token_crm != 'failed get token') {
+                $status_token = 'finish';
+                // break;
+            }
+            $limit_loop++;
+        }
+
+        if ($status_token != 'finish') {
+            $data['result'] = NULL;
+            $data['message'] = 'Failed to get crm token!';
+            return response()->json(['data' => $data], 500);
+        }
+
+        // Do something with the response (e.g., display or process it)
+        $token = $get_token_crm;
+
+        $payload = array(
+            'kre_validity_to' => null,
+            'kre_pricing_date' => null,
+            'kre_pcr_status' => 3,
+            'kre_lead_time' => null,
+            'kre_delivery_term' => null,
+            'kre_waranty' => null,
+            'kre_url_attachment' => null,
+        );
+        $payload = json_encode($payload);
+
+        // Update PCR
+        $url = SystemConfig::where('id', '84')->first()->value; //dev&prod
+        $url = str_replace('<pcr_header_id_crm>', $existingDataPCR->pcr_header_id_crm, $url);
+        $ch = curl_init();
+
+        curl_setopt($ch, CURLOPT_URL, $url);
+        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+        curl_setopt($ch, CURLOPT_CUSTOMREQUEST, 'PATCH');
+        curl_setopt($ch, CURLOPT_POSTFIELDS, $payload);
+        curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+        curl_setopt($ch, CURLOPT_HTTPHEADER, array(
+            'Content-type: application/json',
+            'Authorization: Bearer ' . $token
+        ));
+
+        $response3 = curl_exec($ch);
+        if (curl_errno($ch)) {
+            $existingData->processed = 'waiting';
+            $existingData->save();
+            return response()->json(['status' => 200, 'values' => 'cURL error: ' . curl_error($ch)]);
+
+        }
+
+        curl_close($ch);
+        $decode3 = json_decode($response3);
+
+        if (isset($decode3->error)) {
+            // Handle the case where the cURL request failed
+            $existingData->processed = 'waiting';
+            $existingData->save();
+
+            $data['result'] = "error crm : " . $decode3->error->message;
+            $data['message'] = 'Failed to approve PCR!';
+            return response()->json(['data' => $data], 500);
+        }
+
+        $position = $existingDataPCR->approval->organization->position->id;
+        $latest_status = "Approved by ";
+
+        if ($position == 1175) {
+            $latest_status .= "MSDH";
+        }
+        if ($position == 1273) {
+            $latest_status .= "MKTSR";
+        }
+        $existingDataPCR->latest_status = $latest_status;
+        $existingDataPCR->updated_by = $userId;
+        $existingDataPCR->save();
+
+        $quote = Quote::where('id', $existingDataPCR->quote_id)->first();
+        $quote->latest_status = $latest_status;
+        $quote->save();
+
+        DB::commit();
+
+        $findEmployee = Employee::where('user_id', $existingDataPCR->created_by)->first();
+        if (!$findEmployee) {
+            return response()->json(['status' => 500, 'values' => 'No employee found!']);
+        }
+
+        $approver = Employee::where('user_id', $existingDataPCR->quote->approval->updated_by)->first();
+
+        $bodyMail = "
+                        <div style='margin: 20px; font-family: Arial, sans-serif;'>
+                            <p>Dear " . $existingDataPCR->quote->employee->full_name . ",</p>
+                            <p>We are pleased to inform you that your price calculation request for the following product/service has been confirmed as a valid request.</p>
+                            <p>The price calculation process will now proceed.</p>
+                            <h3>Approval Detail:</h3>
+                            <table style='width: 100%; border-collapse: collapse;'>
+                                <tr>
+                                    <th style='text-align: left; padding: 8px;'>Approver</th>
+                                    <td style='border: 1px solid #ddd; padding: 8px;'>" . $approver->full_name . " - " . $existingDataPCR->quote->approval->organization->position->sname . "</td>
+                                </tr>
+                                <tr>
+                                    <th style='text-align: left; padding: 8px;'>Datetime Approval</th>
+                                    <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->quote->created_at . "</td>
+                                </tr>
+                                <tr>
+                                    <th style='text-align: left; padding: 8px;'>Status</th>
+                                    <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->latest_status . "</td>
+                                </tr>
+                            </table>
+                            
+                            <br>
+                            <br>
+                            
+                            <h3>Request Detail:</h3>
+                            <table style='width: 100%; border-collapse: collapse;'>
+                                <tr>
+                                    <th style='text-align: left; padding: 8px;'>PCR ID</th>
+                                    <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->pcr_header_id_crm . "</td>
+                                </tr>
+                                <tr>
+                                    <th style='text-align: left; padding: 8px;'>Quote</th>
+                                    <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->quote->quote_no_crm . "</td>
+                                </tr>
+                                <tr>
+                                    <th style='text-align: left; padding: 8px;'>Requester</th>
+                                    <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->quote->employee->full_name . "</td>
+                                </tr>
+                                <tr>
+                                <th style='text-align: left; padding: 8px;'>Datetime</th>
+                                <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->quote->created_at . "</td>
+                                </tr>
+                                <tr>
+                                <th style='text-align: left; padding: 8px;'>Business Type</th>
+                                <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->quote->business_type . "</td>
+                                </tr>
+                                <tr>
+                                <th style='text-align: left; padding: 8px;'>Transaction Type</th>
+                                <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->quote->transaction_type . "</td>
+                                </tr>
+                                <tr>
+                                    <th style='text-align: left; padding: 8px;'>Opportunity Topic</th>
+                                    <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->quote->topic . "</td>
+                                </tr>
+                                <tr>
+                                <th style='text-align: left; padding: 8px;'>Site Triatra</th>
+                                <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->quote->workLocation->sname . "</td>
+                                </tr>
+                            </table>
+                            <br>
+                            <p>Thank you for ensuring the completeness of the request.</p>
+                            <br>
+                            <p>Thank you!</p>
+                            <strong><p>Best regards,<br>Marketing Division<br>PT Triatra Sinergia Pratama</p></strong>
+                        </div>
+                    ";
+
+        $currentDateTime = date('Y-m-d H:i:s');
+        $newMail = new EmailQueue;
+        $newMail->recipient_email = $findEmployee->office_email;
+        $newMail->subject = "Confirmed - Price Calculation Request_" . $existingDataPCR->pcr_header_id_crm . "_" . $existingDataPCR->quote->employee->full_name . "_" . $existingDataPCR->quote->transaction_type;
+        $newMail->user_id_target = $findEmployee->user_id;
+        $newMail->email_body_custom = $bodyMail;
+        $newMail->action_from = 'approval';
+        $newMail->status_send = false;
+        $newMail->created_by = $userId;
+        $newMail->created_at = $currentDateTime;
+        $newMail->updated_at = $currentDateTime;
+
+        $newMail->save();
+    }
+
+    private function rejectPCR($existingData, $userId, $approvalData)
+    {
+        $existingData->updated_by = $userId;
+        $existingDataPCR = PriceCalculationRequest::with(['approval.organization.position', 'quote'])
+            ->findOrFail($approvalData->trx_id);
+
+        if ($existingDataPCR->latest_status != "Submitted") {
+            $data['result'] = null;
+            $data['message'] = 'PCR is not in the correct status!';
+            return response()->json(['data' => $data], 400);
+        }
+
+        // Update to crm
+        $status_token = 'on_process';
+        $limit_loop = 0;
+        while ($status_token == 'on_process' && $limit_loop < 10) {
+            $get_token_crm = $this->globalController->get_token_crm_triatra();
+            if ($get_token_crm != 'failed get token') {
+                $status_token = 'finish';
+                // break;
+            }
+            $limit_loop++;
+        }
+
+        if ($status_token != 'finish') {
+            $data['result'] = NULL;
+            $data['message'] = 'Failed to get crm token!';
+            return response()->json(['data' => $data], 500);
+        }
+        // Do something with the response (e.g., display or process it)
+        $token = $get_token_crm;
+
+        $payload = array(
+            'kre_validity_to' => null,
+            'kre_pricing_date' => null,
+            'kre_pcr_status' => 5,
+            'kre_lead_time' => null,
+            'kre_delivery_term' => null,
+            'kre_waranty' => null,
+            'kre_url_attachment' => null,
+        );
+        $payload = json_encode($payload);
+
+        // Update PCR Detail
+        $url = SystemConfig::where('id', '84')->first()->value; //dev&prod
+        $url = str_replace('<pcr_header_id_crm>', $existingDataPCR->pcr_header_id_crm, $url);
+        $ch = curl_init();
+
+        curl_setopt($ch, CURLOPT_URL, $url);
+        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+        curl_setopt($ch, CURLOPT_CUSTOMREQUEST, 'PATCH');
+        curl_setopt($ch, CURLOPT_POSTFIELDS, $payload);
+        curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+        curl_setopt($ch, CURLOPT_HTTPHEADER, array(
+            'Content-type: application/json',
+            'Authorization: Bearer ' . $token
+        ));
+
+        $response3 = curl_exec($ch);
+        if (curl_errno($ch)) {
+            $existingData->processed = 'waiting';
+            $existingData->save();
+            return response()->json(['status' => 200, 'values' => 'cURL error: ' . curl_error($ch)]);
+        }
+
+        curl_close($ch);
+        $decode3 = json_decode($response3);
+
+        if (isset($decode3->error)) {
+            // Handle the case where the cURL request failed
+            $existingData->processed = 'waiting';
+            $existingData->save();
+
+            $data['result'] = "error crm : " . $decode3->error->message;
+            $data['message'] = 'Failed to reject PCR!';
+            return response()->json(['data' => $data], 500);
+        }
+        $position = $existingDataPCR->approval->organization->position->id;
+        $latest_status = "Rejected by ";
+
+        if ($position == 1175) {
+            $latest_status .= "MSDH";
+        }
+        if ($position == 1273) {
+            $latest_status .= "MKTSR";
+        }
+        $existingDataPCR->latest_status = $latest_status;
+        $existingDataPCR->updated_by = $userId;
+        $existingDataPCR->save();
+
+        $quote = Quote::where('id', $existingDataPCR->quote_id)->first();
+        $quote->latest_status = $latest_status;
+        $quote->save();
+
+        DB::commit();
+
+        $findEmployee = Employee::where('user_id', $existingDataPCR->created_by)->first();
+        if (!$findEmployee) {
+            return response()->json(['status' => 500, 'values' => 'No employee found!']);
+        }
+
+        $approver = Employee::where('user_id', $existingDataPCR->quote->approval->updated_by)->first();
+
+        $bodyMail = "
+                        <div style='margin: 20px; font-family: Arial, sans-serif;'>
+                        <p>Dear " . $existingDataPCR->quote->employee->full_name . "</p>
+                        <p>We regret to inform you that your price calculation request for the following product/service has been rejected due to incomplete information in your submission.</p>
+                        
+                        <h3>Approval Detail:</h3>
+                        <table style='width: 100%; border-collapse: collapse;'>
+                            <tr>
+                                <th style=' text-align: left; padding: 8px;'>Approver</th>
+                                <td style='border: 1px solid #ddd; padding: 8px;'>" . $approver->full_name . " - " . $existingDataPCR->quote->approval->organization->position->sname . "</td>
+                            </tr>
+                            <tr>
+                                <th style=' text-align: left; padding: 8px;'>Datetime Approval</th>
+                                <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->quote->created_at . "</td>
+                            </tr>
+                            <tr>
+                                <th style=' text-align: left; padding: 8px;'>Status</th>
+                                <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->quote->approval_process_sales_price . "</td>
+                            </tr>
+                        </table>
+                        <br><br>
+                        <h3>Request Detail:</h3>
+                        <table style='width: 100%; border-collapse: collapse;'>
+                            <tr>
+                                    <th style='text-align: left; padding: 8px;'>PCR ID</th>
+                                    <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->pcr_header_id_crm . "</td>
+                                </tr>
+                                <tr>
+                                    <th style='text-align: left; padding: 8px;'>Quote</th>
+                                    <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->quote->quote_no_crm . "</td>
+                                </tr>
+                                <tr>
+                                    <th style='text-align: left; padding: 8px;'>Requester</th>
+                                    <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->quote->employee->full_name . "</td>
+                                </tr>
+                                <tr>
+                                <th style='text-align: left; padding: 8px;'>Datetime</th>
+                                <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->quote->created_at . "</td>
+                                </tr>
+                                <tr>
+                                <th style='text-align: left; padding: 8px;'>Business Type</th>
+                                <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->quote->business_type . "</td>
+                                </tr>
+                                <tr>
+                                <th style='text-align: left; padding: 8px;'>Transaction Type</th>
+                                <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->quote->transaction_type . "</td>
+                                </tr>
+                                <tr>
+                                    <th style='text-align: left; padding: 8px;'>Opportunity Topic</th>
+                                    <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->quote->topic . "</td>
+                                </tr>
+                                <tr>
+                                <th style='text-align: left; padding: 8px;'>Site Triatra</th>
+                                <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->quote->workLocation->sname . "</td>
+                                </tr>
+                        </table>
+                        <br>
+                        <p>Please provide the necessary information and submit a new request for price calculation.</p>
+                        <br>
+                        <p>Thank you!</p>
+                        <br>
+                        <strong><p>Best regards,<br>Marketing Division<br>PT Triatra Sinergia Pratama</p></strong>
+                    </div>
+            ";
+
+        $findEmployee = Employee::where('id', $existingDataPCR->quote->employee_id)->first();
+
+        $currentDateTime = date('Y-m-d H:i:s');
+
+        $newMail = new EmailQueue;
+        $newMail->recipient_email = $findEmployee->office_email;
+        $newMail->subject = 'Rejected - Price Calculation Request_' . $existingDataPCR->pcr_header_id_crm . "_" . $existingDataPCR->quote->employee->full_name . "_" . $existingDataPCR->quote->transaction_type;
+        $newMail->user_id_target = $findEmployee->user_id;
+        $newMail->email_body_custom = $bodyMail;
+        $newMail->action_from = 'approval';
+        $newMail->status_send = false;
+        $newMail->created_by = $userId;
+        $newMail->created_at = $currentDateTime;
+        $newMail->updated_at = $currentDateTime;
+
+        $newMail->save();
+    }
+
+    private function approveSPK($existingData, $userId, $approvalData)
+    {
+        $existingData->updated_by = $userId;
+        $existingDataSPK = WorkOrderLetter::with(['approval.organization.position', 'quote'])
+            ->findOrFail($approvalData->trx_id);
+
+        if ($existingDataSPK->latest_status != "Submitted") {
+            $data['result'] = null;
+            $data['message'] = 'SPK is not in the correct status!';
+            return response()->json(['data' => $data], 400);
+        }
+
+        // Update to crm
+        $status_token = 'on_process';
+        $limit_loop = 0;
+        while ($status_token == 'on_process' && $limit_loop < 10) {
+            $get_token_crm = $this->globalController->get_token_crm_triatra();
+            if ($get_token_crm != 'failed get token') {
+                $status_token = 'finish';
+                // break;
+            }
+            $limit_loop++;
+        }
+
+        if ($status_token != 'finish') {
+            $existingDataSPK->integration_status = "fail to crm";
+            $existingDataSPK->updated_by = $userId;
+            $existingDataSPK->save();
+
+            $data['result'] = NULL;
+            $data['message'] = 'Failed to get crm token!';
+            return response()->json(['data' => $data], 500);
+        }
+
+        // Do something with the response (e.g., display or process it)
+        $token = $get_token_crm;
+
+        // Get Dikantor token
+        $payload = array(
+            'nrp' => "EKT7A5XZ",
+            'source' => "EXT - CRM - MII"
+        );
+        $payload = json_encode($payload);
+
+        $url = env('API1') . '/auth/ext-login';
+        $ch = curl_init();
+
+        curl_setopt($ch, CURLOPT_URL, $url);
+        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+        curl_setopt($ch, CURLOPT_CUSTOMREQUEST, 'POST');
+        curl_setopt($ch, CURLOPT_POSTFIELDS, $payload);
+        curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+        curl_setopt($ch, CURLOPT_HTTPHEADER, array(
+            'Content-type: application/json',
+            'Authorization: Bearer ' . $token
+        ));
+
+        $response3 = curl_exec($ch);
+        if (curl_errno($ch)) {
+            $existingDataSPK->integration_status = "fail to crm";
+            $existingDataSPK->updated_by = $userId;
+            $existingDataSPK->save();
+
+            $existingData->processed = 'waiting';
+            $existingData->save();
+            return response()->json(['status' => 200, 'values' => 'cURL error: ' . curl_error($ch)]);
+
+        }
+
+        curl_close($ch);
+        $decode3 = json_decode($response3);
+
+        if (isset($decode3->error)) {
+            // Handle the case where the cURL request failed
+            $existingData->processed = 'waiting';
+            $existingData->save();
+
+            $existingDataSPK->integration_status = "fail to crm";
+            $existingDataSPK->updated_by = $userId;
+            $existingDataSPK->save();
+
+            $data['result'] = "error crm : " . $decode3->error->message;
+            $data['message'] = 'Failed to approve SPK!';
+            return response()->json(['data' => $data], 500);
+        }
+
+        // Create SRO
+        $workLocation = WorkLocation::where('id', $existingDataSPK->quote->work_location_id)->first();
+        $payload = array(
+            "order_type" => "ZS05",
+            "planning_plant" => "1005",
+            "main_work_center" => "SERVICE",
+            "plant" => explode(" - ", $workLocation)[0],
+            "pm_activity_type" => $existingDataSPK->quote->transaction_type == "Ordinary" ? "916" : "917",
+            "plan_group" => "906",
+            "start_date" => date("Y-m-d"),
+            "finish_date" => "29.02.2024",
+            "equipment" => "",
+            "serial_no" => $existingDataSPK->quote->serial_number,
+            "oppty_id" => $existingDataSPK->quote->opportunity_id_crm
+        );
+        $payload = json_encode($payload);
+
+        $url = env('API1') . '/auth/ext-login';
+        $ch = curl_init();
+
+        curl_setopt($ch, CURLOPT_URL, $url);
+        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+        curl_setopt($ch, CURLOPT_CUSTOMREQUEST, 'POST');
+        curl_setopt($ch, CURLOPT_POSTFIELDS, $payload);
+        curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+        curl_setopt($ch, CURLOPT_HTTPHEADER, array(
+            'Content-type: application/json',
+            'Authorization: Bearer ' . $token
+        ));
+
+        $response3 = curl_exec($ch);
+        if (curl_errno($ch)) {
+            $existingDataSPK->integration_status = "fail to crm";
+            $existingDataSPK->updated_by = $userId;
+            $existingDataSPK->save();
+
+            $existingData->processed = 'waiting';
+            $existingData->save();
+            return response()->json(['status' => 200, 'values' => 'cURL error: ' . curl_error($ch)]);
+
+        }
+
+        curl_close($ch);
+        $decode3 = json_decode($response3);
+
+        if (isset($decode3->error)) {
+            // Handle the case where the cURL request failed
+            $existingData->processed = 'waiting';
+            $existingData->save();
+
+            $existingDataSPK->integration_status = "fail to crm";
+            $existingDataSPK->updated_by = $userId;
+            $existingDataSPK->save();
+
+            $data['result'] = "error crm : " . $decode3->error->message;
+            $data['message'] = 'Failed to approve SPK!';
+            return response()->json(['data' => $data], 500);
+        }
+
+        // Update SPK
+        $payload = array(
+            'kre_sro_status@odata.bind' => "/kre_sro_statuses(kre_sro_status_code='')",
+            'kre_sro_number' => "3",
+            'statecode' => 0,
+        );
+        $payload = json_encode($payload);
+
+        $url = SystemConfig::where('id', '86')->first()->value; //dev&prod
+        $url = str_replace('<spk_header_id_crm>', $existingDataSPK->spk_header_id_crm, $url);
+        $ch = curl_init();
+
+        curl_setopt($ch, CURLOPT_URL, $url);
+        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+        curl_setopt($ch, CURLOPT_CUSTOMREQUEST, 'PATCH');
+        curl_setopt($ch, CURLOPT_POSTFIELDS, $payload);
+        curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+        curl_setopt($ch, CURLOPT_HTTPHEADER, array(
+            'Content-type: application/json',
+            'Authorization: Bearer ' . $token
+        ));
+
+        $response3 = curl_exec($ch);
+        if (curl_errno($ch)) {
+            $existingDataSPK->integration_status = "fail to crm";
+            $existingDataSPK->updated_by = $userId;
+            $existingDataSPK->save();
+
+            $existingData->processed = 'waiting';
+            $existingData->save();
+            return response()->json(['status' => 200, 'values' => 'cURL error: ' . curl_error($ch)]);
+
+        }
+
+        curl_close($ch);
+        $decode3 = json_decode($response3);
+
+        if (isset($decode3->error)) {
+            // Handle the case where the cURL request failed
+            $existingData->processed = 'waiting';
+            $existingData->save();
+
+            $existingDataSPK->integration_status = "fail to crm";
+            $existingDataSPK->updated_by = $userId;
+            $existingDataSPK->save();
+
+            $data['result'] = "error crm : " . $decode3->error->message;
+            $data['message'] = 'Failed to approve SPK!';
+            return response()->json(['data' => $data], 500);
+        }
+
+        $latest_status = "Approved by PSDH";
+        $existingDataSPK->latest_status = $latest_status;
+        $existingDataSPK->updated_by = $userId;
+        $existingDataSPK->save();
+
+        $quote = Quote::where('id', $existingDataSPK->quote_id)->first();
+        $quote->latest_status = $latest_status;
+        $quote->save();
+        DB::commit();
+
+        $findEmployee = Employee::where('user_id', $existingDataSPK->created_by)->first();
+        if (!$findEmployee) {
+            return response()->json(['status' => 500, 'values' => 'No employee found!']);
+        }
+
+        $bodyMail = $existingDataSPK->quote->transaction_type == 'Ordinary' ?
+            "
+                <div style='margin: 20px; font-family: Arial, sans-serif;'>
+                    <p>Dear " . $existingDataSPK->quote->employee->full_name . ",</p>
+                    <p>We are pleased to inform you that the service order (SPK) for the following ordinary transaction has been automatically approved by the system. The service order has also been successfully created in SAP.</p>
+                    <h3>Approval Detail:</h3>
+                    <table style='width: 100%; border-collapse: collapse;'>
+                        <tr>
+                            <th style='text-align: left; padding: 8px;'>Approver</th>
+                            <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataSPK->quote->approval->employee->full_name . " - " . $existingDataSPK->quote->approval->organization->position->sname . "</td>
+                        </tr>
+                        <tr>
+                            <th style='text-align: left; padding: 8px;'>Datetime Approval</th>
+                            <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataSPK->quote->created_at . "</td>
+                        </tr>
+                        <tr>
+                            <th style='text-align: left; padding: 8px;'>Status</th>
+                            <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataSPK->latest_status . "</td>
+                        </tr>
+                        <tr>
+                            <th style='text-align: left; padding: 8px;'>Service Order SAP</th>
+                            <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataSPK->sro_number_sap . "</td>
+                        </tr>
+                    </table>
+                    
+                    <br>
+                    <br>
+                    
+                    <h3>Request Detail:</h3>
+                    <table style='width: 100%; border-collapse: collapse;'>
+                        <tr>
+                            <th style='text-align: left; padding: 8px;'>SPK</th>
+                            <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataSPK->spk_header_crm_id . "</td>
+                        </tr>
+                        <tr>
+                            <th style='text-align: left; padding: 8px;'>Quote</th>
+                            <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataSPK->quote->quote_no_crm . "</td>
+                        </tr>
+                        <tr>
+                            <th style='text-align: left; padding: 8px;'>Requester</th>
+                            <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataSPK->quote->employee->full_name . "</td>
+                        </tr>
+                        <tr>
+                        <th style='text-align: left; padding: 8px;'>Datetime</th>
+                        <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataSPK->quote->created_at . "</td>
+                        </tr>
+                        <tr>
+                        <th style='text-align: left; padding: 8px;'>Business Type</th>
+                        <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataSPK->quote->business_type . "</td>
+                        </tr>
+                        <tr>
+                        <th style='text-align: left; padding: 8px;'>Transaction Type</th>
+                        <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataSPK->quote->transaction_type . "</td>
+                        </tr>
+                        <tr>
+                            <th style='text-align: left; padding: 8px;'>Opportunity Topic</th>
+                            <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataSPK->quote->topic . "</td>
+                        </tr>
+                        <tr>
+                        <th style='text-align: left; padding: 8px;'>Site Triatra</th>
+                        <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataSPK->quote->workLocation->sname . "</td>
+                        </tr>
+                    </table>
+                    <br>
+                    <p>You can now proceed with the next steps in the process.</p>
+                    <br>
+                    <p>Thank you!</p>
+                    <strong><p>Best regards,<br>Product Support Department<br>PT Triatra Sinergia Pratama</p></strong>
+                </div>
+                "
+            : "
+                <div style='margin: 20px; font-family: Arial, sans-serif;'>
+                    <p>Dear " . $existingDataSPK->quote->employee->full_name . ",</p>
+                    <p>We are pleased to inform you that the service order (SPK) for the following transaction has been approved. The service order has also been successfully created in SAP.</p>
+                    <h3>Approval Detail:</h3>
+                    <table style='width: 100%; border-collapse: collapse;'>
+                        <tr>
+                            <th style='text-align: left; padding: 8px;'>Approver</th>
+                            <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataSPK->quote->approval->employee->full_name . " - " . $existingDataSPK->quote->approval->organization->position->sname . "</td>
+                        </tr>
+                        <tr>
+                            <th style='text-align: left; padding: 8px;'>Datetime Approval</th>
+                            <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataSPK->quote->created_at . "</td>
+                        </tr>
+                        <tr>
+                            <th style='text-align: left; padding: 8px;'>Status</th>
+                            <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataSPK->latest_status . "</td>
+                        </tr>
+                        <tr>
+                            <th style='text-align: left; padding: 8px;'>Service Order SAP</th>
+                            <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataSPK->sro_number_sap . "</td>
+                        </tr>
+                    </table>
+                    
+                    <br>
+                    <br>
+                    
+                    <h3>Request Detail:</h3>
+                    <table style='width: 100%; border-collapse: collapse;'>
+                        <tr>
+                            <th style='text-align: left; padding: 8px;'>SPK</th>
+                            <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataSPK->spk_header_crm_id . "</td>
+                        </tr>
+                        <tr>
+                            <th style='text-align: left; padding: 8px;'>Quote</th>
+                            <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataSPK->quote->quote_no_crm . "</td>
+                        </tr>
+                        <tr>
+                            <th style='text-align: left; padding: 8px;'>Requester</th>
+                            <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataSPK->quote->employee->full_name . "</td>
+                        </tr>
+                        <tr>
+                        <th style='text-align: left; padding: 8px;'>Datetime</th>
+                        <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataSPK->quote->created_at . "</td>
+                        </tr>
+                        <tr>
+                        <th style='text-align: left; padding: 8px;'>Business Type</th>
+                        <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataSPK->quote->business_type . "</td>
+                        </tr>
+                        <tr>
+                        <th style='text-align: left; padding: 8px;'>Transaction Type</th>
+                        <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataSPK->quote->transaction_type . "</td>
+                        </tr>
+                        <tr>
+                            <th style='text-align: left; padding: 8px;'>Opportunity Topic</th>
+                            <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataSPK->quote->topic . "</td>
+                        </tr>
+                        <tr>
+                        <th style='text-align: left; padding: 8px;'>Site Triatra</th>
+                        <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataSPK->quote->workLocation->sname . "</td>
+                        </tr>
+                    </table>
+                    <br>
+                    <p>Thank you for ensuring the completeness of the request.</p>
+                    <br>
+                    <p>Thank you!</p>
+                    <strong><p>Best regards,<br>Product Support Department<br>PT Triatra Sinergia Pratama</p></strong>
+                </div>
+                ";
+
+        $currentDateTime = date('Y-m-d H:i:s');
+        $newMail = new EmailQueue;
+        $newMail->recipient_email = $findEmployee->office_email;
+        $newMail->subject = "Approved - SPK_" . $existingDataSPK->spk_header_crm_id . "_" . $existingDataSPK->quote->employee->full_name . "_" . $existingDataSPK->quote->transaction_type;
+        $newMail->user_id_target = $findEmployee->user_id;
+        $newMail->email_body_custom = $bodyMail;
+        $newMail->action_from = 'approval';
+        $newMail->status_send = false;
+        $newMail->created_by = $userId;
+        $newMail->created_at = $currentDateTime;
+        $newMail->updated_at = $currentDateTime;
+
+        $newMail->save();
+    }
+
+    private function rejectSPK($existingData, $userId, $approvalData)
+    {
+        $existingData->updated_by = $userId;
+        $existingDataSPK = WorkOrderLetter::with(['approval.organization.position', 'quote'])
+            ->findOrFail($approvalData->trx_id);
+
+        if ($existingDataSPK->latest_status != "Submitted") {
+            $data['result'] = null;
+            $data['message'] = 'SPK is not in the correct status!';
+            return response()->json(['data' => $data], 400);
+        }
+
+        $ch = curl_init();
+
+        curl_setopt($ch, CURLOPT_URL, $url);
+        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+        curl_setopt($ch, CURLOPT_CUSTOMREQUEST, 'PATCH');
+        curl_setopt($ch, CURLOPT_POSTFIELDS, $payload);
+        curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+
+        // Update to crm
+        $status_token = 'on_process';
+        $limit_loop = 0;
+        while ($status_token == 'on_process' && $limit_loop < 10) {
+            $get_token_crm = $this->globalController->get_token_crm_triatra();
+            if ($get_token_crm != 'failed get token') {
+                $status_token = 'finish';
+                // break;
+            }
+            $limit_loop++;
+        }
+
+        if ($status_token != 'finish') {
+            $existingDataSPK->integration_status = "fail to crm";
+            $existingDataSPK->updated_by = $userId;
+            $existingDataSPK->save();
+
+            $data['result'] = NULL;
+            $data['message'] = 'Failed to get crm token!';
+            return response()->json(['data' => $data], 500);
+        }
+        // Do something with the response (e.g., display or process it)
+        $token = $get_token_crm;
+
+        $payload = array(
+            'kre_sro_status@odata.bind' => null,
+            'kre_sro_number' => null,
+            'statecode' => 1,
+        );
+        $payload = json_encode($payload);
+
+        // Update SPK Detail
+        $url = SystemConfig::where('id', '86')->first()->value; //dev&prod
+        $url = str_replace('<spk_header_id_crm>', $existingDataSPK->spk_header_id_crm, $url);
+        $ch = curl_init();
+
+        curl_setopt($ch, CURLOPT_URL, $url);
+        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+        curl_setopt($ch, CURLOPT_CUSTOMREQUEST, 'PATCH');
+        curl_setopt($ch, CURLOPT_POSTFIELDS, $payload);
+        curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+        curl_setopt($ch, CURLOPT_HTTPHEADER, array(
+            'Content-type: application/json',
+            'Authorization: Bearer ' . $token
+        ));
+
+        $response3 = curl_exec($ch);
+        if (curl_errno($ch)) {
+            $existingDataSPK->integration_status = "fail to crm";
+            $existingDataSPK->updated_by = $userId;
+            $existingDataSPK->save();
+
+            $existingData->processed = 'waiting';
+            $existingData->save();
+            return response()->json(['status' => 200, 'values' => 'cURL error: ' . curl_error($ch)]);
+
+        }
+
+        curl_close($ch);
+        $decode3 = json_decode($response3);
+
+        if (isset($decode3->error)) {
+            // Handle the case where the cURL request failed
+            $existingData->processed = 'waiting';
+            $existingData->save();
+
+            $existingDataSPK->integration_status = "fail to crm";
+            $existingDataSPK->updated_by = $userId;
+            $existingDataSPK->save();
+
+            $data['result'] = "error crm : " . $decode3->error->message;
+            $data['message'] = 'Failed to reject SPK!';
+            return response()->json(['data' => $data], 500);
+        }
+        $latest_status = "Rejected by PSDH";
+        $existingDataSPK->latest_status = $latest_status;
+        $existingDataSPK->updated_by = $userId;
+        $existingDataSPK->save();
+
+        $quote = Quote::where('id', $existingDataSPK->quote_id)->first();
+        $quote->latest_status = $latest_status;
+        $quote->save();
+
+        DB::commit();
+
+        $findEmployee = Employee::where('user_id', $existingDataSPK->created_by)->first();
+        if (!$findEmployee) {
+            return response()->json(['status' => 500, 'values' => 'No employee found!']);
+        }
+
+        $bodyMail = "
+                        <div style='margin: 20px; font-family: Arial, sans-serif;'>
+                            <p>Dear " . $existingDataSPK->quote->employee->full_name . ",</p>
+                            <p>We regret to inform you that the service order (SPK) for the following transaction has been rejected. Please review the details below and address any issues before resubmitting.</p>
+                            <h3>Approval Detail:</h3>
+                            <table style='width: 100%; border-collapse: collapse;'>
+                                <tr>
+                                    <th style='text-align: left; padding: 8px;'>Approver</th>
+                                    <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataSPK->quote->approval->employee->full_name . " - " . $existingDataSPK->quote->approval->organization->position->sname . "</td>
+                                </tr>
+                                <tr>
+                                    <th style='text-align: left; padding: 8px;'>Datetime Approval</th>
+                                    <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataSPK->quote->created_at . "</td>
+                                </tr>
+                                <tr>
+                                    <th style='text-align: left; padding: 8px;'>Status</th>
+                                    <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataSPK->latest_status . "</td>
+                                </tr>
+                            </table>
+                            
+                            <br>
+                            <br>
+                            
+                            <h3>Request Detail:</h3>
+                            <table style='width: 100%; border-collapse: collapse;'>
+                                <tr>
+                                    <th style='text-align: left; padding: 8px;'>SPK</th>
+                                    <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataSPK->spk_header_crm_id . "</td>
+                                </tr>
+                                <tr>
+                                    <th style='text-align: left; padding: 8px;'>Quote</th>
+                                    <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataSPK->quote->quote_no_crm . "</td>
+                                </tr>
+                                <tr>
+                                    <th style='text-align: left; padding: 8px;'>Requester</th>
+                                    <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataSPK->quote->employee->full_name . "</td>
+                                </tr>
+                                <tr>
+                                <th style='text-align: left; padding: 8px;'>Datetime</th>
+                                <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataSPK->quote->created_at . "</td>
+                                </tr>
+                                <tr>
+                                <th style='text-align: left; padding: 8px;'>Business Type</th>
+                                <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataSPK->quote->business_type . "</td>
+                                </tr>
+                                <tr>
+                                <th style='text-align: left; padding: 8px;'>Transaction Type</th>
+                                <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataSPK->quote->transaction_type . "</td>
+                                </tr>
+                                <tr>
+                                    <th style='text-align: left; padding: 8px;'>Opportunity Topic</th>
+                                    <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataSPK->quote->topic . "</td>
+                                </tr>
+                                <tr>
+                                <th style='text-align: left; padding: 8px;'>Site Triatra</th>
+                                <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataSPK->quote->workLocation->sname . "</td>
+                                </tr>
+                            </table>
+                            <br>
+                            <p>Please make the necessary adjustments and resubmit the SPK for approval.</p>
+                            <br>
+                            <p>Thank you for your understanding.</p>
+                            <strong><p>Best regards,<br>Product Support Department<br>PT Triatra Sinergia Pratama</p></strong>
+                        </div>
+                        ";
+
+        $currentDateTime = date('Y-m-d H:i:s');
+        $newMail = new EmailQueue;
+        $newMail->recipient_email = $findEmployee->office_email;
+        $newMail->subject = "Rejected - SPK_" . $existingDataSPK->spk_header_crm_id . "_" . $existingDataSPK->quote->employee->full_name . "_" . $existingDataSPK->quote->transaction_type;
+        $newMail->user_id_target = $findEmployee->user_id;
+        $newMail->email_body_custom = $bodyMail;
+        $newMail->action_from = 'approval';
+        $newMail->status_send = false;
+        $newMail->created_by = $userId;
+        $newMail->created_at = $currentDateTime;
+        $newMail->updated_at = $currentDateTime;
+
+        $newMail->save();
+    }
 
     /* --------------------------------------*/
 }
