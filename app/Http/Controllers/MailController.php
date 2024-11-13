@@ -15,7 +15,7 @@ class MailController extends Controller
     public function sendEmailForWebTriatra(Request $request)
     {
         Log::info('Received request to send email to admin from user', ['data' => $request->all()]);
-        $parameter = $request->only(['mail_to', 'mail_from', 'subject', 'name', 'phone', 'body']);
+        $parameter = $request->only(['mail_to', 'mail_from', 'cc_email', 'bcc_email', 'subject', 'name', 'phone', 'body']);
 
         // Retrieve parameters
         $mailTo = $parameter["mail_to"];
@@ -60,6 +60,8 @@ class MailController extends Controller
 
         $data = [
             'email_target' => $mailFrom,
+            'cc_email' => $cc_email,
+            'bcc_email' => $bcc_email,
             'subject' => $subjectAdminToUser,
             'email_body' => $bodyAdminToUser,
             'source' => 'To User',
