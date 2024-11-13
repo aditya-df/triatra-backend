@@ -2945,8 +2945,8 @@ class ApprovalsController extends BaseController
                                                     </div>
 
                                                     <!-- Approval Button -->
-                                                    <div style=' margin-top: 20px; align-item: center;'>
-                                                        <a href='" . env('URL_MOBILE') . "/approval-sales-price/' target='_blank'
+                                                    <div style=' margin-top: 20px; text-align: center; '>
+                                                        <a href='". env('URL_MOBILE') ."/approval-sales-price/' target='_blank'
                                                             style='display: inline-block; padding: 12px 24px; font-size: 16px; color: white; background-color: #FB7B70; border-radius: 5px; text-decoration: none;'>
                                                             Click here to access
                                                         </a>
@@ -2961,7 +2961,6 @@ class ApprovalsController extends BaseController
                                                     </strong>
                                                 </div>
                                             </div>
-
                 ";
 
                 $san = $this->addnewApproval('Sales Price Direct Component', $data_sales_price->created_by, $data_sales_price->created_by, $data_sales_price->employee_id, 25, date('Y-m-d'), $data_sales_price->id, $level_apv_ho, $bodyMail);
@@ -2993,17 +2992,6 @@ class ApprovalsController extends BaseController
                         <p>Dear " . $data_sales_price->employee->full_name . ",</p>
                         <p>We are pleased to inform you that the sales price for the following quote has been approved:</p>
 
-                           <div style='display: flex; align-items: center; margin-bottom: 20px;'>
-                                 <img src='https://ui-avatars.com/api/?name=" . $data_sales_price->approval->employee->full_name . "' 
-                                    alt='" . $data_sales_price->approval->employee->full_name . "' 
-                                    style='border-radius: 50%; width: 48px; height: 48px; margin-right: 10px;'>
-                                    <div>
-                                        <strong style='display: block;'>" . $data_sales_price->approval->employee->full_name . "</strong>
-                                        <span style='color: #888;'>Requester</span>
-                                    </div>
-                            </div>
-
-
                         <div style='background-color: #FFFFFF; border-radius: 10px; padding: 20px; border: 1px solid #e0e0e0;'>
                             <h3 style='margin-top: 0; font-size: 18px; padding-bottom: 10px;'>Approval Detail:</h3>
                          <table style='width: 100%; border-collapse: collapse; background-color: #FFFFFF; border-radius: 8px; overflow: hidden;'>
@@ -3023,15 +3011,6 @@ class ApprovalsController extends BaseController
                         </div>
                         
                         <br>
-                         <div style='display: flex; align-items: center; margin-bottom: 20px;'>
-                                 <img src='https://ui-avatars.com/api/?name=" . $data_sales_price->employee->full_name . "' 
-                                    alt='" . $data_sales_price->employee->full_name . "' 
-                                    style='border-radius: 50%; width: 48px; height: 48px; margin-right: 10px;'>
-                                    <div>
-                                        <strong style='display: block;'>" . $save_quote->employee->full_name . "</strong>
-                                        <span style='color: #888;'>Requester</span>
-                                    </div>
-                            </div>
                         
                      <div style='background-color: #FFFFFF; border-radius: 10px; padding: 20px; border: 1px solid #e0e0e0;'>
                               <h3 style='margin-top: 0; font-size: 18px; padding-bottom: 10px;'>Request Detail:</h3>
@@ -3100,7 +3079,6 @@ class ApprovalsController extends BaseController
                     $newMail->save();
 
                     // ---------------------------------------------
-
 
                     if ($next_status == 'Fully Approved') {
 
