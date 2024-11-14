@@ -89,18 +89,30 @@ class WorkOrderLettersController extends Controller
                 $gp_margin_standard_price = $parameter["gp_margin_standard_price"];
                 $gp_margin_sales_price = $parameter["gp_margin_sales_price"];
 
-                $save_quote = $transaction_type == "Ordinary" ? Quote::where("quote_id_crm", $quote_id_crm) : new Quote;
-                $save_quote->quote_number_id_crm = $quote_number_id_crm;
-                $save_quote->quote_id_crm = $quote_id_crm;
-                $save_quote->quote_no_crm = $quote_no_crm;
-                $save_quote->quote_name_crm = $quote_name_crm;
-                $save_quote->quote_description = $quote_description;
-                $save_quote->business_type = $business_type;
-                $save_quote->transaction_type = $transaction_type;
-                $save_quote->transaction_sub_type = $transaction_sub_type;
-                $save_quote->service_category = $service_category;
-                $save_quote->job_type = $job_type;
-                $save_quote->approval_process_sales_price = $approval_process_sales_price;
+                $existingQuote = Quote::where("quote_number_id_crm", $quote_number_id_crm)->first();
+
+                $save_quote = $existingQuote ?: new Quote;
+
+                if (!$existingQuote) {
+                    $save_quote->quote_number_id_crm = $quote_number_id_crm;
+                    $save_quote->quote_id_crm = $quote_id_crm;
+                    $save_quote->quote_no_crm = $quote_no_crm;
+                    $save_quote->quote_name_crm = $quote_name_crm;
+                    $save_quote->quote_description = $quote_description;
+                    $save_quote->business_type = $business_type;
+                    $save_quote->transaction_type = $transaction_type;
+                    $save_quote->transaction_sub_type = $transaction_sub_type;
+                    $save_quote->service_category = $service_category;
+                    $save_quote->job_type = $job_type;
+                    $save_quote->approval_process_sales_price = $approval_process_sales_price;
+                    $save_quote->opportunity_id_crm = $opportunity_id_crm;
+                    $save_quote->topic = $topic;
+                    $save_quote->quote_status_crm = $quote_status_crm;
+                    $save_quote->quote_status_reason_crm = $quote_status_reason_crm;
+                    $save_quote->latest_status = "Submitted";
+                    $save_quote->material_group = $material_group;
+                    $save_quote->currency = $currency;
+                }
 
                 $get_emp = Employee::where('nrp', '=', $owner)->first();
                 if ($get_emp) {
@@ -133,14 +145,6 @@ class WorkOrderLettersController extends Controller
                     return response()->json(['data' => $data], 200);
                 }
 
-                $save_quote->opportunity_id_crm = $opportunity_id_crm;
-                $save_quote->topic = $topic;
-                $save_quote->quote_status_crm = $quote_status_crm;
-                $save_quote->quote_status_reason_crm = $quote_status_reason_crm;
-                $save_quote->latest_status = "Submitted";
-                $save_quote->material_group = $material_group;
-                $save_quote->currency = $currency;
-
                 // Create SPK
                 $save_spk = new WorkOrderLetter();
                 $save_spk->spk_header_id_crm = $spk_header_id_crm;
@@ -156,6 +160,7 @@ class WorkOrderLettersController extends Controller
                 $save_spk->gp_margin_sales_price = $gp_margin_sales_price;
                 $save_spk->created_by = $save_quote->created_by;
                 $save_spk->latest_status = "Submitted";
+                $save_spk->approval_id = 1;
 
                 if ($save_quote->save()) {
                     $save_spk->quote_id = $save_quote->id;
@@ -174,25 +179,26 @@ class WorkOrderLettersController extends Controller
                     }
 
                     $existingData = Quote::findOrFail($save_quote->id);
-                    $existingData->approval_id = $san['values']->id;
+                    if (!$existingQuote) {
+                        $existingData->approval_id = $san['values']->id;
+                        $existingData->save();
+                    }
+
                     $existingSPK = WorkOrderLetter::with('quote')->findOrFail($save_spk->id);
                     $existingSPK->approval_id = $san['values']->id;
-
-                    $existingData->save();
                     $existingSPK->save();
 
+                    // Jika Ordinary, langsung approve spk
                     if ($existingSPK->quote->transaction_type == "Ordinary") {
-                        $payload = [
-                            'id' => [$existingSPK->quote->approval_id]
-                        ];
-                        $newRequest = new Request($payload);
-                        $newRequest->headers->set('Authorization', $bearerToken);
+                        $approvalData = Approval::select('trx_approvals.*', 'detailData.level')
+                            ->where('trx_approvals.id', $existingSPK->approval_id)
+                            ->leftJoin('ms_workflow_details as detailData', 'trx_approvals.workflow_detail_id', '=', 'detailData.id')
+                            ->first();
 
                         $approval = new ApprovalsController($this->globalController);
-                        $response = $approval->AcceptApproval($newRequest);
-                        $decodedResponse = json_decode($response);
+                        $response = $approval->approveSPK($existingSPK, $auth->userId, $approvalData);
 
-                        if ($decodedResponse->status != 200) {
+                        if ($response) {
                             $existingData->delete();
                             $existingSPK->delete();
 
@@ -201,18 +207,18 @@ class WorkOrderLettersController extends Controller
 
                             return response()->json(['data' => $data], 200);
                         }
+                    } else {
+                        // Kirim notifikasi
+                        $this->sendFCMNotification(
+                            $existingData->approval->employee->user->fcm_token,
+                            'Please review and approve the standard price for id ' . $existingSPK->spk_header_id_crm
+                        );
                     }
-
-                    // Kirim notifikasi
-                    $this->sendFCMNotification(
-                        $existingData->approval->employee->user->fcm_token,
-                        'Please review and approve the standard price for id ' . $existingSPK->spk_header_id_crm
-                    );
 
                     $item_product = $parameter["items"];
                     for ($i = 0; $i < count($item_product); $i++) {
                         $spk_product_crm_id = $item_product[$i]["spk_product_crm_id"];
-                        $product_number = $item_product[$i]["product_number"];
+                        $product_name = $item_product[$i]["product_name"];
                         $part_number = $item_product[$i]["part_number"];
                         $material_type = $item_product[$i]["material_type"];
                         $storage_location = $item_product[$i]["storage_location"];
@@ -236,9 +242,10 @@ class WorkOrderLettersController extends Controller
                         $discount = $item_product[$i]["discount"];
                         $pricing_date = $item_product[$i]["pricing_date"];
 
-                        $save_quote_product = new QuoteProduct;
+                        $existingQuoteProduct = QuoteProduct::where('quote_product_id_crm', $quote_product_id_crm)->first();
+                        $save_quote_product = $existingQuoteProduct ?: new QuoteProduct;
                         $save_quote_product->quote_id = $existingData->id;
-                        $save_quote_product->product_number = $product_number;
+                        $save_quote_product->product_name = $product_name;
                         $save_quote_product->part_number = $part_number;
                         $save_quote_product->material_type = $material_type;
                         $save_quote_product->storage_location = $storage_location;
@@ -272,6 +279,7 @@ class WorkOrderLettersController extends Controller
                         $save_spk_product->gp_margin_sales_price = $gp_margin_sales_price;
                         $save_spk_product->save();
                     }
+
 
                     $data['result'] = $save_spk->id;
                     $data['message'] = 'Successfully processed!';
@@ -309,10 +317,10 @@ class WorkOrderLettersController extends Controller
     public function addnewApproval($savedQuote, $savedSPK, $userId, $oraId, $employeeId, $locationId, $dateProcess, $trxId, $levelProcess)
     {
         // Find approval hierarchy
-        $flow = Flow::where('flow_name', 'SPK')->first();
+        $flow = Flow::where('flow_name', 'Surat Perintah Kerja')->first();
 
         if (!$flow) {
-            return ['status' => true, 'values' => '... contact IT now!', 'workflow' => 'SPK'];
+            return ['status' => true, 'values' => '... contact IT now!', 'workflow' => 'Surat Perintah Kerja'];
         }
 
         $workflowHead = Workflow::where(['flow_id' => $flow->id, 'work_location_id' => $locationId])
@@ -486,7 +494,7 @@ class WorkOrderLettersController extends Controller
 
         $newApproval = new Approval;
         $newApproval->trx_id = $trxId;
-        $newApproval->flow_name = 'SPK';
+        $newApproval->flow_name = 'Surat Perintah Kerja';
         $newApproval->workflow_detail_id = $workflowData->id;
         $newApproval->processed = 'waiting';
         $newApproval->ora_id = $approverData[0]->approver_ora_id;
@@ -507,20 +515,21 @@ class WorkOrderLettersController extends Controller
 
             $position = $newApproval->workflowDetail->position->sname ?? null;
 
-            $bodyMail = "
-                    <div style='margin: 20px; font-family: Arial, sans-serif;'>
-                        <p>Dear " . $position . ",</p>
-                    <p>Please review and kindly approve the Surat Perintah Kerja (SPK) below to initiate the service order process.</p>
+            $bodyMail = $Quote->transaction_type == "Ordinary" ?
+            "
+                <div style='margin: 20px; font-family: Arial, sans-serif;'>
+                    <p>Dear " . $position . ",</p>
+                    <p>Please review and kindly approve the Surat Perintah Kerja (SPK) below to initiate the service order process. Please note that for service ordinary transactions, the system will proceed with automatic approval.</p>
                     
                     <h3>Request Detail:</h3>
                     <table style='width: 100%; border-collapse: collapse;'>
                         <tr>
-                            <th style='text-align: left; padding: 8px;'>SPK ID</th>
+                            <th style='text-align: left; padding: 8px;'>SPK</th>
                             <td style='border: 1px solid #ddd; padding: 8px;'>" . $savedSPK->spk_header_id_crm . "</td>
                         </tr>
                         <tr>
                             <th style='text-align: left; padding: 8px;'>Quote</th>
-                            <td style='border: 1px solid #ddd; padding: 8px;'>" . $savedQuote->quote_number . "</td>
+                            <td style='border: 1px solid #ddd; padding: 8px;'>" . $savedQuote->quote_no_crm . "</td>
                         </tr>
                         <tr>
                             <th style='text-align: left; padding: 8px;'>Requester</th>
@@ -557,7 +566,57 @@ class WorkOrderLettersController extends Controller
                     <p>Thank you!</p>
                     <strong><p>Best regards,<br>Sales Division<br>PT Triatra Sinergia Pratama</p></strong>
                 </div>
-        ";
+            " : "
+                <div style='margin: 20px; font-family: Arial, sans-serif;'>
+                    <p>Dear " . $position . ",</p>
+                    <p>Please review and kindly approve the Surat Perintah Kerja (SPK) below to initiate the service order process.</p>
+                    
+                    <h3>Request Detail:</h3>
+                    <table style='width: 100%; border-collapse: collapse;'>
+                        <tr>
+                            <th style='text-align: left; padding: 8px;'>SPK</th>
+                            <td style='border: 1px solid #ddd; padding: 8px;'>" . $savedSPK->spk_header_id_crm . "</td>
+                        </tr>
+                        <tr>
+                            <th style='text-align: left; padding: 8px;'>Quote</th>
+                            <td style='border: 1px solid #ddd; padding: 8px;'>" . $savedQuote->quote_no_crm . "</td>
+                        </tr>
+                        <tr>
+                            <th style='text-align: left; padding: 8px;'>Requester</th>
+                            <td style='border: 1px solid #ddd; padding: 8px;'>" . $savedQuote->employee->full_name . "</td>
+                        </tr>
+                        <tr>
+                            <th style='text-align: left; padding: 8px;'>Datetime</th>
+                            <td style='border: 1px solid #ddd; padding: 8px;'>" . $savedQuote->created_at . "</td>
+                        </tr>
+                        <tr>
+                            <th style='text-align: left; padding: 8px;'>Business Type</th>
+                            <td style='border: 1px solid #ddd; padding: 8px;'>" . $savedQuote->business_type . "</td>
+                        </tr>
+                        <tr>
+                            <th style='text-align: left; padding: 8px;'>Transaction Type</th>
+                            <td style='border: 1px solid #ddd; padding: 8px;'>" . $savedQuote->transaction_type . "</td>
+                        </tr>
+                        <tr>
+                            <th style='text-align: left; padding: 8px;'>Opportunity Topic</th>
+                            <td style='border: 1px solid #ddd; padding: 8px;'>" . $savedQuote->topic . "</td>
+                        </tr>
+                        <tr>
+                            <th style='text-align: left; padding: 8px;'>Site Triatra</th>
+                            <td style='border: 1px solid #ddd; padding: 8px;'>" . $savedQuote->workLocation->sname . "</td>
+                        </tr>
+                    </table>
+                    <br> 
+                    <p>We appreciate your prompt approval to ensure the smooth continuation of the service order process.</p>
+                    <br>
+                    <p>You can view the detailed request in the Dikantor Apps.</p>
+                    <br>
+                    <a href='https://dikantor-desktop.triatra.co.id'></a>
+                    <br>
+                    <p>Thank you!</p>
+                    <strong><p>Best regards,<br>Sales Division<br>PT Triatra Sinergia Pratama</p></strong>
+                </div>
+            ";
 
             if ($position == null) {
                 throw new \Exception("Error getting position data");

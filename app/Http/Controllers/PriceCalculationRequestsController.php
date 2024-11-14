@@ -255,11 +255,27 @@ class PriceCalculationRequestsController extends Controller
 
     public function addnewApproval($savedQuote, $savedPCR, $userId, $oraId, $employeeId, $locationId, $dateProcess, $trxId, $levelProcess)
     {
+        $flowName = "";
+
+        switch ($savedPCR->quote->transaction_type) {
+            case 'Job Order':
+                $flowName = "Price Calculation Request Job Order";
+                break;
+            case 'General Overhaul':
+                $flowName = "Price Calculation Request General Overhaul";
+                break;
+            case 'Ordinary':
+                $flowName = "Price Calculation Request Ordinary";
+                break;
+            default:
+                # code...
+                break;
+        }
         // Find approval hierarchy
-        $flow = Flow::where('flow_name', 'PCR')->first();
+        $flow = Flow::where('flow_name', $flowName)->first();
 
         if (!$flow) {
-            return ['status' => true, 'values' => '... contact IT now!', 'workflow' => 'PCR'];
+            return ['status' => true, 'values' => '... contact IT now!', 'workflow' => $flowName];
         }
 
         $workflowHead = Workflow::where(['flow_id' => $flow->id, 'work_location_id' => $locationId])
@@ -433,7 +449,7 @@ class PriceCalculationRequestsController extends Controller
 
         $newApproval = new Approval;
         $newApproval->trx_id = $trxId;
-        $newApproval->flow_name = 'PCR';
+        $newApproval->flow_name = $flowName;
         $newApproval->workflow_detail_id = $workflowData->id;
         $newApproval->processed = 'waiting';
         $newApproval->ora_id = $approverData[0]->approver_ora_id;
@@ -976,7 +992,7 @@ class PriceCalculationRequestsController extends Controller
                     return response()->json(['data' => $data], 404);
                 }
 
-                $pcrProduct = PriceCalculationRequestProduct::with(['pcr.quote', 'quoteProduct'])
+                $pcrProduct = PriceCalculationRequestProduct::with(['pcr.quote.spk', 'quoteProduct'])
                     ->where('id', $id)->first();
 
                 if (!$pcrProduct) {
@@ -988,6 +1004,12 @@ class PriceCalculationRequestsController extends Controller
                 if (str_contains($pcrProduct->pcr->latest_status, 'Approved') == false) {
                     $data['result'] = NULL;
                     $data['message'] = "You can't edit non-approved PCR!";
+                    return response()->json(['data' => $data], 404);
+                }
+
+                if ($pcrProduct->pcr->quote->transaction_type == "Ordinary" && str_contains($pcrProduct->pcr->quote->spk->latest_status, 'Approved') == false) {
+                    $data['result'] = NULL;
+                    $data['message'] = "You can't edit non-approved SPK for Ordinary type!";
                     return response()->json(['data' => $data], 404);
                 }
 
@@ -1097,10 +1119,8 @@ class PriceCalculationRequestsController extends Controller
 
                 $file = $request->file('attachment');
                 if ($file) {
-                    $fileName = $parameter['type'] . '-' . $auth->userId . '-' . time() . '_' . uniqid() . '.' . $file->getClientOriginalExtension();
-
                     // Dapatkan request berdasarkan ID
-                    $pcrData = PriceCalculationRequest::with('quote')
+                    $pcrData = PriceCalculationRequest::with('quote.spk')
                         ->where('id', $id)
                         ->where('latest_status', 'LIKE', 'Approved by%')
                         ->first();
@@ -1111,6 +1131,14 @@ class PriceCalculationRequestsController extends Controller
                         return response()->json(['data' => $data], 404);
                     }
 
+                    if ($pcrData->quote->transaction_type == "Ordinary" && str_contains($pcrData->quote->spk->latest_status, 'Approved') == false) {
+                        $data['result'] = NULL;
+                        $data['message'] = "You can't edit non-approved SPK for Ordinary type!";
+                        return response()->json(['data' => $data], 404);
+                    }
+
+                    $fileName = $pcrData->pcr_header_id_crm . ' - ' . date("Ymd") . '_' . uniqid() . '.' . $file->getClientOriginalExtension();
+
                     if ($workLocation != $pcrData->quote->work_location_id) {
                         $data['result'] = NULL;
                         $data['message'] = 'You are not allowed to access this data';
@@ -1119,6 +1147,8 @@ class PriceCalculationRequestsController extends Controller
 
                     switch ($parameter['type']) {
                         case 'calculation_price_file':
+                            $fileName = "Calculation Price File - " . $fileName;
+
                             // Validasi file
                             $validator = app('validator')->make($request->all(), [
                                 'attachment' => 'mimes:pdf|max:51200', // Validasi hanya menerima file image
@@ -1144,6 +1174,8 @@ class PriceCalculationRequestsController extends Controller
                             ]);
                             break;
                         case 'illustration':
+                            $fileName = "Illustration - " . $fileName;
+
                             // Validasi file
                             $validator = app('validator')->make($request->all(), [
                                 'attachment' => 'mimes:jpeg,png,jpg,gif|max:51200', // Validasi hanya menerima file pdf
@@ -1169,6 +1201,8 @@ class PriceCalculationRequestsController extends Controller
                             ]);
                             break;
                         case 'stripe_down_report_file':
+                            $fileName = "Stripe Down Report File - " . $fileName;
+
                             // Validasi file
                             $validator = app('validator')->make($request->all(), [
                                 'attachment' => 'mimes:pdf|max:51200', // Validasi hanya menerima file pdf
@@ -1208,6 +1242,106 @@ class PriceCalculationRequestsController extends Controller
                     $data['message'] = 'No file uploaded!';
                     return response()->json(['data' => $data], 400);
                 }
+            } else {
+                $data['result'] = NULL;
+                $data['message'] = 'Token verification failed!';
+                return response()->json(['data' => $data], 401);
+            }
+        } else {
+            $data['result'] = NULL;
+            $data['message'] = 'Authorization Required!';
+            return response()->json(['data' => $data], 401);
+        }
+    }
+
+    public function deleteAttachment(Request $request, $id)
+    {
+        date_default_timezone_set('Asia/Jakarta');
+        $bearerToken = $request->bearerToken();
+        $parameter = $request->all();
+
+        if ($bearerToken != '' && $bearerToken != null) {
+            $auth = (object) $this->globalController->auth($bearerToken);
+            if (!isset($auth->original['error'])) {
+                $data_user = $this->globalController->get_info_user($auth->userId);
+
+                if ($data_user['status'] == 500) {
+                    return response()->json(['status' => 500, 'values' => $data_user['values']]);
+                }
+
+                // Check organization assignments
+                $workLocation = $data_user['findOra']->work_location_id;
+                // Dapatkan request berdasarkan ID
+                $pcrData = PriceCalculationRequest::with('quote.spk')
+                    ->where('id', $id)
+                    ->where('latest_status', 'LIKE', 'Approved by%')
+                    ->first();
+
+                if (!$pcrData) {
+                    $data['result'] = NULL;
+                    $data['message'] = 'Request not found or not in the correct status.';
+                    return response()->json(['data' => $data], 404);
+                }
+
+                if ($pcrData->quote->transaction_type == "Ordinary" && str_contains($pcrData->quote->spk->latest_status, 'Approved') == false) {
+                    $data['result'] = NULL;
+                    $data['message'] = "You can't edit non-approved SPK for Ordinary type!";
+                    return response()->json(['data' => $data], 404);
+                }
+
+                if ($workLocation != $pcrData->quote->work_location_id) {
+                    $data['result'] = NULL;
+                    $data['message'] = 'You are not allowed to access this data';
+                    return response()->json(['data' => $data], 403);
+                }
+
+                switch ($parameter['type']) {
+                    case 'calculation_price_file':
+                        if ($pcrData->calculation_price_file != null) {
+                            $oldFilePath = app()->basePath('public/uploads/pcr/') . $pcrData->calculation_price_file;
+                            if (file_exists($oldFilePath)) {
+                                unlink($oldFilePath);
+                            }
+                        }
+
+                        $pcrData->update([
+                            'calculation_price_file' => null
+                        ]);
+                        break;
+                    case 'illustration':
+                        if ($pcrData->illustration != null) {
+                            $oldFilePath = app()->basePath('public/uploads/pcr/') . $pcrData->illustration;
+                            if (file_exists($oldFilePath)) {
+                                unlink($oldFilePath);
+                            }
+                        }
+
+                        $pcrData->update([
+                            'illustration' => null
+                        ]);
+                        break;
+                    case 'stripe_down_report_file':
+                        if ($pcrData->stripe_down_report_file != null) {
+                            $oldFilePath = app()->basePath('public/uploads/pcr/') . $pcrData->stripe_down_report_file;
+                            if (file_exists($oldFilePath)) {
+                                unlink($oldFilePath);
+                            }
+                        }
+
+                        $pcrData->update([
+                            'stripe_down_report_file' => null
+                        ]);
+                        break;
+
+                    default:
+                        $data['result'] = NULL;
+                        $data['message'] = "Invalid type of file!";
+                        return response()->json(['data' => $data], 200);
+                }
+
+                $data['result'] = NULL;
+                $data['message'] = 'File deleted successfully.';
+                return response()->json(['data' => $data], 200);
             } else {
                 $data['result'] = NULL;
                 $data['message'] = 'Token verification failed!';
@@ -1269,7 +1403,7 @@ class PriceCalculationRequestsController extends Controller
                         $attachment = $pcrData->stripe_down_report_file;
                         break;
                     case 'attachment_quote_lembar_2':
-                        $attachment = $pcrData->attachment_quote_lembar_2;
+                        $attachment = $pcrData->attachment_quote_lembar_2 . '.pdf';
                         break;
                     default:
                         $data['result'] = NULL;
@@ -1285,6 +1419,61 @@ class PriceCalculationRequestsController extends Controller
                     $data['result'] = NULL;
                     $data['message'] = 'No attachment in storage found!';
                     return response()->json(['data' => $data], 404);
+                }
+            } else {
+                $data['result'] = NULL;
+                $data['message'] = 'Token verification failed!';
+                return response()->json(['data' => $data], 401);
+            }
+        } else {
+            $data['result'] = NULL;
+            $data['message'] = 'Authorization Required!';
+            return response()->json(['data' => $data], 401);
+        }
+    }
+
+    public function getAttachmentLembar2(Request $request, $attachment)
+    {
+        date_default_timezone_set('Asia/Jakarta');
+        $bearerToken = $request->bearerToken();
+        $parameter = $request->all();
+
+        if ($bearerToken != '' && $bearerToken != null) {
+            $auth = (object) $this->globalController->auth($bearerToken);
+            if (!isset($auth->original['error'])) {
+                if (property_exists($auth, 'expiredAt')) {
+                    $date = strtotime($auth->expiredAt);
+                    $date_now = date('Ymd H:i:s');
+
+                    if ($auth->nrp == 'E0000001' || $auth->nrp == 'EKT7A5XZ') {
+                        if ($date_now < date('Ymd H:i:s', $date)) {
+                            $data_user = $this->globalController->get_info_user($auth->userId);
+
+                            if ($data_user['status'] == 500) {
+                                return response()->json(['status' => 500, 'values' => $data_user['values']]);
+                            }
+
+                            $attachment = str_replace('%20', ' ', $attachment);
+                            $filePath = app()->basePath("public/uploads/pcr/$attachment.pdf");
+
+                            if (file_exists($filePath)) {
+                                return response(file_get_contents($filePath), 200)->header('Content-Type', mime_content_type($filePath));
+                            } else {
+                                $data['result'] = NULL;
+                                $data['message'] = 'No attachment in storage found!';
+                                return response()->json(['data' => $data], 404);
+                            }
+                        } else {
+                            $data['result'] = 'error';
+                            $data['message'] = 'Token Expired!';
+                        }
+                    } else {
+                        $data['result'] = 'error';
+                        $data['message'] = 'Access Denied!';
+                    }
+                } else {
+                    $data['result'] = 'error';
+                    $data['message'] = 'Token verification is wrong!';
                 }
             } else {
                 $data['result'] = NULL;
@@ -1369,7 +1558,7 @@ class PriceCalculationRequestsController extends Controller
                 // Membaca file gambar dan mengonversi ke base64
                 $imageData = base64_encode(file_get_contents($filePath));
                 $mimeType = mime_content_type($filePath); // Mendapatkan tipe MIME gambar
-        
+
                 $html .= "
                             <section style='display: grid; row-gap: 8px; margin: 16px 0'>
                                 <h4 style='text-decoration: underline; margin: 0'>Illustration</h4>
@@ -1391,11 +1580,11 @@ class PriceCalculationRequestsController extends Controller
         // Render PDF
         $dompdf->render();
 
-        $fileName = 'attachment_quote_lembar_2-' . $userId . '-' . time() . '_' . uniqid() . '.pdf';
-        $filePath = app()->basePath('public/uploads/pcr/' . $fileName);
+        $fileName = 'Attachment Quote Lembar 2 - ' . $pcr->pcr_header_id_crm . ' - ' . date('Ymd') . '_' . uniqid();
+        $filePath = app()->basePath('public/uploads/pcr/' . $fileName . '.pdf');
 
         if ($pcr->attachment_quote_lembar_2 != null) {
-            $oldFilePath = app()->basePath('public/uploads/pcr/') . $pcr->attachment_quote_lembar_2;
+            $oldFilePath = app()->basePath('public/uploads/pcr/') . $pcr->attachment_quote_lembar_2 . '.pdf';
             if (file_exists($oldFilePath)) {
                 unlink($oldFilePath);
             }
@@ -1444,7 +1633,7 @@ class PriceCalculationRequestsController extends Controller
                 $scope_resp_company = $parameter["scope_resp_company"] ?? null;
                 $scope_resp_customer = $parameter["scope_resp_customer"] ?? null;
 
-                $pcr = PriceCalculationRequest::with(['quote.customer', 'products'])
+                $pcr = PriceCalculationRequest::with(['quote.customer', 'quote.employee', 'quote.workLocation', 'quote.spk', 'products'])
                     ->where('id', $id)
                     ->where('latest_status', 'LIKE', 'Approved by%')
                     ->first();
@@ -1455,10 +1644,16 @@ class PriceCalculationRequestsController extends Controller
                     return response()->json(['data' => $data], 404);
                 }
 
+                if ($pcr->quote->transaction_type == "Ordinary" && str_contains($pcr->quote->spk->latest_status, 'Approved') == false) {
+                    $data['result'] = NULL;
+                    $data['message'] = "You can't edit non-approved SPK for Ordinary type!";
+                    return response()->json(['data' => $data], 404);
+                }
+
                 $allProductsSuccessToCrm = $pcr->products->every(function ($product) {
                     return $product->integration_status === 'success to crm';
                 });
-                
+
                 if (!$allProductsSuccessToCrm) {
                     $pcr->update([
                         'updated_by' => $userId,
@@ -1759,7 +1954,7 @@ class PriceCalculationRequestsController extends Controller
                 $scope_resp_company = $parameter["scope_resp_company"] ?? null;
                 $scope_resp_customer = $parameter["scope_resp_customer"] ?? null;
 
-                $pcr = PriceCalculationRequest::with(['quote', 'products'])
+                $pcr = PriceCalculationRequest::with(['quote.spk', 'products'])
                     ->where('id', $id)
                     ->where('latest_status', 'LIKE', 'Approved by%')
                     ->first();
@@ -1770,10 +1965,16 @@ class PriceCalculationRequestsController extends Controller
                     return response()->json(['data' => $data], 404);
                 }
 
+                if ($pcr->quote->transaction_type == "Ordinary" && str_contains($pcr->quote->spk->latest_status, 'Approved') == false) {
+                    $data['result'] = NULL;
+                    $data['message'] = "You can't edit non-approved SPK for Ordinary type!";
+                    return response()->json(['data' => $data], 404);
+                }
+
                 $allProductsSuccessToCrm = $pcr->products->every(function ($product) {
                     return $product->integration_status === 'success to crm';
                 });
-                
+
                 if (!$allProductsSuccessToCrm) {
                     $pcr->update([
                         'updated_by' => $userId,
@@ -1820,7 +2021,7 @@ class PriceCalculationRequestsController extends Controller
                     'updated_by' => $userId,
                 ]);
 
-                $data['result'] = "The calculated standard price willbe saved in the system. You can recalculate it later if needed.";
+                $data['result'] = "The calculated standard price will be saved in the system. You can recalculate it later if needed.";
                 $data['message'] = 'Successfully Save as Draft';
                 return response()->json(['data' => $data], 200);
             } else {

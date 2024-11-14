@@ -32,7 +32,8 @@ class WorkOrderLetter extends Model
         'sro_number_sap',
         'sro_status_sap',
         'latest_status',
-        'integration_status'
+        'integration_status',
+        'approval_id'
     ];
 
     protected $connection = 'crm';
