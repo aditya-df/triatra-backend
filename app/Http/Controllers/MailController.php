@@ -44,7 +44,7 @@ class MailController extends Controller
         $userToAdminEmail->subject = $subject;
         $userToAdminEmail->email_type = 'triatra';
         $userToAdminEmail->user_id_target = $employee->user->id;
-        $userToAdminEmail->email_body_custom = "<p>Name: $name<br/><br/>Phone: $phone<br/><br/>Body: $body</p>";
+        $userToAdminEmail->email_body_custom = $body;
         $userToAdminEmail->action_from = 'user_to_admin';
         $userToAdminEmail->email_from = $mailFrom;
         $userToAdminEmail->created_by = $employee->user->id;
@@ -54,7 +54,14 @@ class MailController extends Controller
         Log::info('Saved email queue for user to admin', ['data' => $userToAdminEmail->toArray()]);
         // Sending admin's response to the user
         $subjectAdminToUser = 'Thank You for Contacting Us';
-        $bodyAdminToUser = "Hello $name,\n\nThank you for your message. We have received your inquiry and will respond shortly.\n\nBest regards,\nAdmin Team";
+        $bodyAdminToUser = "
+                        <div style=\"font-family: Arial, sans-serif; color: #333; line-height: 1.6;\">
+                            <p>Dear $name,</p>
+                            <p>Thank you for your message. We have received your prompt and will respond shortly.</p>
+                            <p>Regards,<br>
+                            <strong>PT Triatra Sinergia Pratama</strong></p>
+                        </div>
+        ";
 
         $url = env('API1') . '/system-monitoring/add-mail-queue-outside';
 
@@ -114,11 +121,13 @@ class MailController extends Controller
         $body = $request->input('body');
         $link = $request->input('link');
 
-        $employee = Employee::where('office_email', $mailTo)->first();
+         // Find the first existing employee by ascending ID
+         $employee = Employee::orderBy('id', 'desc')->first();
 
-        if (!$employee) {
-            return response()->json(['error' => 'Employee not found'], 404);
-        }
+         if (!$employee) {
+             Log::error('Failed to find any employee in the database');
+             return response()->json(['error' => 'Employee not found'], 404);
+         }
 
         // Tautan reset password
         // $linkReset = url('/api2/reset-password?mail_to=' . urlencode($mailTo));
@@ -158,9 +167,11 @@ class MailController extends Controller
         $body = $request->input('body');
         $newPassword = $request->input('newPassword');
 
-        $employee = Employee::where('office_email', $mailTo)->first();
+        // Find the first existing employee by ascending ID
+        $employee = Employee::orderBy('id', 'desc')->first();
 
         if (!$employee) {
+            Log::error('Failed to find any employee in the database');
             return response()->json(['error' => 'Employee not found'], 404);
         }
 
