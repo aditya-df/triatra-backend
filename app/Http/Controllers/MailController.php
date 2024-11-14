@@ -44,7 +44,7 @@ class MailController extends Controller
         $userToAdminEmail->subject = $subject;
         $userToAdminEmail->email_type = 'triatra';
         $userToAdminEmail->user_id_target = $employee->user->id;
-        $userToAdminEmail->email_body_custom = "<p>Name: $name<br/><br/>Phone: $phone<br/><br/>Body: $body</p>";
+        $userToAdminEmail->email_body_custom = $body;
         $userToAdminEmail->action_from = 'user_to_admin';
         $userToAdminEmail->email_from = $mailFrom;
         $userToAdminEmail->created_by = $employee->user->id;
