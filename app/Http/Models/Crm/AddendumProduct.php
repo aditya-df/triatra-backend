@@ -16,7 +16,7 @@ class AddendumProduct extends Model {
         "quantity",
         "incoterm",
         "location_delivery",
-        "term_of_payment",
+        "start_production",
         "created_by",
         "updated_by",
     ];

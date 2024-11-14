@@ -41,7 +41,7 @@ class Quote extends Model
         'work_location_id',
         'opportunity_id',
         'topic',
-        'approval_process',
+        'approval_process_sales_price',
         'quote_status_crm',
         'quote_status_reason_crm',
         'latest_status',

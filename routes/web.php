@@ -27,7 +27,13 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     $router->get("/purchase-agreement/{id}",'crm\PurchaseAgreementController@purchaseAgreementDetail');
     $router->put("/purchase-agreement/edit/{id}",'crm\PurchaseAgreementController@editPurchaseAgreement');
     $router->get('/purchase-agreement/attachment/download/{id}', 'crm\PurchaseAgreementController@getAttachment');
+    $router->post("/purchase-agreement/attachment/upload/{id}",'crm\PurchaseAgreementController@uploadAttachment');
     $router->get('/purchase-agreement/system-config/seller','crm\PurchaseAgreementController@getSeller');
+    $router->post('/purchase-agreement/approve','crm\PurchaseAgreementController@AcceptApproval');
+    $router->post('/purchase-agreement/reject', 'crm\PurchaseAgreementController@RejectApproval');
+    $router->get('/purchase-agreement/approval/approval-monitoring','crm\PurchaseAgreementController@approvalMonitoring');
+    $router->get('/purchase-agreement/approval/approval-summary','crm\PurchaseAgreementController@approvalSummary');
+    $router->get("/purchase-agreement/pdf/generate-pdf/{id}",'crm\PurchaseAgreementController@generatePdf');
 
     //PJB Addendum
     $router->post('/purchase-agreement/addendum/new','crm\PurchaseAgreementController@newAddendum');
@@ -193,6 +199,40 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     $router->get('/pcr/{id}', [
         // 'middleware' => 'access:PCR - INDEX',
         'uses' => 'PriceCalculationRequestsController@getById',
+    ]);
+    $router->post('/pcr/submit-product/{id}', [
+        // 'middleware' => 'access:PCR - INDEX',
+        'uses' => 'PriceCalculationRequestsController@submitPCRProduct',
+    ]);
+    $router->post('/pcr/upload-attachment/{id}', [
+        // 'middleware' => 'access:PCR - INDEX',
+        'uses' => 'PriceCalculationRequestsController@uploadAttachment',
+    ]);
+    $router->post('/pcr/attachment/{id}', [
+        // 'middleware' => 'access:PCR - INDEX',
+        'uses' => 'PriceCalculationRequestsController@getAttachment',
+    ]);
+    $router->patch('/pcr/save-draft/{id}', [
+        // 'middleware' => 'access:PCR - INDEX',
+        'uses' => 'PriceCalculationRequestsController@savePCR',
+    ]);
+    $router->post('/pcr/submit/{id}', [
+        // 'middleware' => 'access:PCR - INDEX',
+        'uses' => 'PriceCalculationRequestsController@submitPCR',
+    ]);
+
+    // SPK
+    $router->post('/spk/index', [
+        // 'middleware' => 'access:SPK - INDEX',
+        'uses' => 'WorkOrderLettersController@index',
+    ]);
+    $router->post('/spk/save-approval', [
+        // 'middleware' => 'access:SPK - INDEX',
+        'uses' => 'WorkOrderLettersController@saveApproval',
+    ]);
+    $router->get('/spk/{id}', [
+        // 'middleware' => 'access:SPK - INDEX',
+        'uses' => 'WorkOrderLettersController@getById',
     ]);
 
     //not yet used
@@ -960,10 +1000,6 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
         'middleware' => 'access:VENDOR INVOICE - INDEX',
         'uses' => 'vin\VendorInvoiceController@tableDataVin',
     ]);
-    $router->post('/vin/vendor-invoice/export-data', [
-        'middleware' => 'access:VENDOR INVOICE - INDEX',
-        'uses' => 'vin\VendorInvoiceController@exportDatatoExcel',
-    ]);
     // End Vendor Invoice
 
 
@@ -1046,8 +1082,11 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     // End Quote
 
     // Email
-    $router->post('/send-mail-notification', 'MailController@sendUserToAdminAndAdminToUser');
+    $router->post('/send-mail-notification', 'MailController@sendEmailForWebTriatra');
+
     $router->post('/send-mail-forgot', 'MailController@SendForgotPassword'); 
+    
+    $router->post('/reset-password', 'MailController@ResetPassword');
     // END Email
 
 });
