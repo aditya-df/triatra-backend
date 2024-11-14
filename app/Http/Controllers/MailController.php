@@ -58,8 +58,8 @@ class MailController extends Controller
                         <div style=\"font-family: Arial, sans-serif; color: #333; line-height: 1.6;\">
                             <p>Dear $name,</p>
                             <p>Thank you for your message. We have received your prompt and will respond shortly.</p>
-                            <p>Best regards,<br>
-                            <strong>Admin Team</strong></p>
+                            <p>Regards,<br>
+                            <strong>PT Triatra Sinergia Pratama</strong></p>
                         </div>
         ";
 
