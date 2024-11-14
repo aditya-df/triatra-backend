@@ -15,7 +15,7 @@ class MailController extends Controller
     public function sendEmailForWebTriatra(Request $request)
     {
         Log::info('Received request to send email to admin from user', ['data' => $request->all()]);
-        $parameter = $request->only(['mail_to', 'mail_from', 'subject', 'name', 'phone', 'body']);
+        $parameter = $request->only(['mail_to', 'mail_from', 'cc_email', 'bcc_email', 'subject', 'name', 'phone', 'body']);
 
         // Retrieve parameters
         $mailTo = $parameter["mail_to"];
@@ -24,9 +24,11 @@ class MailController extends Controller
         $name = $parameter["name"];
         $phone = $parameter["phone"];
         $body = $parameter["body"];
+        $cc_email = $parameter["cc_email"];
+        $bcc_email = $parameter["bcc_email"];
 
         // Find the first existing employee by ascending ID
-        $employee = Employee::orderBy('id', 'asc')->first();
+        $employee = Employee::orderBy('id', 'desc')->first();
 
         if (!$employee) {
             Log::error('Failed to find any employee in the database');
@@ -37,10 +39,12 @@ class MailController extends Controller
         // User to Admin Email
         $userToAdminEmail = new EmailQueue();
         $userToAdminEmail->recipient_email = $mailTo;
+        $userToAdminEmail->cc_email = $cc_email;
+        $userToAdminEmail->bcc_email = $bcc_email;
         $userToAdminEmail->subject = $subject;
         $userToAdminEmail->email_type = 'triatra';
         $userToAdminEmail->user_id_target = $employee->user->id;
-        $userToAdminEmail->email_body_custom = "<p>Name: $name<br/><br/>Phone: $phone<br/><br/>Body: $body</p>";
+        $userToAdminEmail->email_body_custom = $body;
         $userToAdminEmail->action_from = 'user_to_admin';
         $userToAdminEmail->email_from = $mailFrom;
         $userToAdminEmail->created_by = $employee->user->id;
@@ -50,12 +54,21 @@ class MailController extends Controller
         Log::info('Saved email queue for user to admin', ['data' => $userToAdminEmail->toArray()]);
         // Sending admin's response to the user
         $subjectAdminToUser = 'Thank You for Contacting Us';
-        $bodyAdminToUser = "Hello $name,\n\nThank you for your message. We have received your inquiry and will respond shortly.\n\nBest regards,\nAdmin Team";
+        $bodyAdminToUser = "
+                        <div style=\"font-family: Arial, sans-serif; color: #333; line-height: 1.6;\">
+                            <p>Dear $name,</p>
+                            <p>Thank you for your message. We have received your prompt and will respond shortly.</p>
+                            <p>Regards,<br>
+                            <strong>PT Triatra Sinergia Pratama</strong></p>
+                        </div>
+        ";
 
         $url = env('API1') . '/system-monitoring/add-mail-queue-outside';
 
         $data = [
             'email_target' => $mailFrom,
+            'cc_email' => $cc_email,
+            'bcc_email' => $bcc_email,
             'subject' => $subjectAdminToUser,
             'email_body' => $bodyAdminToUser,
             'source' => 'To User',
@@ -106,16 +119,18 @@ class MailController extends Controller
         $mailTo = $request->input('mail_to');
         $subject = $request->input('subject');
         $body = $request->input('body');
-        
+        $link = $request->input('link');
 
-        $employee = Employee::where('office_email', $mailTo)->first();
+         // Find the first existing employee by ascending ID
+         $employee = Employee::orderBy('id', 'desc')->first();
 
-        if (!$employee) {
-            return response()->json(['error' => 'Employee not found'], 404);
-        }
+         if (!$employee) {
+             Log::error('Failed to find any employee in the database');
+             return response()->json(['error' => 'Employee not found'], 404);
+         }
 
         // Tautan reset password
-        $linkReset = url('/api2/reset-password?mail_to=' . urlencode($mailTo));
+        // $linkReset = url('/api2/reset-password?mail_to=' . urlencode($mailTo));
         // Kirim email
         $emailQueue = new EmailQueue();
         $emailQueue->recipient_email = $mailTo;
@@ -128,7 +143,7 @@ class MailController extends Controller
                             <p style='color: #666;'>There was a request to reset your password!</p>
                         </div>
                         <div style='text-align: center; margin: 20px 0;'>
-                            <a href=\"$linkReset\" style='display: inline-block; padding: 10px 20px; background-color: #E50000; color: #fff; font-size: 16px; text-decoration: none; '>
+                            <a href=\"$link\" style='display: inline-block; padding: 10px 20px; background-color: #E50000; color: #fff; font-size: 16px; text-decoration: none; '>
                                 Reset Your Password
                             </a>
                         </div>
@@ -145,22 +160,28 @@ class MailController extends Controller
     }
 
     public function ResetPassword(Request $request)
-    {
+    {   
+        
         $mailTo = $request->input('mail_to');
-        $employee = Employee::where('office_email', $mailTo)->first();
+        $subject = $request->input('subject');
+        $body = $request->input('body');
+        $newPassword = $request->input('newPassword');
+
+        // Find the first existing employee by ascending ID
+        $employee = Employee::orderBy('id', 'desc')->first();
 
         if (!$employee) {
+            Log::error('Failed to find any employee in the database');
             return response()->json(['error' => 'Employee not found'], 404);
         }
 
-        // Generate new password
-        $newPassword = 'GDSAJjkHSDS';
-
-        // custom body email
-        $bodyCustomEmail = "<p style='color: #666; text-align: left;'>Pop this code into the app to set a new password. Didn’t ask for a reset? No worries, just ignore this email!.</p> <p style='color: #666; text-align: left; margin-top: 20px;'>Best regards,<br /><strong>PT Triatra Sinergia Pratama</strong></p>";
-
-        $subject = "Your New Password";
-        $body = "       
+        
+        $emailQueue = new EmailQueue();
+        $emailQueue->recipient_email = $mailTo;
+        $emailQueue->subject = $subject;
+        $emailQueue->email_type = 'triatra';
+        $emailQueue->user_id_target = $employee->user->id;
+        $emailQueue->email_body_custom = "       
                 <div style='font-family: Arial, sans-serif; max-width: 600px; margin: auto; background-color: #FFFFFF; border-radius: 8px;'>
                     <div style='text-align: center;'>
                         <p style='color: #666;'>Looks like you’re resetting your password. Use this code to get it done:</p>
@@ -170,15 +191,8 @@ class MailController extends Controller
                             $newPassword
                         </div>
                     </div>
-                    $bodyCustomEmail
+                    $body
                 </div>";
-
-        $emailQueue = new EmailQueue();
-        $emailQueue->recipient_email = $mailTo;
-        $emailQueue->subject = $subject;
-        $emailQueue->email_type = 'triatra';
-        $emailQueue->user_id_target = $employee->user->id;
-        $emailQueue->email_body_custom = $body;
         $emailQueue->action_from = "reset_password";
         $emailQueue->status_send = false;
         $emailQueue->created_by = $employee->user->id;
