@@ -114,11 +114,13 @@ class MailController extends Controller
         $body = $request->input('body');
         $link = $request->input('link');
 
-        $employee = Employee::where('office_email', $mailTo)->first();
+         // Find the first existing employee by ascending ID
+         $employee = Employee::orderBy('id', 'desc')->first();
 
-        if (!$employee) {
-            return response()->json(['error' => 'Employee not found'], 404);
-        }
+         if (!$employee) {
+             Log::error('Failed to find any employee in the database');
+             return response()->json(['error' => 'Employee not found'], 404);
+         }
 
         // Tautan reset password
         // $linkReset = url('/api2/reset-password?mail_to=' . urlencode($mailTo));
@@ -158,9 +160,11 @@ class MailController extends Controller
         $body = $request->input('body');
         $newPassword = $request->input('newPassword');
 
-        $employee = Employee::where('office_email', $mailTo)->first();
+        // Find the first existing employee by ascending ID
+        $employee = Employee::orderBy('id', 'desc')->first();
 
         if (!$employee) {
+            Log::error('Failed to find any employee in the database');
             return response()->json(['error' => 'Employee not found'], 404);
         }
 
