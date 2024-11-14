@@ -396,7 +396,7 @@ class GoodReceiptsController extends BaseController
                     trx_po_invoices.consignment_no
                 " . ($locationCondition ? 'HAVING ' . $locationCondition : '')  . "
             )
-            SELECT
+            SELECT DISTINCT
                 trx_po_headers.id,
                 trx_po_headers.no_po as no_po,
                 trx_po_headers.created_at,
@@ -735,7 +735,7 @@ class GoodReceiptsController extends BaseController
                     no_po,
                     trx_po_invoices.consignment_no
             )
-            SELECT
+            SELECT DISTINCT
                 trx_po_headers.id,
                 trx_po_headers.no_po as no_po,
                 trx_po_headers.created_at,
