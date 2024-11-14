@@ -54,7 +54,14 @@ class MailController extends Controller
         Log::info('Saved email queue for user to admin', ['data' => $userToAdminEmail->toArray()]);
         // Sending admin's response to the user
         $subjectAdminToUser = 'Thank You for Contacting Us';
-        $bodyAdminToUser = "Hello $name,\n\nThank you for your message. We have received your prompt and will respond shortly.\n\nBest regards,\nAdmin Team";
+        $bodyAdminToUser = "
+                        <div style=\"font-family: Arial, sans-serif; color: #333; line-height: 1.6;\">
+                            <p>Dear $name,</p>
+                            <p>Thank you for your message. We have received your prompt and will respond shortly.</p>
+                            <p>Best regards,<br>
+                            <strong>Admin Team</strong></p>
+                        </div>
+        ";
 
         $url = env('API1') . '/system-monitoring/add-mail-queue-outside';
 
