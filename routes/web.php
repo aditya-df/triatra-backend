@@ -38,6 +38,9 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     $router->get('/purchase-agreement/approval/list-approver/{id}','crm\PurchaseAgreementController@getApproverList');
     $router->get("/purchase-agreement/pdf/generate-pdf/{id}",'crm\PurchaseAgreementController@generatePdf');
 
+    //PJB / Addendum System Config
+    $router->get("/purchase-agreement/system-config/terms-conditions", 'crm\PurchaseAgreementController@getTermsConditions');
+
     //PJB Addendum
     $router->get('/addendum','crm\AddendumController@addendumList');
     $router->get('/addendum/{id}','crm\AddendumController@addendumDetail');

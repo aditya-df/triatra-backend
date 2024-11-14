@@ -4501,6 +4501,13 @@ class PurchaseAgreementController extends Controller{
         ]);
     }
 
+    public function getTermsConditions() {
+        $term_condition = SystemConfig::where("id",85)->first();
+        return response()->json([
+            "data" => $term_condition
+        ]);
+    }
+
     public function generatePdf($id) {
         $logoPath = app()->basePath("public\uploads\purchase_agreement\pdf\logo.png");
         $logoBase64 = base64_encode(file_get_contents($logoPath));

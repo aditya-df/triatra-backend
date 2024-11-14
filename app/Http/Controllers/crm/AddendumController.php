@@ -1085,6 +1085,8 @@ class AddendumController extends Controller
         $sort_by = "";
         $sort_type = $request->sort_type ?? 'asc';
         $filters = $request->filters;
+        $year = $request->year;
+        $month = $request->month;
 
         switch ($sort_by) {
             case 'quote_id':
@@ -1159,6 +1161,9 @@ class AddendumController extends Controller
                 if ($specialWhere) {
                     $conditions[] = $specialWhere;
                 }
+                if ($year || $month) {
+                    $conditions[] = "(YEAR(trx_addendums.request_date) = $year AND MONTH(trx_addendums.request_date) = $month)";
+                }
 
                 $countQuery .= implode(' AND ', $conditions);
             }
@@ -1173,6 +1178,9 @@ class AddendumController extends Controller
                 }
                 if ($specialWhere) {
                     $conditions[] = $specialWhere;
+                }
+                if ($year || $month) {
+                    $conditions[] = "(YEAR(trx_addendums.request_date) = $year AND MONTH(trx_addendums.request_date) = $month)";
                 }
                 $dataQuery .= implode(" AND ", $conditions);
             }
@@ -1227,6 +1235,9 @@ class AddendumController extends Controller
                 if ($specialWhere) {
                     $conditions[] = $specialWhere;
                 }
+                if ($year || $month) {
+                    $conditions[] = "(YEAR(trx_addendums.request_date) = $year AND MONTH(trx_addendums.request_date) = $month)";
+                }
 
                 $countQuery .= implode(' AND ', $conditions);
             }
@@ -1257,6 +1268,9 @@ class AddendumController extends Controller
                 }
                 if ($specialWhere) {
                     $conditions[] = $specialWhere;
+                }
+                if ($year || $month) {
+                    $conditions[] = "(YEAR(trx_addendums.request_date) = $year AND MONTH(trx_addendums.request_date) = $month)";
                 }
                 $dataQuery .= implode(" AND ", $conditions);
             }
