@@ -592,8 +592,18 @@ class ApprovalsController extends BaseController
                     }
                     break;
 
-                case 'PCR':
+                case 'Price Calculation Request Job Order':
+                case 'Price Calculation Request General Overhaul':
+                case 'Price Calculation Request Ordinary':
                     $trxData = PriceCalculationRequest::where('id', $approvalData->trx_id)->first();
+
+                    if (!$trxData) {
+                        return response()->json(['status' => 500, 'values' => 'No transaction found!']);
+                    }
+                    break;
+
+                case 'Surat Perintah Kerja':
+                    $trxData = WorkOrderLetter::where('id', $approvalData->trx_id)->first();
 
                     if (!$trxData) {
                         return response()->json(['status' => 500, 'values' => 'No transaction found!']);
@@ -765,12 +775,20 @@ class ApprovalsController extends BaseController
                     $newMail->save();
                     break;
 
-                case 'PCR':
-                    $this->approvePCR($existingData, $userId, $approvalData, $request);
+                case 'Price Calculation Request Job Order':
+                case 'Price Calculation Request General Overhaul':
+                case 'Price Calculation Request Ordinary':
+                    $result = $this->approvePCR($existingData, $userId, $approvalData, $request);
+                    if ($result) {
+                        return $result;
+                    }
                     break;
 
-                case 'SPK':
-                    $this->approveSPK($existingData, $userId, $approvalData);
+                case 'Surat Perintah Kerja':
+                    $result = $this->approveSPK($existingData, $userId, $approvalData);
+                    if ($result) {
+                        return $result;
+                    }
                     break;
 
                 case 'Overtimes':
@@ -926,14 +944,16 @@ class ApprovalsController extends BaseController
                         return response()->json(['status' => 500, 'values' => 'No transaction found!']);
                     }
                     break;
-                case 'PCR':
+                case 'Price Calculation Request Job Order':
+                case 'Price Calculation Request General Overhaul':
+                case 'Price Calculation Request Ordinary':
                     $trxData = PriceCalculationRequest::where('id', $approvalData->trx_id)->first();
 
                     if (!$trxData) {
                         return response()->json(['status' => 500, 'values' => 'No transaction found!']);
                     }
                     break;
-                case 'SPK':
+                case 'Surat Perintah Kerja':
                     $trxData = WorkOrderLetter::where('id', $approvalData->trx_id)->first();
 
                     if (!$trxData) {
@@ -1054,12 +1074,20 @@ class ApprovalsController extends BaseController
                     $newMail->save();
 
                     break;
-                case 'PCR':
-                    $this->rejectPCR($existingData, $userId, $approvalData);
+                case 'Price Calculation Request Job Order':
+                case 'Price Calculation Request General Overhaul':
+                case 'Price Calculation Request Ordinary':
+                    $result = $this->rejectPCR($existingData, $userId, $approvalData);
+                    if ($result) {
+                        return $result;
+                    }
                     break;
 
-                case 'SPK':
-                    $this->rejectSPK($existingData, $userId, $approvalData);
+                case 'Surat Perintah Kerja':
+                    $result = $this->rejectSPK($existingData, $userId, $approvalData);
+                    if ($result) {
+                        return $result;
+                    }
                     break;
                 case 'Overtimes':
                     // Code for type B
@@ -2946,7 +2974,7 @@ class ApprovalsController extends BaseController
 
                                                     <!-- Approval Button -->
                                                     <div style=' margin-top: 20px; text-align: center; '>
-                                                        <a href='". env('URL_MOBILE') ."/approval-sales-price/' target='_blank'
+                                                        <a href='" . env('URL_MOBILE') . "/approval-sales-price/' target='_blank'
                                                             style='display: inline-block; padding: 12px 24px; font-size: 16px; color: white; background-color: #FB7B70; border-radius: 5px; text-decoration: none;'>
                                                             Click here to access
                                                         </a>
@@ -3687,7 +3715,7 @@ class ApprovalsController extends BaseController
         if (curl_errno($ch)) {
             $existingData->processed = 'waiting';
             $existingData->save();
-            return response()->json(['status' => 200, 'values' => 'cURL error: ' . curl_error($ch)]);
+            return response()->json(['status' => 500, 'values' => 'cURL CRM Update PCR error: ' . curl_error($ch)]);
 
         }
 
@@ -3716,6 +3744,51 @@ class ApprovalsController extends BaseController
         $existingDataPCR->latest_status = $latest_status;
         $existingDataPCR->updated_by = $userId;
         $existingDataPCR->save();
+
+        // Create Annotation
+        $payload = array(
+            'subject' => $latest_status,
+            'isdocument' => false,
+            'notetext' => "PCR Approval Process for " . $existingDataPCR->pcr_header_id_crm . " has been approved by " . $existingDataPCR->quote->approval->organization->position->sname,
+            'objectid_kre_price_calculation_request_header@odata.bind' => "/kre_price_calculation_request_headers(kre_pcr_header_id='" . $existingDataPCR->pcr_header_id_crm . "')",
+            'objecttypecode' => "kre_price_calculation_request_header"
+        );
+        $payload = json_encode($payload);
+
+        $url = SystemConfig::where('id', '73')->first()->value; //dev&prod
+        $ch = curl_init();
+
+        curl_setopt($ch, CURLOPT_URL, $url);
+        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+        curl_setopt($ch, CURLOPT_CUSTOMREQUEST, 'POST');
+        curl_setopt($ch, CURLOPT_POSTFIELDS, $payload);
+        curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+        curl_setopt($ch, CURLOPT_HTTPHEADER, array(
+            'Content-type: application/json',
+            'Authorization: Bearer ' . $token
+        ));
+
+        $response3 = curl_exec($ch);
+        if (curl_errno($ch)) {
+            return response()->json(['status' => 500, 'values' => 'cURL Create Annotation error: ' . curl_error($ch)]);
+
+        }
+
+        curl_close($ch);
+        $decode3 = json_decode($response3);
+
+        if (isset($decode3->error)) {
+            // Handle the case where the cURL request failed
+
+            $existingDataPCR->update([
+                'updated_by' => $userId,
+                'integration_status' => 'fail to crm',
+            ]);
+
+            $data['result'] = "error crm : " . $decode3->error->message;
+            $data['message'] = 'Failed to update PCR!';
+            return response()->json(['data' => $data], 500);
+        }
 
         $quote = Quote::where('id', $existingDataPCR->quote_id)->first();
         $quote->latest_status = $latest_status;
@@ -3874,7 +3947,7 @@ class ApprovalsController extends BaseController
         if (curl_errno($ch)) {
             $existingData->processed = 'waiting';
             $existingData->save();
-            return response()->json(['status' => 200, 'values' => 'cURL error: ' . curl_error($ch)]);
+            return response()->json(['status' => 500, 'values' => 'cURL CRM Update PCR error: ' . curl_error($ch)]);
         }
 
         curl_close($ch);
@@ -3901,6 +3974,51 @@ class ApprovalsController extends BaseController
         $existingDataPCR->latest_status = $latest_status;
         $existingDataPCR->updated_by = $userId;
         $existingDataPCR->save();
+
+        // Create Annotation
+        $payload = array(
+            'subject' => $latest_status,
+            'isdocument' => false,
+            'notetext' => "PCR Approval Process for " . $existingDataPCR->pcr_header_id_crm . " has been rejected by " . $existingDataPCR->quote->approval->organization->position->sname,
+            'objectid_kre_price_calculation_request_header@odata.bind' => "/kre_price_calculation_request_headers(kre_pcr_header_id='" . $existingDataPCR->pcr_header_id_crm . "')",
+            'objecttypecode' => "kre_price_calculation_request_header"
+        );
+        $payload = json_encode($payload);
+
+        $url = SystemConfig::where('id', '73')->first()->value; //dev&prod
+        $ch = curl_init();
+
+        curl_setopt($ch, CURLOPT_URL, $url);
+        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+        curl_setopt($ch, CURLOPT_CUSTOMREQUEST, 'POST');
+        curl_setopt($ch, CURLOPT_POSTFIELDS, $payload);
+        curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+        curl_setopt($ch, CURLOPT_HTTPHEADER, array(
+            'Content-type: application/json',
+            'Authorization: Bearer ' . $token
+        ));
+
+        $response3 = curl_exec($ch);
+        if (curl_errno($ch)) {
+            return response()->json(['status' => 500, 'values' => 'cURL CRM Create Annotation error: ' . curl_error($ch)]);
+
+        }
+
+        curl_close($ch);
+        $decode3 = json_decode($response3);
+
+        if (isset($decode3->error)) {
+            // Handle the case where the cURL request failed
+
+            $existingDataPCR->update([
+                'updated_by' => $userId,
+                'integration_status' => 'fail to crm',
+            ]);
+
+            $data['result'] = "error crm : " . $decode3->error->message;
+            $data['message'] = 'Failed to update PCR!';
+            return response()->json(['data' => $data], 500);
+        }
 
         $quote = Quote::where('id', $existingDataPCR->quote_id)->first();
         $quote->latest_status = $latest_status;
@@ -3998,8 +4116,9 @@ class ApprovalsController extends BaseController
         $newMail->save();
     }
 
-    private function approveSPK($existingData, $userId, $approvalData)
+    public function approveSPK($existingData, $userId, $approvalData)
     {
+        $latest_status = "Approved by PSDH";
         $existingData->updated_by = $userId;
         $existingDataSPK = WorkOrderLetter::with(['approval.organization.position', 'quote'])
             ->findOrFail($approvalData->trx_id);
@@ -4010,7 +4129,7 @@ class ApprovalsController extends BaseController
             return response()->json(['data' => $data], 400);
         }
 
-        // Update to crm
+        // Get CRM Token
         $status_token = 'on_process';
         $limit_loop = 0;
         while ($status_token == 'on_process' && $limit_loop < 10) {
@@ -4035,7 +4154,7 @@ class ApprovalsController extends BaseController
         // Do something with the response (e.g., display or process it)
         $token = $get_token_crm;
 
-        // Get Dikantor token
+        // Get Dikantor token untuk akses API create SRO
         $payload = array(
             'nrp' => "EKT7A5XZ",
             'source' => "EXT - CRM - MII"
@@ -4050,23 +4169,9 @@ class ApprovalsController extends BaseController
         curl_setopt($ch, CURLOPT_CUSTOMREQUEST, 'POST');
         curl_setopt($ch, CURLOPT_POSTFIELDS, $payload);
         curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
-        curl_setopt($ch, CURLOPT_HTTPHEADER, array(
-            'Content-type: application/json',
-            'Authorization: Bearer ' . $token
-        ));
+        curl_setopt($ch, CURLOPT_HTTPHEADER, array('Content-type: application/json'));
 
         $response3 = curl_exec($ch);
-        if (curl_errno($ch)) {
-            $existingDataSPK->integration_status = "fail to crm";
-            $existingDataSPK->updated_by = $userId;
-            $existingDataSPK->save();
-
-            $existingData->processed = 'waiting';
-            $existingData->save();
-            return response()->json(['status' => 200, 'values' => 'cURL error: ' . curl_error($ch)]);
-
-        }
-
         curl_close($ch);
         $decode3 = json_decode($response3);
 
@@ -4084,24 +4189,55 @@ class ApprovalsController extends BaseController
             return response()->json(['data' => $data], 500);
         }
 
+        if (!$response3 && $decode3->status != '200') {
+            $existingDataSPK->integration_status = "fail to crm";
+            $existingDataSPK->updated_by = $userId;
+            $existingDataSPK->save();
+
+            $existingData->processed = 'waiting';
+            $existingData->save();
+            return response()->json(['status' => 500, 'values' => 'cURL Ext Login error: ' . curl_error($ch)]);
+
+        }
+
         // Create SRO
         $workLocation = WorkLocation::where('id', $existingDataSPK->quote->work_location_id)->first();
+        $orderType = "";
+        $pmactivityType = "";
+        switch ($existingDataSPK->quote->transaction_type) {
+            case 'Job Order':
+                $orderType = "ZS01";
+                $pmactivityType = "912";
+                break;
+            case 'General Overhaul':
+                $orderType = "ZS05";
+                $pmactivityType = "916";
+                break;
+            case 'Ordinary':
+                $orderType = "ZS06";
+                $pmactivityType = "917";
+                break;
+
+            default:
+                # code...
+                break;
+        }
         $payload = array(
-            "order_type" => "ZS05",
-            "planning_plant" => "1005",
+            "order_type" => $orderType,
+            "planning_plant" => explode(" - ", $workLocation->sname)[0],
             "main_work_center" => "SERVICE",
-            "plant" => explode(" - ", $workLocation)[0],
-            "pm_activity_type" => $existingDataSPK->quote->transaction_type == "Ordinary" ? "916" : "917",
+            "plant" => explode(" - ", $workLocation->sname)[0],
+            "pm_activity_type" => $pmactivityType,
             "plan_group" => "906",
             "start_date" => date("Y-m-d"),
-            "finish_date" => "29.02.2024",
-            "equipment" => "",
-            "serial_no" => $existingDataSPK->quote->serial_number,
+            "finish_date" => date("Y-m-d"),
+            "equipment" => $existingDataSPK->quote->transaction_type == "Ordinary" ? $existingDataSPK->quote->serial_number : "",
+            "serial_no" => $existingDataSPK->quote->transaction_type == "Ordinary" ? $existingDataSPK->quote->serial_number : "",
             "oppty_id" => $existingDataSPK->quote->opportunity_id_crm
         );
         $payload = json_encode($payload);
 
-        $url = env('API1') . '/auth/ext-login';
+        $url = env('API2') . '/serviceorders/create';
         $ch = curl_init();
 
         curl_setopt($ch, CURLOPT_URL, $url);
@@ -4111,21 +4247,10 @@ class ApprovalsController extends BaseController
         curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
         curl_setopt($ch, CURLOPT_HTTPHEADER, array(
             'Content-type: application/json',
-            'Authorization: Bearer ' . $token
+            'Authorization: Bearer ' . $decode3->values->accessToken,
         ));
 
         $response3 = curl_exec($ch);
-        if (curl_errno($ch)) {
-            $existingDataSPK->integration_status = "fail to crm";
-            $existingDataSPK->updated_by = $userId;
-            $existingDataSPK->save();
-
-            $existingData->processed = 'waiting';
-            $existingData->save();
-            return response()->json(['status' => 200, 'values' => 'cURL error: ' . curl_error($ch)]);
-
-        }
-
         curl_close($ch);
         $decode3 = json_decode($response3);
 
@@ -4143,10 +4268,24 @@ class ApprovalsController extends BaseController
             return response()->json(['data' => $data], 500);
         }
 
+        if (!$response3 && $decode3->status != '200') {
+            $existingDataSPK->integration_status = "fail to crm";
+            $existingDataSPK->updated_by = $userId;
+            $existingDataSPK->save();
+
+            $existingData->processed = 'waiting';
+            $existingData->save();
+            return response()->json(['status' => 500, 'values' => 'cURL Create SRO error: ' . curl_error($ch)]);
+
+        }
+
+        // TODO: ubah status code sro
         // Update SPK
+        $sroNumber = $decode3->data->result;
+        $sroStatus = "CRTD";
         $payload = array(
-            'kre_sro_status@odata.bind' => "/kre_sro_statuses(kre_sro_status_code='')",
-            'kre_sro_number' => "3",
+            'kre_sro_status@odata.bind' => "/kre_sro_statuses(kre_sro_status_code='$sroStatus')",
+            'kre_sro_number' => $sroNumber,
             'statecode' => 0,
         );
         $payload = json_encode($payload);
@@ -4173,7 +4312,7 @@ class ApprovalsController extends BaseController
 
             $existingData->processed = 'waiting';
             $existingData->save();
-            return response()->json(['status' => 200, 'values' => 'cURL error: ' . curl_error($ch)]);
+            return response()->json(['status' => 500, 'values' => 'cURL CRM Update SPK error: ' . curl_error($ch)]);
 
         }
 
@@ -4194,9 +4333,11 @@ class ApprovalsController extends BaseController
             return response()->json(['data' => $data], 500);
         }
 
-        $latest_status = "Approved by PSDH";
         $existingDataSPK->latest_status = $latest_status;
         $existingDataSPK->updated_by = $userId;
+        $existingDataSPK->sro_number_sap = $sroNumber;
+        $existingDataSPK->sro_status_sap = $sroStatus;
+        $existingDataSPK->integration_status = "success to crm";
         $existingDataSPK->save();
 
         $quote = Quote::where('id', $existingDataSPK->quote_id)->first();
@@ -4376,14 +4517,6 @@ class ApprovalsController extends BaseController
             return response()->json(['data' => $data], 400);
         }
 
-        $ch = curl_init();
-
-        curl_setopt($ch, CURLOPT_URL, $url);
-        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-        curl_setopt($ch, CURLOPT_CUSTOMREQUEST, 'PATCH');
-        curl_setopt($ch, CURLOPT_POSTFIELDS, $payload);
-        curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
-
         // Update to crm
         $status_token = 'on_process';
         $limit_loop = 0;
@@ -4438,8 +4571,7 @@ class ApprovalsController extends BaseController
 
             $existingData->processed = 'waiting';
             $existingData->save();
-            return response()->json(['status' => 200, 'values' => 'cURL error: ' . curl_error($ch)]);
-
+            return response()->json(['status' => 500, 'values' => 'cURL CRM Update SPK error: ' . curl_error($ch)]);
         }
 
         curl_close($ch);
@@ -4458,6 +4590,7 @@ class ApprovalsController extends BaseController
             $data['message'] = 'Failed to reject SPK!';
             return response()->json(['data' => $data], 500);
         }
+
         $latest_status = "Rejected by PSDH";
         $existingDataSPK->latest_status = $latest_status;
         $existingDataSPK->updated_by = $userId;
