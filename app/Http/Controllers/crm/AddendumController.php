@@ -1141,7 +1141,7 @@ class AddendumController extends Controller
                     trx_addendums.request_date,
                     trx_addendums.latest_status,
                     trx_purchase_agreements.pjb_type,
-                    trx_quote_products.product_name
+                    GROUP_CONCAT(trx_quote_products.product_name SEPARATOR ', ') AS product_name
                 FROM
                     trx_addendums
                 LEFT JOIN trx_purchase_agreements ON trx_addendums.purchase_agreement_id = trx_purchase_agreements.id
@@ -1185,7 +1185,16 @@ class AddendumController extends Controller
                 $dataQuery .= implode(" AND ", $conditions);
             }
 
-            $dataQuery .= " ORDER BY $sort_by $sort_type LIMIT $per_page OFFSET $offset;";
+            $dataQuery .= "
+                GROUP BY
+                    trx_addendums.id,
+                    trx_quotes.quote_number_id_crm,
+                    trx_purchase_agreements.agreement_number,
+                    trx_addendums.request_date,
+                    trx_addendums.latest_status,
+                    trx_purchase_agreements.pjb_type
+                ORDER BY $sort_by $sort_type LIMIT $per_page OFFSET $offset;
+            ";
             $purchaseAgreement = DB::connection('crm')->select($dataQuery);
 
             $pagination = [
@@ -1216,8 +1225,7 @@ class AddendumController extends Controller
                                  trx_purchase_agreements.agreement_number,
                                  trx_addendums.request_date,
                                  trx_addendums.latest_status,
-                                 trx_purchase_agreements.pjb_type,
-                                 trx_quote_products.product_name) as total
+                                 trx_purchase_agreements.pjb_type) as total
                 FROM trx_addendums
                     LEFT JOIN trx_purchase_agreements ON trx_addendums.purchase_agreement_id = trx_purchase_agreements.id
                     LEFT JOIN trx_quotes ON trx_purchase_agreements.quote_id = trx_quotes.id
@@ -1251,7 +1259,7 @@ class AddendumController extends Controller
                                  trx_addendums.request_date,
                                  trx_addendums.latest_status,
                                  trx_purchase_agreements.pjb_type,
-                                 trx_quote_products.product_name
+                                 GROUP_CONCAT(trx_quote_products.product_name SEPARATOR ', ') AS product_name
                 FROM trx_addendums
                     LEFT JOIN trx_purchase_agreements ON trx_addendums.purchase_agreement_id = trx_purchase_agreements.id
                     LEFT JOIN trx_quotes ON trx_purchase_agreements.quote_id = trx_quotes.id
@@ -1275,7 +1283,16 @@ class AddendumController extends Controller
                 $dataQuery .= implode(" AND ", $conditions);
             }
 
-            $dataQuery .= " ORDER BY $sort_by $sort_type LIMIT $per_page OFFSET $offset;";
+            $dataQuery .= "
+                GROUP BY
+                    trx_addendums.id,
+                    trx_quotes.quote_number_id_crm,
+                    trx_purchase_agreements.agreement_number,
+                    trx_addendums.request_date,
+                    trx_addendums.latest_status,
+                    trx_purchase_agreements.pjb_type
+                ORDER BY $sort_by $sort_type LIMIT $per_page OFFSET $offset;
+            ";
             $purchaseAgreement = DB::connection('crm')->select($dataQuery);
 
 
