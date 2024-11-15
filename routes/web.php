@@ -223,9 +223,17 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
         // 'middleware' => 'access:PCR - INDEX',
         'uses' => 'PriceCalculationRequestsController@uploadAttachment',
     ]);
+    $router->post('/pcr/delete-attachment/{id}', [
+        // 'middleware' => 'access:PCR - INDEX',
+        'uses' => 'PriceCalculationRequestsController@deleteAttachment',
+    ]);
     $router->post('/pcr/attachment/{id}', [
         // 'middleware' => 'access:PCR - INDEX',
         'uses' => 'PriceCalculationRequestsController@getAttachment',
+    ]);
+    $router->get('/pcr/attachment-lembar-2/{attachment}', [
+        // 'middleware' => 'access:PCR - INDEX',
+        'uses' => 'PriceCalculationRequestsController@getAttachmentLembar2',
     ]);
     $router->patch('/pcr/save-draft/{id}', [
         // 'middleware' => 'access:PCR - INDEX',
