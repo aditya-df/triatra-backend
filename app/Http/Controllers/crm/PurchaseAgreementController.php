@@ -1118,21 +1118,6 @@ class PurchaseAgreementController extends Controller{
             $purchaseAgreement->penalty = $request->penalty;
             $purchaseAgreement->pjb_customer = $filename;
             $purchaseAgreement->updated_by = $userId;
-//            $purchaseAgreement = $purchaseAgreement->update([
-//                "agreement_number" => $request->agreement_number,
-//                "request_date" => $request->request_date,
-//                "seller_name" => $request->seller_name,
-//                "seller_address" => $request->seller_address,
-//                "seller_province" => $request->seller_province,
-//                "seller_city" => $request->seller_city,
-//                "seller_district" => $request->seller_district,
-//                "seller_postal_code" => $request->seller_postal_code,
-//                "customer_id" => $request->customer_id,
-//                "type_payment" => $request->type_payment,
-//                "down_payment" => $request->down_payment,
-//                "pjb_customer" => $filename,
-//                "created_by" => $userId,
-//            ]);
 
             foreach ($request->products as $product) {
                 try {
@@ -1165,6 +1150,7 @@ class PurchaseAgreementController extends Controller{
 
                 $purchaseAgreement->approval_id = $approval['values']->id;
                 $purchaseAgreement->latest_status = "Pending approval by Sales Manager";
+                $purchaseAgreement->reject_reason = "";
             }
 
             $purchaseAgreement->save();
