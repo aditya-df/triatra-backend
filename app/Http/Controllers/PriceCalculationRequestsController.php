@@ -35,6 +35,7 @@ use Kreait\Firebase\Factory;
 use Kreait\Firebase\Messaging\CloudMessage;
 use Carbon\Carbon;
 use Dompdf\Dompdf;
+use Dompdf\Options;
 
 class PriceCalculationRequestsController extends Controller
 {
@@ -1064,6 +1065,8 @@ class PriceCalculationRequestsController extends Controller
 
                         $pcrProduct->update([
                             'integration_status' => 'fail to crm',
+                            'updated_at' => Carbon::now(),
+                            'updated_by' => $auth->userId
                         ]);
 
                         $data['result'] = "error crm : " . $decode3->error->message;
@@ -1076,6 +1079,8 @@ class PriceCalculationRequestsController extends Controller
                             'amount_standard_price' => $standard_price * $pcrProduct->quantity,
                             'gp_margin_standard_price' => $gp_margin_standard_price,
                             'integration_status' => 'success to crm',
+                            'updated_at' => Carbon::now(),
+                            'updated_by' => $auth->userId
                         ]);
 
                         $data['result'] = "success to crm";
@@ -1151,7 +1156,7 @@ class PriceCalculationRequestsController extends Controller
 
                             // Validasi file
                             $validator = app('validator')->make($request->all(), [
-                                'attachment' => 'mimes:pdf|max:51200', // Validasi hanya menerima file image
+                                'attachment' => 'mimes:pdf,doc,docx,xls,xlsx|max:51200', // Validasi hanya menerima file pdf, word, excel
                             ]);
 
                             if ($validator->fails()) {
@@ -1170,7 +1175,9 @@ class PriceCalculationRequestsController extends Controller
                             $file->move(app()->basePath('public/uploads/pcr'), $fileName);
 
                             $pcrData->update([
-                                'calculation_price_file' => $fileName
+                                'calculation_price_file' => $fileName,
+                                'updated_at' => Carbon::now(),
+                                'updated_by' => $auth->userId
                             ]);
                             break;
                         case 'illustration':
@@ -1178,7 +1185,7 @@ class PriceCalculationRequestsController extends Controller
 
                             // Validasi file
                             $validator = app('validator')->make($request->all(), [
-                                'attachment' => 'mimes:jpeg,png,jpg,gif|max:51200', // Validasi hanya menerima file pdf
+                                'attachment' => 'mimes:jpeg,png,jpg,gif|max:51200', // Validasi hanya menerima file image
                             ]);
 
                             if ($validator->fails()) {
@@ -1197,7 +1204,9 @@ class PriceCalculationRequestsController extends Controller
                             $file->move(app()->basePath('public/uploads/pcr'), $fileName);
 
                             $pcrData->update([
-                                'illustration' => $fileName
+                                'illustration' => $fileName,
+                                'updated_at' => Carbon::now(),
+                                'updated_by' => $auth->userId
                             ]);
                             break;
                         case 'stripe_down_report_file':
@@ -1205,7 +1214,7 @@ class PriceCalculationRequestsController extends Controller
 
                             // Validasi file
                             $validator = app('validator')->make($request->all(), [
-                                'attachment' => 'mimes:pdf|max:51200', // Validasi hanya menerima file pdf
+                                'attachment' => 'mimes:pdf,doc,docx,xls,xlsx|max:51200', // Validasi hanya menerima file pdf, word, excel
                             ]);
 
                             if ($validator->fails()) {
@@ -1224,7 +1233,9 @@ class PriceCalculationRequestsController extends Controller
                             $file->move(app()->basePath('public/uploads/pcr'), $fileName);
 
                             $pcrData->update([
-                                'stripe_down_report_file' => $fileName
+                                'stripe_down_report_file' => $fileName,
+                                'updated_at' => Carbon::now(),
+                                'updated_by' => $auth->userId
                             ]);
                             break;
 
@@ -1305,7 +1316,9 @@ class PriceCalculationRequestsController extends Controller
                         }
 
                         $pcrData->update([
-                            'calculation_price_file' => null
+                            'calculation_price_file' => null,
+                            'updated_at' => Carbon::now(),
+                            'updated_by' => $auth->userId
                         ]);
                         break;
                     case 'illustration':
@@ -1317,7 +1330,9 @@ class PriceCalculationRequestsController extends Controller
                         }
 
                         $pcrData->update([
-                            'illustration' => null
+                            'illustration' => null,
+                            'updated_at' => Carbon::now(),
+                            'updated_by' => $auth->userId
                         ]);
                         break;
                     case 'stripe_down_report_file':
@@ -1329,7 +1344,9 @@ class PriceCalculationRequestsController extends Controller
                         }
 
                         $pcrData->update([
-                            'stripe_down_report_file' => null
+                            'stripe_down_report_file' => null,
+                            'updated_at' => Carbon::now(),
+                            'updated_by' => $auth->userId
                         ]);
                         break;
 
@@ -1503,11 +1520,11 @@ class PriceCalculationRequestsController extends Controller
                             margin: 0;
                             padding: 0;
                             box-sizing: border-box;
-                            font-family: sans-serif;
+                            font-family: aptos, sans-serif;
                         }
                     </style>
                     <div style='display: grid; row-gap: 16px; padding: 2rem 4rem;'>
-                        <span style='display: block; font-weight: 900; margin: 0; font-size: 24px'>Attachment</span>
+                        <h1 style='display: block; margin: 0'>Attachment</h1>
                 ";
 
         if ($delivery_term_detail) {
@@ -1595,7 +1612,8 @@ class PriceCalculationRequestsController extends Controller
 
         $pcr->update([
             'attachment_quote_lembar_2' => $fileName,
-            'updated_by' => $userId,
+            'updated_at' => Carbon::now(),
+            'updated_by' => $userId
         ]);
     }
 
@@ -1656,6 +1674,7 @@ class PriceCalculationRequestsController extends Controller
 
                 if (!$allProductsSuccessToCrm) {
                     $pcr->update([
+                        'updated_at' => Carbon::now(),
                         'updated_by' => $userId,
                         'integration_status' => 'partial_integrated_crm',
                     ]);
@@ -1738,6 +1757,7 @@ class PriceCalculationRequestsController extends Controller
                         // Handle the case where the cURL request failed
 
                         $pcr->update([
+                            'updated_at' => Carbon::now(),
                             'updated_by' => $userId,
                             'integration_status' => 'fail to crm',
                         ]);
@@ -1783,6 +1803,7 @@ class PriceCalculationRequestsController extends Controller
                         // Handle the case where the cURL request failed
 
                         $pcr->update([
+                            'updated_at' => Carbon::now(),
                             'updated_by' => $userId,
                             'integration_status' => 'fail to crm',
                         ]);
@@ -1811,6 +1832,7 @@ class PriceCalculationRequestsController extends Controller
                         'scope_resp_customer' => $scope_resp_customer,
                         'updated_by' => $userId,
                         'integration_status' => 'fully_integrated_crm',
+                        'updated_at' => Carbon::now()
                     ]);
 
                     $bodyMail = "
@@ -1884,7 +1906,9 @@ class PriceCalculationRequestsController extends Controller
                         "total_standard_price" => $total_standard_price,
                         "total_tax" => $total_tax,
                         "total_gp_margin_bottom_price" => $total_gp_margin_bottom_price,
-                        "total_gp_margin_standard_price" => $total_gp_margin_standard_price
+                        "total_gp_margin_standard_price" => $total_gp_margin_standard_price,
+                        'updated_at' => Carbon::now(),
+                        'updated_by' => $auth->userId
                     ]);
 
                     foreach ($pcr->products as $product) {
@@ -1896,7 +1920,9 @@ class PriceCalculationRequestsController extends Controller
                             "gp_margin_bottom_price" => $product->gp_margin_bottom_price,
                             "gp_margin_standard_price" => $product->gp_margin_standard_price,
                             "amount_bottom_price" => $product->amount_bottom_price,
-                            "amount_standard_price" => $product->amount_standard_price
+                            "amount_standard_price" => $product->amount_standard_price,
+                            'updated_at' => Carbon::now(),
+                            'updated_by' => $auth->userId
                         ]);
                     }
 
@@ -1977,6 +2003,7 @@ class PriceCalculationRequestsController extends Controller
 
                 if (!$allProductsSuccessToCrm) {
                     $pcr->update([
+                        'updated_at' => Carbon::now(),
                         'updated_by' => $userId,
                         'integration_status' => 'partial_integrated_crm',
                     ]);
@@ -2018,6 +2045,7 @@ class PriceCalculationRequestsController extends Controller
                     'detail_component_data' => $detail_component_data,
                     'scope_resp_company' => $scope_resp_company,
                     'scope_resp_customer' => $scope_resp_customer,
+                    'updated_at' => Carbon::now(),
                     'updated_by' => $userId,
                 ]);
 
