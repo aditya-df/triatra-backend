@@ -32,11 +32,26 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     $router->post('/purchase-agreement/approve','crm\PurchaseAgreementController@AcceptApproval');
     $router->post('/purchase-agreement/reject', 'crm\PurchaseAgreementController@RejectApproval');
     $router->get('/purchase-agreement/approval/approval-monitoring','crm\PurchaseAgreementController@approvalMonitoring');
+    $router->get('/purchase-agreement/approval/list-approval-monitoring','crm\PurchaseAgreementController@listApprovalMonitoring');
+    $router->get('/purchase-agreement/approval/list-need-approval','crm\PurchaseAgreementController@listNeedApproval');
     $router->get('/purchase-agreement/approval/approval-summary','crm\PurchaseAgreementController@approvalSummary');
+    $router->get('/purchase-agreement/approval/list-approver/{id}','crm\PurchaseAgreementController@getApproverList');
     $router->get("/purchase-agreement/pdf/generate-pdf/{id}",'crm\PurchaseAgreementController@generatePdf');
 
+    //PJB / Addendum System Config
+    $router->get("/purchase-agreement/system-config/terms-conditions", 'crm\PurchaseAgreementController@getTermsConditions');
+
     //PJB Addendum
-    $router->post('/purchase-agreement/addendum/new','crm\PurchaseAgreementController@newAddendum');
+    $router->get('/addendum','crm\AddendumController@addendumList');
+    $router->get('/addendum/{id}','crm\AddendumController@addendumDetail');
+    $router->put('/addendum/request/{id}','crm\AddendumController@requestAddendum');
+    $router->put('/addendum/edit/{id}','crm\AddendumController@editAddendum');
+    $router->get('/addendum/approval/approval-monitoring','crm\AddendumController@approvalMonitoringSummary');
+    $router->get('/addendum/approval/approval-summary','crm\AddendumController@approvalSummary');
+    $router->get('/addendum/approval/list-approval-monitoring','crm\AddendumController@listApprovalMonitoring');
+    $router->get('/addendum/approval/list-need-approval','crm\AddendumController@listNeedApproval');
+    $router->get('/addendum/attachment/download/{id}', 'crm\AddendumController@getAttachment');
+    $router->post("/addendum/attachment/upload/{id}",'crm\AddendumController@uploadAttachment');
 
     // VHS - mobile
     $router->post('/vhs/index-mobile', 'VendorHeldStocksController@getTotalTransaction');
@@ -199,6 +214,48 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     $router->get('/pcr/{id}', [
         // 'middleware' => 'access:PCR - INDEX',
         'uses' => 'PriceCalculationRequestsController@getById',
+    ]);
+    $router->post('/pcr/submit-product/{id}', [
+        // 'middleware' => 'access:PCR - INDEX',
+        'uses' => 'PriceCalculationRequestsController@submitPCRProduct',
+    ]);
+    $router->post('/pcr/upload-attachment/{id}', [
+        // 'middleware' => 'access:PCR - INDEX',
+        'uses' => 'PriceCalculationRequestsController@uploadAttachment',
+    ]);
+    $router->post('/pcr/delete-attachment/{id}', [
+        // 'middleware' => 'access:PCR - INDEX',
+        'uses' => 'PriceCalculationRequestsController@deleteAttachment',
+    ]);
+    $router->post('/pcr/attachment/{id}', [
+        // 'middleware' => 'access:PCR - INDEX',
+        'uses' => 'PriceCalculationRequestsController@getAttachment',
+    ]);
+    $router->get('/pcr/attachment-lembar-2/{attachment}', [
+        // 'middleware' => 'access:PCR - INDEX',
+        'uses' => 'PriceCalculationRequestsController@getAttachmentLembar2',
+    ]);
+    $router->patch('/pcr/save-draft/{id}', [
+        // 'middleware' => 'access:PCR - INDEX',
+        'uses' => 'PriceCalculationRequestsController@savePCR',
+    ]);
+    $router->post('/pcr/submit/{id}', [
+        // 'middleware' => 'access:PCR - INDEX',
+        'uses' => 'PriceCalculationRequestsController@submitPCR',
+    ]);
+
+    // SPK
+    $router->post('/spk/index', [
+        // 'middleware' => 'access:SPK - INDEX',
+        'uses' => 'WorkOrderLettersController@index',
+    ]);
+    $router->post('/spk/save-approval', [
+        // 'middleware' => 'access:SPK - INDEX',
+        'uses' => 'WorkOrderLettersController@saveApproval',
+    ]);
+    $router->get('/spk/{id}', [
+        // 'middleware' => 'access:SPK - INDEX',
+        'uses' => 'WorkOrderLettersController@getById',
     ]);
 
     //not yet used

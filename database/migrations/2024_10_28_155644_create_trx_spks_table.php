@@ -35,6 +35,7 @@ return new class extends Migration {
             $table->string('sro_status_sap')->nullable();
             $table->string('latest_status');
             $table->string('integration_status')->nullable();
+            $table->integer('approval_id');
         });
     }
 
