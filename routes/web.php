@@ -32,11 +32,26 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     $router->post('/purchase-agreement/approve','crm\PurchaseAgreementController@AcceptApproval');
     $router->post('/purchase-agreement/reject', 'crm\PurchaseAgreementController@RejectApproval');
     $router->get('/purchase-agreement/approval/approval-monitoring','crm\PurchaseAgreementController@approvalMonitoring');
+    $router->get('/purchase-agreement/approval/list-approval-monitoring','crm\PurchaseAgreementController@listApprovalMonitoring');
+    $router->get('/purchase-agreement/approval/list-need-approval','crm\PurchaseAgreementController@listNeedApproval');
     $router->get('/purchase-agreement/approval/approval-summary','crm\PurchaseAgreementController@approvalSummary');
+    $router->get('/purchase-agreement/approval/list-approver/{id}','crm\PurchaseAgreementController@getApproverList');
     $router->get("/purchase-agreement/pdf/generate-pdf/{id}",'crm\PurchaseAgreementController@generatePdf');
 
+    //PJB / Addendum System Config
+    $router->get("/purchase-agreement/system-config/terms-conditions", 'crm\PurchaseAgreementController@getTermsConditions');
+
     //PJB Addendum
-    $router->post('/purchase-agreement/addendum/new','crm\PurchaseAgreementController@newAddendum');
+    $router->get('/addendum','crm\AddendumController@addendumList');
+    $router->get('/addendum/{id}','crm\AddendumController@addendumDetail');
+    $router->put('/addendum/request/{id}','crm\AddendumController@requestAddendum');
+    $router->put('/addendum/edit/{id}','crm\AddendumController@editAddendum');
+    $router->get('/addendum/approval/approval-monitoring','crm\AddendumController@approvalMonitoringSummary');
+    $router->get('/addendum/approval/approval-summary','crm\AddendumController@approvalSummary');
+    $router->get('/addendum/approval/list-approval-monitoring','crm\AddendumController@listApprovalMonitoring');
+    $router->get('/addendum/approval/list-need-approval','crm\AddendumController@listNeedApproval');
+    $router->get('/addendum/attachment/download/{id}', 'crm\AddendumController@getAttachment');
+    $router->post("/addendum/attachment/upload/{id}",'crm\AddendumController@uploadAttachment');
 
     // VHS - mobile
     $router->post('/vhs/index-mobile', 'VendorHeldStocksController@getTotalTransaction');
@@ -1092,8 +1107,8 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     // Email
     $router->post('/send-mail-notification', 'MailController@sendEmailForWebTriatra');
 
-    $router->post('/send-mail-forgot', 'MailController@SendForgotPassword'); 
-    
+    $router->post('/send-mail-forgot', 'MailController@SendForgotPassword');
+
     $router->post('/reset-password', 'MailController@ResetPassword');
     // END Email
 

@@ -6,6 +6,7 @@ use App\Http\Models\Approval;
 use App\Http\Models\Customer;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Addendum extends Model {
     protected $table = 'trx_addendums';
@@ -83,5 +84,10 @@ class Addendum extends Model {
     public function revAddm(): BelongsTo
     {
         return $this->belongsTo(Addendum::class,'rev_addm_id','id');
+    }
+
+    public function addendumProduct() : HasMany
+    {
+        return $this->hasMany(AddendumProduct::class,'addendum_id','id');
     }
 }
