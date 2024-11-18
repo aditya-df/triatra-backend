@@ -603,6 +603,7 @@ class ApprovalsController extends BaseController
             // update aproval_id
             $existingData = Approval::findOrFail($approvalId);
             $existingData->processed = 'approved';
+            $existingData->updated_by = $userId;
 
             $existingData->save();
             DB::commit();
