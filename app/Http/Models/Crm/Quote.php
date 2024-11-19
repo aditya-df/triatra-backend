@@ -78,6 +78,11 @@ class Quote extends Model
         return $this->belongsTo(Customer::class, 'customer_id', 'id');
     }
 
+    public function quoteProduct()
+    {
+        return $this->hasMany(QuoteProduct::class, 'quote_id', 'id');
+    }
+
     public function pcr()
     {
         return $this->hasMany(PriceCalculationRequest::class, 'quote_id', 'id');
