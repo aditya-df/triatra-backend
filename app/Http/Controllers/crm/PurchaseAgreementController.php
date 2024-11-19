@@ -13,6 +13,7 @@ use App\Http\Models\Crm\Quote;
 use App\Http\Models\Crm\QuoteProduct;
 use App\Http\Models\Employee;
 use App\Http\Models\Flow;
+use App\Http\Models\Holiday;
 use App\Http\Models\OrganizationAssignment;
 use App\Http\Models\Position;
 use App\Http\Models\Workflow;
@@ -629,15 +630,23 @@ class PurchaseAgreementController extends Controller{
                "message" => 'Token Verification failed!'
            ],401);
         }
+
+
         $data_user = $this->globalController->get_info_user($auth->userId);
+        $position_name = $data_user["findOra"]->position->sname;
+        if ($position_name != 'BUSINESS CONSULTANT') {
+            return response()->json([
+                'message' => 'You are not authorized to access this page, please contact your administrator!'
+            ], 503);
+        }
         $userId = $auth->userId;
         $get_emp = Employee::where('user_id', $userId)->first();
 
         $status = $request->status;
         $per_page = $request->per_page;
         $page = $request->page;
-        $sort_by = "";
-        $sort_type = $request->sort_type ?? 'asc';
+        $sort_by = $request->sort_by ?? 'created_at';
+        $sort_type = $request->sort_type ?? 'desc';
         $filters = $request->filters;
 
         switch ($sort_by) {
@@ -657,7 +666,7 @@ class PurchaseAgreementController extends Controller{
                 $sort_by = 'trx_purchase_agreements.request_date';
                 break;
             default:
-                $sort_by = 'trx_purchase_agreements.id';
+                $sort_by = 'trx_purchase_agreements.created_at';
                 break;
         }
 
@@ -675,7 +684,7 @@ class PurchaseAgreementController extends Controller{
             ],
         ];
 
-        $sort_type = in_array(strtolower($sort_type), ['asc', 'desc']) ? $sort_type : 'asc';
+        $sort_type = in_array(strtolower($sort_type), ['asc', 'desc']) ? $sort_type : 'desc';
 
         $whereCondition = '';
         if ($filters) {
@@ -740,6 +749,7 @@ class PurchaseAgreementController extends Controller{
                     trx_purchase_agreements.pjb_type
                 ORDER BY $sort_by $sort_type LIMIT $per_page OFFSET $offset;
             ";
+            dd($dataQuery);
             $purchaseAgreement = DB::connection('crm')->select($dataQuery);
 
             $pagination = [
@@ -763,7 +773,6 @@ class PurchaseAgreementController extends Controller{
                 ]);
             }
         } else {
-            $position_name = $data_user["findOra"]->position->sname;
             if ($position_name === "BUSINESS CONSULTANT") {
                 $specialWhere = "(trx_purchase_agreements.latest_status != 'Fully Approved' AND trx_purchase_agreements.latest_status != 'Completed') AND (trx_quotes.employee_id = $get_emp->id)";
                 if ($whereCondition || $specialWhere) {
@@ -1004,6 +1013,9 @@ class PurchaseAgreementController extends Controller{
                 "message" => 'Token Verification failed!'
             ],401);
         }
+        // $this->validate($request, [
+        //     "attachment" => "required|mimetypes:application/pdf;application/msword;application/vnd.openxmlformats-officedocument.wordprocessingml.document|"
+        // ]);
         $userId = $auth->userId;
 
         $purchaseAgreement = PurchaseAgreement::findOrFail($id);
@@ -1345,6 +1357,12 @@ class PurchaseAgreementController extends Controller{
                             $sign_sales_img = Employee::where("id",$sign_sales_employee_id)->first();
                             $sign_sales_url = $sign_sales_img->signature ? config("envconfig.api1") . "/". $sign_sales_img->signature : "";
 
+                            $sign_mkt_head_img = Employee::where("id",$sign_mkt_head_employee_id)->first();
+                            $sign_mkt_head_url = $sign_mkt_head_img->signature ? config("envconfig.api1") . "/". $sign_mkt_head_img->signature : "";
+
+                            $sign_mkt_div_head_img = Employee::where("id",$sign_mkt_div_head_employee_id)->first();
+                            $sign_mkt_div_head_url = $sign_mkt_div_head_img->signature ? config("envconfig.api1") . "/". $sign_mkt_div_head_img->signature : "";
+
                             $logoPath = app()->basePath("public\uploads\purchase_agreement\pdf\logo.png");
                             $logoBase64 = base64_encode(file_get_contents($logoPath));
 
@@ -1573,6 +1591,11 @@ class PurchaseAgreementController extends Controller{
                                             border: none;
                                         }
 
+                                        .empty-sign {
+                                            width: 45px;
+                                            height: 45px;
+                                        }
+
                                         .sign-content {
                                             width: 100%;
                                             border-collapse: collapse;
@@ -1611,7 +1634,7 @@ class PurchaseAgreementController extends Controller{
                                         }
 
                                         .container-sign {
-                                            margin-top: 4rem;
+                                            margin-top: 3rem;
                                         }
 
                                         .date-and-place {
@@ -1663,10 +1686,205 @@ class PurchaseAgreementController extends Controller{
                                         .table-product th {
                                             background-color: #f2f2f2;
                                         }
+
+                                        .multi-sign {
+                                            margin: auto;
+                                            width: 50%;
+                                            border-collapse: collapse;
+                                        }
+
+                                        .table-legal-detail {
+                                            width: 100%;
+                                            border-collapse: collapse;
+                                        }
+                                        .table-legal-detail td {
+                                            border: none;
+                                        }
                                     </style>
                                 </head>
 
                                 <body>
+
+                                    <div class="container">
+                                        <table class="header-table">
+                                            <tr>
+                                                <td>
+                                                    <img alt="logo triatra" class="img-style" src="data:image/png;base64,'.$logoBase64.'"/>
+                                                </td>
+                                                <td>
+                                                    <div class="version-title">Version 1.2</div>
+                                                </td>
+                                            </tr>
+                                        </table>
+
+                                        <div class="title">
+                                            <h1>FORM</h1>
+                                            <h1>LEGAL REVIEW</h1>
+                                            <h1>PT TRIATRA SINERGI PRATAMA</h1>
+                                        </div>
+
+                                        <table class="form-table">
+                                            <tr>
+                                                <td class="review-label">TANGGAL DOKUMEN</td>
+                                                <td class="review-separator">:</td>
+                                                <td colspan="4">'.$date->format('d F Y').'</td>
+                                            </tr>
+                                            <tr>
+                                                <td class="review-label">PIC DOKUMEN</td>
+                                                <td class="review-separator">:</td>
+                                                <td>'. $trxData->quote->employee->full_name .'</td>
+                                                <td class="review-label">DEPT</td>
+                                                <td class="review-separator">:</td>
+                                                <td>'.$employee->organizationAssignments[0]->position->sname.'</td>
+                                            </tr>
+                                            <tr>
+                                                <td class="review-label">NAMA PIHAK</td>
+                                                <td class="review-separator">:</td>
+                                                <td colspan="4">'.$trxData->customer->company_name.'</td>
+                                            </tr>
+                                            <tr>
+                                                <td class="review-label">PERJANJIAN</td>
+                                                <td class="review-separator">:</td>
+                                                <td colspan="4">Perjanjian Jual Beli</td>
+                                            </tr>
+                                            <tr>
+                                                <td class="review-label">NOMOR DOKUMEN</td>
+                                                <td class="review-separator">:</td>
+                                                <td colspan="4">'.$trxData->agreement_number.'</td>
+                                            </tr>
+                                            <tr>
+                                                <td class="review-label">NAMA PRODUK</td>
+                                                <td class="review-separator">:</td>
+                                                <td colspan="4">'.$trxData->products[0]->quoteProduct->product_name.'</td>
+                                            </tr>
+                                            <tr>
+                                                <td class="review-label">STATUS PRODUK</td>
+                                                <td class="review-separator">:</td>
+                                                <td colspan="4">PRODUKSI</td>
+                                            </tr>
+                                            <tr>
+                                                <td class="review-label">TANGGAL DELIVERY</td>
+                                                <td class="review-separator">:</td>
+                                                <td colspan="4">'.$this->convertWeeksToWorkdays($trxData->leadtime_production).' Hari Kerja terhitung sejak tanggal terakhir diterimanya dan ditandatanganinya Dokumen Perjanjian, Purchase Order, Drawing dan/atau Down Payment oleh Penjual. <br> ('.$groupingString.')</td>
+                                            </tr>
+                                            <tr>
+                                                <td class="review-label">INCOTERMS</td>
+                                                <td class="review-separator">:</td>
+                                                <td colspan="4">'.$trxData->products[0]->incoterm.'</td>
+                                            </tr>
+                                            <tr>
+                                                <td class="review-label">TERM OF PAYMENT</td>
+                                                <td class="review-separator">:</td>
+                                                <td colspan="4">'.$trxData->products[0]->term_of_payment.'</td>
+                                            </tr>
+                                        </table>
+
+                                        <div class="legal-section">
+                                            <table class="form-table">
+                                                <tr class="legal-note">
+                                                    <th colspan="3">CATATAN LEGAL</th>
+                                                </tr>
+                                            </table>
+                                            <table class="table-detail">
+                                                <tr>
+                                                    <th style="width: 10%;">NO.</th>
+                                                    <th style="width: 30%;">DESKRIPSI</th>
+                                                    <th style="width: 40%;">CATATAN LEGAL</th>
+                                                    <th style="width: 20%;">WAJIB DIVALIDASI OLEH</th>
+                                                </tr>
+                                                <tr>
+                                                    <td>1</td>
+                                                    <td>
+                                                        <table class="table-legal-detail">
+                                                            <tr>
+                                                                <td><strong>A. DENDA</strong></td>
+                                                            </tr>
+                                                            <tr>
+                                                                <td>'. $this->formatRupiah($trxData->penalty) .'</td>
+                                                            </tr>
+                                                            <tr>
+                                                                <td><strong>B. VOUCHER</strong></td>
+                                                            </tr>
+                                                            <tr>
+                                                                <td>'. $this->formatRupiah($trxData->voucher) .'</td>
+                                                            </tr>
+                                                        </table>
+                                                    </td>
+                                                    <td>
+                                                        <table class="table-legal-detail">
+                                                            <tr>
+                                                                <td rowspan="2">'. $trxData->note .'</td>
+                                                            </tr>
+                                                        </table>
+                                                    </td>
+                                                    <td style="vertical-align: top;">SLS - MKT - FIN - GL</td>
+                                                </tr>
+                                            </table>
+                                        </div>
+
+                                        <div class="review-sign-section">
+                                            <table class="review-sign-table">
+                                                <tr>
+                                                    <td>
+                                                        <div class="date-and-place">
+                                                            <p>JAKARTA, '.$currentDate->format('d M y').'</p>
+                                                            <p>
+                                                                <b>MENGETAHUI DAN MENYETUJUI</b>
+                                                            </p>
+                                                        </div>
+                                                        <div class="container-sign">
+                                                            <table class="sign-content">
+                                                                <tr>
+                                                                    <td class="header">LEGAL</td>
+                                                                    <td class="header">FIN</td>
+                                                                </tr>
+                                                                <tr>
+                                                                    <td class="signature">
+                                                                        '. ( $sign_legal_url ? '<img src="'.$sign_legal_url.'" alt="sign image" width="40" height="40"/>' : '<div class="empty-sign"></div>') .'
+                                                                        <div class="signature-line"></div>
+                                                                        <div class="name">'.$sign_legal_name.'</div>
+                                                                    </td>
+                                                                    <td class="signature">
+                                                                        '. ( $sign_finance_url ? '<img src="'.$sign_finance_url.'" alt="sign image" width="40" height="40"/>' : '<div class="empty-sign"></div>' ).'
+                                                                        <div class="signature-line"></div>
+                                                                        <div class="name">'.$sign_finance_name.'</div>
+                                                                    </td>
+                                                                </tr>
+                                                                <tr>
+                                                                    <td class="department">SLS</td>
+                                                                    <td class="department">MKT</td>
+                                                                </tr>
+                                                                <tr>
+                                                                    <td class="signature">
+                                                                        '.  ( $sign_sales_url ? '<img src="'.$sign_sales_url.'" alt="sign image" width="40" height="40"/>' : '<div class="empty-sign"></div>' ).'
+                                                                        <div class="signature-line"></div>
+                                                                        <div class="name">'.$sign_sales_name.'</div>
+                                                                    </td>
+                                                                    <td class="signature">
+                                                                        <table class="multi-sign">
+                                                                            <tr>
+                                                                                <td>
+                                                                                    '.  ( $sign_mkt_head_url ? '<img src="'.$sign_mkt_head_url.'" alt="sign image" width="40" height="40"/>' : '<div class="empty-sign"></div>' ).'
+                                                                                </td>
+                                                                                <td>
+                                                                                    '.  ( $sign_mkt_div_head_url ? '<img src="'.$sign_mkt_div_head_url.'" alt="sign image" width="40" height="40"/>' : '<div class="empty-sign"></div>' ).'
+                                                                                </td>
+                                                                            </tr>
+                                                                        </table>
+                                                                        <div class="signature-line"></div>
+                                                                        <div class="name">'. $sign_mkt_head_name .' & '.$sign_mkt_div_head_name.'</div>
+                                                                    </td>
+                                                                </tr>
+                                                            </table>
+                                                        </div>
+                                                    </td>
+                                                </tr>
+                                            </table>
+                                        </div>
+                                    </div>
+
+                                    <div class="page-break"></div> <!-- Force a new page -->
+
                                     <div class="container">
                                         <table class="header-table">
                                             <tr>
@@ -1760,7 +1978,7 @@ class PurchaseAgreementController extends Controller{
                                             <tr>
                                                 <td>5</td>
                                                 <td>Waktu Penyerahan</td>
-                                                <td>: '. $groupingString .'</td>
+                                                <td>:'.$this->convertWeeksToWorkdays($trxData->leadtime_production).' Hari Kerja terhitung sejak tanggal terakhir diterimanya dan ditandatanganinya Dokumen Perjanjian, Purchase Order, Drawing dan/atau Down Payment oleh Penjual. <br> ('.$groupingString.')</td>
                                             </tr>
                                             <tr>
                                                 <td>6</td>
@@ -1900,12 +2118,12 @@ class PurchaseAgreementController extends Controller{
                                             <tr>
                                                 <td>'.$sign_1_bod.'</td>
                                                 <td>'.$sign2_bod.'</td>
-                                                <th colspan="2">'.$sign_customer.'</th>
+                                                <th colspan="2" style="text-align: left">'.$sign_customer.'</th>
                                             </tr>
                                             <tr>
-                                                <th>DIREKTUR</th>
-                                                <th>DIREKTUR</th>
-                                                <th colspan="2">'.$position_customer.'</th>
+                                                <th style="text-align: left">DIREKTUR</th>
+                                                <th style="text-align: left">DIREKTUR</th>
+                                                <th colspan="2" style="text-align: left">'.$position_customer.'</th>
                                             </tr>
                                         </table>
                                     </div>
@@ -2413,172 +2631,15 @@ class PurchaseAgreementController extends Controller{
                                     </div>
                                 ';
                             }
-
-                            $html .= '
-
-                                    <div class="page-break"></div>
-
-                                    <div class="container">
-                                        <table class="header-table">
-                                            <tr>
-                                                <td>
-                                                    <img alt="logo triatra" class="img-style" src="data:image/png;base64,'.$logoBase64.'"/>
-                                                </td>
-                                                <td>
-                                                    <div class="version-title">Version 1.2</div>
-                                                </td>
-                                            </tr>
-                                        </table>
-
-                                        <div class="title">
-                                            <h1>FORM</h1>
-                                            <h1>LEGAL REVIEW</h1>
-                                            <h1>PT TRIATRA SINERGI PRATAMA</h1>
-                                        </div>
-
-                                        <table class="form-table">
-                                            <tr>
-                                                <td class="review-label">TANGGAL DOKUMEN</td>
-                                                <td class="review-separator">:</td>
-                                                <td colspan="4">'.$date->format('d F Y').'</td>
-                                            </tr>
-                                            <tr>
-                                                <td class="review-label">PIC DOKUMEN</td>
-                                                <td class="review-separator">:</td>
-                                                <td>'. $trxData->quote->employee->full_name .'</td>
-                                                <td class="review-label">DEPT</td>
-                                                <td class="review-separator">:</td>
-                                                <td>'.$employee->organizationAssignments[0]->position->sname.'</td>
-                                            </tr>
-                                            <tr>
-                                                <td class="review-label">NAMA PIHAK</td>
-                                                <td class="review-separator">:</td>
-                                                <td colspan="4">'.$trxData->customer->company_name.'</td>
-                                            </tr>
-                                            <tr>
-                                                <td class="review-label">PERJANJIAN</td>
-                                                <td class="review-separator">:</td>
-                                                <td colspan="4">Perjanjian Jual Beli</td>
-                                            </tr>
-                                            <tr>
-                                                <td class="review-label">NOMOR DOKUMEN</td>
-                                                <td class="review-separator">:</td>
-                                                <td colspan="4">'.$trxData->agreement_number.'</td>
-                                            </tr>
-                                            <tr>
-                                                <td class="review-label">NAMA PRODUK</td>
-                                                <td class="review-separator">:</td>
-                                                <td colspan="4">'.$trxData->products[0]->quoteProduct->product_name.'</td>
-                                            </tr>
-                                            <tr>
-                                                <td class="review-label">STATUS PRODUK</td>
-                                                <td class="review-separator">:</td>
-                                                <td colspan="4">PRODUKSI</td>
-                                            </tr>
-                                            <tr>
-                                                <td class="review-label">TANGGAL DELIVERY</td>
-                                                <td class="review-separator">:</td>
-                                                <td colspan="4">-</td>
-                                            </tr>
-                                            <tr>
-                                                <td class="review-label">INCOTERMS</td>
-                                                <td class="review-separator">:</td>
-                                                <td colspan="4">'.$trxData->products[0]->incoterm.'</td>
-                                            </tr>
-                                            <tr>
-                                                <td class="review-label">TERM OF PAYMENT</td>
-                                                <td class="review-separator">:</td>
-                                                <td colspan="4">'.$trxData->products[0]->term_of_payment.'</td>
-                                            </tr>
-                                        </table>
-
-                                        <div class="legal-section">
-                                            <table class="form-table">
-                                                <tr class="legal-note">
-                                                    <th colspan="4">CATATAN LEGAL: <br>'.$trxData->note.'</th>
-                                                </tr>
-                                            </table>
-                                            <table class="table-detail">
-                                                <tr>
-                                                    <th>NO.</th>
-                                                    <th>DESKRIPSI</th>
-                                                    <th>CATATAN LEGAL</th>
-                                                    <th>WAJIB DIVALIDASI OLEH</th>
-                                                </tr>
-                                                <tr>
-                                                    <td>1</td>
-                                                    <td>
-                                                        <ol class="nested-list">
-                                                            <li>A. DENDA</li>
-                                                            <li>B. VOUCHER</li>
-                                                        </ol>
-                                                    </td>
-                                                    <td>
-                                                        <ol class="nested-list">
-                                                            <li>'.$trxData->penalty.'</li>
-                                                            <li>'.$trxData->voucher.'</li>
-                                                        </ol>
-                                                    </td>
-                                                    <td>SLS - MKT - FIN - GL<br>💬</td>
-                                                </tr>
-                                            </table>
-                                        </div>
-
-                                        <div class="review-sign-section">
-                                            <table class="review-sign-table">
-                                                <tr>
-                                                    <td>
-                                                        <div class="date-and-place">
-                                                            <p>JAKARTA, '.$currentDate->format('d M y').'</p>
-                                                            <p>
-                                                                <b>MENGETAHUI DAN MENYETUJUI</b>
-                                                            </p>
-                                                        </div>
-                                                        <div class="container-sign">
-                                                            <table class="sign-content">
-                                                                <tr>
-                                                                    <td class="header">LEGAL</td>
-                                                                    <td class="header">FIN</td>
-                                                                </tr>
-                                                                <tr>
-                                                                    <td class="signature">
-                                                                        <img src="'.$sign_legal_url.'" alt="sign image" width="80"/>
-                                                                        <div class="signature-line"></div>
-                                                                        <div class="name">'.$sign_legal_name.'</div>
-                                                                    </td>
-                                                                    <td class="signature">
-                                                                        <img src="'.$sign_finance_url.'" alt="sign image" width="80"/>
-                                                                        <div class="signature-line"></div>
-                                                                        <div class="name">'.$sign_finance_name.'</div>
-                                                                    </td>
-                                                                </tr>
-                                                                <tr>
-                                                                    <td class="department">SLS</td>
-                                                                    <td class="department">MKT</td>
-                                                                </tr>
-                                                                <tr>
-                                                                    <td class="signature">
-                                                                        <img src="'.$sign_sales_url.'" alt="sign image" width="80"/>
-                                                                        <div class="signature-line"></div>
-                                                                        <div class="name">'.$sign_sales_name.'</div>
-                                                                    </td>
-                                                                    <td class="signature">
-                                                                        <div class="signature-line"></div>
-                                                                        <div class="name">'. $sign_mkt_head_name .' & '.$sign_mkt_div_head_name.'</div>
-                                                                    </td>
-                                                                </tr>
-                                                            </table>
-                                                        </div>
-                                                    </td>
-                                                </tr>
-                                            </table>
-                                        </div>
-                                    </div>
-
+                            $html .= "
                                 </body>
-                            ';
+                            ";
                             $filename = str_replace("/","_",$trxData->agreement_number) . ".pdf";
-                            $path = app()->basePath("public/uploads/purchase_agreement/pjb_customer/".$filename);
+                            $folder_path = app()->basePath("public/uploads/purchase_agreement/pjb_customer");
+                            if (!is_dir($folder_path)) {
+                                mkdir($folder_path, 0777, true);
+                            }
+                            $path = $folder_path."/".$filename;
                             $responseUrl = "uploads/purchase_agreement/pjb_customer/".$filename;
                         } else {
                             $sign_1_bod = $requestData['sign_1_bod'];
@@ -2604,6 +2665,12 @@ class PurchaseAgreementController extends Controller{
 
                             $sign_sales_img = Employee::where("id",$sign_sales_employee_id)->first();
                             $sign_sales_url = $sign_sales_img->signature ? config("envconfig.api1") . "/". $sign_sales_img->signature : "";
+
+                            $sign_mkt_head_img = Employee::where("id",$sign_mkt_head_employee_id)->first();
+                            $sign_mkt_head_url = $sign_mkt_head_img->signature ? config("envconfig.api1") . "/". $sign_mkt_head_img->signature : "";
+
+                            $sign_mkt_div_head_img = Employee::where("id",$sign_mkt_div_head_employee_id)->first();
+                            $sign_mkt_div_head_url = $sign_mkt_div_head_img->signature ? config("envconfig.api1") . "/". $sign_mkt_div_head_img->signature : "";
 
                             $logoPath = app()->basePath("public\uploads\purchase_agreement\pdf\logo.png");
                             $logoBase64 = base64_encode(file_get_contents($logoPath));
@@ -2840,6 +2907,11 @@ class PurchaseAgreementController extends Controller{
                                             border-spacing: 0 20px;
                                         }
 
+                                        .empty-sign {
+                                            width: 65px;
+                                            height: 65px;
+                                        }
+
                                         .header {
                                             font-weight: bold;
                                             text-align: center;
@@ -2849,7 +2921,7 @@ class PurchaseAgreementController extends Controller{
 
                                         .signature {
                                             text-align: center;
-                                            height: 120px;
+                                            min-height: 190px;
                                         }
 
                                         .signature-line {
@@ -2924,10 +2996,204 @@ class PurchaseAgreementController extends Controller{
                                         .table-product th {
                                             background-color: #f2f2f2;
                                         }
+
+                                        .multi-sign {
+                                            margin: auto;
+                                            width: 50%;
+                                            border-collapse: collapse;
+                                        }
+
+                                        .table-legal-detail {
+                                            width: 100%;
+                                            border-collapse: collapse;
+                                        }
+                                        .table-legal-detail td {
+                                            border: none;
+                                        }
                                     </style>
                                 </head>
 
                                 <body>
+                                    <div class="container">
+                                        <table class="header-table">
+                                            <tr>
+                                                <td>
+                                                    <img alt="logo triatra" class="img-style" src="data:image/png;base64,'.$logoBase64.'"/>
+                                                </td>
+                                                <td>
+                                                    <div class="version-title">Version 1.2</div>
+                                                </td>
+                                            </tr>
+                                        </table>
+
+                                        <div class="title">
+                                            <h1>FORM</h1>
+                                            <h1>LEGAL REVIEW</h1>
+                                            <h1>PT TRIATRA SINERGI PRATAMA</h1>
+                                        </div>
+
+                                        <table class="form-table">
+                                            <tr>
+                                                <td class="review-label">TANGGAL DOKUMEN</td>
+                                                <td class="review-separator">:</td>
+                                                <td colspan="4">'.$date->format('d F Y').'</td>
+                                            </tr>
+                                            <tr>
+                                                <td class="review-label">PIC DOKUMEN</td>
+                                                <td class="review-separator">:</td>
+                                                <td>'. $trxData->purchaseAgreement->quote->employee->full_name .'</td>
+                                                <td class="review-label">DEPT</td>
+                                                <td class="review-separator">:</td>
+                                                <td>'.$employee->organizationAssignments[0]->position->sname.'</td>
+                                            </tr>
+                                            <tr>
+                                                <td class="review-label">NAMA PIHAK</td>
+                                                <td class="review-separator">:</td>
+                                                <td colspan="4">'.$trxData->customer->company_name.'</td>
+                                            </tr>
+                                            <tr>
+                                                <td class="review-label">PERJANJIAN</td>
+                                                <td class="review-separator">:</td>
+                                                <td colspan="4">Perjanjian Jual Beli</td>
+                                            </tr>
+                                            <tr>
+                                                <td class="review-label">NOMOR DOKUMEN</td>
+                                                <td class="review-separator">:</td>
+                                                <td colspan="4">'.$trxData->agreement_number.'</td>
+                                            </tr>
+                                            <tr>
+                                                <td class="review-label">NAMA PRODUK</td>
+                                                <td class="review-separator">:</td>
+                                                <td colspan="4">'.$trxData->addendumProduct[0]->quoteProduct->product_name.'</td>
+                                            </tr>
+                                            <tr>
+                                                <td class="review-label">STATUS PRODUK</td>
+                                                <td class="review-separator">:</td>
+                                                <td colspan="4">PRODUKSI</td>
+                                            </tr>
+                                            <tr>
+                                                <td class="review-label">TANGGAL DELIVERY</td>
+                                                <td class="review-separator">:</td>
+                                                <td colspan="4">'.$this->convertWeeksToWorkdays($trxData->leadtime_production).' Hari Kerja terhitung sejak tanggal terakhir diterimanya dan ditandatanganinya Dokumen Perjanjian, Purchase Order, Drawing dan/atau Down Payment oleh Penjual. <br> ('.$groupingString.')</td>
+                                            </tr>
+                                            <tr>
+                                                <td class="review-label">INCOTERMS</td>
+                                                <td class="review-separator">:</td>
+                                                <td colspan="4">'.$trxData->addendumProduct[0]->incoterm.'</td>
+                                            </tr>
+                                            <tr>
+                                                <td class="review-label">TERM OF PAYMENT</td>
+                                                <td class="review-separator">:</td>
+                                                <td colspan="4">'.$trxData->addendumProduct[0]->term_of_payment.'</td>
+                                            </tr>
+                                        </table>
+
+                                        <div class="legal-section">
+                                            <table class="form-table">
+                                                <tr class="legal-note">
+                                                    <th colspan="3">CATATAN LEGAL</th>
+                                                </tr>
+                                            </table>
+                                            <table class="table-detail">
+                                                <tr>
+                                                    <th style="width: 10%;">NO.</th>
+                                                    <th style="width: 30%;">DESKRIPSI</th>
+                                                    <th style="width: 40%;">CATATAN LEGAL</th>
+                                                    <th style="width: 20%;">WAJIB DIVALIDASI OLEH</th>
+                                                </tr>
+                                                <tr>
+                                                    <td>1</td>
+                                                    <td>
+                                                        <table class="table-legal-detail">
+                                                            <tr>
+                                                                <td><strong>A. DENDA</strong></td>
+                                                            </tr>
+                                                            <tr>
+                                                                <td>'. $this->formatRupiah($trxData->penalty) .'</td>
+                                                            </tr>
+                                                            <tr>
+                                                                <td><strong>B. VOUCHER</strong></td>
+                                                            </tr>
+                                                            <tr>
+                                                                <td>'. $this->formatRupiah($trxData->voucher) .'</td>
+                                                            </tr>
+                                                        </table>
+                                                    </td>
+                                                    <td>
+                                                        <table class="table-legal-detail">
+                                                            <tr>
+                                                                <td rowspan="2">'. $trxData->note .'</td>
+                                                            </tr>
+                                                        </table>
+                                                    </td>
+                                                    <td style="vertical-align: top;">SLS - MKT - FIN - GL</td>
+                                                </tr>
+                                            </table>
+                                        </div>
+
+                                        <div class="review-sign-section">
+                                            <table class="review-sign-table">
+                                                <tr>
+                                                    <td>
+                                                        <div class="date-and-place">
+                                                            <p>JAKARTA, '.$currentDate->format('d M y').'</p>
+                                                            <p>
+                                                                <b>MENGETAHUI DAN MENYETUJUI</b>
+                                                            </p>
+                                                        </div>
+                                                        <div class="container-sign">
+                                                            <table class="sign-content">
+                                                                <tr>
+                                                                    <td class="header">LEGAL</td>
+                                                                    <td class="header">FIN</td>
+                                                                </tr>
+                                                                <tr>
+                                                                    <td class="signature">
+                                                                        '. ( $sign_legal_url ? '<img src="'.$sign_legal_url.'" alt="sign image" width="60" height="60"/>' : '<div class="empty-sign"></div>') .'
+                                                                        <div class="signature-line"></div>
+                                                                        <div class="name">'.$sign_legal_name.'</div>
+                                                                    </td>
+                                                                    <td class="signature">
+                                                                        '. ( $sign_finance_url ? '<img src="'.$sign_finance_url.'" alt="sign image" width="60" height="60"/>' : '<div class="empty-sign"></div>' ).'
+                                                                        <div class="signature-line"></div>
+                                                                        <div class="name">'.$sign_finance_name.'</div>
+                                                                    </td>
+                                                                </tr>
+                                                                <tr>
+                                                                    <td class="department">SLS</td>
+                                                                    <td class="department">MKT</td>
+                                                                </tr>
+                                                                <tr>
+                                                                    <td class="signature">
+                                                                        '.  ( $sign_sales_url ? '<img src="'.$sign_sales_url.'" alt="sign image" width="60" height="60"/>' : '<div class="empty-sign"></div>' ).'
+                                                                        <div class="signature-line"></div>
+                                                                        <div class="name">'.$sign_sales_name.'</div>
+                                                                    </td>
+                                                                    <td class="signature">
+                                                                        <table class="multi-sign">
+                                                                            <tr>
+                                                                                <td>
+                                                                                    '.  ( $sign_mkt_head_url ? '<img src="'.$sign_mkt_head_url.'" alt="sign image" width="60" height="60"/>' : '<div class="empty-sign"></div>' ).'
+                                                                                </td>
+                                                                                <td>
+                                                                                    '.  ( $sign_mkt_div_head_url ? '<img src="'.$sign_mkt_div_head_url.'" alt="sign image" width="60" height="60"/>' : '<div class="empty-sign"></div>' ).'
+                                                                                </td>
+                                                                            </tr>
+                                                                        </table>
+                                                                        <div class="signature-line"></div>
+                                                                        <div class="name">'. $sign_mkt_head_name .' & '.$sign_mkt_div_head_name.'</div>
+                                                                    </td>
+                                                                </tr>
+                                                            </table>
+                                                        </div>
+                                                    </td>
+                                                </tr>
+                                            </table>
+                                        </div>
+                                    </div>
+
+                                    <div class="page-break"></div> <!-- Force a new page -->
+
                                     <div class="container">
                                         <table class="header-table">
                                             <tr>
@@ -3021,7 +3287,7 @@ class PurchaseAgreementController extends Controller{
                                             <tr>
                                                 <td>5</td>
                                                 <td>Waktu Penyerahan</td>
-                                                <td>: '. $groupingString .'</td>
+                                                <td>:'.$this->convertWeeksToWorkdays($trxData->leadtime_production).' Hari Kerja terhitung sejak tanggal terakhir diterimanya dan ditandatanganinya Dokumen Perjanjian, Purchase Order, Drawing dan/atau Down Payment oleh Penjual. <br> ('.$groupingString.')</td>
                                             </tr>
                                             <tr>
                                                 <td>6</td>
@@ -3161,12 +3427,12 @@ class PurchaseAgreementController extends Controller{
                                             <tr>
                                                 <td>'.$sign_1_bod.'</td>
                                                 <td>'.$sign2_bod.'</td>
-                                                <th colspan="2">'.$sign_customer.'</th>
+                                                <th colspan="2" style="text-align: left">'.$sign_customer.'</th>
                                             </tr>
                                             <tr>
-                                                <th>DIREKTUR</th>
-                                                <th>DIREKTUR</th>
-                                                <th colspan="2">'.$position_customer.'</th>
+                                                <th style="text-align: left">DIREKTUR</th>
+                                                <th style="text-align: left">DIREKTUR</th>
+                                                <th colspan="2" style="text-align: left">'.$position_customer.'</th>
                                             </tr>
                                         </table>
                                     </div>
@@ -3673,174 +3939,16 @@ class PurchaseAgreementController extends Controller{
                                             </tbody>
                                         </table>
                                     </div>
+                                </body>
                                 ';
 
                             }
-
-                            $html .= '
-                                <div class="page-break"></div>
-
-                                <div class="container">
-                                        <table class="header-table">
-                                            <tr>
-                                                <td>
-                                                    <img alt="logo triatra" class="img-style" src="data:image/png;base64,'.$logoBase64.'"/>
-                                                </td>
-                                                <td>
-                                                    <div class="version-title">Version 1.2</div>
-                                                </td>
-                                            </tr>
-                                        </table>
-
-                                        <div class="title">
-                                            <h1>FORM</h1>
-                                            <h1>LEGAL REVIEW</h1>
-                                            <h1>PT TRIATRA SINERGI PRATAMA</h1>
-                                        </div>
-
-                                        <table class="form-table">
-                                            <tr>
-                                                <td class="review-label">TANGGAL DOKUMEN</td>
-                                                <td class="review-separator">:</td>
-                                                <td colspan="4">'.$date->format('d F Y').'</td>
-                                            </tr>
-                                            <tr>
-                                                <td class="review-label">PIC DOKUMEN</td>
-                                                <td class="review-separator">:</td>
-                                                <td>'. $trxData->purchaseAgreement->quote->employee->full_name .'</td>
-                                                <td class="review-label">DEPT</td>
-                                                <td class="review-separator">:</td>
-                                                <td>'.$employee->organizationAssignments[0]->position->sname.'</td>
-                                            </tr>
-                                            <tr>
-                                                <td class="review-label">NAMA PIHAK</td>
-                                                <td class="review-separator">:</td>
-                                                <td colspan="4">'.$trxData->customer->company_name.'</td>
-                                            </tr>
-                                            <tr>
-                                                <td class="review-label">PERJANJIAN</td>
-                                                <td class="review-separator">:</td>
-                                                <td colspan="4">Perjanjian Jual Beli</td>
-                                            </tr>
-                                            <tr>
-                                                <td class="review-label">NOMOR DOKUMEN</td>
-                                                <td class="review-separator">:</td>
-                                                <td colspan="4">'.$trxData->agreement_number.'</td>
-                                            </tr>
-                                            <tr>
-                                                <td class="review-label">NAMA PRODUK</td>
-                                                <td class="review-separator">:</td>
-                                                <td colspan="4">'.$trxData->addendumProduct[0]->quoteProduct->product_name.'</td>
-                                            </tr>
-                                            <tr>
-                                                <td class="review-label">STATUS PRODUK</td>
-                                                <td class="review-separator">:</td>
-                                                <td colspan="4">PRODUKSI</td>
-                                            </tr>
-                                            <tr>
-                                                <td class="review-label">TANGGAL DELIVERY</td>
-                                                <td class="review-separator">:</td>
-                                                <td colspan="4">-</td>
-                                            </tr>
-                                            <tr>
-                                                <td class="review-label">INCOTERMS</td>
-                                                <td class="review-separator">:</td>
-                                                <td colspan="4">'.$trxData->addendumProduct[0]->incoterm.'</td>
-                                            </tr>
-                                            <tr>
-                                                <td class="review-label">TERM OF PAYMENT</td>
-                                                <td class="review-separator">:</td>
-                                                <td colspan="4">'.$trxData->addendumProduct[0]->term_of_payment.'</td>
-                                            </tr>
-                                        </table>
-
-                                        <div class="legal-section">
-                                            <table class="form-table">
-                                                <tr class="legal-note">
-                                                    <th colspan="4">CATATAN LEGAL: <br>'.$trxData->note.'</th>
-                                                </tr>
-                                            </table>
-                                            <table class="table-detail">
-                                                <tr>
-                                                    <th>NO.</th>
-                                                    <th>DESKRIPSI</th>
-                                                    <th>CATATAN LEGAL</th>
-                                                    <th>WAJIB DIVALIDASI OLEH</th>
-                                                </tr>
-                                                <tr>
-                                                    <td>1</td>
-                                                    <td>
-                                                        <ol class="nested-list">
-                                                            <li>A. DENDA</li>
-                                                            <li>B. VOUCHER</li>
-                                                        </ol>
-                                                    </td>
-                                                    <td>
-                                                        <ol class="nested-list">
-                                                            <li>'.$trxData->penalty.'</li>
-                                                            <li>'.$trxData->voucher.'</li>
-                                                        </ol>
-                                                    </td>
-                                                    <td>SLS - MKT - FIN - GL<br>💬</td>
-                                                </tr>
-                                            </table>
-                                        </div>
-
-                                        <div class="review-sign-section">
-                                            <table class="review-sign-table">
-                                                <tr>
-                                                    <td>
-                                                        <div class="date-and-place">
-                                                            <p>JAKARTA, '.$currentDate->format('d M y').'</p>
-                                                            <p>
-                                                                <b>MENGETAHUI DAN MENYETUJUI</b>
-                                                            </p>
-                                                        </div>
-                                                        <div class="container-sign">
-                                                            <table class="sign-content">
-                                                                <tr>
-                                                                    <td class="header">LEGAL</td>
-                                                                    <td class="header">FIN</td>
-                                                                </tr>
-                                                                <tr>
-                                                                    <td class="signature">
-                                                                        <img src="'.$sign_legal_url.'" alt="sign image" width="80"/>
-                                                                        <div class="signature-line"></div>
-                                                                        <div class="name">'.$sign_legal_name.'</div>
-                                                                    </td>
-                                                                    <td class="signature">
-                                                                        <img src="'.$sign_finance_url.'" alt="sign image" width="80"/>
-                                                                        <div class="signature-line"></div>
-                                                                        <div class="name">'.$sign_finance_name.'</div>
-                                                                    </td>
-                                                                </tr>
-                                                                <tr>
-                                                                    <td class="department">SLS</td>
-                                                                    <td class="department">MKT</td>
-                                                                </tr>
-                                                                <tr>
-                                                                    <td class="signature">
-                                                                        <img src="'.$sign_sales_url.'" alt="sign image" width="80"/>
-                                                                        <div class="signature-line"></div>
-                                                                        <div class="name">'.$sign_sales_name.'</div>
-                                                                    </td>
-                                                                    <td class="signature">
-                                                                        <div class="signature-line"></div>
-                                                                        <div class="name">'. $sign_mkt_head_name .' & '.$sign_mkt_div_head_name.'</div>
-                                                                    </td>
-                                                                </tr>
-                                                            </table>
-                                                        </div>
-                                                    </td>
-                                                </tr>
-                                            </table>
-                                        </div>
-                                    </div>
-
-                                </body>
-                            ';
                             $filename = str_replace("/","_",$trxData->agreement_number) . ".pdf";
-                            $path = app()->basePath("public/uploads/purchase_agreement/pjb_addendum/".$filename);
+                            $folder_path = app()->basePath("public/uploads/purchase_agreement/pjb_addendum");
+                            if (!is_dir($folder_path)) {
+                                mkdir($folder_path, 0777, true);
+                            }
+                            $path = $folder_path."/".$filename;
                             $responseUrl = "uploads/purchase_agreement/pjb_addendum/$filename";
                         }
 
@@ -3861,7 +3969,7 @@ class PurchaseAgreementController extends Controller{
 
                         $existingResult->latest_status = $status;
                         $existingResult->save();
-                        DB::commit();
+                        // DB::commit();
 
                         return response()->json([
                             "message" => "approval successfully",
@@ -3877,6 +3985,7 @@ class PurchaseAgreementController extends Controller{
                     $existingResult->save();
                 } catch (\Exception $e) {
                     DB::rollBack();
+                    dd($e->getMessage());
                     return response()->json(['status' => 500, 'values' => "Error when running approval process"]);
                 }
             }
@@ -4027,8 +4136,8 @@ class PurchaseAgreementController extends Controller{
         $latest_status = $request->latest_status;
         $per_page = $request->per_page;
         $page = $request->page;
-        $sort_by = "";
-        $sort_type = $request->sort_type ?? 'asc';
+        $sort_by = $request->sort_by ?? 'created_at';
+        $sort_type = $request->sort_type ?? 'desc';
         $filters = $request->filters;
         $year = $request->year;
         $month = $request->month;
@@ -4050,7 +4159,7 @@ class PurchaseAgreementController extends Controller{
                 $sort_by = 'trx_purchase_agreements.request_date';
                 break;
             default:
-                $sort_by = 'trx_purchase_agreements.id';
+                $sort_by = 'trx_purchase_agreements.created_at';
                 break;
         }
 
@@ -4068,7 +4177,7 @@ class PurchaseAgreementController extends Controller{
             ],
         ];
 
-        $sort_type = in_array(strtolower($sort_type), ['asc', 'desc']) ? $sort_type : 'asc';
+        $sort_type = in_array(strtolower($sort_type), ['asc', 'desc']) ? $sort_type : 'desc';
 
         $whereCondition = '';
         if ($filters) {
@@ -4272,8 +4381,8 @@ class PurchaseAgreementController extends Controller{
         $get_emp = Employee::where("user_id",$userId)->first();
         $per_page = $request->per_page;
         $page = $request->page;
-        $sort_by = "";
-        $sort_type = $request->sort_type ?? 'asc';
+        $sort_by = $request->sort_by ?? 'created_at';
+        $sort_type = $request->sort_type ?? 'desc';
         $filters = $request->filters;
 
         switch ($sort_by) {
@@ -4293,7 +4402,7 @@ class PurchaseAgreementController extends Controller{
                 $sort_by = 'trx_purchase_agreements.request_date';
                 break;
             default:
-                $sort_by = 'trx_purchase_agreements.id';
+                $sort_by = 'trx_purchase_agreements.created_at';
                 break;
         }
 
@@ -4311,7 +4420,7 @@ class PurchaseAgreementController extends Controller{
             ],
         ];
 
-        $sort_type = in_array(strtolower($sort_type), ['asc', 'desc']) ? $sort_type : 'asc';
+        $sort_type = in_array(strtolower($sort_type), ['asc', 'desc']) ? $sort_type : 'desc';
 
         $whereCondition = '';
         if ($filters) {
@@ -4527,7 +4636,7 @@ class PurchaseAgreementController extends Controller{
                 <meta charset="UTF-8">
                 <meta name="viewport" content="width=device-width, initial-scale=1.0">
                 <title>Sales Agreement Form</title>
-                <style>
+                 <style>
                     * {
                         margin: 0;
                         padding: 0;
@@ -4816,10 +4925,182 @@ class PurchaseAgreementController extends Controller{
                     .table-product th {
                         background-color: #f2f2f2;
                     }
+                    .multi-sign {
+                        margin: auto;
+                        width: 50%;
+                        border-collapse: collapse;
+                    }
                 </style>
             </head>
 
             <body>
+                <div class="container">
+                    <table class="header-table">
+                        <tr>
+                            <td>
+                                <img alt="logo triatra" class="img-style" src="data:image/png;base64,'.$logoBase64.'"/>
+                            </td>
+                            <td>
+                                <div class="version-title">Version 1.2</div>
+                            </td>
+                        </tr>
+                    </table>
+
+                    <div class="title">
+                        <h1>FORM</h1>
+                        <h1>LEGAL REVIEW</h1>
+                        <h1>PT TRIATRA SINERGI PRATAMA</h1>
+                    </div>
+
+                    <table class="form-table">
+                        <tr>
+                            <td class="review-label">TANGGAL DOKUMEN</td>
+                            <td class="review-separator">:</td>
+                            <td colspan="4">'.$date->format('d F Y').'</td>
+                        </tr>
+                        <tr>
+                            <td class="review-label">PIC DOKUMEN</td>
+                            <td class="review-separator">:</td>
+                            <td>'. $trxData->quote->employee->full_name .'</td>
+                            <td class="review-label">DEPT</td>
+                            <td class="review-separator">:</td>
+                            <td>'.$employee->organizationAssignments[0]->position->sname.'</td>
+                        </tr>
+                        <tr>
+                            <td class="review-label">NAMA PIHAK</td>
+                            <td class="review-separator">:</td>
+                            <td colspan="4">'.$trxData->customer->company_name.'</td>
+                        </tr>
+                        <tr>
+                            <td class="review-label">PERJANJIAN</td>
+                            <td class="review-separator">:</td>
+                            <td colspan="4">Perjanjian Jual Beli</td>
+                        </tr>
+                        <tr>
+                            <td class="review-label">NOMOR DOKUMEN</td>
+                            <td class="review-separator">:</td>
+                            <td colspan="4">'.$trxData->agreement_number.'</td>
+                        </tr>
+                        <tr>
+                            <td class="review-label">NAMA PRODUK</td>
+                            <td class="review-separator">:</td>
+                            <td colspan="4">'.$trxData->products[0]->quoteProduct->product_name.'</td>
+                        </tr>
+                        <tr>
+                            <td class="review-label">STATUS PRODUK</td>
+                            <td class="review-separator">:</td>
+                            <td colspan="4">PRODUKSI</td>
+                        </tr>
+                        <tr>
+                            <td class="review-label">TANGGAL DELIVERY</td>
+                            <td class="review-separator">:</td>
+                            <td colspan="4">'.$groupingString.'</td>
+                        </tr>
+                        <tr>
+                            <td class="review-label">INCOTERMS</td>
+                            <td class="review-separator">:</td>
+                            <td colspan="4">'.$trxData->products[0]->incoterm.'</td>
+                        </tr>
+                        <tr>
+                            <td class="review-label">TERM OF PAYMENT</td>
+                            <td class="review-separator">:</td>
+                            <td colspan="4">'.$trxData->products[0]->term_of_payment.'</td>
+                        </tr>
+                    </table>
+
+                    <div class="legal-section">
+                        <table class="form-table">
+                            <tr class="legal-note">
+                                <th colspan="4">CATATAN LEGAL: <br>'.$trxData->note.'</th>
+                            </tr>
+                        </table>
+                        <table class="table-detail">
+                            <tr>
+                                <th>NO.</th>
+                                <th>DESKRIPSI</th>
+                                <th>CATATAN LEGAL</th>
+                                <th>WAJIB DIVALIDASI OLEH</th>
+                            </tr>
+                            <tr>
+                                <td>1</td>
+                                <td>
+                                    <ol class="nested-list">
+                                        <li>A. DENDA</li>
+                                        <li>B. VOUCHER</li>
+                                    </ol>
+                                </td>
+                                <td>
+                                    <ol class="nested-list">
+                                        <li>'.$trxData->penalty.'</li>
+                                        <li>'.$trxData->voucher.'</li>
+                                    </ol>
+                                </td>
+                                <td>SLS - MKT - FIN - GL<br>💬</td>
+                            </tr>
+                        </table>
+                    </div>
+
+                    <div class="review-sign-section">
+                        <table class="review-sign-table">
+                            <tr>
+                                <td>
+                                    <div class="date-and-place">
+                                        <p>JAKARTA, '.$date->format('d M y').'</p>
+                                        <p>
+                                            <b>MENGETAHUI DAN MENYETUJUI</b>
+                                        </p>
+                                    </div>
+                                    <div class="container-sign">
+                                        <table class="sign-content">
+                                            <tr>
+                                                <td class="header">LEGAL</td>
+                                                <td class="header">FIN</td>
+                                            </tr>
+                                            <tr>
+                                                <td class="signature">
+                                                    <img src="'.$sign_url.'" alt="sign image" width="80"/>
+                                                    <div class="signature-line"></div>
+                                                    <div class="name">FAKHRI A</div>
+                                                </td>
+                                                <td class="signature">
+                                                    <div class="signature-line"></div>
+                                                    <div class="name">ADINDA K</div>
+                                                </td>
+                                            </tr>
+                                            <tr>
+                                                <td class="department">SLS</td>
+                                                <td class="department">MKT</td>
+                                            </tr>
+                                            <tr>
+                                                <td class="signature">
+                                                    <div class="signature-line"></div>
+                                                    <div class="name">ROGER</div>
+                                                </td>
+                                                <td class="signature">
+                                                    <table class="multi-sign">
+                                                        <tr>
+                                                            <td>
+                                                                <img src="'.$sign_url.'" alt="sign image" width="70" style="margin: auto;"/>
+                                                            </td>
+                                                            <td>
+                                                                <img src="'.$sign_url.'" alt="sign image" width="70" style="margin: auto;"/>
+                                                            </td>
+                                                        </tr>
+                                                    </table>
+                                                    <div class="signature-line"></div>
+                                                    <div class="name">KRESNANTO W & ALBERTUS H</div>
+                                                </td>
+                                            </tr>
+                                        </table>
+                                    </div>
+                                </td>
+                            </tr>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="page-break"></div> <!-- Force a new page -->
+
                 <div class="container">
                     <table class="header-table">
                         <tr>
@@ -5565,187 +5846,102 @@ class PurchaseAgreementController extends Controller{
                         </tbody>
                     </table>
                 </div>
+
+            </body>
             ';
 
         }
 
-        $html .= '
-                <div class="page-break"></div>
-
-                <div class="container">
-                    <table class="header-table">
-                        <tr>
-                            <td>
-                                <img alt="logo triatra" class="img-style" src="data:image/png;base64,'.$logoBase64.'"/>
-                            </td>
-                            <td>
-                                <div class="version-title">Version 1.2</div>
-                            </td>
-                        </tr>
-                    </table>
-
-                    <div class="title">
-                        <h1>FORM</h1>
-                        <h1>LEGAL REVIEW</h1>
-                        <h1>PT TRIATRA SINERGI PRATAMA</h1>
-                    </div>
-
-                    <table class="form-table">
-                        <tr>
-                            <td class="review-label">TANGGAL DOKUMEN</td>
-                            <td class="review-separator">:</td>
-                            <td colspan="4">'.$date->format('d F Y').'</td>
-                        </tr>
-                        <tr>
-                            <td class="review-label">PIC DOKUMEN</td>
-                            <td class="review-separator">:</td>
-                            <td>'. $trxData->quote->employee->full_name .'</td>
-                            <td class="review-label">DEPT</td>
-                            <td class="review-separator">:</td>
-                            <td>'.$employee->organizationAssignments[0]->position->sname.'</td>
-                        </tr>
-                        <tr>
-                            <td class="review-label">NAMA PIHAK</td>
-                            <td class="review-separator">:</td>
-                            <td colspan="4">'.$trxData->customer->company_name.'</td>
-                        </tr>
-                        <tr>
-                            <td class="review-label">PERJANJIAN</td>
-                            <td class="review-separator">:</td>
-                            <td colspan="4">Perjanjian Jual Beli</td>
-                        </tr>
-                        <tr>
-                            <td class="review-label">NOMOR DOKUMEN</td>
-                            <td class="review-separator">:</td>
-                            <td colspan="4">'.$trxData->agreement_number.'</td>
-                        </tr>
-                        <tr>
-                            <td class="review-label">NAMA PRODUK</td>
-                            <td class="review-separator">:</td>
-                            <td colspan="4">'.$trxData->products[0]->quoteProduct->product_name.'</td>
-                        </tr>
-                        <tr>
-                            <td class="review-label">STATUS PRODUK</td>
-                            <td class="review-separator">:</td>
-                            <td colspan="4">PRODUKSI</td>
-                        </tr>
-                        <tr>
-                            <td class="review-label">TANGGAL DELIVERY</td>
-                            <td class="review-separator">:</td>
-                            <td colspan="4">'.$groupingString.'</td>
-                        </tr>
-                        <tr>
-                            <td class="review-label">INCOTERMS</td>
-                            <td class="review-separator">:</td>
-                            <td colspan="4">'.$trxData->products[0]->incoterm.'</td>
-                        </tr>
-                        <tr>
-                            <td class="review-label">TERM OF PAYMENT</td>
-                            <td class="review-separator">:</td>
-                            <td colspan="4">'.$trxData->products[0]->term_of_payment.'</td>
-                        </tr>
-                    </table>
-
-                    <div class="legal-section">
-                        <table class="form-table">
-                            <tr class="legal-note">
-                                <th colspan="4">CATATAN LEGAL: <br>'.$trxData->note.'</th>
-                            </tr>
-                        </table>
-                        <table class="table-detail">
-                            <tr>
-                                <th>NO.</th>
-                                <th>DESKRIPSI</th>
-                                <th>CATATAN LEGAL</th>
-                                <th>WAJIB DIVALIDASI OLEH</th>
-                            </tr>
-                            <tr>
-                                <td>1</td>
-                                <td>
-                                    <ol class="nested-list">
-                                        <li>A. DENDA</li>
-                                        <li>B. VOUCHER</li>
-                                    </ol>
-                                </td>
-                                <td>
-                                    <ol class="nested-list">
-                                        <li>'.$trxData->penalty.'</li>
-                                        <li>'.$trxData->voucher.'</li>
-                                    </ol>
-                                </td>
-                                <td>SLS - MKT - FIN - GL<br>💬</td>
-                            </tr>
-                        </table>
-                    </div>
-
-                    <div class="review-sign-section">
-                        <table class="review-sign-table">
-                            <tr>
-                                <td>
-                                    <div class="date-and-place">
-                                        <p>JAKARTA, '.$date->format('d M y').'</p>
-                                        <p>
-                                            <b>MENGETAHUI DAN MENYETUJUI</b>
-                                        </p>
-                                    </div>
-                                    <div class="container-sign">
-                                        <table class="sign-content">
-                                            <tr>
-                                                <td class="header">LEGAL</td>
-                                                <td class="header">FIN</td>
-                                            </tr>
-                                            <tr>
-                                                <td class="signature">
-                                                    <img src="'.$sign_url.'" alt="sign image" width="80"/>
-                                                    <div class="signature-line"></div>
-                                                    <div class="name">FAKHRI A</div>
-                                                </td>
-                                                <td class="signature">
-                                                    <div class="signature-line"></div>
-                                                    <div class="name">ADINDA K</div>
-                                                </td>
-                                            </tr>
-                                            <tr>
-                                                <td class="department">SLS</td>
-                                                <td class="department">MKT</td>
-                                            </tr>
-                                            <tr>
-                                                <td class="signature">
-                                                    <div class="signature-line"></div>
-                                                    <div class="name">ROGER</div>
-                                                </td>
-                                                <td class="signature">
-                                                    <div class="signature-line"></div>
-                                                    <div class="name">KRESNANTO W & ALBERTUS H</div>
-                                                </td>
-                                            </tr>
-                                        </table>
-                                    </div>
-                                </td>
-                            </tr>
-                        </table>
-                    </div>
-                </div>
-
-            </body>
-        ';
-
         $options = new Options();
         $options->set('isRemoteEnabled', true);
         $filename = $trxData->agreement_number . ".pdf";
-        $path = app()->basePath("public/uploads/purchase_agreement/pjb_customer/".$filename);
+        $folder_path = app()->basePath("public/uploads/purchase_agreement/pjb_trial");
+        if (!is_dir($folder_path)) {
+            mkdir($folder_path, 0777, true);
+        }
+        $path = $folder_path."/".$filename;
         $domPdf = new Dompdf($options);
 
         $domPdf->loadHtml($html);
         $domPdf->setPaper("a4",'portrait');
         $domPdf->render();
         return $domPdf->stream("generate.pdf");
-//        $pdfOutput = $domPdf->output();
-//
-//        file_put_contents($path,$pdfOutput);
-//
-//        return response()->json([
-//            "pdf_link" => app("url")->to("uploads/purchase_agreement/pjb_customer/$trxData->agreement_number.pdf")
-//        ]);
+        // $pdfOutput = $domPdf->output();
+        // file_put_contents($path,$pdfOutput);
+
+        // return response()->json([
+        //     "pdf_link" => app("url")->to("uploads/purchase_agreement/pjb_trial/$trxData->agreement_number.pdf")
+        // ]);
+    }
+
+    public function getFileSize(Request $request,$id) {
+        $type = $request->type;
+        $file_type = $request->file_type;
+        if ($type === "pjb") {
+            $purchaseAgreement = PurchaseAgreement::where('id', $id)->first();
+            if (!$purchaseAgreement) {
+                return response()->json([
+                    'message' => 'Purchase Agreement not found'
+                ], 404);
+            }
+
+            if ($file_type === "pjb_customer") {
+                $pjb_customer = app()->basePath("public/uploads/purchase_agreement/" . $purchaseAgreement->pjb_customer ?? "") ?? "";
+                return response()->json([
+                    "file_size" => number_format(filesize($pjb_customer) / 1024),
+                ]);
+
+            } else if($file_type === "file_pjb_sign_bod") {
+                $file_pjb_sign_bod  = app()->basePath("public/uploads/purchase_agreement/" . $purchaseAgreement->file_pjb_sign_bod ?? "") ?? "";
+                return response()->json([
+                    "file_size" => number_format(filesize($file_pjb_sign_bod)/1024),
+                ]);
+            } else if ($file_type === "file_pjb_sign_customer") {
+                $file_pjb_sign_customer = app()->basePath("public/uploads/purchase_agreement/" . $purchaseAgreement->file_pjb_sign_customer ?? "") ?? "";
+                return response()->json([
+                    "file_size" => number_format(filesize($file_pjb_sign_customer)/1024),
+                ]);
+            } else if($file_type === "file_generated") {
+                $file_generated = app()->basePath("public/uploads/purchase_agreement/pjb_customer/".str_replace("/","_",$purchaseAgreement->agreement_number) . ".pdf") ?? "";
+                return response()->json([
+                    "file_size" => number_format(filesize($file_generated)/1024),
+                ]);
+            }
+
+
+            return response()->json([
+                "message" => "Something error when calculate file size",
+            ], 400);
+        } else {
+            $addendum = Addendum::where('id', $id)->first();
+            if (!$addendum) {
+                return response()->json([
+                    'message' => 'Addendum not found'
+                ], 404);
+            }
+
+            if($file_type === "file_pjb_sign_bod") {
+                $file_pjb_sign_bod = app()->basePath("public/uploads/purchase_agreement/" . $addendum->file_pjb_sign_bod ?? "") ?? "";
+                return response()->json([
+                    "file_size" => number_format(filesize($file_pjb_sign_bod)/1024),
+                ]);
+            } else if ($file_type === "file_pjb_sign_customer") {
+                $file_pjb_sign_customer = app()->basePath("public/uploads/purchase_agreement/" . $addendum->file_pjb_sign_customer ?? "") ?? "";
+                return response()->json([
+                    "file_size" => number_Format(filesize($file_pjb_sign_customer)/1024),
+                ]);
+            } else if ($file_type === "file_generated") {
+                $file_generated = app()->basePath("public/uploads/purchase_agreement/pjb_addendum/".str_replace("/","_",$addendum->agreement_number) . ".pdf") ?? "";
+                return response()->json([
+                    "file_size" => number_format(filesize($file_generated)/1024),
+                ]);
+            }
+        }
+
+    }
+
+    public function getHoliday() {
+        $holidays = Holiday::all();
+        return response()->json($holidays);
     }
 }

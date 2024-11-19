@@ -76,7 +76,7 @@ class AddendumController extends Controller
                             $condition = "trx_purchase_agreements.agreement_number LIKE '%$value%'";
                         }
                         if ($field == 'pjb_type') {
-                            $condition = "trx_addendums.pjb_type LIKE '%$value%'";
+                            $condition = "trx_purchase_agreements.pjb_type LIKE '%$value%'";
                         }
                         if ($field == 'request_date') {
                             $condition = "trx_addendums.request_date LIKE '%$value%'";
@@ -94,7 +94,7 @@ class AddendumController extends Controller
                             $condition = "trx_purchase_agreements.agreement_number LIKE '$value%'";
                         }
                         if ($field == 'pjb_type') {
-                            $condition = "trx_addendums.pjb_type LIKE '$value%'";
+                            $condition = "trx_purchase_agreements.pjb_type LIKE '$value%'";
                         }
                         if ($field == 'request_date') {
                             $condition = "trx_addendums.request_date LIKE '$value%'";
@@ -131,7 +131,7 @@ class AddendumController extends Controller
                     } elseif ($field == 'pjb_id') {
                         return "trx_purchase_agreements.agreement_number $operatorValue '$value'";
                     } else if ($field == 'pjb_type') {
-                        return "trx_addendums.pjb_type $operatorValue '$value'";
+                        return "trx_purchase_agreements.pjb_type $operatorValue '$value'";
                     } else if ($field == 'request_date') {
                         return "trx_addendums.request_date $operatorValue '$value'";
                     }
@@ -368,8 +368,8 @@ class AddendumController extends Controller
         $status = $request->status;
         $per_page = $request->per_page;
         $page = $request->page;
-        $sort_by = "";
-        $sort_type = $request->sort_type ?? 'asc';
+        $sort_by = $request->sort_by ?? 'created_at';
+        $sort_type = $request->sort_type ?? 'desc';
         $filters = $request->filters;
 
         switch ($sort_by) {
@@ -383,13 +383,13 @@ class AddendumController extends Controller
                 $sort_by = 'trx_purchase_agreements.agreement_number';
                 break;
             case 'pjb_type':
-                $sort_by = 'trx_addendums.pjb_type';
+                $sort_by = 'trx_purchase_agreements.pjb_type';
                 break;
             case 'request_date':
                 $sort_by = 'trx_addendums.request_date';
                 break;
             default:
-                $sort_by = 'trx_addendums.id';
+                $sort_by = 'trx_addendums.created_at';
                 break;
         }
 
@@ -403,7 +403,7 @@ class AddendumController extends Controller
         $related = [
         ];
 
-        $sort_type = in_array(strtolower($sort_type), ['asc', 'desc']) ? $sort_type : 'asc';
+        $sort_type = in_array(strtolower($sort_type), ['asc', 'desc']) ? $sort_type : 'desc';
 
         $whereCondition = '';
         if ($filters) {
@@ -425,7 +425,9 @@ class AddendumController extends Controller
                     trx_addendums.request_date,
                     trx_addendums.latest_status,
                     trx_purchase_agreements.pjb_type,
-                    GROUP_CONCAT(trx_quote_products.product_name SEPARATOR ', ') AS product_name
+                    GROUP_CONCAT(trx_quote_products.product_name SEPARATOR ', ') AS product_name,
+                    trx_addendums.file_pjb_sign_customer,
+                    trx_addendums.reject_reason
                 FROM
                     trx_addendums
                 LEFT JOIN trx_purchase_agreements ON trx_addendums.purchase_agreement_id = trx_purchase_agreements.id
@@ -470,7 +472,9 @@ class AddendumController extends Controller
                     trx_purchase_agreements.agreement_number,
                     trx_addendums.request_date,
                     trx_addendums.latest_status,
-                    trx_purchase_agreements.pjb_type
+                    trx_purchase_agreements.pjb_type,
+                    trx_addendums.file_pjb_sign_customer,
+                    trx_addendums.reject_reason
                 ORDER BY $sort_by $sort_type LIMIT $per_page OFFSET $offset;
             ";
             $purchaseAgreement = DB::connection('crm')->select($dataQuery);
@@ -532,7 +536,9 @@ class AddendumController extends Controller
                         trx_purchase_agreements.agreement_number,
                         trx_addendums.request_date,
                         trx_addendums.latest_status,
-                        trx_purchase_agreements.pjb_type
+                        trx_purchase_agreements.pjb_type,
+                        trx_addendums.file_pjb_sign_customer,
+                        trx_addendums.reject_reason
                     ORDER BY $sort_by $sort_type LIMIT $per_page OFFSET $offset;
                 ";
                 $purchaseAgreement = DB::connection('crm')->select($dataQuery);
@@ -595,12 +601,14 @@ class AddendumController extends Controller
 
                 $dataQuery = "
                 SELECT DISTINCT  trx_addendums.id,
-                                 trx_quotes.quote_number_id_crm,
-                                 trx_purchase_agreements.agreement_number,
-                                 trx_addendums.request_date,
-                                 trx_addendums.latest_status,
-                                 trx_purchase_agreements.pjb_type,
-                                 trx_quote_products.product_name
+                                trx_quotes.quote_number_id_crm,
+                                trx_purchase_agreements.agreement_number,
+                                trx_addendums.request_date,
+                                trx_addendums.latest_status,
+                                trx_purchase_agreements.pjb_type,
+                                trx_quote_products.product_name,
+                                trx_addendums.file_pjb_sign_customer,
+                                trx_addendums.reject_reason
                 FROM trx_addendums
                     LEFT JOIN trx_purchase_agreements ON trx_addendums.purchase_agreement_id = trx_purchase_agreements.id
                     LEFT JOIN trx_quotes ON trx_purchase_agreements.quote_id = trx_quotes.id
@@ -706,9 +714,6 @@ class AddendumController extends Controller
             "type_payment" => "required",
             "down_payment" => "required",
             "pjb_type" => "required",
-            "penalty" => "required",
-            "voucher" => "required",
-            "note" => "required",
             "seller_name" => "required",
             "seller_address" => "required",
             "seller_province" => "required",
@@ -726,8 +731,8 @@ class AddendumController extends Controller
             "total_quantity" => "required"
         ]);
 
+        DB::beginTransaction();
         try {
-            DB::beginTransaction();
             $newAddendum = new Addendum();
             $newAddendum->customer_id = $request->customer_id;
             $newAddendum->agreement_number = $request->agreement_number;
@@ -1082,8 +1087,8 @@ class AddendumController extends Controller
         $status = $request->status;
         $per_page = $request->per_page;
         $page = $request->page;
-        $sort_by = "";
-        $sort_type = $request->sort_type ?? 'asc';
+        $sort_by = $request->sort_by ?? 'created_at';
+        $sort_type = $request->sort_type ?? 'desc';
         $filters = $request->filters;
         $year = $request->year;
         $month = $request->month;
@@ -1099,13 +1104,13 @@ class AddendumController extends Controller
                 $sort_by = 'trx_purchase_agreements.agreement_number';
                 break;
             case 'pjb_type':
-                $sort_by = 'trx_addendums.pjb_type';
+                $sort_by = 'trx_purchase_agreements.pjb_type';
                 break;
             case 'request_date':
                 $sort_by = 'trx_addendums.request_date';
                 break;
             default:
-                $sort_by = 'trx_addendums.id';
+                $sort_by = 'trx_addendums.created_at';
                 break;
         }
 
@@ -1119,7 +1124,7 @@ class AddendumController extends Controller
         $related = [
         ];
 
-        $sort_type = in_array(strtolower($sort_type), ['asc', 'desc']) ? $sort_type : 'asc';
+        $sort_type = in_array(strtolower($sort_type), ['asc', 'desc']) ? $sort_type : 'desc';
 
         $whereCondition = '';
         if ($filters) {
@@ -1339,7 +1344,7 @@ class AddendumController extends Controller
         $status = $request->status;
         $per_page = $request->per_page;
         $page = $request->page;
-        $sort_by = "";
+        $sort_by = $request->sort_by ?? 'created_at';
         $sort_type = $request->sort_type ?? 'asc';
         $filters = $request->filters;
 
@@ -1354,13 +1359,13 @@ class AddendumController extends Controller
                 $sort_by = 'trx_purchase_agreements.agreement_number';
                 break;
             case 'pjb_type':
-                $sort_by = 'trx_addendums.pjb_type';
+                $sort_by = 'trx_purchase_agreements.pjb_type';
                 break;
             case 'request_date':
                 $sort_by = 'trx_addendums.request_date';
                 break;
             default:
-                $sort_by = 'trx_addendums.id';
+                $sort_by = 'trx_addendums.created_at';
                 break;
         }
 
@@ -1374,7 +1379,7 @@ class AddendumController extends Controller
         $related = [
         ];
 
-        $sort_type = in_array(strtolower($sort_type), ['asc', 'desc']) ? $sort_type : 'asc';
+        $sort_type = in_array(strtolower($sort_type), ['asc', 'desc']) ? $sort_type : 'desc';
 
         $whereCondition = '';
         if ($filters) {
@@ -1384,7 +1389,7 @@ class AddendumController extends Controller
 
         $position_name = $data_user["findOra"]->position->sname;
         if ($position_name === "LEGAL ASSOCIATE") {
-            $specialWhere = "((trx_approvals.processed = 'waiting' AND trx_approvals.employee_id = $get_emp->id) OR trx_purchase_agreements.latest_status = 'Pending approval by BOD')";
+            $specialWhere = "((trx_approvals.processed = 'waiting' AND trx_approvals.employee_id = $get_emp->id) OR trx_addendums.latest_status = 'Pending approval by BOD')";
         } else {
             $specialWhere = "(trx_approvals.processed = 'waiting' AND trx_approvals.employee_id = $get_emp->id)";
         }
