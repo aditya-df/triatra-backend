@@ -617,7 +617,65 @@ class PurchaseAgreementController extends Controller
                     ], 500);
                 }
 
-                $purchaseAgreement->approval_id = $approval['values']->id;
+                // Email req Approval awal manager
+                $number_pjb = $purchaseAgreement->id;
+                $pjb_id = $purchaseAgreement;
+                $transaction_type = "pjb";
+                
+                $bodyMail = "   
+
+                <div style='margin: 20px; font-family: Arial, sans-serif; color: #333; max-width: 600px;'>
+                        <strong><p>Dear Name ".$purchaseAgreement->approval->employee->full_name.",</p></strong>
+                        <p>Please review and approve the PJB. Please ensure all data is accurate and correct.</p>
+
+                           <div style='display: flex; align-items: center; margin-bottom: 20px;'>
+                                <img src='https://ui-avatars.com/api/?name=" . $userId->sname . "' 
+                                    alt='" . $userId->sname . "' 
+                                    style='border-radius: 50%; width: 48px; height: 48px; margin-right: 10px;'>
+                                <div>
+                                <strong style='display: block;'>" . $userId->sname . "</strong>
+                                <span style='color: #888;'>Requester</span>
+                            </div>
+                        </div>
+
+                        <div style='background-color: #FFFFFF; border-radius: 10px; padding: 20px; border: 1px solid #e0e0e0;'>
+                            <h3 style='margin-top: 0; font-size: 18px; padding-bottom: 10px;'>$number_pjb</h3>
+                        <!-- Approval Button -->
+                        <div style=' margin-top: 20px; align-item: center;'>
+                           <a href='".env('APP_URL')."/hc/employee-management/approval-monitoring/203?id=".$pjb_id."&type=".$transaction_type."' target='_blank'
+                                style='display: inline-block; padding: 12px 24px; font-size: 16px; color: white; background-color: #FB7B70; border-radius: 5px; text-decoration: none;'>
+                                Review & Approve
+                            </a>
+                        </div>
+                          
+                        </div>
+
+                        <p style='margin-top: 20px;'>Approval is required before proceeding. Thank you for your prompt attention to this matter. Thank you!</p>
+                            <p>Best regards,
+                        <strong>
+                            <br>Sales Division<br>PT Triatra Sinergia Pratama</p>
+                        </strong>
+                    </div>
+                </div>
+            ";
+        
+                $currentDateTime = date('Y-m-d H:i:s');
+
+                // send mail
+                $newMail = new EmailQueue;
+                $newMail->recipient_email = $get_emp->office_email;
+                $newMail->user_id_target = $get_emp->user_id;
+                $newMail->subject = 'Request Approval PJB' . 'PJB - ' . $number_pjb ;
+                $newMail->email_body_custom = $bodyMail;
+                $newMail->action_from = 'Request Approval PJB';
+                $newMail->status_send = false; 
+                $newMail->created_by = $userId;
+                $newMail->created_at = $currentDateTime;
+                $newMail->updated_at = $currentDateTime;
+                
+                $newMail->save();
+
+                $purchaseAgreement  ->approval_id = $approval['values']->id;
                 $purchaseAgreement->latest_status = "Pending approval by Sales Manager";
             }
             $purchaseAgreement->save();
@@ -785,7 +843,7 @@ class PurchaseAgreementController extends Controller
             }
         } else {
             $position_name = $data_user["findOra"]->position->sname;
-            if ($position_name === "BUSINESS CONSULTANT") {
+             if ($position_name === "BUSINESS CONSULTANT") {
                 $specialWhere = "(trx_purchase_agreements.latest_status != 'Fully Approved' AND trx_purchase_agreements.latest_status != 'Completed') AND (trx_quotes.employee_id = $get_emp->id)";
                 if ($whereCondition || $specialWhere) {
                     $countQuery .= " WHERE ";
@@ -1052,9 +1110,12 @@ class PurchaseAgreementController extends Controller
             if ($purchaseAgreement->latest_status === "Pending approval by BOD") {
                 $purchaseAgreement->file_pjb_sign_bod = $filename;
                 $purchaseAgreement->latest_status = "Fully Approved";
+                // Email File ketika sudah di ttd bod & addendum di controller addendum 
             } else if ($purchaseAgreement->latest_status === "Fully Approved") {
                 $purchaseAgreement->file_pjb_sign_customer = $filename;
                 $purchaseAgreement->latest_status = "Completed";
+                // Email File complated 
+                // untuk legal pakai aproval->employee_id
             } else {
                 $purchaseAgreement->pjb_customer = $filename;
             }
@@ -1318,7 +1379,7 @@ class PurchaseAgreementController extends Controller
             $existingData = Approval::findOrFail($approvalId);
             $existingData->processed = 'approved';
 
-            $existingData->save();
+            $existingData->save();                     
 
             if ($approvalData->flow_name === "PJB") {
                 try {
@@ -1327,10 +1388,13 @@ class PurchaseAgreementController extends Controller
 
                     if ($type == "approval-pjb") {
                         $existingResult = PurchaseAgreement::findOrFail($approvalData->trx_id);
+
                     } else {
                         $existingResult = Addendum::findOrFail($approvalData->trx_id);
+
                     }
 
+                    // Email request approval manager
                     if (!$san['finish']) {
                         switch ($levelProcess) {
                             case 2:
@@ -1343,9 +1407,125 @@ class PurchaseAgreementController extends Controller
                                 $status = "Pending approval by Legal";
                                 break;
                         }
+
+                        $userId = auth()->user()->id;
+                        $recipientEmail = $approvalData->approval->employee->office_email; 
+                        $fullName = $approvalData->approval->employee->full_name;
+                        $number_pjb = $existingResult->id;
+                        $transaction_type = "pjb";
+                        
+                        $bodyMail = "
+                        <div style='margin: 20px; font-family: Arial, sans-serif; color: #333; max-width: 600px;'>
+                            <strong><p>Dear {$fullName},</p></strong>
+                            <p>Please review and approve the PJB. Please ensure all data is accurate and correct.</p>
+
+                            <div style='display: flex; align-items: center; margin-bottom: 20px;'>
+                                <img src='https://ui-avatars.com/api/?name=" . $userId->sname . "' 
+                                    alt='" . $userId->sname . "' 
+                                    style='border-radius: 50%; width: 48px; height: 48px; margin-right: 10px;'>
+                                <div>
+                                    <strong style='display: block;'>" . $userId->sname . "</strong>
+                                    <span style='color: #888;'>Requester</span>
+                                </div>
+                            </div>
+
+                            <div style='background-color: #FFFFFF; border-radius: 10px; padding: 20px; border: 1px solid #e0e0e0;'>
+                                <h3 style='margin-top: 0; font-size: 18px; padding-bottom: 10px;'>PJB ID: {$number_pjb}</h3>
+                                <p>Status: {$status}</p>
+
+                                <!-- Approval Button -->
+                                <div style=' margin-top: 20px; align-item: center;'>
+                                <a href='" . env('APP_URL') . "/hc/employee-management/approval-monitoring/{$number_pjb}?id={$existingResult->id}&type={$transaction_type}' target='_blank'
+                                        style='display: inline-block; padding: 12px 24px; font-size: 16px; color: white; background-color: #FB7B70; border-radius: 5px; text-decoration: none;'>
+                                        Review & Approve
+                                    </a>
+                                </div>
+                            </div>
+
+                            <p style='margin-top: 20px;'>Approval is required before proceeding. Thank you for your prompt attention to this matter.</p>
+                            <p>Best regards,
+                            <strong>
+                                <br>Sales Division<br>PT Triatra Sinergia Pratama</p>
+                            </strong>
+                        </div>
+                        ";
+
+                        $currentDateTime = date('Y-m-d H:i:s');
+
+                        $newMail = new EmailQueue;
+                        $newMail->recipient_email = $recipientEmail;
+                        $newMail->user_id_target = $approvalData->approval->employee->user_id;
+                        $newMail->subject = 'Request Approval - ' . $status;
+                        $newMail->email_body_custom = $bodyMail;
+                        $newMail->action_from = 'Request Approval';
+                        $newMail->status_send = false;
+                        $newMail->created_by = $userId;
+                        $newMail->created_at = $currentDateTime;
+                        $newMail->updated_at = $currentDateTime;
+
+                        $newMail->save();
+
                     } elseif ($san["finish"]) {
                         $status = "Pending approval by BOD";
-                        if ($type == "approval-pjb") {
+
+                        $userId = auth()->user()->id;
+                        $recipientEmail = $approvalData->approval->employee->office_email;
+                        $fullName = $approvalData->approval->employee->full_name;
+                        $number_pjb = $existingResult->id;
+                        $transaction_type = "pjb";
+
+                        $bodyMail = "
+                        <div style='margin: 20px; font-family: Arial, sans-serif; color: #333; max-width: 600px;'>
+                            <strong><p>Dear {$fullName},</p></strong>
+                            <p>Please review and approve the PJB. Please ensure all data is accurate and correct.</p>
+
+                            <div style='display: flex; align-items: center; margin-bottom: 20px;'>
+                                <img src='https://ui-avatars.com/api/?name=" . $userId->sname . "' 
+                                    alt='" . $userId->sname . "' 
+                                    style='border-radius: 50%; width: 48px; height: 48px; margin-right: 10px;'>
+                                <div>
+                                    <strong style='display: block;'>" . $userId->sname . "</strong>
+                                    <span style='color: #888;'>Requester</span>
+                                </div>
+                            </div>
+
+                            <div style='background-color: #FFFFFF; border-radius: 10px; padding: 20px; border: 1px solid #e0e0e0;'>
+                                <h3 style='margin-top: 0; font-size: 18px; padding-bottom: 10px;'>PJB ID: {$number_pjb}</h3>
+                                <p>Status: {$status}</p>
+
+                                <!-- Approval Button -->
+                                <div style=' margin-top: 20px; align-item: center;'>
+                                <a href='" . env('APP_URL') . "/hc/employee-management/approval-monitoring/{$number_pjb}?id={$existingResult->id}&type={$transaction_type}' target='_blank'
+                                        style='display: inline-block; padding: 12px 24px; font-size: 16px; color: white; background-color: #FB7B70; border-radius: 5px; text-decoration: none;'>
+                                        Review & Approve
+                                    </a>
+                                </div>
+                            </div>
+
+                            <p style='margin-top: 20px;'>Approval is required before proceeding. Thank you for your prompt attention to this matter.</p>
+                            <p>Best regards,
+                            <strong>
+                                <br>Sales Division<br>PT Triatra Sinergia Pratama</p>
+                            </strong>
+                        </div>
+                        ";
+
+                        $currentDateTime = date('Y-m-d H:i:s');
+
+                        $newMail = new EmailQueue;
+                        $newMail->recipient_email = $recipientEmail;
+                        $newMail->user_id_target = $approvalData->approval->employee->user_id;
+                        $newMail->subject = 'Request Approval - ' . $status;
+                        $newMail->email_body_custom = $bodyMail;
+                        $newMail->action_from = 'Request Approval';
+                        $newMail->status_send = false;
+                        $newMail->created_by = $userId;
+                        $newMail->created_at = $currentDateTime;
+                        $newMail->updated_at = $currentDateTime;
+
+                        $newMail->save();
+
+                    if ($type == "approval-pjb") {
                             $sign_1_bod = $requestData['sign_1_bod'];
                             $sign2_bod = $requestData['sign_2_bod'];
                             $sign_customer = $requestData['sign_customer'];
@@ -3893,6 +4073,7 @@ class PurchaseAgreementController extends Controller
                     if ($san['values'] != 'Done approve') {
                         $existingResult->approval_id = $san['values']->id;
                     }
+                    // Email APPROVE
 
                     // Email APPROVE
                     $pjb_id = $trxData->id;
@@ -4022,7 +4203,8 @@ class PurchaseAgreementController extends Controller
                         $status = "Rejected by BOD";
                     } else {
                         switch ($approvalData->level) {
-                            case 1:
+                            // Email Reject 
+                            case 1 :
                                 $status = "Rejected by Sales Manager";
                                 break;
                             case 2:
@@ -4039,8 +4221,10 @@ class PurchaseAgreementController extends Controller
 
                     $reason = $requestData["reject_reason"];
                     if ($type == "approval-pjb") {
+                        // Email reject pjb
                         $existingResult = PurchaseAgreement::findOrFail($approvalData->trx_id);
                     } else {
+                        // Email reject pjb addendum
                         $existingResult = Addendum::findOrFail($approvalData->trx_id);
                     }
 
