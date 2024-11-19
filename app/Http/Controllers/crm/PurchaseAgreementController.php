@@ -639,10 +639,10 @@ class PurchaseAgreementController extends Controller
                         </div>
 
                         <div style='background-color: #FFFFFF; border-radius: 10px; padding: 20px; border: 1px solid #e0e0e0;'>
-                            <h3 style='margin-top: 0; font-size: 18px; padding-bottom: 10px;'>$number_pjb</h3>
+                            <h3 style='margin-top: 0; font-size: 18px; padding-bottom: 10px;'>".$number_pjb."</h3>
                         <!-- Approval Button -->
                         <div style=' margin-top: 20px; align-item: center;'>
-                           <a href='".env('APP_URL')."/hc/employee-management/approval-monitoring/203?id=".$pjb_id."&type=".$transaction_type."' target='_blank'
+                           <a href='" . env('URL_DESKTOP') . "/#/sales/business-consultant/pjb/259?id=".$pjb_id."&type=".$transaction_type."' target='_blank'
                                 style='display: inline-block; padding: 12px 24px; font-size: 16px; color: white; background-color: #FB7B70; border-radius: 5px; text-decoration: none;'>
                                 Review & Approve
                             </a>
@@ -1413,10 +1413,13 @@ class PurchaseAgreementController extends Controller
                         $fullName = $approvalData->approval->employee->full_name;
                         $number_pjb = $existingResult->id;
                         $transaction_type = "pjb";
+
+                        $pjb_id = $purchaseAgreement;
+                        $transaction_type = "pjb";
                         
                         $bodyMail = "
                         <div style='margin: 20px; font-family: Arial, sans-serif; color: #333; max-width: 600px;'>
-                            <strong><p>Dear {$fullName},</p></strong>
+                            <strong><p>Dear ".$fullName.",</p></strong>
                             <p>Please review and approve the PJB. Please ensure all data is accurate and correct.</p>
 
                             <div style='display: flex; align-items: center; margin-bottom: 20px;'>
@@ -1431,11 +1434,10 @@ class PurchaseAgreementController extends Controller
 
                             <div style='background-color: #FFFFFF; border-radius: 10px; padding: 20px; border: 1px solid #e0e0e0;'>
                                 <h3 style='margin-top: 0; font-size: 18px; padding-bottom: 10px;'>PJB ID: {$number_pjb}</h3>
-                                <p>Status: {$status}</p>
 
                                 <!-- Approval Button -->
                                 <div style=' margin-top: 20px; align-item: center;'>
-                                <a href='" . env('APP_URL') . "/hc/employee-management/approval-monitoring/{$number_pjb}?id={$existingResult->id}&type={$transaction_type}' target='_blank'
+                                <a href='" . env('URL_DESKTOP') . "/#/hc/employee-management/approval-monitoring/203?id=" .$pjb_id. "&type=".$transaction_type."' target='_blank'
                                         style='display: inline-block; padding: 12px 24px; font-size: 16px; color: white; background-color: #FB7B70; border-radius: 5px; text-decoration: none;'>
                                         Review & Approve
                                     </a>
@@ -4073,14 +4075,13 @@ class PurchaseAgreementController extends Controller
                     if ($san['values'] != 'Done approve') {
                         $existingResult->approval_id = $san['values']->id;
                     }
-                    // Email APPROVE
 
                     // Email APPROVE
                     $pjb_id = $trxData->id;
                     $transaction_type = "pjb";
 
                     $employee_name = User::find($trxData->created_by)->name;
-                    $next_approver = User::find($trxData->approval_id->employee_id)->name;
+                    $next_approver = User::find($trxData->approval->employee_id)->name;
 
                     $bodyMail = "   
                                                     
@@ -4115,7 +4116,7 @@ class PurchaseAgreementController extends Controller
 
                     $currentDateTime = date('Y-m-d H:i:s');
 
-                    $findEmployee = Employee::where('id', $trxData->approval_id->employee_id)->first();
+                    $findEmployee = Employee::where('id', $trxData->approval->employee_id)->first();
                     // send mail
                     $newMail = new EmailQueue;
                     $newMail->recipient_email = $findEmployee->office_email;
@@ -4223,10 +4224,79 @@ class PurchaseAgreementController extends Controller
                     if ($type == "approval-pjb") {
                         // Email reject pjb
                         $existingResult = PurchaseAgreement::findOrFail($approvalData->trx_id);
+                        $remark = $trxData->remark_delivery;
+                        $staging = $trxData->latest_status;
+                        $employee_name = User::find($trxData->created_by)->name;
+                        $number_pjb = $trxData->agreement_number;
+                    
+
+                        $bodyMail = "
+                        <div style='margin: 20px; font-family: Arial, sans-serif; color: #333; max-width: 600px;'>
+                            <p>Dear Name ".$employee_name.",</p>
+                            <p>The PJB has been rejected. Please review the remarks below for necessary revisions.</p>
+                            <div style='background-color: #FFFFFF; border-radius: 10px; padding: 20px; border: 1px solid #e0e0e0;'>
+                                <img src='https://ik.imagekit.io/5axns476ml/WORK/PJB/Rejected.svg?updatedAt=1730878969876' alt='Dikantor' width='50' style='display: block;'>
+                                <h3 style='margin-top: 0; font-size: 18px; padding-bottom: 10px;'>". $number_pjb ."</h3>
+                                <p>Remark:</p>
+                                <div style='background-color: #FFFFFF; border-radius: 10px; padding: 20px; border: 1px solid #e0e0e0;'>
+                                    ".$remark."
+                                </div>
+                                <div style='margin-top: 20px; text-align: center;'>
+                                    <a href='". env('URL_MOBILE') ."/approval-sales-price/' target='_blank'
+                                        style='display: inline-block; padding: 12px 24px; font-size: 16px; color: white; background-color: #FB7B70; border-radius: 5px; text-decoration: none;'>
+                                        View PJB & Revision
+                                    </a>
+                                </div>
+                            </div>
+                            <p style='margin-top: 20px;'>The PJB process cannot proceed until the issues are addressed. Thank you!</p>
+                            <p>Best regards,<br><strong>". $staging ."<br>PT Triatra Sinergia Pratama</strong></p>
+                        </div>
+                    ";
+
                     } else {
                         // Email reject pjb addendum
                         $existingResult = Addendum::findOrFail($approvalData->trx_id);
+
+                        $bodyMail = "
+                         <div style='margin: 20px; font-family: Arial, sans-serif; color: #333; max-width: 600px;'>
+                            <p>Dear Name ".$employee_name.",</p>
+                            <p>The PJB has been rejected. Please review the remarks below for necessary revisions.</p>
+                            <div style='background-color: #FFFFFF; border-radius: 10px; padding: 20px; border: 1px solid #e0e0e0;'>
+                                <img src='https://ik.imagekit.io/5axns476ml/WORK/PJB/Rejected.svg?updatedAt=1730878969876' alt='Dikantor' width='50' style='display: block;'>
+                                <h3 style='margin-top: 0; font-size: 18px; padding-bottom: 10px;'>". $number_pjb ."</h3>
+                                <p>Remark:</p>
+                                <div style='background-color: #FFFFFF; border-radius: 10px; padding: 20px; border: 1px solid #e0e0e0;'>
+                                    ".$remark."
+                                </div>
+                                <div style='margin-top: 20px; text-align: center;'>
+                                    <a href='". env('URL_MOBILE') ."/approval-sales-price/' target='_blank'
+                                        style='display: inline-block; padding: 12px 24px; font-size: 16px; color: white; background-color: #FB7B70; border-radius: 5px; text-decoration: none;'>
+                                        View PJB & Revision
+                                    </a>
+                                </div>
+                            </div>
+                            <p style='margin-top: 20px;'>The PJB process cannot proceed until the issues are addressed. Thank you!</p>
+                            <p>Best regards,<br><strong>". $staging ."<br>PT Triatra Sinergia Pratama</strong></p>
+                        </div>
+                    ";
                     }
+
+                    $currentDateTime = date('Y-m-d H:i:s');
+
+                    $findEmployee = Employee::where('id', $trxData->approval->employee_id)->first();
+
+                    $newMail = new EmailQueue;
+                    $newMail->recipient_email = $findEmployee->office_email;
+                    $newMail->user_id_target = $findEmployee->user_id;
+                    $newMail->subject = 'Bad News! Your PJB ' . $number_pjb . ' has been Rejected!';
+                    $newMail->email_body_custom = $bodyMail;
+                    $newMail->action_from = 'approval';
+                    $newMail->status_send = false;
+                    $newMail->created_by = $userId;
+                    $newMail->created_at = $currentDateTime;
+                    $newMail->updated_at = $currentDateTime;
+
+                    $newMail->save();
 
                     $existingResult->latest_status = $status;
                     $existingResult->reject_reason = $reason;
