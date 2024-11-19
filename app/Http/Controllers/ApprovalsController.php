@@ -518,6 +518,7 @@ class ApprovalsController extends BaseController
         $userId = $request->attributes->get('userAuth');
         $requestData = $request->all();
         $approvalIdList = $requestData['id'];
+        $result = [];
         for ($s = 0; $s < count($approvalIdList); $s++) {
             $approvalId = $approvalIdList[$s];
             $statusNew = null;
@@ -778,16 +779,16 @@ class ApprovalsController extends BaseController
                 case 'Price Calculation Request Job Order':
                 case 'Price Calculation Request General Overhaul':
                 case 'Price Calculation Request Ordinary':
-                    $result = $this->approvePCR($existingData, $userId, $approvalData, $request);
-                    if ($result) {
-                        return $result;
+                    $resultPCR = $this->approvePCR($existingData, $userId, $approvalData, $request);
+                    if ($resultPCR) {
+                        $result[] = $resultPCR;
                     }
                     break;
 
                 case 'Surat Perintah Kerja':
-                    $result = $this->approveSPK($existingData, $userId, $approvalData);
-                    if ($result) {
-                        return $result;
+                    $resultSPK = $this->approveSPK($existingData, $userId, $approvalData);
+                    if ($resultSPK) {
+                        $result[] = $resultSPK;
                     }
                     break;
 
@@ -798,8 +799,7 @@ class ApprovalsController extends BaseController
             }
         }
 
-
-        return response()->json(['status' => 200, 'values' => 'Success Approved!']);
+        return response()->json(['status' => 200, 'values' => 'Success Approved!', 'result' => $result]);
     }
 
     public function WorkflowProcess(Request $request)
@@ -3654,14 +3654,18 @@ class ApprovalsController extends BaseController
 
     private function approvePCR($existingData, $userId, $approvalData, Request $request)
     {
+        $resultError = "Oops! There is an Error.";
+        $errorMessage = 'Error Description: ';
         $existingData->updated_by = $userId;
+        $existingData->updated_at = $userId;
         $existingDataPCR = PriceCalculationRequest::with(['approval.organization.position', 'quote'])
             ->findOrFail($approvalData->trx_id);
 
         if ($existingDataPCR->latest_status != "Submitted") {
-            $data['result'] = null;
-            $data['message'] = 'PCR is not in the correct status!';
-            return response()->json(['data' => $data], 400);
+            $data['status'] = 400;
+            $data['result'] = $resultError;
+            $data['message'] = $errorMessage . 'PCR is not in the correct status!';
+            return $data;
         }
 
         // Update to crm
@@ -3677,9 +3681,10 @@ class ApprovalsController extends BaseController
         }
 
         if ($status_token != 'finish') {
-            $data['result'] = NULL;
-            $data['message'] = 'Failed to get crm token!';
-            return response()->json(['data' => $data], 500);
+            $data['status'] = 500;
+            $data['result'] = $resultError;
+            $data['message'] = $errorMessage . 'Failed to get crm token!';
+            return $data;
         }
 
         // Do something with the response (e.g., display or process it)
@@ -3715,7 +3720,10 @@ class ApprovalsController extends BaseController
         if (curl_errno($ch)) {
             $existingData->processed = 'waiting';
             $existingData->save();
-            return response()->json(['status' => 500, 'values' => 'cURL CRM Update PCR error: ' . curl_error($ch)]);
+            $data['status'] = 500;
+            $data['result'] = $resultError;
+            $data['message'] = $errorMessage . 'cURL CRM Update PCR error: ' . curl_error($ch);
+            return $data;
 
         }
 
@@ -3727,9 +3735,10 @@ class ApprovalsController extends BaseController
             $existingData->processed = 'waiting';
             $existingData->save();
 
-            $data['result'] = "error crm : " . $decode3->error->message;
-            $data['message'] = 'Failed to approve PCR!';
-            return response()->json(['data' => $data], 500);
+            $data['status'] = 500;
+            $data['result'] = $resultError;
+            $data['message'] = $errorMessage . "error crm : " . $decode3->error->message;
+            return $data;
         }
 
         $position = $existingDataPCR->approval->organization->position->id;
@@ -3770,8 +3779,10 @@ class ApprovalsController extends BaseController
 
         $response3 = curl_exec($ch);
         if (curl_errno($ch)) {
-            return response()->json(['status' => 500, 'values' => 'cURL Create Annotation error: ' . curl_error($ch)]);
-
+            $data['status'] = 500;
+            $data['result'] = $resultError;
+            $data['message'] = $errorMessage . 'cURL Create Annotation error: ' . curl_error($ch);
+            return $data;
         }
 
         curl_close($ch);
@@ -3781,13 +3792,15 @@ class ApprovalsController extends BaseController
             // Handle the case where the cURL request failed
 
             $existingDataPCR->update([
+                'updated_at' => Carbon::now(),
                 'updated_by' => $userId,
                 'integration_status' => 'fail to crm',
             ]);
 
-            $data['result'] = "error crm : " . $decode3->error->message;
-            $data['message'] = 'Failed to update PCR!';
-            return response()->json(['data' => $data], 500);
+            $data['status'] = 500;
+            $data['result'] = $resultError;
+            $data['message'] = $errorMessage . "error crm : " . $decode3->error->message;
+            return $data;
         }
 
         $quote = Quote::where('id', $existingDataPCR->quote_id)->first();
@@ -3798,7 +3811,10 @@ class ApprovalsController extends BaseController
 
         $findEmployee = Employee::where('user_id', $existingDataPCR->created_by)->first();
         if (!$findEmployee) {
-            return response()->json(['status' => 500, 'values' => 'No employee found!']);
+            $data['status'] = 500;
+            $data['result'] = $resultError;
+            $data['message'] = $errorMessage . 'No employee found!';
+            return $data;
         }
 
         $approver = Employee::where('user_id', $existingDataPCR->quote->approval->updated_by)->first();
@@ -3883,18 +3899,26 @@ class ApprovalsController extends BaseController
         $newMail->updated_at = $currentDateTime;
 
         $newMail->save();
+
+        $data['status'] = 200;
+        $data['result'] = "Price Calculation Request Successfully Approved";
+        $data['message'] = '';
+        return $data;
     }
 
     private function rejectPCR($existingData, $userId, $approvalData)
     {
+        $resultError = "Oops! There is an Error.";
+        $errorMessage = 'Error Description: ';
         $existingData->updated_by = $userId;
         $existingDataPCR = PriceCalculationRequest::with(['approval.organization.position', 'quote'])
             ->findOrFail($approvalData->trx_id);
 
         if ($existingDataPCR->latest_status != "Submitted") {
-            $data['result'] = null;
-            $data['message'] = 'PCR is not in the correct status!';
-            return response()->json(['data' => $data], 400);
+            $data['status'] = 400;
+            $data['result'] = $resultError;
+            $data['message'] = $errorMessage . 'PCR is not in the correct status!';
+            return $data;
         }
 
         // Update to crm
@@ -3910,9 +3934,10 @@ class ApprovalsController extends BaseController
         }
 
         if ($status_token != 'finish') {
-            $data['result'] = NULL;
-            $data['message'] = 'Failed to get crm token!';
-            return response()->json(['data' => $data], 500);
+            $data['status'] = 500;
+            $data['result'] = $resultError;
+            $data['message'] = $errorMessage . 'Failed to get crm token!';
+            return $data;
         }
         // Do something with the response (e.g., display or process it)
         $token = $get_token_crm;
@@ -3947,7 +3972,10 @@ class ApprovalsController extends BaseController
         if (curl_errno($ch)) {
             $existingData->processed = 'waiting';
             $existingData->save();
-            return response()->json(['status' => 500, 'values' => 'cURL CRM Update PCR error: ' . curl_error($ch)]);
+            $data['status'] = 500;
+            $data['result'] = $resultError;
+            $data['message'] = $errorMessage . 'cURL CRM Update PCR error: ' . curl_error($ch);
+            return $data;
         }
 
         curl_close($ch);
@@ -3958,9 +3986,10 @@ class ApprovalsController extends BaseController
             $existingData->processed = 'waiting';
             $existingData->save();
 
-            $data['result'] = "error crm : " . $decode3->error->message;
-            $data['message'] = 'Failed to reject PCR!';
-            return response()->json(['data' => $data], 500);
+            $data['status'] = 500;
+            $data['result'] = $resultError;
+            $data['message'] = $errorMessage . "error crm : " . $decode3->error->message;
+            return $data;
         }
         $position = $existingDataPCR->approval->organization->position->id;
         $latest_status = "Rejected by ";
@@ -4000,8 +4029,10 @@ class ApprovalsController extends BaseController
 
         $response3 = curl_exec($ch);
         if (curl_errno($ch)) {
-            return response()->json(['status' => 500, 'values' => 'cURL CRM Create Annotation error: ' . curl_error($ch)]);
-
+            $data['status'] = 500;
+            $data['result'] = $resultError;
+            $data['message'] = $errorMessage . 'cURL Create Annotation error: ' . curl_error($ch);
+            return $data;
         }
 
         curl_close($ch);
@@ -4011,13 +4042,15 @@ class ApprovalsController extends BaseController
             // Handle the case where the cURL request failed
 
             $existingDataPCR->update([
+                'updated_at' => Carbon::now(),
                 'updated_by' => $userId,
                 'integration_status' => 'fail to crm',
             ]);
 
-            $data['result'] = "error crm : " . $decode3->error->message;
-            $data['message'] = 'Failed to update PCR!';
-            return response()->json(['data' => $data], 500);
+            $data['status'] = 500;
+            $data['result'] = $resultError;
+            $data['message'] = $errorMessage . "error crm : " . $decode3->error->message;
+            return $data;
         }
 
         $quote = Quote::where('id', $existingDataPCR->quote_id)->first();
@@ -4028,7 +4061,10 @@ class ApprovalsController extends BaseController
 
         $findEmployee = Employee::where('user_id', $existingDataPCR->created_by)->first();
         if (!$findEmployee) {
-            return response()->json(['status' => 500, 'values' => 'No employee found!']);
+            $data['status'] = 500;
+            $data['result'] = $resultError;
+            $data['message'] = $errorMessage . 'No employee found!';
+            return $data;
         }
 
         $approver = Employee::where('user_id', $existingDataPCR->quote->approval->updated_by)->first();
@@ -4114,19 +4150,27 @@ class ApprovalsController extends BaseController
         $newMail->updated_at = $currentDateTime;
 
         $newMail->save();
+
+        $data['status'] = 200;
+        $data['result'] = "Price Calculation Request Successfully Rejected";
+        $data['message'] = '';
+        return $data;
     }
 
     public function approveSPK($existingData, $userId, $approvalData)
     {
-        $latest_status = "Approved by PSDH";
+        $resultError = "Oops! There is an Error.";
+        $errorMessage = 'Error Description: ';
         $existingData->updated_by = $userId;
-        $existingDataSPK = WorkOrderLetter::with(['approval.organization.position', 'quote'])
+        $existingDataSPK = WorkOrderLetter::with(['approval.organization.position', 'quote.quoteProduct'])
             ->findOrFail($approvalData->trx_id);
+        $latest_status = $existingDataSPK->quote->transaction_type == "Ordinary" ? "Approved by system" : "Approved by PSDH";
 
         if ($existingDataSPK->latest_status != "Submitted") {
-            $data['result'] = null;
-            $data['message'] = 'SPK is not in the correct status!';
-            return response()->json(['data' => $data], 400);
+            $data['status'] = 400;
+            $data['result'] = $resultError;
+            $data['message'] = $errorMessage . 'SPK is not in the correct status!';
+            return $data;
         }
 
         // Get CRM Token
@@ -4146,9 +4190,10 @@ class ApprovalsController extends BaseController
             $existingDataSPK->updated_by = $userId;
             $existingDataSPK->save();
 
-            $data['result'] = NULL;
-            $data['message'] = 'Failed to get crm token!';
-            return response()->json(['data' => $data], 500);
+            $data['status'] = 500;
+            $data['result'] = $resultError;
+            $data['message'] = $errorMessage . 'Failed to get crm token!';
+            return $data;
         }
 
         // Do something with the response (e.g., display or process it)
@@ -4184,9 +4229,10 @@ class ApprovalsController extends BaseController
             $existingDataSPK->updated_by = $userId;
             $existingDataSPK->save();
 
-            $data['result'] = "error crm : " . $decode3->error->message;
-            $data['message'] = 'Failed to approve SPK!';
-            return response()->json(['data' => $data], 500);
+            $data['status'] = 500;
+            $data['result'] = $resultError;
+            $data['message'] = $errorMessage . "error crm : " . $decode3->error->message;
+            return $data;
         }
 
         if (!$response3 && $decode3->status != '200') {
@@ -4196,8 +4242,11 @@ class ApprovalsController extends BaseController
 
             $existingData->processed = 'waiting';
             $existingData->save();
-            return response()->json(['status' => 500, 'values' => 'cURL Ext Login error: ' . curl_error($ch)]);
 
+            $data['status'] = 500;
+            $data['result'] = $resultError;
+            $data['message'] = $errorMessage . 'cURL Ext login error: ' . curl_error($ch);
+            return $data;
         }
 
         // Create SRO
@@ -4231,9 +4280,9 @@ class ApprovalsController extends BaseController
             "plan_group" => "906",
             "start_date" => date("Y-m-d"),
             "finish_date" => date("Y-m-d"),
-            "equipment" => $existingDataSPK->quote->transaction_type == "Ordinary" ? $existingDataSPK->quote->serial_number : "",
-            "serial_no" => $existingDataSPK->quote->transaction_type == "Ordinary" ? $existingDataSPK->quote->serial_number : "",
-            "oppty_id" => $existingDataSPK->quote->opportunity_id_crm
+            "equipment" => $existingDataSPK->quote->transaction_type == "Ordinary" ? $existingDataSPK->quote->quoteProduct[0]->serial_number_product : "",
+            "serial_no" => $existingDataSPK->quote->transaction_type == "Ordinary" ? $existingDataSPK->quote->quoteProduct[0]->serial_number_product : "",
+            "device_data" => $existingDataSPK->spk_header_id_crm
         );
         $payload = json_encode($payload);
 
@@ -4259,30 +4308,48 @@ class ApprovalsController extends BaseController
             $existingData->processed = 'waiting';
             $existingData->save();
 
-            $existingDataSPK->integration_status = "fail to crm";
+            $existingDataSPK->integration_status = "fail to sap";
             $existingDataSPK->updated_by = $userId;
             $existingDataSPK->save();
 
-            $data['result'] = "error crm : " . $decode3->error->message;
-            $data['message'] = 'Failed to approve SPK!';
-            return response()->json(['data' => $data], 500);
+            $data['status'] = 500;
+            $data['result'] = $resultError;
+            $data['message'] = $errorMessage . "error sap : " . $decode3->error->message;
+            return $data;
         }
 
         if (!$response3 && $decode3->status != '200') {
-            $existingDataSPK->integration_status = "fail to crm";
+            $existingDataSPK->integration_status = "fail to sap";
             $existingDataSPK->updated_by = $userId;
             $existingDataSPK->save();
 
             $existingData->processed = 'waiting';
             $existingData->save();
-            return response()->json(['status' => 500, 'values' => 'cURL Create SRO error: ' . curl_error($ch)]);
 
+            $data['status'] = 500;
+            $data['result'] = $resultError;
+            $data['message'] = $errorMessage . 'cURL Create SRO error: ' . curl_error($ch);
+            return $data;
         }
 
-        // TODO: ubah status code sro
         // Update SPK
-        $sroNumber = $decode3->data->result;
-        $sroStatus = "CRTD";
+        $sroNumber = $decode3->data->result->sro_number_sap;
+        $sroStatus = $decode3->data->result->sro_status_sap;
+
+        if ($sroStatus != "CRTD") {
+            $existingDataSPK->integration_status = "fail to sap";
+            $existingDataSPK->updated_by = $userId;
+            $existingDataSPK->save();
+
+            $existingData->processed = 'waiting';
+            $existingData->save();
+
+            $data['status'] = 500;
+            $data['result'] = $resultError;
+            $data['message'] = $errorMessage . 'Create SRO error: SRO number is not created';
+            return $data;
+        }
+
         $payload = array(
             'kre_sro_status@odata.bind' => "/kre_sro_statuses(kre_sro_status_code='$sroStatus')",
             'kre_sro_number' => $sroNumber,
@@ -4312,8 +4379,11 @@ class ApprovalsController extends BaseController
 
             $existingData->processed = 'waiting';
             $existingData->save();
-            return response()->json(['status' => 500, 'values' => 'cURL CRM Update SPK error: ' . curl_error($ch)]);
 
+            $data['status'] = 500;
+            $data['result'] = $resultError;
+            $data['message'] = $errorMessage . 'cURL CRM Update SPK error: ' . curl_error($ch);
+            return $data;
         }
 
         curl_close($ch);
@@ -4328,9 +4398,10 @@ class ApprovalsController extends BaseController
             $existingDataSPK->updated_by = $userId;
             $existingDataSPK->save();
 
-            $data['result'] = "error crm : " . $decode3->error->message;
-            $data['message'] = 'Failed to approve SPK!';
-            return response()->json(['data' => $data], 500);
+            $data['status'] = 500;
+            $data['result'] = $resultError;
+            $data['message'] = $errorMessage . "error crm : " . $decode3->error->message;
+            return $data;
         }
 
         $existingDataSPK->latest_status = $latest_status;
@@ -4347,7 +4418,10 @@ class ApprovalsController extends BaseController
 
         $findEmployee = Employee::where('user_id', $existingDataSPK->created_by)->first();
         if (!$findEmployee) {
-            return response()->json(['status' => 500, 'values' => 'No employee found!']);
+            $data['status'] = 500;
+            $data['result'] = $resultError;
+            $data['message'] = $errorMessage . 'No employee found!';
+            return $data;
         }
 
         $bodyMail = $existingDataSPK->quote->transaction_type == 'Ordinary' ?
@@ -4382,7 +4456,7 @@ class ApprovalsController extends BaseController
                     <table style='width: 100%; border-collapse: collapse;'>
                         <tr>
                             <th style='text-align: left; padding: 8px;'>SPK</th>
-                            <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataSPK->spk_header_crm_id . "</td>
+                            <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataSPK->spk_header_id_crm . "</td>
                         </tr>
                         <tr>
                             <th style='text-align: left; padding: 8px;'>Quote</th>
@@ -4451,7 +4525,7 @@ class ApprovalsController extends BaseController
                     <table style='width: 100%; border-collapse: collapse;'>
                         <tr>
                             <th style='text-align: left; padding: 8px;'>SPK</th>
-                            <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataSPK->spk_header_crm_id . "</td>
+                            <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataSPK->spk_header_id_crm . "</td>
                         </tr>
                         <tr>
                             <th style='text-align: left; padding: 8px;'>Quote</th>
@@ -4493,7 +4567,7 @@ class ApprovalsController extends BaseController
         $currentDateTime = date('Y-m-d H:i:s');
         $newMail = new EmailQueue;
         $newMail->recipient_email = $findEmployee->office_email;
-        $newMail->subject = "Approved - SPK_" . $existingDataSPK->spk_header_crm_id . "_" . $existingDataSPK->quote->employee->full_name . "_" . $existingDataSPK->quote->transaction_type;
+        $newMail->subject = "Approved - SPK_" . $existingDataSPK->spk_header_id_crm . "_" . $existingDataSPK->quote->employee->full_name . "_" . $existingDataSPK->quote->transaction_type;
         $newMail->user_id_target = $findEmployee->user_id;
         $newMail->email_body_custom = $bodyMail;
         $newMail->action_from = 'approval';
@@ -4503,18 +4577,26 @@ class ApprovalsController extends BaseController
         $newMail->updated_at = $currentDateTime;
 
         $newMail->save();
+
+        $data['status'] = 200;
+        $data['result'] = "SPK Successfully Approved\nSRO NUMBER: $sroNumber";
+        $data['message'] = "";
+        return $data;
     }
 
     private function rejectSPK($existingData, $userId, $approvalData)
     {
+        $resultError = "Oops! There is an Error.";
+        $errorMessage = 'Error Description: ';
         $existingData->updated_by = $userId;
         $existingDataSPK = WorkOrderLetter::with(['approval.organization.position', 'quote'])
             ->findOrFail($approvalData->trx_id);
 
         if ($existingDataSPK->latest_status != "Submitted") {
-            $data['result'] = null;
-            $data['message'] = 'SPK is not in the correct status!';
-            return response()->json(['data' => $data], 400);
+            $data['status'] = 400;
+            $data['result'] = $resultError;
+            $data['message'] = $errorMessage . 'SPK is not in the correct status!';
+            return $data;
         }
 
         // Update to crm
@@ -4534,9 +4616,10 @@ class ApprovalsController extends BaseController
             $existingDataSPK->updated_by = $userId;
             $existingDataSPK->save();
 
-            $data['result'] = NULL;
-            $data['message'] = 'Failed to get crm token!';
-            return response()->json(['data' => $data], 500);
+            $data['status'] = 500;
+            $data['result'] = $resultError;
+            $data['message'] = $errorMessage . 'Failed to get crm token!';
+            return $data;
         }
         // Do something with the response (e.g., display or process it)
         $token = $get_token_crm;
@@ -4571,7 +4654,11 @@ class ApprovalsController extends BaseController
 
             $existingData->processed = 'waiting';
             $existingData->save();
-            return response()->json(['status' => 500, 'values' => 'cURL CRM Update SPK error: ' . curl_error($ch)]);
+
+            $data['status'] = 500;
+            $data['result'] = $resultError;
+            $data['message'] = $errorMessage . 'cURL CRM Update SPK error: ' . curl_error($ch);
+            return $data;
         }
 
         curl_close($ch);
@@ -4586,9 +4673,10 @@ class ApprovalsController extends BaseController
             $existingDataSPK->updated_by = $userId;
             $existingDataSPK->save();
 
-            $data['result'] = "error crm : " . $decode3->error->message;
-            $data['message'] = 'Failed to reject SPK!';
-            return response()->json(['data' => $data], 500);
+            $data['status'] = 500;
+            $data['result'] = $resultError;
+            $data['message'] = $errorMessage . "error crm : " . $decode3->error->message;
+            return $data;
         }
 
         $latest_status = "Rejected by PSDH";
@@ -4604,7 +4692,10 @@ class ApprovalsController extends BaseController
 
         $findEmployee = Employee::where('user_id', $existingDataSPK->created_by)->first();
         if (!$findEmployee) {
-            return response()->json(['status' => 500, 'values' => 'No employee found!']);
+            $data['status'] = 500;
+            $data['result'] = $resultError;
+            $data['message'] = $errorMessage . 'No employee found!';
+            return $data;
         }
 
         $bodyMail = "
@@ -4634,7 +4725,7 @@ class ApprovalsController extends BaseController
                             <table style='width: 100%; border-collapse: collapse;'>
                                 <tr>
                                     <th style='text-align: left; padding: 8px;'>SPK</th>
-                                    <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataSPK->spk_header_crm_id . "</td>
+                                    <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataSPK->spk_header_id_crm . "</td>
                                 </tr>
                                 <tr>
                                     <th style='text-align: left; padding: 8px;'>Quote</th>
@@ -4676,7 +4767,7 @@ class ApprovalsController extends BaseController
         $currentDateTime = date('Y-m-d H:i:s');
         $newMail = new EmailQueue;
         $newMail->recipient_email = $findEmployee->office_email;
-        $newMail->subject = "Rejected - SPK_" . $existingDataSPK->spk_header_crm_id . "_" . $existingDataSPK->quote->employee->full_name . "_" . $existingDataSPK->quote->transaction_type;
+        $newMail->subject = "Rejected - SPK_" . $existingDataSPK->spk_header_id_crm . "_" . $existingDataSPK->quote->employee->full_name . "_" . $existingDataSPK->quote->transaction_type;
         $newMail->user_id_target = $findEmployee->user_id;
         $newMail->email_body_custom = $bodyMail;
         $newMail->action_from = 'approval';
@@ -4686,6 +4777,11 @@ class ApprovalsController extends BaseController
         $newMail->updated_at = $currentDateTime;
 
         $newMail->save();
+
+        $data['status'] = 200;
+        $data['result'] = "SPK Successfully Rejected";
+        $data['message'] = '';
+        return $data;
     }
 
     /* --------------------------------------*/
