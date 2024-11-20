@@ -40,6 +40,8 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
 
     //PJB / Addendum System Config
     $router->get("/purchase-agreement/system-config/terms-conditions", 'crm\PurchaseAgreementController@getTermsConditions');
+    $router->get("purchase-agreement/system-config/get-file-size/{id}",'crm\PurchaseAgreementController@getFileSize');
+    $router->get("purchase-agreement/system-config/get-holiday",'crm\PurchaseAgreementController@getHoliday');
 
     //PJB Addendum
     $router->get('/addendum','crm\AddendumController@addendumList');
