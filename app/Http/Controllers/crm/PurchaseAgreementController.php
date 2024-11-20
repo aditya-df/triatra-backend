@@ -1210,7 +1210,7 @@ class PurchaseAgreementController extends Controller
                                    <p style='margin-top: 20px;'>After the customer signs, please upload the document to proceed with the PJB process. Thank you!</p>
                                    <p>Best regards,
                                    <strong>
-                                        <br>Legal<br>PT Triatra Sinergia Pratama</p>
+                                        <br>Sales Division<br>PT Triatra Sinergia Pratama</p>
                                </strong>
                                  </div>
                   </div>            
