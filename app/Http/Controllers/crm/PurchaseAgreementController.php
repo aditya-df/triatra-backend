@@ -2829,7 +2829,11 @@ class PurchaseAgreementController extends Controller
                                 </body>
                             ";
                             $filename = str_replace("/","_",$trxData->agreement_number) . ".pdf";
-                            $path = app()->basePath("public/uploads/purchase_agreement/pjb_customer/".$filename);
+                            $folder_path = app()->basePath("public/uploads/purchase_agreement/pjb_customer");
+                            if (!is_dir($folder_path)) {
+                                mkdir($folder_path, 0777, true);
+                            }
+                            $path = $folder_path."/".$filename;
                             $responseUrl = "uploads/purchase_agreement/pjb_customer/".$filename;
                         } else {
                             $sign_1_bod = $requestData['sign_1_bod'];
@@ -4131,13 +4135,16 @@ class PurchaseAgreementController extends Controller
 
                         file_put_contents($path, $pdfOutput);
 
+                        $filesize = filesize($path);
+
                         $existingResult->latest_status = $status;
                         $existingResult->save();
-                        DB::commit();
+                        // DB::commit();
 
                         return response()->json([
                             "message" => "approval successfully",
                             "pdf_link" => app("url")->to($responseUrl),
+                            "file_size" => number_format($filesize / 1024, 2),
                         ]);
                     }
                     if ($san['values'] != 'Done approve') {
@@ -4300,27 +4307,27 @@ class PurchaseAgreementController extends Controller
 
 
                         $bodyMail = "
-                        <div style='margin: 20px; font-family: Arial, sans-serif; color: #333; max-width: 600px;'>
-                            <p>Dear Name ".$employee_name.",</p>
-                            <p>The PJB has been rejected. Please review the remarks below for necessary revisions.</p>
-                            <div style='background-color: #FFFFFF; border-radius: 10px; padding: 20px; border: 1px solid #e0e0e0;'>
-                                <img src='https://ik.imagekit.io/5axns476ml/WORK/PJB/Rejected.svg?updatedAt=1730878969876' alt='Dikantor' width='50' style='display: block;'>
-                                <h3 style='margin-top: 0; font-size: 18px; padding-bottom: 10px;'>". $number_pjb ."</h3>
-                                <p>Remark:</p>
+                            <div style='margin: 20px; font-family: Arial, sans-serif; color: #333; max-width: 600px;'>
+                                <p>Dear Name ".$employee_name.",</p>
+                                <p>The PJB has been rejected. Please review the remarks below for necessary revisions.</p>
                                 <div style='background-color: #FFFFFF; border-radius: 10px; padding: 20px; border: 1px solid #e0e0e0;'>
-                                    ".$remark."
+                                    <img src='https://ik.imagekit.io/5axns476ml/WORK/PJB/Rejected.svg?updatedAt=1730878969876' alt='Dikantor' width='50' style='display: block;'>
+                                    <h3 style='margin-top: 0; font-size: 18px; padding-bottom: 10px;'>". $number_pjb ."</h3>
+                                    <p>Remark:</p>
+                                    <div style='background-color: #FFFFFF; border-radius: 10px; padding: 20px; border: 1px solid #e0e0e0;'>
+                                        ".$remark."
+                                    </div>
+                                    <div style='margin-top: 20px; text-align: center;'>
+                                        <a href='". env('URL_MOBILE') ."/approval-sales-price/' target='_blank'
+                                            style='display: inline-block; padding: 12px 24px; font-size: 16px; color: white; background-color: #FB7B70; border-radius: 5px; text-decoration: none;'>
+                                            View PJB & Revision
+                                        </a>
+                                    </div>
                                 </div>
-                                <div style='margin-top: 20px; text-align: center;'>
-                                    <a href='". env('URL_MOBILE') ."/approval-sales-price/' target='_blank'
-                                        style='display: inline-block; padding: 12px 24px; font-size: 16px; color: white; background-color: #FB7B70; border-radius: 5px; text-decoration: none;'>
-                                        View PJB & Revision
-                                    </a>
-                                </div>
+                                <p style='margin-top: 20px;'>The PJB process cannot proceed until the issues are addressed. Thank you!</p>
+                                <p>Best regards,<br><strong>". $staging ."<br>PT Triatra Sinergia Pratama</strong></p>
                             </div>
-                            <p style='margin-top: 20px;'>The PJB process cannot proceed until the issues are addressed. Thank you!</p>
-                            <p>Best regards,<br><strong>". $staging ."<br>PT Triatra Sinergia Pratama</strong></p>
-                        </div>
-                    ";
+                        ";
 
                     } else {
                         // Email reject pjb addendum
@@ -4331,27 +4338,27 @@ class PurchaseAgreementController extends Controller
                         $number_pjb = $trxData->agreement_number;
 
                         $bodyMail = "
-                         <div style='margin: 20px; font-family: Arial, sans-serif; color: #333; max-width: 600px;'>
-                            <p>Dear Name ".$employee_name.",</p>
-                            <p>The PJB has been rejected. Please review the remarks below for necessary revisions.</p>
-                            <div style='background-color: #FFFFFF; border-radius: 10px; padding: 20px; border: 1px solid #e0e0e0;'>
-                                <img src='https://ik.imagekit.io/5axns476ml/WORK/PJB/Rejected.svg?updatedAt=1730878969876' alt='Dikantor' width='50' style='display: block;'>
-                                <h3 style='margin-top: 0; font-size: 18px; padding-bottom: 10px;'>". $number_pjb ."</h3>
-                                <p>Remark:</p>
+                            <div style='margin: 20px; font-family: Arial, sans-serif; color: #333; max-width: 600px;'>
+                                <p>Dear Name ".$employee_name.",</p>
+                                <p>The PJB has been rejected. Please review the remarks below for necessary revisions.</p>
                                 <div style='background-color: #FFFFFF; border-radius: 10px; padding: 20px; border: 1px solid #e0e0e0;'>
-                                    ".$remark."
+                                    <img src='https://ik.imagekit.io/5axns476ml/WORK/PJB/Rejected.svg?updatedAt=1730878969876' alt='Dikantor' width='50' style='display: block;'>
+                                    <h3 style='margin-top: 0; font-size: 18px; padding-bottom: 10px;'>". $number_pjb ."</h3>
+                                    <p>Remark:</p>
+                                    <div style='background-color: #FFFFFF; border-radius: 10px; padding: 20px; border: 1px solid #e0e0e0;'>
+                                        ".$remark."
+                                    </div>
+                                    <div style='margin-top: 20px; text-align: center;'>
+                                        <a href='". env('URL_MOBILE') ."/approval-sales-price/' target='_blank'
+                                            style='display: inline-block; padding: 12px 24px; font-size: 16px; color: white; background-color: #FB7B70; border-radius: 5px; text-decoration: none;'>
+                                            View PJB & Revision
+                                        </a>
+                                    </div>
                                 </div>
-                                <div style='margin-top: 20px; text-align: center;'>
-                                    <a href='". env('URL_MOBILE') ."/approval-sales-price/' target='_blank'
-                                        style='display: inline-block; padding: 12px 24px; font-size: 16px; color: white; background-color: #FB7B70; border-radius: 5px; text-decoration: none;'>
-                                        View PJB & Revision
-                                    </a>
-                                </div>
+                                <p style='margin-top: 20px;'>The PJB process cannot proceed until the issues are addressed. Thank you!</p>
+                                <p>Best regards,<br><strong>". $staging ."<br>PT Triatra Sinergia Pratama</strong></p>
                             </div>
-                            <p style='margin-top: 20px;'>The PJB process cannot proceed until the issues are addressed. Thank you!</p>
-                            <p>Best regards,<br><strong>". $staging ."<br>PT Triatra Sinergia Pratama</strong></p>
-                        </div>
-                    ";
+                        ";
                     }
 
                     $currentDateTime = date('Y-m-d H:i:s');
