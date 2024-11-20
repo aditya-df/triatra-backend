@@ -227,8 +227,8 @@ trait TransactionApprovalTrait
                     $subject = 'Approval Form MTC Technical';
                     break;
                 case 'Sales Price Direct Component':
-                    $Quote = Quote::find($trxId);
-                    $QuoteNumber = $Quote->quote_number;
+                    $Quote = Quote::find($trxId); 
+                    $QuoteNumber = $Quote->quote_number_id_crm;
                     $SalesName = $Quote->employee->full_name;
                     $nameExplode = explode(' ', $SalesName);
                     $SalesName = $nameExplode[0];

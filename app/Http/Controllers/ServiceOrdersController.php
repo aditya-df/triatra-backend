@@ -68,7 +68,7 @@
                 $finish_date = $parameter['finish_date'];
                 $equipment = $parameter['equipment'];
                 $serial_no = $parameter['serial_no'];
-                $device_data = $parameter['oppty_id'];
+                $device_data = $parameter['device_data'];
                 
                 //IT-OPERATION
                 $activity = "10";
@@ -205,7 +205,11 @@
                             $f_commit = $c->getFunction("BAPI_TRANSACTION_COMMIT");
                             $f_commit->invoke();
 
-                            $data['result'] = $service_orders;
+                            
+                            $data['result'] = array(
+                                'sro_number_sap' => $service_orders,
+                                'sro_status_sap' => "CRTD"
+                            );
                             $data['message'] = 'Successfully processed!';
                         }else{
                             $data['result'] = $message;
