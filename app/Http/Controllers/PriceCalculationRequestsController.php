@@ -89,17 +89,30 @@ class PriceCalculationRequestsController extends Controller
                 $attachment_pcr = $parameter["attachment_pcr"];
                 $need_support_ho = $parameter["need_support_ho"];
 
-                $save_quote = new Quote;
-                $save_quote->quote_number_id_crm = $quote_number_id_crm;
-                $save_quote->quote_id_crm = $quote_id_crm;
-                $save_quote->quote_no_crm = $quote_no_crm;
-                $save_quote->quote_name_crm = $quote_name_crm;
-                $save_quote->quote_description = $quote_description;
-                $save_quote->business_type = $business_type;
-                $save_quote->transaction_type = $transaction_type;
-                $save_quote->transaction_sub_type = $transaction_sub_type;
-                $save_quote->job_type = $job_type;
-                $save_quote->service_category = $service_category;
+                $existingQuote = Quote::where("quote_number_id_crm", $quote_number_id_crm)->first();
+
+                $save_quote = $existingQuote ?: new Quote;
+
+                if (!$existingQuote) {
+                    $save_quote->quote_number_id_crm = $quote_number_id_crm;
+                    $save_quote->quote_id_crm = $quote_id_crm;
+                    $save_quote->quote_no_crm = $quote_no_crm;
+                    $save_quote->quote_name_crm = $quote_name_crm;
+                    $save_quote->quote_description = $quote_description;
+                    $save_quote->business_type = $business_type;
+                    $save_quote->transaction_type = $transaction_type;
+                    $save_quote->transaction_sub_type = $transaction_sub_type;
+                    $save_quote->job_type = $job_type;
+                    $save_quote->service_category = $service_category;
+                    $save_quote->opportunity_id_crm = $opportunity_id_crm;
+                    $save_quote->topic = $topic;
+                    $save_quote->quote_status_crm = $quote_status_crm;
+                    $save_quote->quote_status_reason_crm = $quote_status_reason_crm;
+                    $save_quote->latest_status = "Submitted";
+                    $save_quote->material_group = $material_group;
+                    $save_quote->currency = $currency;
+                    $save_quote->serial_number = $serial_number;
+                }
 
                 $get_emp = Employee::where('nrp', '=', $owner)->first();
                 if ($get_emp) {
@@ -131,15 +144,6 @@ class PriceCalculationRequestsController extends Controller
 
                     return response()->json(['data' => $data], 200);
                 }
-
-                $save_quote->opportunity_id_crm = $opportunity_id_crm;
-                $save_quote->topic = $topic;
-                $save_quote->quote_status_crm = $quote_status_crm;
-                $save_quote->quote_status_reason_crm = $quote_status_reason_crm;
-                $save_quote->latest_status = "Submitted";
-                $save_quote->material_group = $material_group;
-                $save_quote->currency = $currency;
-                $save_quote->serial_number = $serial_number;
 
                 // Create PCR
                 $save_pcr = new PriceCalculationRequest();
@@ -196,22 +200,25 @@ class PriceCalculationRequestsController extends Controller
                         $pcr_product_id_crm = $item_product[$i]["pcr_product_id_crm"];
                         $serial_number_product = $item_product[$i]["serial_number_product"];
 
-                        $save_quote_product = new QuoteProduct;
-                        $save_quote_product->quote_id = $existingData->id;
-                        $save_quote_product->product_name = $product_name;
-                        $save_quote_product->part_number = $part_number;
-                        $save_quote_product->material_type = $material_type;
-                        $save_quote_product->storage_location = $storage_location;
-                        $save_quote_product->customer_material_number = $customer_material_number;
-                        $save_quote_product->product_description = $product_description;
-                        $save_quote_product->quote_product_id_crm = $quote_product_id_crm;
-                        $save_quote_product->quote_product_reference = $quote_product_reference;
-                        $save_quote_product->quantity = $quantity;
-                        $save_quote_product->material_group_product = $material_group_product;
-                        $save_quote_product->currency_product = $currency_product;
-                        $save_quote_product->serial_number_product = $serial_number_product;
-                        $save_quote_product->created_by = $existingData->created_by;
-                        $save_quote_product->save();
+                        $existingQuoteProduct = QuoteProduct::where('quote_id', $existingData->id)->first();
+                        $save_quote_product = $existingQuoteProduct ?: new QuoteProduct;
+                        if (!$existingQuoteProduct) {
+                            $save_quote_product->quote_id = $existingData->id;
+                            $save_quote_product->product_name = $product_name;
+                            $save_quote_product->part_number = $part_number;
+                            $save_quote_product->material_type = $material_type;
+                            $save_quote_product->storage_location = $storage_location;
+                            $save_quote_product->customer_material_number = $customer_material_number;
+                            $save_quote_product->product_description = $product_description;
+                            $save_quote_product->quote_product_id_crm = $quote_product_id_crm;
+                            $save_quote_product->quote_product_reference = $quote_product_reference;
+                            $save_quote_product->quantity = $quantity;
+                            $save_quote_product->material_group_product = $material_group_product;
+                            $save_quote_product->currency_product = $currency_product;
+                            $save_quote_product->serial_number_product = $serial_number_product;
+                            $save_quote_product->created_by = $existingData->created_by;
+                            $save_quote_product->save();
+                        }
 
                         $save_pcr_product = new PriceCalculationRequestProduct();
                         $save_pcr_product->pcr_id = $save_pcr->id;
@@ -616,19 +623,9 @@ class PriceCalculationRequestsController extends Controller
                 if ($data_user['status'] == 500) {
                     return response()->json(['status' => 500, 'values' => $data_user['values']]);
                 }
-                // $userId = 2965;
 
-                /*------------------------------------------------------------------*/
-                /* get info user login in Global 
-                    findNrp -> data from table user
-                    findEmp -> data from table Employee
-                    findOra -> data from table OrganizationAssignment
-                    findEwt -> data from table EmployeeWorktime
-                    to call data : $data_user['findEmp']->id
-                */
-                /*------------------------------------------------------------------*/
-
-                $ora_id = $data_user['findOra']->id;
+                $position = $data_user['findOra']->position_id;
+                $workLocation = $data_user['findOra']->work_location_id;
 
                 $get_list = Flow::where('flow_name', 'LIKE', 'Price Calculation Request%')->get();
                 $transaction_types = array();
@@ -636,18 +633,17 @@ class PriceCalculationRequestsController extends Controller
                     $transaction_types[] = substr($flow->flow_name, 26);
                 }
 
-                // $get_list = SystemConfig::where('id', '=', value: 67)->first();
-                // $exp_datas = explode(',', str_replace("_", " ", $get_list->value));
                 $return_values = array();
                 for ($i = 0; $i < count($transaction_types); $i++) {
-                    // $data = explode('~', $exp_datas[$i]);
                     $transaction_type = $transaction_types[$i];
 
                     $query = "SELECT count(*) as total
                         FROM `crm-db`.trx_pcrs as pcrs
                         JOIN `main-db`.trx_approvals as approvals on pcrs.approval_id = approvals.id
+                        JOIN `main-db`.ms_workflow_details as workflow_details on approvals.workflow_detail_id = workflow_details.id
                         JOIN `crm-db`.trx_quotes as quotes on pcrs.quote_id = quotes.id
-                        WHERE approvals.processed = 'waiting' AND approvals.ora_id = $ora_id AND lower(quotes.transaction_type) = '$transaction_type'";
+                        WHERE approvals.processed = 'waiting' AND workflow_details.position_id_included = $position AND lower(quotes.transaction_type) = '$transaction_type'" .
+                        ($workLocation != 25 ? " AND quotes.work_location_id = $workLocation" : "");
 
                     $count_data = DB::connection('main')->select($query);
 
@@ -780,7 +776,6 @@ class PriceCalculationRequestsController extends Controller
                 $filters = $parameter['filters'] ?? null;
                 $transactionType = ucwords(strtolower($parameter['transactionType'] ?? "Job Order")); // JobOrder/General Overhaul/Ordinary
                 $isApproval = $parameter['isApproval'] ?? true;
-                $needSupportHO = $parameter['needSupportHO'] ?? true;
 
                 if ($transactionType != "Job Order" && $transactionType != "General Overhaul" && $transactionType != "Ordinary") {
                     $data['result'] = NULL;
@@ -810,7 +805,8 @@ class PriceCalculationRequestsController extends Controller
                     'sname' => null,
                     'full_name' => null,
                     'pcr_description' => null,
-                    'approval_id' => null
+                    'approval_id' => null,
+                    'integration_status' => null
                 ];
 
                 $related = [
@@ -887,7 +883,7 @@ class PriceCalculationRequestsController extends Controller
                 // Build the custom SQL query for data retrieval
                 $dataQuery = "
                     SELECT
-                        pcrs.id, pcrs.latest_status, pcrs.pcr_header_id_crm, pcrs.created_at, pcrs.pcr_description, pcrs.need_support_ho, pcrs.approval_id,
+                        pcrs.id, pcrs.latest_status, pcrs.pcr_header_id_crm, pcrs.created_at, pcrs.pcr_description, pcrs.need_support_ho, pcrs.approval_id, pcrs.integration_status,
                         quotes.transaction_type,
                         approvals.flow_name, approvals.processed,
                         work_locations.sname,

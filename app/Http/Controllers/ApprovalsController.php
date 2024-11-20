@@ -3716,7 +3716,7 @@ class ApprovalsController extends BaseController
         $errorMessage = 'Error Description: ';
         $existingData->updated_by = $userId;
         $existingData->updated_at = $userId;
-        $existingDataPCR = PriceCalculationRequest::with(['approval.organization.position', 'quote'])
+        $existingDataPCR = PriceCalculationRequest::with(['approval.organization.position', 'quote.employee'])
             ->findOrFail($approvalData->trx_id);
 
         if ($existingDataPCR->latest_status != "Submitted") {
@@ -3875,7 +3875,7 @@ class ApprovalsController extends BaseController
             return $data;
         }
 
-        $approver = Employee::where('user_id', $existingDataPCR->quote->approval->updated_by)->first();
+        $approver = Employee::where('user_id', $existingDataPCR->approval->updated_by)->first();
 
         $bodyMail = "
                         <div style='margin: 20px; font-family: Arial, sans-serif;'>
@@ -3969,7 +3969,7 @@ class ApprovalsController extends BaseController
         $resultError = "Oops! There is an Error.";
         $errorMessage = 'Error Description: ';
         $existingData->updated_by = $userId;
-        $existingDataPCR = PriceCalculationRequest::with(['approval.organization.position', 'quote'])
+        $existingDataPCR = PriceCalculationRequest::with(['approval.organization.position', 'quote.employee'])
             ->findOrFail($approvalData->trx_id);
 
         if ($existingDataPCR->latest_status != "Submitted") {
@@ -4125,7 +4125,7 @@ class ApprovalsController extends BaseController
             return $data;
         }
 
-        $approver = Employee::where('user_id', $existingDataPCR->quote->approval->updated_by)->first();
+        $approver = Employee::where('user_id', $existingDataPCR->approval->updated_by)->first();
 
         $bodyMail = "
                         <div style='margin: 20px; font-family: Arial, sans-serif;'>
@@ -4220,7 +4220,7 @@ class ApprovalsController extends BaseController
         $resultError = "Oops! There is an Error.";
         $errorMessage = 'Error Description: ';
         $existingData->updated_by = $userId;
-        $existingDataSPK = WorkOrderLetter::with(['approval.organization.position', 'quote.quoteProduct'])
+        $existingDataSPK = WorkOrderLetter::with(['approval.organization.position', 'quote.quoteProduct', 'quote.employee'])
             ->findOrFail($approvalData->trx_id);
         $latest_status = $existingDataSPK->quote->transaction_type == "Ordinary" ? "Approved by system" : "Approved by PSDH";
 
@@ -4329,6 +4329,7 @@ class ApprovalsController extends BaseController
                 # code...
                 break;
         }
+
         $payload = array(
             "order_type" => $orderType,
             "planning_plant" => explode(" - ", $workLocation->sname)[0],
@@ -4647,7 +4648,7 @@ class ApprovalsController extends BaseController
         $resultError = "Oops! There is an Error.";
         $errorMessage = 'Error Description: ';
         $existingData->updated_by = $userId;
-        $existingDataSPK = WorkOrderLetter::with(['approval.organization.position', 'quote'])
+        $existingDataSPK = WorkOrderLetter::with(['approval.organization.position', 'quote.employee'])
             ->findOrFail($approvalData->trx_id);
 
         if ($existingDataSPK->latest_status != "Submitted") {
