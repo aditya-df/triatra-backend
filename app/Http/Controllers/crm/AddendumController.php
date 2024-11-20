@@ -950,16 +950,25 @@ class AddendumController extends Controller
             ], 404);
         }
 
-        if ($addendum->latest_status === "Fully Approved") {
-            $path = app()->basePath("public/uploads/addendum/".$addendum->file_pjb_sign_bod);
+        $file_type = $request->type;
+
+        if ($file_type === "pjb_addendum"){
+            $path = app()->basePath("public/uploads/purchase_agreement/pjb_addendum/".str_replace("/", "_", $addendum->agreement_number).".pdf");
             $file = file_get_contents($path);
             $type = mime_content_type($path);
             return response($file)->header('Content-Type', $type);
-        } else if ($addendum->latest_status === "Completed") {
-            $path = app()->basePath("public/uploads/addendum/".$addendum->file_pjb_sign_customer);
-            $file = file_get_contents($path);
-            $type = mime_content_type($path);
-            return response($file)->header('Content-Type', $type);
+        } else {
+            if ($addendum->latest_status === "Fully Approved") {
+                $path = app()->basePath("public/uploads/addendum/".$addendum->file_pjb_sign_bod);
+                $file = file_get_contents($path);
+                $type = mime_content_type($path);
+                return response($file)->header('Content-Type', $type);
+            } else if ($addendum->latest_status === "Completed") {
+                $path = app()->basePath("public/uploads/addendum/".$addendum->file_pjb_sign_customer);
+                $file = file_get_contents($path);
+                $type = mime_content_type($path);
+                return response($file)->header('Content-Type', $type);
+            }
         }
     }
 

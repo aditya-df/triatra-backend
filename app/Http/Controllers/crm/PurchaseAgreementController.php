@@ -783,6 +783,7 @@ class PurchaseAgreementController extends Controller
                     trx_purchase_agreements.latest_status,
                     trx_purchase_agreements.pjb_type,
                     trx_purchase_agreements.file_pjb_sign_customer,
+                    trx_purchase_agreements.reject_reason,
                     GROUP_CONCAT(trx_quote_products.product_name SEPARATOR ', ') AS product_name
                 FROM
                     trx_purchase_agreements
@@ -830,7 +831,7 @@ class PurchaseAgreementController extends Controller
                     trx_purchase_agreements.pjb_type
                 ORDER BY $sort_by $sort_type LIMIT $per_page OFFSET $offset;
             ";
-            dd($dataQuery);
+
             $purchaseAgreement = DB::connection('crm')->select($dataQuery);
 
             $pagination = [
@@ -1064,21 +1065,30 @@ class PurchaseAgreementController extends Controller
             ], 404);
         }
 
-        if ($purchaseAgreement->latest_status === "Fully Approved") {
-            $path = app()->basePath("public/uploads/purchase_agreement/" . $purchaseAgreement->file_pjb_sign_bod);
-            $file = file_get_contents($path);
-            $type = mime_content_type($path);
-            return response($file)->header('Content-Type', $type);
-        } else if ($purchaseAgreement->latest_status === "Completed") {
-            $path = app()->basePath("public/uploads/purchase_agreement/" . $purchaseAgreement->file_pjb_sign_customer);
+        $file_type = $request->type;
+
+        if ($file_type === "pjb_customer") {
+            $path = app()->basePath("public/uploads/purchase_agreement/pjb_customer/" . str_replace("/","_",$purchaseAgreement->agreement_number) . ".pdf");
             $file = file_get_contents($path);
             $type = mime_content_type($path);
             return response($file)->header('Content-Type', $type);
         } else {
-            $path = app()->basePath("public/uploads/purchase_agreement/" . $purchaseAgreement->pjb_customer);
-            $file = file_get_contents($path);
-            $type = mime_content_type($path);
-            return response($file)->header('Content-Type', $type);
+            if ($purchaseAgreement->latest_status === "Fully Approved") {
+                $path = app()->basePath("public/uploads/purchase_agreement/" . $purchaseAgreement->file_pjb_sign_bod);
+                $file = file_get_contents($path);
+                $type = mime_content_type($path);
+                return response($file)->header('Content-Type', $type);
+            } else if ($purchaseAgreement->latest_status === "Completed") {
+                $path = app()->basePath("public/uploads/purchase_agreement/" . $purchaseAgreement->file_pjb_sign_customer);
+                $file = file_get_contents($path);
+                $type = mime_content_type($path);
+                return response($file)->header('Content-Type', $type);
+            } else {
+                $path = app()->basePath("public/uploads/purchase_agreement/" . $purchaseAgreement->pjb_customer);
+                $file = file_get_contents($path);
+                $type = mime_content_type($path);
+                return response($file)->header('Content-Type', $type);
+            }
         }
     }
 
@@ -1422,124 +1432,124 @@ class PurchaseAgreementController extends Controller
                                 break;
                         }
 
-                        $userId = auth()->user()->id;
-                        $recipientEmail = $approvalData->approval->employee->office_email;
-                        $fullName = $approvalData->approval->employee->full_name;
-                        $number_pjb = $existingResult->id;
-                        $transaction_type = "pjb";
+                        // $userId = auth()->user()->id;
+                        // $recipientEmail = $approvalData->approval->employee->office_email;
+                        // $fullName = $approvalData->approval->employee->full_name;
+                        // $number_pjb = $existingResult->id;
+                        // $transaction_type = "pjb";
 
-                        $pjb_id = $trxData->id;
-                        $transaction_type = "pjb";
+                        // $pjb_id = $trxData->id;
+                        // $transaction_type = "pjb";
 
-                        $bodyMail = "
-                        <div style='margin: 20px; font-family: Arial, sans-serif; color: #333; max-width: 600px;'>
-                            <strong><p>Dear ".$fullName.",</p></strong>
-                            <p>Please review and approve the PJB. Please ensure all data is accurate and correct.</p>
+                        // $bodyMail = "
+                        // <div style='margin: 20px; font-family: Arial, sans-serif; color: #333; max-width: 600px;'>
+                        //     <strong><p>Dear ".$fullName.",</p></strong>
+                        //     <p>Please review and approve the PJB. Please ensure all data is accurate and correct.</p>
 
-                            <div style='display: flex; align-items: center; margin-bottom: 20px;'>
-                                <img src='https://ui-avatars.com/api/?name=" . $userId->sname . "'
-                                    alt='" . $userId->sname . "'
-                                    style='border-radius: 50%; width: 48px; height: 48px; margin-right: 10px;'>
-                                <div>
-                                    <strong style='display: block;'>" . $userId->sname . "</strong>
-                                    <span style='color: #888;'>Requester</span>
-                                </div>
-                            </div>
+                        //     <div style='display: flex; align-items: center; margin-bottom: 20px;'>
+                        //         <img src='https://ui-avatars.com/api/?name=" . $userId->sname . "'
+                        //             alt='" . $userId->sname . "'
+                        //             style='border-radius: 50%; width: 48px; height: 48px; margin-right: 10px;'>
+                        //         <div>
+                        //             <strong style='display: block;'>" . $userId->sname . "</strong>
+                        //             <span style='color: #888;'>Requester</span>
+                        //         </div>
+                        //     </div>
 
-                            <div style='background-color: #FFFFFF; border-radius: 10px; padding: 20px; border: 1px solid #e0e0e0;'>
-                                <h3 style='margin-top: 0; font-size: 18px; padding-bottom: 10px;'>PJB ID: {$number_pjb}</h3>
+                        //     <div style='background-color: #FFFFFF; border-radius: 10px; padding: 20px; border: 1px solid #e0e0e0;'>
+                        //         <h3 style='margin-top: 0; font-size: 18px; padding-bottom: 10px;'>PJB ID: {$number_pjb}</h3>
 
-                                <!-- Approval Button -->
-                                <div style=' margin-top: 20px; align-item: center;'>
-                                <a href='" . env('URL_DESKTOP') . "/#/hc/employee-management/approval-monitoring/203?id=" .$pjb_id. "&type=".$transaction_type."' target='_blank'
-                                        style='display: inline-block; padding: 12px 24px; font-size: 16px; color: white; background-color: #FB7B70; border-radius: 5px; text-decoration: none;'>
-                                        Review & Approve
-                                    </a>
-                                </div>
-                            </div>
+                        //         <!-- Approval Button -->
+                        //         <div style=' margin-top: 20px; align-item: center;'>
+                        //         <a href='" . env('URL_DESKTOP') . "/#/hc/employee-management/approval-monitoring/203?id=" .$pjb_id. "&type=".$transaction_type."' target='_blank'
+                        //                 style='display: inline-block; padding: 12px 24px; font-size: 16px; color: white; background-color: #FB7B70; border-radius: 5px; text-decoration: none;'>
+                        //                 Review & Approve
+                        //             </a>
+                        //         </div>
+                        //     </div>
 
-                            <p style='margin-top: 20px;'>Approval is required before proceeding. Thank you for your prompt attention to this matter.</p>
-                            <p>Best regards,
-                            <strong>
-                                <br>Sales Division<br>PT Triatra Sinergia Pratama</p>
-                            </strong>
-                        </div>
-                        ";
+                        //     <p style='margin-top: 20px;'>Approval is required before proceeding. Thank you for your prompt attention to this matter.</p>
+                        //     <p>Best regards,
+                        //     <strong>
+                        //         <br>Sales Division<br>PT Triatra Sinergia Pratama</p>
+                        //     </strong>
+                        // </div>
+                        // ";
 
-                        $currentDateTime = date('Y-m-d H:i:s');
+                        // $currentDateTime = date('Y-m-d H:i:s');
 
-                        $newMail = new EmailQueue;
-                        $newMail->recipient_email = $recipientEmail;
-                        $newMail->user_id_target = $approvalData->approval->employee->user_id;
-                        $newMail->subject = 'Request Approval - ' . $status;
-                        $newMail->email_body_custom = $bodyMail;
-                        $newMail->action_from = 'Request Approval';
-                        $newMail->status_send = false;
-                        $newMail->created_by = $userId;
-                        $newMail->created_at = $currentDateTime;
-                        $newMail->updated_at = $currentDateTime;
+                        // $newMail = new EmailQueue;
+                        // $newMail->recipient_email = $recipientEmail;
+                        // $newMail->user_id_target = $approvalData->approval->employee->user_id;
+                        // $newMail->subject = 'Request Approval - ' . $status;
+                        // $newMail->email_body_custom = $bodyMail;
+                        // $newMail->action_from = 'Request Approval';
+                        // $newMail->status_send = false;
+                        // $newMail->created_by = $userId;
+                        // $newMail->created_at = $currentDateTime;
+                        // $newMail->updated_at = $currentDateTime;
 
-                        $newMail->save();
+                        // $newMail->save();
 
                     } elseif ($san["finish"]) {
                         $status = "Pending approval by BOD";
 
-                        $userId = auth()->user()->id;
-                        $recipientEmail = $approvalData->approval->employee->office_email;
-                        $fullName = $approvalData->approval->employee->full_name;
-                        $number_pjb = $existingResult->id;
-                        $transaction_type = "pjb";
+                        // $userId = auth()->user()->id;
+                        // $recipientEmail = $approvalData->approval->employee->office_email;
+                        // $fullName = $approvalData->approval->employee->full_name;
+                        // $number_pjb = $existingResult->id;
+                        // $transaction_type = "pjb";
 
-                        $bodyMail = "
-                        <div style='margin: 20px; font-family: Arial, sans-serif; color: #333; max-width: 600px;'>
-                            <strong><p>Dear {$fullName},</p></strong>
-                            <p>Please review and approve the PJB. Please ensure all data is accurate and correct.</p>
+                        // $bodyMail = "
+                        // <div style='margin: 20px; font-family: Arial, sans-serif; color: #333; max-width: 600px;'>
+                        //     <strong><p>Dear {$fullName},</p></strong>
+                        //     <p>Please review and approve the PJB. Please ensure all data is accurate and correct.</p>
 
-                            <div style='display: flex; align-items: center; margin-bottom: 20px;'>
-                                <img src='https://ui-avatars.com/api/?name=" . $userId->sname . "'
-                                    alt='" . $userId->sname . "'
-                                    style='border-radius: 50%; width: 48px; height: 48px; margin-right: 10px;'>
-                                <div>
-                                    <strong style='display: block;'>" . $userId->sname . "</strong>
-                                    <span style='color: #888;'>Requester</span>
-                                </div>
-                            </div>
+                        //     <div style='display: flex; align-items: center; margin-bottom: 20px;'>
+                        //         <img src='https://ui-avatars.com/api/?name=" . $userId->sname . "'
+                        //             alt='" . $userId->sname . "'
+                        //             style='border-radius: 50%; width: 48px; height: 48px; margin-right: 10px;'>
+                        //         <div>
+                        //             <strong style='display: block;'>" . $userId->sname . "</strong>
+                        //             <span style='color: #888;'>Requester</span>
+                        //         </div>
+                        //     </div>
 
-                            <div style='background-color: #FFFFFF; border-radius: 10px; padding: 20px; border: 1px solid #e0e0e0;'>
-                                <h3 style='margin-top: 0; font-size: 18px; padding-bottom: 10px;'>PJB ID: {$number_pjb}</h3>
-                                <p>Status: {$status}</p>
+                        //     <div style='background-color: #FFFFFF; border-radius: 10px; padding: 20px; border: 1px solid #e0e0e0;'>
+                        //         <h3 style='margin-top: 0; font-size: 18px; padding-bottom: 10px;'>PJB ID: {$number_pjb}</h3>
+                        //         <p>Status: {$status}</p>
 
-                                <!-- Approval Button -->
-                                <div style=' margin-top: 20px; align-item: center;'>
-                                <a href='" . env('APP_URL') . "/hc/employee-management/approval-monitoring/{$number_pjb}?id={$existingResult->id}&type={$transaction_type}' target='_blank'
-                                        style='display: inline-block; padding: 12px 24px; font-size: 16px; color: white; background-color: #FB7B70; border-radius: 5px; text-decoration: none;'>
-                                        Review & Approve
-                                    </a>
-                                </div>
-                            </div>
+                        //         <!-- Approval Button -->
+                        //         <div style=' margin-top: 20px; align-item: center;'>
+                        //         <a href='" . env('APP_URL') . "/hc/employee-management/approval-monitoring/{$number_pjb}?id={$existingResult->id}&type={$transaction_type}' target='_blank'
+                        //                 style='display: inline-block; padding: 12px 24px; font-size: 16px; color: white; background-color: #FB7B70; border-radius: 5px; text-decoration: none;'>
+                        //                 Review & Approve
+                        //             </a>
+                        //         </div>
+                        //     </div>
 
-                            <p style='margin-top: 20px;'>Approval is required before proceeding. Thank you for your prompt attention to this matter.</p>
-                            <p>Best regards,
-                            <strong>
-                                <br>Sales Division<br>PT Triatra Sinergia Pratama</p>
-                            </strong>
-                        </div>
-                        ";
+                        //     <p style='margin-top: 20px;'>Approval is required before proceeding. Thank you for your prompt attention to this matter.</p>
+                        //     <p>Best regards,
+                        //     <strong>
+                        //         <br>Sales Division<br>PT Triatra Sinergia Pratama</p>
+                        //     </strong>
+                        // </div>
+                        // ";
 
-                        $currentDateTime = date('Y-m-d H:i:s');
+                        // $currentDateTime = date('Y-m-d H:i:s');
 
-                        $newMail = new EmailQueue;
-                        $newMail->recipient_email = $recipientEmail;
-                        $newMail->user_id_target = $approvalData->approval->employee->user_id;
-                        $newMail->subject = 'Request Approval - ' . $status;
-                        $newMail->email_body_custom = $bodyMail;
-                        $newMail->action_from = 'Request Approval';
-                        $newMail->status_send = false;
-                        $newMail->created_by = $userId;
-                        $newMail->created_at = $currentDateTime;
-                        $newMail->updated_at = $currentDateTime;
+                        // $newMail = new EmailQueue;
+                        // $newMail->recipient_email = $recipientEmail;
+                        // $newMail->user_id_target = $approvalData->approval->employee->user_id;
+                        // $newMail->subject = 'Request Approval - ' . $status;
+                        // $newMail->email_body_custom = $bodyMail;
+                        // $newMail->action_from = 'Request Approval';
+                        // $newMail->status_send = false;
+                        // $newMail->created_by = $userId;
+                        // $newMail->created_at = $currentDateTime;
+                        // $newMail->updated_at = $currentDateTime;
 
-                        $newMail->save();
+                        // $newMail->save();
 
                     if ($type == "approval-pjb") {
                             $sign_1_bod = $requestData['sign_1_bod'];
