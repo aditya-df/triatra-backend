@@ -249,11 +249,6 @@ class ApprovalsController extends BaseController
     public function countTotalAllApproval(Request $request, $month, $year)
     {
         $userId = $request->attributes->get('userAuth');
-        $date_start = date('Y-m-d', strtotime($year . '-' . $month . '-01'));
-        $date_end = date('Y-m-d', strtotime($date_start . 'last day of this month'));
-
-        // $date_start = $date_start." 00:00:01";
-        // $date_start = $date_start." 00:00:01";
 
         // find nrp
         $findNrp = User::where('id', $userId)->first();
@@ -285,34 +280,22 @@ class ApprovalsController extends BaseController
 
         // query total data of each flow
         foreach ($flowDatas as $flow) {
-            if ($month == 0 && $year == 0) {
-                $countQuery = "
-                        SELECT
-                            COUNT(*) AS total
-                        FROM
-                            trx_approvals
-                        LEFT JOIN
-                            trx_organization_assignments AS oraApproval ON trx_approvals.ora_id = oraApproval.id
-                        LEFT JOIN
-                            ms_workflow_details AS statusApproval ON trx_approvals.workflow_detail_id = statusApproval.id
-                        WHERE trx_approvals.ora_id = " . $findOra->id . " AND trx_approvals.processed = 'waiting' AND trx_approvals.flow_name = '" . $flow->flow_name . "';
-                    ";
-            } else {
-                $countQuery = "
-                        SELECT
-                            COUNT(*) AS total
-                        FROM
-                            trx_approvals
-                        LEFT JOIN
-                            trx_organization_assignments AS oraApproval ON trx_approvals.ora_id = oraApproval.id
-                        LEFT JOIN
-                            ms_workflow_details AS statusApproval ON trx_approvals.workflow_detail_id = statusApproval.id
-                        WHERE trx_approvals.ora_id = " . $findOra->id . " AND trx_approvals.processed = 'waiting' AND trx_approvals.flow_name = '" . $flow->flow_name . "' AND MONTH(trx_approvals.created_at) = " . $month . " AND YEAR(trx_approvals.created_at) = " . $year . "";
+            $query = Approval::query()
+                ->leftJoin('trx_organization_assignments AS oraApproval', 'trx_approvals.ora_id', '=', 'oraApproval.id')
+                ->leftJoin('ms_workflow_details AS statusApproval', 'trx_approvals.workflow_detail_id', '=', 'statusApproval.id')
+                ->where('trx_approvals.ora_id', $findOra->id)
+                ->where('trx_approvals.processed', 'waiting')
+                ->where('trx_approvals.flow_name', $flow->flow_name);
+
+            if ($month != 0 && $year != 0) {
+                $query->whereMonth('trx_approvals.created_at', $month)
+                    ->whereYear('trx_approvals.created_at', $year);
             }
 
+            $totalCount = $query->count();
 
             // Get the total count of records that match the filter criteria
-            $totalCount = DB::connection('main')->select($countQuery)[0]->total;
+            // $totalCount = DB::connection('main')->select($countQuery)[0]->total;
 
             // place result at array
             $dataResult[] = ['flow' => $flow->flow_name, 'total' => $totalCount, 'icon' => $flow->icon];
@@ -320,6 +303,81 @@ class ApprovalsController extends BaseController
 
         return response()->json(['status' => 200, 'values' => $dataResult]);
     }
+
+    // public function countTotalAllApproval(Request $request, $month, $year)
+    // {
+    //     $userId = $request->attributes->get('userAuth');
+    //     $date_start = date('Y-m-d', strtotime($year . '-' . $month . '-01'));
+    //     $date_end = date('Y-m-d', strtotime($date_start . 'last day of this month'));
+
+    //     // $date_start = $date_start." 00:00:01";
+    //     // $date_start = $date_start." 00:00:01";
+
+    //     // find nrp
+    //     $findNrp = User::where('id', $userId)->first();
+    //     if (!$findNrp) {
+    //         return response()->json(['status' => 500, 'values' => 'No User found!']);
+    //     }
+
+    //     // Find the employee by NRP
+    //     $findEmployee = Employee::where('nrp', $findNrp->username)->first();
+    //     if (!$findEmployee) {
+    //         return response()->json(['status' => 500, 'values' => 'No employee found!']);
+    //     }
+
+    //     // Check organization assignments
+    //     $findOra = OrganizationAssignment::where([
+    //         'employee_id' => $findEmployee->id,
+    //         'default_ora' => true,
+    //         'end_date' => null
+    //     ])->first();
+    //     if (!$findOra) {
+    //         return response()->json(['status' => 500, 'values' => 'No assignment found!']);
+    //     }
+
+    //     // Build the custom SQL query for count
+    //     $dataResult = [];
+
+    //     // get all flow data
+    //     $flowDatas = Flow::get();
+
+    //     // query total data of each flow
+    //     foreach ($flowDatas as $flow) {
+    //         if ($month == 0 && $year == 0) {
+    //             $countQuery = "
+    //                     SELECT
+    //                         COUNT(*) AS total
+    //                     FROM
+    //                         trx_approvals
+    //                     LEFT JOIN
+    //                         trx_organization_assignments AS oraApproval ON trx_approvals.ora_id = oraApproval.id
+    //                     LEFT JOIN
+    //                         ms_workflow_details AS statusApproval ON trx_approvals.workflow_detail_id = statusApproval.id
+    //                     WHERE trx_approvals.ora_id = " . $findOra->id . " AND trx_approvals.processed = 'waiting' AND trx_approvals.flow_name = '" . $flow->flow_name . "';
+    //                 ";
+    //         } else {
+    //             $countQuery = "
+    //                     SELECT
+    //                         COUNT(*) AS total
+    //                     FROM
+    //                         trx_approvals
+    //                     LEFT JOIN
+    //                         trx_organization_assignments AS oraApproval ON trx_approvals.ora_id = oraApproval.id
+    //                     LEFT JOIN
+    //                         ms_workflow_details AS statusApproval ON trx_approvals.workflow_detail_id = statusApproval.id
+    //                     WHERE trx_approvals.ora_id = " . $findOra->id . " AND trx_approvals.processed = 'waiting' AND trx_approvals.flow_name = '" . $flow->flow_name . "' AND MONTH(trx_approvals.created_at) = " . $month . " AND YEAR(trx_approvals.created_at) = " . $year . "";
+    //         }
+
+
+    //         // Get the total count of records that match the filter criteria
+    //         $totalCount = DB::connection('main')->select($countQuery)[0]->total;
+
+    //         // place result at array
+    //         $dataResult[] = ['flow' => $flow->flow_name, 'total' => $totalCount, 'icon' => $flow->icon];
+    //     }
+
+    //     return response()->json(['status' => 200, 'values' => $dataResult]);
+    // }
 
     public function showAllTablePresence(Request $request)
     {
