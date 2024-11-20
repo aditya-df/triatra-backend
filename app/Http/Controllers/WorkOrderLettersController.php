@@ -316,11 +316,12 @@ class WorkOrderLettersController extends Controller
 
     public function addnewApproval($savedQuote, $savedSPK, $userId, $oraId, $employeeId, $locationId, $dateProcess, $trxId, $levelProcess)
     {
+        $flowName = 'Surat Perintah Kerja';
         // Find approval hierarchy
-        $flow = Flow::where('flow_name', 'Surat Perintah Kerja')->first();
+        $flow = Flow::where('flow_name', $flowName)->first();
 
         if (!$flow) {
-            return ['status' => true, 'values' => '... contact IT now!', 'workflow' => 'Surat Perintah Kerja'];
+            return ['status' => true, 'values' => '... contact IT now!', 'workflow' => $flowName];
         }
 
         $workflowHead = Workflow::where(['flow_id' => $flow->id, 'work_location_id' => $locationId])
@@ -487,14 +488,14 @@ class WorkOrderLettersController extends Controller
         }
 
         if ($levelProcess > $maxLevel) {
-            return ['status' => true, 'finish' => true, 'values' => 'Done approve', 'workflow' => 'SPK', 'notes' => 'at ' . $notes];
+            return ['status' => true, 'finish' => true, 'values' => 'Done approve', 'workflow' => $flowName, 'notes' => 'at ' . $notes];
         }
 
         $currentDateTime = date('Y-m-d H:i:s');
 
         $newApproval = new Approval;
         $newApproval->trx_id = $trxId;
-        $newApproval->flow_name = 'Surat Perintah Kerja';
+        $newApproval->flow_name = $flowName;
         $newApproval->workflow_detail_id = $workflowData->id;
         $newApproval->processed = 'waiting';
         $newApproval->ora_id = $approverData[0]->approver_ora_id;
@@ -624,7 +625,17 @@ class WorkOrderLettersController extends Controller
 
             DB::commit();
 
+            $processedUserIds = [];
+
             foreach ($approverData as $approver) {
+                // Jika user_id sudah ada dalam array, skip iterasi
+                if (in_array($approver->user_id, $processedUserIds)) {
+                    continue;
+                }
+
+                // Tambahkan user_id ke array
+                $processedUserIds[] = $approver->user_id;
+                
                 // send mail
                 $newMail = new EmailQueue;
                 $newMail->recipient_email = $approver->office_email;
@@ -897,7 +908,7 @@ class WorkOrderLettersController extends Controller
                 // Build the custom SQL query for data retrieval
                 $dataQuery = "
                     SELECT
-                        spks.id, spks.latest_status, spks.spk_header_id_crm, spks.created_at, spks.spk_description, spks.approval_id,
+                        spks.id, spks.latest_status, spks.spk_header_id_crm, spks.created_at, spks.spk_description, spks.approval_id, spks.sro_number_sap,
                         quotes.transaction_type,
                         approvals.flow_name, approvals.processed,
                         work_locations.sname,
