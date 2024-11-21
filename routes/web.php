@@ -252,6 +252,10 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     ]);
 
     // SPK
+    $router->get('/spk/list-type-spk', [
+        // 'middleware' => 'access:SPK - INDEX',
+        'uses' => 'WorkOrderLettersController@listTypeSPK',
+    ]);
     $router->post('/spk/index', [
         // 'middleware' => 'access:SPK - INDEX',
         'uses' => 'WorkOrderLettersController@index',

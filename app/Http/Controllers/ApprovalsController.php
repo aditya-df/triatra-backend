@@ -3657,11 +3657,10 @@ class ApprovalsController extends BaseController
         $resultError = "Oops! There is an Error.";
         $errorMessage = 'Error Description: ';
         $existingData->updated_by = $userId;
-        $existingData->updated_at = $userId;
-        $existingDataPCR = PriceCalculationRequest::with(['approval.organization.position', 'quote'])
+        $existingDataPCR = PriceCalculationRequest::with(['approval.organization.position', 'quote.employee'])
             ->findOrFail($approvalData->trx_id);
 
-        if ($existingDataPCR->latest_status != "Submitted") {
+        if ($existingDataPCR->latest_status != "Submitted by Sales") {
             $data['status'] = 400;
             $data['result'] = $resultError;
             $data['message'] = $errorMessage . 'PCR is not in the correct status!';
@@ -3741,15 +3740,21 @@ class ApprovalsController extends BaseController
             return $data;
         }
 
-        $position = $existingDataPCR->approval->organization->position->id;
+        $systemConfigPosition = SystemConfig::where('id', '87')->first()->value;
+        $position = $existingDataPCR->approval->organization->position->sname;
+
         $latest_status = "Approved by ";
 
-        if ($position == 1175) {
-            $latest_status .= "MSDH";
+        $positionMappings = [];
+        foreach (explode('|', $systemConfigPosition) as $mapping) {
+            list($code, $name) = explode(':', $mapping);
+            $positionMappings[trim($name)] = trim($code);
         }
-        if ($position == 1273) {
-            $latest_status .= "MKTSR";
+
+        if (isset($positionMappings[$position])) {
+            $latest_status .= $positionMappings[$position];
         }
+
         $existingDataPCR->latest_status = $latest_status;
         $existingDataPCR->updated_by = $userId;
         $existingDataPCR->save();
@@ -3817,7 +3822,7 @@ class ApprovalsController extends BaseController
             return $data;
         }
 
-        $approver = Employee::where('user_id', $existingDataPCR->quote->approval->updated_by)->first();
+        $approver = Employee::where('user_id', $existingDataPCR->approval->updated_by)->first();
 
         $bodyMail = "
                         <div style='margin: 20px; font-family: Arial, sans-serif;'>
@@ -3911,10 +3916,10 @@ class ApprovalsController extends BaseController
         $resultError = "Oops! There is an Error.";
         $errorMessage = 'Error Description: ';
         $existingData->updated_by = $userId;
-        $existingDataPCR = PriceCalculationRequest::with(['approval.organization.position', 'quote'])
+        $existingDataPCR = PriceCalculationRequest::with(['approval.organization.position', 'quote.employee'])
             ->findOrFail($approvalData->trx_id);
 
-        if ($existingDataPCR->latest_status != "Submitted") {
+        if ($existingDataPCR->latest_status != "Submitted by Sales") {
             $data['status'] = 400;
             $data['result'] = $resultError;
             $data['message'] = $errorMessage . 'PCR is not in the correct status!';
@@ -3991,15 +3996,22 @@ class ApprovalsController extends BaseController
             $data['message'] = $errorMessage . "error crm : " . $decode3->error->message;
             return $data;
         }
-        $position = $existingDataPCR->approval->organization->position->id;
-        $latest_status = "Rejected by ";
 
-        if ($position == 1175) {
-            $latest_status .= "MSDH";
+        $systemConfigPosition = SystemConfig::where('id', '87')->first()->value;
+        $position = $existingDataPCR->approval->organization->position->sname;
+
+        $latest_status = "Approved by ";
+
+        $positionMappings = [];
+        foreach (explode('|', $systemConfigPosition) as $mapping) {
+            list($code, $name) = explode(':', $mapping);
+            $positionMappings[trim($name)] = trim($code);
         }
-        if ($position == 1273) {
-            $latest_status .= "MKTSR";
+
+        if (isset($positionMappings[$position])) {
+            $latest_status .= $positionMappings[$position];
         }
+
         $existingDataPCR->latest_status = $latest_status;
         $existingDataPCR->updated_by = $userId;
         $existingDataPCR->save();
@@ -4067,7 +4079,7 @@ class ApprovalsController extends BaseController
             return $data;
         }
 
-        $approver = Employee::where('user_id', $existingDataPCR->quote->approval->updated_by)->first();
+        $approver = Employee::where('user_id', $existingDataPCR->approval->updated_by)->first();
 
         $bodyMail = "
                         <div style='margin: 20px; font-family: Arial, sans-serif;'>
@@ -4162,11 +4174,11 @@ class ApprovalsController extends BaseController
         $resultError = "Oops! There is an Error.";
         $errorMessage = 'Error Description: ';
         $existingData->updated_by = $userId;
-        $existingDataSPK = WorkOrderLetter::with(['approval.organization.position', 'quote.quoteProduct'])
+        $existingDataSPK = WorkOrderLetter::with(['approval.organization.position', 'quote.quoteProduct', 'quote.employee'])
             ->findOrFail($approvalData->trx_id);
         $latest_status = $existingDataSPK->quote->transaction_type == "Ordinary" ? "Approved by system" : "Approved by PSDH";
 
-        if ($existingDataSPK->latest_status != "Submitted") {
+        if ($existingDataSPK->latest_status != "Submitted by Sales") {
             $data['status'] = 400;
             $data['result'] = $resultError;
             $data['message'] = $errorMessage . 'SPK is not in the correct status!';
@@ -4271,6 +4283,14 @@ class ApprovalsController extends BaseController
                 # code...
                 break;
         }
+
+        if (!$existingDataSPK->quote->quoteProduct[0]->serial_number_product) {
+            $data['status'] = 500;
+            $data['result'] = $resultError;
+            $data['message'] = $errorMessage . 'cURL Create SRO error: No data serial number product!';
+            return $data;
+        }
+
         $payload = array(
             "order_type" => $orderType,
             "planning_plant" => explode(" - ", $workLocation->sname)[0],
@@ -4589,10 +4609,10 @@ class ApprovalsController extends BaseController
         $resultError = "Oops! There is an Error.";
         $errorMessage = 'Error Description: ';
         $existingData->updated_by = $userId;
-        $existingDataSPK = WorkOrderLetter::with(['approval.organization.position', 'quote'])
+        $existingDataSPK = WorkOrderLetter::with(['approval.organization.position', 'quote.employee'])
             ->findOrFail($approvalData->trx_id);
 
-        if ($existingDataSPK->latest_status != "Submitted") {
+        if ($existingDataSPK->latest_status != "Submitted by Sales") {
             $data['status'] = 400;
             $data['result'] = $resultError;
             $data['message'] = $errorMessage . 'SPK is not in the correct status!';

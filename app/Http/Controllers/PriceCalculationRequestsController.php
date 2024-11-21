@@ -25,6 +25,7 @@ use App\Http\Models\WorkflowDetail;
 use App\Http\Models\EmailQueue;
 use App\Http\Models\PriceCalculationRequestProduct;
 use App\Http\Controllers\TransactionApprovalTrait;
+use App\Http\Models\WorkOrderLetter;
 use Illuminate\Http\Request;
 // use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Facades\DB;
@@ -89,17 +90,30 @@ class PriceCalculationRequestsController extends Controller
                 $attachment_pcr = $parameter["attachment_pcr"];
                 $need_support_ho = $parameter["need_support_ho"];
 
-                $save_quote = new Quote;
-                $save_quote->quote_number_id_crm = $quote_number_id_crm;
-                $save_quote->quote_id_crm = $quote_id_crm;
-                $save_quote->quote_no_crm = $quote_no_crm;
-                $save_quote->quote_name_crm = $quote_name_crm;
-                $save_quote->quote_description = $quote_description;
-                $save_quote->business_type = $business_type;
-                $save_quote->transaction_type = $transaction_type;
-                $save_quote->transaction_sub_type = $transaction_sub_type;
-                $save_quote->job_type = $job_type;
-                $save_quote->service_category = $service_category;
+                $existingQuote = Quote::where("quote_number_id_crm", $quote_number_id_crm)->first();
+
+                $save_quote = $existingQuote ?: new Quote;
+
+                if (!$existingQuote) {
+                    $save_quote->quote_number_id_crm = $quote_number_id_crm;
+                    $save_quote->quote_id_crm = $quote_id_crm;
+                    $save_quote->quote_no_crm = $quote_no_crm;
+                    $save_quote->quote_name_crm = $quote_name_crm;
+                    $save_quote->quote_description = $quote_description;
+                    $save_quote->business_type = $business_type;
+                    $save_quote->transaction_type = $transaction_type;
+                    $save_quote->transaction_sub_type = $transaction_sub_type;
+                    $save_quote->job_type = $job_type;
+                    $save_quote->service_category = $service_category;
+                    $save_quote->opportunity_id_crm = $opportunity_id_crm;
+                    $save_quote->topic = $topic;
+                    $save_quote->quote_status_crm = $quote_status_crm;
+                    $save_quote->quote_status_reason_crm = $quote_status_reason_crm;
+                    $save_quote->latest_status = "Submitted by Sales";
+                    $save_quote->material_group = $material_group;
+                    $save_quote->currency = $currency;
+                    $save_quote->serial_number = $serial_number;
+                }
 
                 $get_emp = Employee::where('nrp', '=', $owner)->first();
                 if ($get_emp) {
@@ -132,15 +146,6 @@ class PriceCalculationRequestsController extends Controller
                     return response()->json(['data' => $data], 200);
                 }
 
-                $save_quote->opportunity_id_crm = $opportunity_id_crm;
-                $save_quote->topic = $topic;
-                $save_quote->quote_status_crm = $quote_status_crm;
-                $save_quote->quote_status_reason_crm = $quote_status_reason_crm;
-                $save_quote->latest_status = "Submitted";
-                $save_quote->material_group = $material_group;
-                $save_quote->currency = $currency;
-                $save_quote->serial_number = $serial_number;
-
                 // Create PCR
                 $save_pcr = new PriceCalculationRequest();
                 $save_pcr->pcr_header_id_crm = $pcr_header_id_crm;
@@ -148,7 +153,7 @@ class PriceCalculationRequestsController extends Controller
                 $save_pcr->attachment_pcr = $attachment_pcr;
                 $save_pcr->need_support_ho = $need_support_ho;
                 $save_pcr->created_by = $save_quote->created_by;
-                $save_pcr->latest_status = "Submitted";
+                $save_pcr->latest_status = "Submitted by Sales";
 
                 if ($save_quote->save()) {
                     $save_pcr->quote_id = $save_quote->id;
@@ -196,22 +201,25 @@ class PriceCalculationRequestsController extends Controller
                         $pcr_product_id_crm = $item_product[$i]["pcr_product_id_crm"];
                         $serial_number_product = $item_product[$i]["serial_number_product"];
 
-                        $save_quote_product = new QuoteProduct;
-                        $save_quote_product->quote_id = $existingData->id;
-                        $save_quote_product->product_name = $product_name;
-                        $save_quote_product->part_number = $part_number;
-                        $save_quote_product->material_type = $material_type;
-                        $save_quote_product->storage_location = $storage_location;
-                        $save_quote_product->customer_material_number = $customer_material_number;
-                        $save_quote_product->product_description = $product_description;
-                        $save_quote_product->quote_product_id_crm = $quote_product_id_crm;
-                        $save_quote_product->quote_product_reference = $quote_product_reference;
-                        $save_quote_product->quantity = $quantity;
-                        $save_quote_product->material_group_product = $material_group_product;
-                        $save_quote_product->currency_product = $currency_product;
-                        $save_quote_product->serial_number_product = $serial_number_product;
-                        $save_quote_product->created_by = $existingData->created_by;
-                        $save_quote_product->save();
+                        $existingQuoteProduct = QuoteProduct::where('quote_id', $existingData->id)->first();
+                        $save_quote_product = $existingQuoteProduct ?: new QuoteProduct;
+                        if (!$existingQuoteProduct) {
+                            $save_quote_product->quote_id = $existingData->id;
+                            $save_quote_product->product_name = $product_name;
+                            $save_quote_product->part_number = $part_number;
+                            $save_quote_product->material_type = $material_type;
+                            $save_quote_product->storage_location = $storage_location;
+                            $save_quote_product->customer_material_number = $customer_material_number;
+                            $save_quote_product->product_description = $product_description;
+                            $save_quote_product->quote_product_id_crm = $quote_product_id_crm;
+                            $save_quote_product->quote_product_reference = $quote_product_reference;
+                            $save_quote_product->quantity = $quantity;
+                            $save_quote_product->material_group_product = $material_group_product;
+                            $save_quote_product->currency_product = $currency_product;
+                            $save_quote_product->serial_number_product = $serial_number_product;
+                            $save_quote_product->created_by = $existingData->created_by;
+                            $save_quote_product->save();
+                        }
 
                         $save_pcr_product = new PriceCalculationRequestProduct();
                         $save_pcr_product->pcr_id = $save_pcr->id;
@@ -271,6 +279,13 @@ class PriceCalculationRequestsController extends Controller
             default:
                 # code...
                 break;
+        }
+
+        $seeAllDataLocation = SystemConfig::where('id', 26)->first();
+
+        // jika need support ho, ubah location jadi HO
+        if ($savedPCR->need_support_ho == "Yes") {
+            $locationId = $seeAllDataLocation->value;
         }
         // Find approval hierarchy
         $flow = Flow::where('flow_name', $flowName)->first();
@@ -373,12 +388,12 @@ class PriceCalculationRequestsController extends Controller
 
                     $approverPosition = $approverList[0];
                     $approverData = $findSuperior;
-                    break; // Break the loop if an approver is found for the current level         
+                    break; // Break the loop if an approver is found for the current level
                 } else { // by position ID
                     // if ('PCR' == "E-SPB") {
                     /*
                         Handle non-superior approvers
-                        ketika pada workflow yang termaintan terdapat lebih dari satu posisi, 
+                        ketika pada workflow yang termaintan terdapat lebih dari satu posisi,
                         maka akan diambil posisi yang paling awal saja
                         diperhatikan proses maintain workflow yang sesuai dengan lapangan
                         digunakan pada : Presence (setelah dari Superior), E-SPB
@@ -475,7 +490,7 @@ class PriceCalculationRequestsController extends Controller
                     <div style='margin: 20px; font-family: Arial, sans-serif;'>
                         <p>Dear " . $position . ",</p>
                     <p>Please assist in providing the standard price for the following product or service:</p>
-                    
+
                     <h3>Request Detail:</h3>
                     <table style='width: 100%; border-collapse: collapse;'>
                         <tr>
@@ -511,7 +526,7 @@ class PriceCalculationRequestsController extends Controller
                             <td style='border: 1px solid #ddd; padding: 8px;'>" . $savedQuote->workLocation->sname . "</td>
                         </tr>
                     </table>
-                    <br> 
+                    <br>
                     <p>We appreciate your prompt response to ensure that we can continue with the necessary calculations and quotations.</p>
                     <br>
                     <p>You can view the detailed request in the Dikantor Apps.</p>
@@ -613,6 +628,76 @@ class PriceCalculationRequestsController extends Controller
             Log::error('Notification Error: ' . $e->getMessage());
             return false;
         }
+    }
+
+    public function listTypePCR(Request $request)
+    {
+        date_default_timezone_set('Asia/Jakarta');
+        $parameter = $request->all();
+        $bearerToken = $request->bearerToken();
+
+        if ($bearerToken != '' && $bearerToken != null) {
+            $auth = (object) $this->globalController->auth($bearerToken);
+            if (!isset($auth->original['error'])) {
+                $data_user = $this->globalController->get_info_user($auth->userId);
+
+                if ($data_user['status'] == 500) {
+                    return response()->json(['status' => 500, 'values' => $data_user['values']]);
+                }
+                // $userId = 2965;
+
+                /*------------------------------------------------------------------*/
+                /* get info user login in Global
+                    findNrp -> data from table user
+                    findEmp -> data from table Employee
+                    findOra -> data from table OrganizationAssignment
+                    findEwt -> data from table EmployeeWorktime
+                    to call data : $data_user['findEmp']->id
+                */
+                /*------------------------------------------------------------------*/
+
+                $ora_id = $data_user['findOra']->id;
+
+                $get_list = Flow::where('flow_name', 'LIKE', 'Price Calculation Request%')->get();
+                $transaction_types = array();
+                foreach ($get_list as $flow) {
+                    $transaction_types[] = substr($flow->flow_name, 26);
+                }
+
+                // $get_list = SystemConfig::where('id', '=', value: 67)->first();
+                // $exp_datas = explode(',', str_replace("_", " ", $get_list->value));
+                $return_values = array();
+                for ($i = 0; $i < count($transaction_types); $i++) {
+                    // $data = explode('~', $exp_datas[$i]);
+                    $transaction_type = $transaction_types[$i];
+
+                    $query = "SELECT count(*) as total
+                        FROM `crm-db`.trx_pcrs as pcrs
+                        JOIN `main-db`.trx_approvals as approvals on pcrs.approval_id = approvals.id
+                        JOIN `crm-db`.trx_quotes as quotes on pcrs.quote_id = quotes.id
+                        WHERE approvals.processed = 'waiting' AND approvals.ora_id = $ora_id AND lower(quotes.transaction_type) = '$transaction_type'";
+
+                    $count_data = DB::connection('main')->select($query);
+
+                    $return_values[] = array(
+                        'label' => $transaction_type,
+                        'url' => "",
+                        'count' => $count_data[0]->total
+                    );
+                }
+
+                $data['result'] = $return_values;
+                $data['message'] = 'Success';
+            } else {
+                $data['result'] = NULL;
+                $data['message'] = 'Token verification failed!';
+            }
+        } else {
+            $data['result'] = NULL;
+            $data['message'] = 'Authorization Required!';
+        }
+
+        return response()->json(['data' => $data], 200);
     }
 
     private function buildCustomWhereClause($filterObj, $related)
@@ -729,7 +814,6 @@ class PriceCalculationRequestsController extends Controller
                 $filters = $parameter['filters'] ?? null;
                 $transactionType = ucwords(strtolower($parameter['transactionType'] ?? "Job Order")); // JobOrder/General Overhaul/Ordinary
                 $isApproval = $parameter['isApproval'] ?? true;
-                $needSupportHO = $parameter['needSupportHO'] ?? true;
 
                 if ($transactionType != "Job Order" && $transactionType != "General Overhaul" && $transactionType != "Ordinary") {
                     $data['result'] = NULL;
@@ -759,7 +843,8 @@ class PriceCalculationRequestsController extends Controller
                     'sname' => null,
                     'full_name' => null,
                     'pcr_description' => null,
-                    'approval_id' => null
+                    'approval_id' => null,
+                    'integration_status' => null
                 ];
 
                 $related = [
@@ -801,7 +886,9 @@ class PriceCalculationRequestsController extends Controller
                     LEFT JOIN
                         trx_quotes AS quotes ON pcrs.quote_id = quotes.id
                     LEFT JOIN
-                        `main-db`.trx_approvals AS approvals ON quotes.approval_id = approvals.id
+                        `main-db`.trx_approvals AS approvals ON pcrs.approval_id = approvals.id
+                    LEFT JOIN
+                        `main-db`.ms_workflow_details AS workflow_details ON approvals.workflow_detail_id = workflow_details.id
                     LEFT JOIN
                         `main-db`.ms_work_locations AS work_locations ON quotes.work_location_id = work_locations.id
                     LEFT JOIN
@@ -813,18 +900,18 @@ class PriceCalculationRequestsController extends Controller
                 if ($specialWhere)
                     $conditions[] = $specialWhere;
                 if ($isApproval === true) {
-                    $conditions[] = "pcrs.latest_status = 'Submitted'";
+                    $conditions[] = "pcrs.latest_status = 'Submitted by Sales'";
 
-                    if ($position == 1175) {
-                        $conditions[] = "pcrs.need_support_ho = 'No' AND quotes.work_location_id = ?";
-                    }
-                    if ($position == 1273) {
+                    if ($workLocation != $seeAllDataLocation->value) {
+                        $conditions[] = "pcrs.need_support_ho = 'No' AND quotes.work_location_id = $workLocation";
+                    } else {
                         $conditions[] = "pcrs.need_support_ho = 'Yes'";
                     }
                 } else {
                     $conditions[] = "quotes.work_location_id = ?";
                 }
-                $conditions[] = "quotes.transaction_type = ?";
+                $conditions[] = "workflow_details.position_id_included = $position";
+                $conditions[] = "quotes.transaction_type = '$transactionType'";
 
                 if (count($conditions) > 0) {
                     $countQuery .= " WHERE " . implode(" AND ", $conditions);
@@ -837,7 +924,7 @@ class PriceCalculationRequestsController extends Controller
                 // Build the custom SQL query for data retrieval
                 $dataQuery = "
                     SELECT
-                        pcrs.id, pcrs.latest_status, pcrs.pcr_header_id_crm, pcrs.created_at, pcrs.pcr_description, pcrs.need_support_ho, pcrs.approval_id,
+                        pcrs.id, pcrs.latest_status, pcrs.pcr_header_id_crm, pcrs.created_at, pcrs.pcr_description, pcrs.need_support_ho, pcrs.approval_id, pcrs.integration_status,
                         quotes.transaction_type,
                         approvals.flow_name, approvals.processed,
                         work_locations.sname,
@@ -847,7 +934,9 @@ class PriceCalculationRequestsController extends Controller
                     LEFT JOIN
                         trx_quotes AS quotes ON pcrs.quote_id = quotes.id
                     LEFT JOIN
-                        `main-db`.trx_approvals AS approvals ON quotes.approval_id = approvals.id
+                        `main-db`.trx_approvals AS approvals ON pcrs.approval_id = approvals.id
+                    LEFT JOIN
+                        `main-db`.ms_workflow_details AS workflow_details ON approvals.workflow_detail_id = workflow_details.id
                     LEFT JOIN
                         `main-db`.ms_work_locations AS work_locations ON quotes.work_location_id = work_locations.id
                     LEFT JOIN
@@ -859,18 +948,18 @@ class PriceCalculationRequestsController extends Controller
                 if ($specialWhere)
                     $conditions[] = $specialWhere;
                 if ($isApproval === true) {
-                    $conditions[] = "pcrs.latest_status = 'Submitted'";
+                    $conditions[] = "pcrs.latest_status = 'Submitted by Sales'";
 
-                    if ($position == 1175) {
-                        $conditions[] = "pcrs.need_support_ho = 'No' AND quotes.work_location_id = ?";
-                    }
-                    if ($position == 1273) {
+                    if ($workLocation != $seeAllDataLocation->value) {
+                        $conditions[] = "pcrs.need_support_ho = 'No' AND quotes.work_location_id = $workLocation";
+                    } else {
                         $conditions[] = "pcrs.need_support_ho = 'Yes'";
                     }
                 } else {
                     $conditions[] = "quotes.work_location_id = ?";
                 }
-                $conditions[] = "quotes.transaction_type = ?";
+                $conditions[] = "workflow_details.position_id_included = $position";
+                $conditions[] = "quotes.transaction_type = '$transactionType'";
 
                 if (count($conditions) > 0) {
                     $dataQuery .= " WHERE " . implode(" AND ", $conditions);
@@ -1002,13 +1091,15 @@ class PriceCalculationRequestsController extends Controller
                     return response()->json(['data' => $data], 404);
                 }
 
-                if (str_contains($pcrProduct->pcr->latest_status, 'Approved') == false) {
+                if (!str_contains($pcrProduct->pcr->latest_status, 'Approved')) {
                     $data['result'] = NULL;
                     $data['message'] = "You can't edit non-approved PCR!";
                     return response()->json(['data' => $data], 404);
                 }
 
-                if ($pcrProduct->pcr->quote->transaction_type == "Ordinary" && str_contains($pcrProduct->pcr->quote->spk->latest_status, 'Approved') == false) {
+                $spk = WorkOrderLetter::where('quote_id', $pcrProduct->pcr->quote_id)->first();
+
+                if ($pcrProduct->pcr->quote->transaction_type == "Ordinary" && $spk && !str_contains($spk->latest_status, 'Approved')) {
                     $data['result'] = NULL;
                     $data['message'] = "You can't edit non-approved SPK for Ordinary type!";
                     return response()->json(['data' => $data], 404);
@@ -1136,7 +1227,15 @@ class PriceCalculationRequestsController extends Controller
                         return response()->json(['data' => $data], 404);
                     }
 
-                    if ($pcrData->quote->transaction_type == "Ordinary" && str_contains($pcrData->quote->spk->latest_status, 'Approved') == false) {
+                    if (!str_contains($pcrData->latest_status, 'Approved')) {
+                        $data['result'] = NULL;
+                        $data['message'] = "You can't edit non-approved PCR!";
+                        return response()->json(['data' => $data], 404);
+                    }
+
+                    $spk = WorkOrderLetter::where('quote_id', $pcrData->quote_id)->first();
+
+                    if ($pcrData->quote->transaction_type == "Ordinary" && $spk && !str_contains($spk->latest_status, 'Approved')) {
                         $data['result'] = NULL;
                         $data['message'] = "You can't edit non-approved SPK for Ordinary type!";
                         return response()->json(['data' => $data], 404);
@@ -1294,7 +1393,15 @@ class PriceCalculationRequestsController extends Controller
                     return response()->json(['data' => $data], 404);
                 }
 
-                if ($pcrData->quote->transaction_type == "Ordinary" && str_contains($pcrData->quote->spk->latest_status, 'Approved') == false) {
+                if (!str_contains($pcrData->latest_status, 'Approved')) {
+                    $data['result'] = NULL;
+                    $data['message'] = "You can't edit non-approved PCR!";
+                    return response()->json(['data' => $data], 404);
+                }
+
+                $spk = WorkOrderLetter::where('quote_id', $pcrData->quote_id)->first();
+
+                if ($pcrData->quote->transaction_type == "Ordinary" && $spk && !str_contains($spk->latest_status, 'Approved')) {
                     $data['result'] = NULL;
                     $data['message'] = "You can't edit non-approved SPK for Ordinary type!";
                     return response()->json(['data' => $data], 404);
@@ -1651,7 +1758,7 @@ class PriceCalculationRequestsController extends Controller
                 $scope_resp_company = $parameter["scope_resp_company"] ?? null;
                 $scope_resp_customer = $parameter["scope_resp_customer"] ?? null;
 
-                $pcr = PriceCalculationRequest::with(['quote.customer', 'quote.employee', 'quote.workLocation', 'quote.spk', 'products'])
+                $pcr = PriceCalculationRequest::with(['quote.customer', 'quote.employee', 'quote.workLocation', 'quote.spk', 'products', 'approval.organization.position'])
                     ->where('id', $id)
                     ->where('latest_status', 'LIKE', 'Approved by%')
                     ->first();
@@ -1662,7 +1769,15 @@ class PriceCalculationRequestsController extends Controller
                     return response()->json(['data' => $data], 404);
                 }
 
-                if ($pcr->quote->transaction_type == "Ordinary" && str_contains($pcr->quote->spk->latest_status, 'Approved') == false) {
+                if (!str_contains($pcr->latest_status, 'Approved')) {
+                    $data['result'] = NULL;
+                    $data['message'] = "You can't edit non-approved PCR!";
+                    return response()->json(['data' => $data], 404);
+                }
+
+                $spk = WorkOrderLetter::where('quote_id', $pcr->quote_id)->first();
+
+                if ($pcr->quote->transaction_type == "Ordinary" && $spk && !str_contains($spk->latest_status, 'Approved')) {
                     $data['result'] = NULL;
                     $data['message'] = "You can't edit non-approved SPK for Ordinary type!";
                     return response()->json(['data' => $data], 404);
@@ -1813,6 +1928,21 @@ class PriceCalculationRequestsController extends Controller
                         return response()->json(['data' => $data], 500);
                     }
 
+                    $systemConfigPosition = SystemConfig::where('id', '87')->first()->value;
+                    $position = $pcr->approval->organization->position->sname;
+
+                    $latest_status = "Submitted by ";
+
+                    $positionMappings = [];
+                    foreach (explode('|', $systemConfigPosition) as $mapping) {
+                        list($code, $name) = explode(':', $mapping);
+                        $positionMappings[trim($name)] = trim($code);
+                    }
+
+                    if (isset($positionMappings[$position])) {
+                        $latest_status .= $positionMappings[$position];
+                    }
+
                     $pcr->update([
                         'total_cogs' => $total_cogs,
                         'total_bottom_price' => $total_bottom_price,
@@ -1832,6 +1962,7 @@ class PriceCalculationRequestsController extends Controller
                         'scope_resp_customer' => $scope_resp_customer,
                         'updated_by' => $userId,
                         'integration_status' => 'fully_integrated_crm',
+                        'latest_status' => $latest_status,
                         'updated_at' => Carbon::now()
                     ]);
 
@@ -1991,7 +2122,15 @@ class PriceCalculationRequestsController extends Controller
                     return response()->json(['data' => $data], 404);
                 }
 
-                if ($pcr->quote->transaction_type == "Ordinary" && str_contains($pcr->quote->spk->latest_status, 'Approved') == false) {
+                if (!str_contains($pcr->latest_status, 'Approved')) {
+                    $data['result'] = NULL;
+                    $data['message'] = "You can't edit non-approved PCR!";
+                    return response()->json(['data' => $data], 404);
+                }
+
+                $spk = WorkOrderLetter::where('quote_id', $pcr->quote_id)->first();
+
+                if ($pcr->quote->transaction_type == "Ordinary" && $spk && !str_contains($spk->latest_status, 'Approved')) {
                     $data['result'] = NULL;
                     $data['message'] = "You can't edit non-approved SPK for Ordinary type!";
                     return response()->json(['data' => $data], 404);
