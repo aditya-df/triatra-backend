@@ -25,6 +25,7 @@ use App\Http\Models\WorkflowDetail;
 use App\Http\Models\EmailQueue;
 use App\Http\Models\PriceCalculationRequestProduct;
 use App\Http\Controllers\TransactionApprovalTrait;
+use App\Http\Models\WorkOrderLetter;
 use Illuminate\Http\Request;
 // use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Facades\DB;
@@ -108,7 +109,7 @@ class PriceCalculationRequestsController extends Controller
                     $save_quote->topic = $topic;
                     $save_quote->quote_status_crm = $quote_status_crm;
                     $save_quote->quote_status_reason_crm = $quote_status_reason_crm;
-                    $save_quote->latest_status = "Submitted";
+                    $save_quote->latest_status = "Submitted by Sales";
                     $save_quote->material_group = $material_group;
                     $save_quote->currency = $currency;
                     $save_quote->serial_number = $serial_number;
@@ -152,7 +153,7 @@ class PriceCalculationRequestsController extends Controller
                 $save_pcr->attachment_pcr = $attachment_pcr;
                 $save_pcr->need_support_ho = $need_support_ho;
                 $save_pcr->created_by = $save_quote->created_by;
-                $save_pcr->latest_status = "Submitted";
+                $save_pcr->latest_status = "Submitted by Sales";
 
                 if ($save_quote->save()) {
                     $save_pcr->quote_id = $save_quote->id;
@@ -280,9 +281,11 @@ class PriceCalculationRequestsController extends Controller
                 break;
         }
 
+        $seeAllDataLocation = SystemConfig::where('id', 26)->first();
+
         // jika need support ho, ubah location jadi HO
         if ($savedPCR->need_support_ho == "Yes") {
-            $locationId = 25;
+            $locationId = $seeAllDataLocation->value;
         }
         // Find approval hierarchy
         $flow = Flow::where('flow_name', $flowName)->first();
@@ -626,6 +629,7 @@ class PriceCalculationRequestsController extends Controller
 
                 $position = $data_user['findOra']->position_id;
                 $workLocation = $data_user['findOra']->work_location_id;
+                $seeAllDataLocation = SystemConfig::where('id', 26)->first();
 
                 $get_list = Flow::where('flow_name', 'LIKE', 'Price Calculation Request%')->get();
                 $transaction_types = array();
@@ -642,8 +646,8 @@ class PriceCalculationRequestsController extends Controller
                         JOIN `main-db`.trx_approvals as approvals on pcrs.approval_id = approvals.id
                         JOIN `main-db`.ms_workflow_details as workflow_details on approvals.workflow_detail_id = workflow_details.id
                         JOIN `crm-db`.trx_quotes as quotes on pcrs.quote_id = quotes.id
-                        WHERE approvals.processed = 'waiting' AND workflow_details.position_id_included = $position AND lower(quotes.transaction_type) = '$transaction_type'" .
-                        ($workLocation != 25 ? " AND quotes.work_location_id = $workLocation" : "");
+                        WHERE pcrs.latest_status = 'Submitted by Sales' AND workflow_details.position_id_included = $position AND quotes.transaction_type = '$transaction_type'" .
+                        ($workLocation != $seeAllDataLocation->value ? "AND pcrs.need_support_ho = 'No' AND quotes.work_location_id = $workLocation" : "AND pcrs.need_support_ho = 'Yes'");
 
                     $count_data = DB::connection('main')->select($query);
 
@@ -848,7 +852,9 @@ class PriceCalculationRequestsController extends Controller
                     LEFT JOIN
                         trx_quotes AS quotes ON pcrs.quote_id = quotes.id
                     LEFT JOIN
-                        `main-db`.trx_approvals AS approvals ON quotes.approval_id = approvals.id
+                        `main-db`.trx_approvals AS approvals ON pcrs.approval_id = approvals.id
+                    LEFT JOIN
+                        `main-db`.ms_workflow_details AS workflow_details ON approvals.workflow_detail_id = workflow_details.id
                     LEFT JOIN
                         `main-db`.ms_work_locations AS work_locations ON quotes.work_location_id = work_locations.id
                     LEFT JOIN
@@ -860,9 +866,9 @@ class PriceCalculationRequestsController extends Controller
                 if ($specialWhere)
                     $conditions[] = $specialWhere;
                 if ($isApproval === true) {
-                    $conditions[] = "pcrs.latest_status = 'Submitted'";
+                    $conditions[] = "pcrs.latest_status = 'Submitted by Sales'";
 
-                    if ($workLocation != 25) {
+                    if ($workLocation != $seeAllDataLocation->value) {
                         $conditions[] = "pcrs.need_support_ho = 'No' AND quotes.work_location_id = $workLocation";
                     } else {
                         $conditions[] = "pcrs.need_support_ho = 'Yes'";
@@ -870,6 +876,7 @@ class PriceCalculationRequestsController extends Controller
                 } else {
                     $conditions[] = "quotes.work_location_id = $workLocation";
                 }
+                $conditions[] = "workflow_details.position_id_included = $position";
                 $conditions[] = "quotes.transaction_type = '$transactionType'";
 
                 if (count($conditions) > 0) {
@@ -893,7 +900,9 @@ class PriceCalculationRequestsController extends Controller
                     LEFT JOIN
                         trx_quotes AS quotes ON pcrs.quote_id = quotes.id
                     LEFT JOIN
-                        `main-db`.trx_approvals AS approvals ON quotes.approval_id = approvals.id
+                        `main-db`.trx_approvals AS approvals ON pcrs.approval_id = approvals.id
+                    LEFT JOIN
+                        `main-db`.ms_workflow_details AS workflow_details ON approvals.workflow_detail_id = workflow_details.id
                     LEFT JOIN
                         `main-db`.ms_work_locations AS work_locations ON quotes.work_location_id = work_locations.id
                     LEFT JOIN
@@ -905,9 +914,9 @@ class PriceCalculationRequestsController extends Controller
                 if ($specialWhere)
                     $conditions[] = $specialWhere;
                 if ($isApproval === true) {
-                    $conditions[] = "pcrs.latest_status = 'Submitted'";
+                    $conditions[] = "pcrs.latest_status = 'Submitted by Sales'";
 
-                    if ($workLocation != 25) {
+                    if ($workLocation != $seeAllDataLocation->value) {
                         $conditions[] = "pcrs.need_support_ho = 'No' AND quotes.work_location_id = $workLocation";
                     } else {
                         $conditions[] = "pcrs.need_support_ho = 'Yes'";
@@ -915,6 +924,7 @@ class PriceCalculationRequestsController extends Controller
                 } else {
                     $conditions[] = "quotes.work_location_id = $workLocation";
                 }
+                $conditions[] = "workflow_details.position_id_included = $position";
                 $conditions[] = "quotes.transaction_type = '$transactionType'";
 
                 if (count($conditions) > 0) {
@@ -1085,13 +1095,15 @@ class PriceCalculationRequestsController extends Controller
                     return response()->json(['data' => $data], 404);
                 }
 
-                if (str_contains($pcrProduct->pcr->latest_status, 'Approved') == false) {
+                if (!str_contains($pcrProduct->pcr->latest_status, 'Approved')) {
                     $data['result'] = NULL;
                     $data['message'] = "You can't edit non-approved PCR!";
                     return response()->json(['data' => $data], 404);
                 }
 
-                if ($pcrProduct->pcr->quote->transaction_type == "Ordinary" && str_contains($pcrProduct->pcr->quote->spk->latest_status, 'Approved') == false) {
+                $spk = WorkOrderLetter::where('quote_id', $pcrProduct->pcr->quote_id)->first();
+
+                if ($pcrProduct->pcr->quote->transaction_type == "Ordinary" && $spk && !str_contains($spk->latest_status, 'Approved')) {
                     $data['result'] = NULL;
                     $data['message'] = "You can't edit non-approved SPK for Ordinary type!";
                     return response()->json(['data' => $data], 404);
@@ -1219,7 +1231,15 @@ class PriceCalculationRequestsController extends Controller
                         return response()->json(['data' => $data], 404);
                     }
 
-                    if ($pcrData->quote->transaction_type == "Ordinary" && str_contains($pcrData->quote->spk->latest_status, 'Approved') == false) {
+                    if (!str_contains($pcrData->latest_status, 'Approved')) {
+                        $data['result'] = NULL;
+                        $data['message'] = "You can't edit non-approved PCR!";
+                        return response()->json(['data' => $data], 404);
+                    }
+    
+                    $spk = WorkOrderLetter::where('quote_id', $pcrData->quote_id)->first();
+    
+                    if ($pcrData->quote->transaction_type == "Ordinary" && $spk && !str_contains($spk->latest_status, 'Approved')) {
                         $data['result'] = NULL;
                         $data['message'] = "You can't edit non-approved SPK for Ordinary type!";
                         return response()->json(['data' => $data], 404);
@@ -1377,7 +1397,15 @@ class PriceCalculationRequestsController extends Controller
                     return response()->json(['data' => $data], 404);
                 }
 
-                if ($pcrData->quote->transaction_type == "Ordinary" && str_contains($pcrData->quote->spk->latest_status, 'Approved') == false) {
+                if (!str_contains($pcrData->latest_status, 'Approved')) {
+                    $data['result'] = NULL;
+                    $data['message'] = "You can't edit non-approved PCR!";
+                    return response()->json(['data' => $data], 404);
+                }
+
+                $spk = WorkOrderLetter::where('quote_id', $pcrData->quote_id)->first();
+
+                if ($pcrData->quote->transaction_type == "Ordinary" && $spk && !str_contains($spk->latest_status, 'Approved')) {
                     $data['result'] = NULL;
                     $data['message'] = "You can't edit non-approved SPK for Ordinary type!";
                     return response()->json(['data' => $data], 404);
@@ -1734,7 +1762,7 @@ class PriceCalculationRequestsController extends Controller
                 $scope_resp_company = $parameter["scope_resp_company"] ?? null;
                 $scope_resp_customer = $parameter["scope_resp_customer"] ?? null;
 
-                $pcr = PriceCalculationRequest::with(['quote.customer', 'quote.employee', 'quote.workLocation', 'quote.spk', 'products'])
+                $pcr = PriceCalculationRequest::with(['quote.customer', 'quote.employee', 'quote.workLocation', 'quote.spk', 'products', 'approval.organization.position'])
                     ->where('id', $id)
                     ->where('latest_status', 'LIKE', 'Approved by%')
                     ->first();
@@ -1745,7 +1773,15 @@ class PriceCalculationRequestsController extends Controller
                     return response()->json(['data' => $data], 404);
                 }
 
-                if ($pcr->quote->transaction_type == "Ordinary" && str_contains($pcr->quote->spk->latest_status, 'Approved') == false) {
+                if (!str_contains($pcr->latest_status, 'Approved')) {
+                    $data['result'] = NULL;
+                    $data['message'] = "You can't edit non-approved PCR!";
+                    return response()->json(['data' => $data], 404);
+                }
+
+                $spk = WorkOrderLetter::where('quote_id', $pcr->quote_id)->first();
+
+                if ($pcr->quote->transaction_type == "Ordinary" && $spk && !str_contains($spk->latest_status, 'Approved')) {
                     $data['result'] = NULL;
                     $data['message'] = "You can't edit non-approved SPK for Ordinary type!";
                     return response()->json(['data' => $data], 404);
@@ -1896,6 +1932,21 @@ class PriceCalculationRequestsController extends Controller
                         return response()->json(['data' => $data], 500);
                     }
 
+                    $systemConfigPosition = SystemConfig::where('id', '87')->first()->value;
+                    $position = $pcr->approval->organization->position->sname;
+
+                    $latest_status = "Submitted by ";
+
+                    $positionMappings = [];
+                    foreach (explode('|', $systemConfigPosition) as $mapping) {
+                        list($code, $name) = explode(':', $mapping);
+                        $positionMappings[trim($name)] = trim($code);
+                    }
+
+                    if (isset($positionMappings[$position])) {
+                        $latest_status .= $positionMappings[$position];
+                    }
+
                     $pcr->update([
                         'total_cogs' => $total_cogs,
                         'total_bottom_price' => $total_bottom_price,
@@ -1915,6 +1966,7 @@ class PriceCalculationRequestsController extends Controller
                         'scope_resp_customer' => $scope_resp_customer,
                         'updated_by' => $userId,
                         'integration_status' => 'fully_integrated_crm',
+                        'latest_status' => $latest_status,
                         'updated_at' => Carbon::now()
                     ]);
 
@@ -2074,7 +2126,15 @@ class PriceCalculationRequestsController extends Controller
                     return response()->json(['data' => $data], 404);
                 }
 
-                if ($pcr->quote->transaction_type == "Ordinary" && str_contains($pcr->quote->spk->latest_status, 'Approved') == false) {
+                if (!str_contains($pcr->latest_status, 'Approved')) {
+                    $data['result'] = NULL;
+                    $data['message'] = "You can't edit non-approved PCR!";
+                    return response()->json(['data' => $data], 404);
+                }
+
+                $spk = WorkOrderLetter::where('quote_id', $pcr->quote_id)->first();
+
+                if ($pcr->quote->transaction_type == "Ordinary" && $spk && !str_contains($spk->latest_status, 'Approved')) {
                     $data['result'] = NULL;
                     $data['message'] = "You can't edit non-approved SPK for Ordinary type!";
                     return response()->json(['data' => $data], 404);
