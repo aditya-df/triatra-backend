@@ -318,12 +318,11 @@ class WorkOrderLettersController extends Controller
 
     public function addnewApproval($savedQuote, $savedSPK, $userId, $oraId, $employeeId, $locationId, $dateProcess, $trxId, $levelProcess)
     {
-        $flowName = 'Surat Perintah Kerja';
         // Find approval hierarchy
-        $flow = Flow::where('flow_name', $flowName)->first();
+        $flow = Flow::where('flow_name', 'Surat Perintah Kerja')->first();
 
         if (!$flow) {
-            return ['status' => true, 'values' => '... contact IT now!', 'workflow' => $flowName];
+            return ['status' => true, 'values' => '... contact IT now!', 'workflow' => 'Surat Perintah Kerja'];
         }
 
         $workflowHead = Workflow::where(['flow_id' => $flow->id, 'work_location_id' => $locationId])
@@ -420,12 +419,12 @@ class WorkOrderLettersController extends Controller
 
                     $approverPosition = $approverList[0];
                     $approverData = $findSuperior;
-                    break; // Break the loop if an approver is found for the current level         
+                    break; // Break the loop if an approver is found for the current level
                 } else { // by position ID
                     // if ('SPK' == "E-SPB") {
                     /*
                         Handle non-superior approvers
-                        ketika pada workflow yang termaintan terdapat lebih dari satu posisi, 
+                        ketika pada workflow yang termaintan terdapat lebih dari satu posisi,
                         maka akan diambil posisi yang paling awal saja
                         diperhatikan proses maintain workflow yang sesuai dengan lapangan
                         digunakan pada : Presence (setelah dari Superior), E-SPB
@@ -490,14 +489,14 @@ class WorkOrderLettersController extends Controller
         }
 
         if ($levelProcess > $maxLevel) {
-            return ['status' => true, 'finish' => true, 'values' => 'Done approve', 'workflow' => $flowName, 'notes' => 'at ' . $notes];
+            return ['status' => true, 'finish' => true, 'values' => 'Done approve', 'workflow' => 'SPK', 'notes' => 'at ' . $notes];
         }
 
         $currentDateTime = date('Y-m-d H:i:s');
 
         $newApproval = new Approval;
         $newApproval->trx_id = $trxId;
-        $newApproval->flow_name = $flowName;
+        $newApproval->flow_name = 'Surat Perintah Kerja';
         $newApproval->workflow_detail_id = $workflowData->id;
         $newApproval->processed = 'waiting';
         $newApproval->ora_id = $approverData[0]->approver_ora_id;
@@ -523,7 +522,7 @@ class WorkOrderLettersController extends Controller
                 <div style='margin: 20px; font-family: Arial, sans-serif;'>
                     <p>Dear " . $position . ",</p>
                     <p>Please review and kindly approve the Surat Perintah Kerja (SPK) below to initiate the service order process. Please note that for service ordinary transactions, the system will proceed with automatic approval.</p>
-                    
+
                     <h3>Request Detail:</h3>
                     <table style='width: 100%; border-collapse: collapse;'>
                         <tr>
@@ -559,7 +558,7 @@ class WorkOrderLettersController extends Controller
                             <td style='border: 1px solid #ddd; padding: 8px;'>" . $savedQuote->workLocation->sname . "</td>
                         </tr>
                     </table>
-                    <br> 
+                    <br>
                     <p>We appreciate your prompt approval to ensure the smooth continuation of the service order process.</p>
                     <br>
                     <p>You can view the detailed request in the Dikantor Apps.</p>
@@ -573,7 +572,7 @@ class WorkOrderLettersController extends Controller
                 <div style='margin: 20px; font-family: Arial, sans-serif;'>
                     <p>Dear " . $position . ",</p>
                     <p>Please review and kindly approve the Surat Perintah Kerja (SPK) below to initiate the service order process.</p>
-                    
+
                     <h3>Request Detail:</h3>
                     <table style='width: 100%; border-collapse: collapse;'>
                         <tr>
@@ -609,7 +608,7 @@ class WorkOrderLettersController extends Controller
                             <td style='border: 1px solid #ddd; padding: 8px;'>" . $savedQuote->workLocation->sname . "</td>
                         </tr>
                     </table>
-                    <br> 
+                    <br>
                     <p>We appreciate your prompt approval to ensure the smooth continuation of the service order process.</p>
                     <br>
                     <p>You can view the detailed request in the Dikantor Apps.</p>
@@ -626,8 +625,6 @@ class WorkOrderLettersController extends Controller
             }
 
             DB::commit();
-
-            $processedUserIds = [];
 
             foreach ($approverData as $approver) {
                 // Jika user_id sudah ada dalam array, skip iterasi
@@ -960,7 +957,7 @@ class WorkOrderLettersController extends Controller
                 // Build the custom SQL query for data retrieval
                 $dataQuery = "
                     SELECT
-                        spks.id, spks.latest_status, spks.spk_header_id_crm, spks.created_at, spks.spk_description, spks.approval_id, spks.sro_number_sap,
+                        spks.id, spks.latest_status, spks.spk_header_id_crm, spks.created_at, spks.spk_description, spks.approval_id,
                         quotes.transaction_type,
                         approvals.flow_name, approvals.processed,
                         work_locations.sname,
