@@ -505,58 +505,7 @@ class PurchaseAgreementController extends Controller
                         ], 500);
                     }
                 }
-                // Email 
 
-                $pjb_id = $purchase_agreement->id;
-                $transaction_type = "pjb";
-
-                $bodyMail = "   
-
-                <div style='margin: 20px; font-family: Arial, sans-serif; color: #333; max-width: 600px;'>
-                        <p><strong>Dear Name ".$get_emp->full_name.",</strong></p>
-                        <p>Your PJB form is still incomplete. Please complete it at your earliest convenience.</p>
-
-                        <div style='text-align: center; background-color: #FFFFFF; border-radius: 10px; padding: 20px; border: 1px solid #e0e0e0;'>
-                            <h3 style='margin-top: 0; font-size: 18px; padding-bottom: 10px;'>". $purchase_agreement->agreement_number ."</h3>
-                        <!-- Approval Button -->
-                        <div style=' margin-top: 20px; align-item: center;'>
-                             <a href='" . env('URL_DESKTOP') . "/#/hc/employee-management/approval-monitoring/203?id=".$pjb_id."&type=".$transaction_type."' target='_blank'
-                                style='display: inline-block; padding: 12px 24px; font-size: 16px; color: white; background-color: #FB7B70; border-radius: 5px; text-decoration: none;'>
-                                Click here to access
-                            </a>
-                        </div>
-                          
-                        </div>
-
-                        <!-- Footer -->
-                        <p style='margin-top: 20px;'>Needs to be completed before proceeding. Thank you for your prompt attention to this matter.  Thank you!</p>
-                            <p>Best regards,
-                        <strong>
-                            <br>Dikantor Team<br>PT Triatra Sinergia Pratama</p>
-                        </strong>
-                    </div>
-                </div>
-                ";
-                    // Find the first existing employee by ascending ID
-                    $employee = Employee::orderBy('id', 'asc')->first();
-                    
-
-                    if (!$employee) {
-                        Log::error('Failed to find any employee in the database');
-                        return response()->json(['error' => 'Employee not found'], 404);
-                    }
-                    // send mail
-                    $newMail = new EmailQueue;
-                    $newMail->recipient_email = $employee->office_email;
-                    $newMail->user_id_target = $employee->user_id;
-                    $newMail->subject = 'Complete Your PJB Form' . $Quote . '-' . $name . '-' . $type;
-                    $newMail->email_type = 'triatra';
-                    $newMail->email_body_custom = $bodyMail;
-                    $newMail->action_from = 'approval';
-                    $newMail->status_send = false;
-                    $newMail->created_by =  $employee->user->id;
-                    $newMail->save();
-                
                 return response()->json([
                     'message' => 'Purchase Agreement created successfully'
                 ]);
@@ -675,7 +624,7 @@ class PurchaseAgreementController extends Controller
 
                 // Email req Approval awal manager
                 $number_pjb = $purchaseAgreement->agreement_number;
-                $pjb_id = $purchaseAgreement->id;
+                $pjb_id = $purchaseAgreement;
                 $transaction_type = "pjb";
 
                 $get_user = User::where('id', $userId)->first();
@@ -683,13 +632,13 @@ class PurchaseAgreementController extends Controller
                 $bodyMail = "
 
                 <div style='margin: 20px; font-family: Arial, sans-serif; color: #333; max-width: 600px;'>
-                        <strong><p>Dear ".$purchaseAgreement->approval->employee->full_name.",</p></strong>
+                        <strong><p>Dear Name ".$purchaseAgreement->approval->employee->full_name.",</p></strong>
                         <p>Please review and approve the PJB. Please ensure all data is accurate and correct.</p>
 
                            <div style='display: flex; align-items: center; margin-bottom: 20px;'>
-                                <img src='https://ui-avatars.com/api/?name=" . $get_user->sname . "'
-                                    alt='" . $get_user->sname . "'
-                                    style='border-radius: 50%; width: 48px; height: 48px; margin-right: 10px;'>
+                              <img src='https://ui-avatars.com/api/?name=" . $get_user->sname . "&background=A0A2CE&color=fff'
+                                alt='" . $get_user->sname . "'
+                                style='border-radius: 50%; width: 48px; height: 48px; margin-right: 10px;'>
                                 <div>
                                 <strong style='display: block;'>" . $get_user->sname . "</strong>
                                 <span style='color: #888;'>Requester</span>
@@ -697,7 +646,7 @@ class PurchaseAgreementController extends Controller
                         </div>
 
                         <div style='text-align: center; background-color: #FFFFFF; border-radius: 10px; padding: 20px; border: 1px solid #e0e0e0;'>
-                        <p>Is sending you a request to approve this PJB</p>
+                          <p>Is sending you a request to approve this PJB</p>
                             <h3 style='margin-top: 0; font-size: 18px; padding-bottom: 10px;'>".$number_pjb."</h3>
                         <!-- Approval Button -->
                         <div style=' margin-top: 20px; align-item: center;'>
@@ -716,7 +665,7 @@ class PurchaseAgreementController extends Controller
                         </strong>
                     </div>
                 </div>
-                ";
+            ";
 
                 $currentDateTime = date('Y-m-d H:i:s');
 
@@ -724,7 +673,7 @@ class PurchaseAgreementController extends Controller
                 $newMail = new EmailQueue;
                 $newMail->recipient_email = $purchaseAgreement->approval->employee->office_email;
                 $newMail->user_id_target = $purchaseAgreement->approval->employee->user_id;
-                $newMail->subject = 'Request Approval PJB' . $number_pjb ;
+                $newMail->subject = 'Request Approval PJB' . 'PJB - ' . $number_pjb ;
                 $newMail->email_body_custom = $bodyMail;
                 $newMail->action_from = 'Request Approval PJB';
                 $newMail->status_send = false;
@@ -835,6 +784,7 @@ class PurchaseAgreementController extends Controller
                     trx_purchase_agreements.latest_status,
                     trx_purchase_agreements.pjb_type,
                     trx_purchase_agreements.file_pjb_sign_customer,
+                    trx_purchase_agreements.reject_reason,
                     GROUP_CONCAT(trx_quote_products.product_name SEPARATOR ', ') AS product_name
                 FROM
                     trx_purchase_agreements
@@ -844,7 +794,7 @@ class PurchaseAgreementController extends Controller
             ";
 
         if ($status == 'active') {
-            $specialWhere = "(trx_purchase_agreements.latest_status = 'Fully Approved' OR trx_purchase_agreements.latest_status = 'Completed')";
+            $specialWhere = "(trx_purchase_agreements.latest_status = 'Fully Approved' OR trx_purchase_agreements.latest_status = 'Completed' OR trx_purchase_agreements.latest_status = 'Waiting to upload')";
             if ($whereCondition || $specialWhere) {
                 $countQuery .= " WHERE ";
                 $conditions = [];
@@ -882,7 +832,7 @@ class PurchaseAgreementController extends Controller
                     trx_purchase_agreements.pjb_type
                 ORDER BY $sort_by $sort_type LIMIT $per_page OFFSET $offset;
             ";
-            dd($dataQuery);
+
             $purchaseAgreement = DB::connection('crm')->select($dataQuery);
 
             $pagination = [
@@ -907,7 +857,7 @@ class PurchaseAgreementController extends Controller
             }
         } else {
              if ($position_name === "BUSINESS CONSULTANT") {
-                $specialWhere = "(trx_purchase_agreements.latest_status != 'Fully Approved' AND trx_purchase_agreements.latest_status != 'Completed') AND (trx_quotes.employee_id = $get_emp->id)";
+                $specialWhere = "(trx_purchase_agreements.latest_status != 'Fully Approved' AND trx_purchase_agreements.latest_status != 'Completed' AND trx_purchase_agreements.latest_status != 'Waiting to upload') AND (trx_quotes.employee_id = $get_emp->id)";
                 if ($whereCondition || $specialWhere) {
                     $countQuery .= " WHERE ";
                     $conditions = [];
@@ -1066,6 +1016,61 @@ class PurchaseAgreementController extends Controller
         }
     }
 
+    function countPurchaseAgreementAndAddendumList(Request $request) : JsonResponse {
+        $bearerToken = $request->bearerToken();
+        if (!$bearerToken) {
+            return response()->json([
+                'message' => 'Authentication required!'
+            ], 401);
+        }
+        $auth = (object) $this->globalController->auth($bearerToken);
+        if (isset($auth->original['error'])) {
+            return response()->json([
+                "message" => 'Token Verification failed!'
+            ], 401);
+        }
+
+
+        $data_user = $this->globalController->get_info_user($auth->userId);
+        $position_name = $data_user["findOra"]->position->sname;
+        if ($position_name != 'BUSINESS CONSULTANT') {
+            return response()->json([
+                'message' => 'You are not authorized to access this page, please contact your administrator!'
+            ], 503);
+        }
+        $userId = $auth->userId;
+        $get_emp = Employee::where('user_id', $userId)->first();
+        $status = $request->status;
+
+        if ($status === "outstanding") {
+            $countQueryPurchaseAgreement = "SELECT COUNT(*) as total FROM trx_purchase_agreements LEFT JOIN trx_quotes ON trx_purchase_agreements.quote_id = trx_quotes.id WHERE trx_quotes.employee_id = $get_emp->id AND (trx_purchase_agreements.latest_status != 'Fully Approved' AND trx_purchase_agreements.latest_status != 'Completed' AND trx_purchase_agreements.latest_status != 'Waiting to upload')";
+            $countQueryAddendum = "SELECT COUNT(*) as total FROM trx_addendums LEFT JOIN trx_purchase_agreements ON trx_addendums.purchase_agreement_id = trx_purchase_agreements.id LEFT JOIN trx_quotes ON trx_purchase_agreements.quote_id = trx_quotes.id WHERE trx_quotes.employee_id = $get_emp->id AND (trx_addendums.latest_status != 'Fully Approved' AND trx_addendums.latest_status != 'Completed' AND trx_addendums.latest_status != 'Waiting to upload')";
+
+            $countPurchaseAgreement = DB::connection('crm')->select($countQueryPurchaseAgreement)[0]->total;
+            $countAddendum = DB::connection('crm')->select($countQueryAddendum)[0]->total;
+
+            return response()->json([
+                'data' => [
+                    'totalPjb' => $countPurchaseAgreement,
+                    'totalAddendum' => $countAddendum
+                ]
+            ]);
+        } else {
+            $countActivePurchaseAgreement = "SELECT COUNT(*) as total FROM trx_purchase_agreements LEFT JOIN trx_quotes ON trx_purchase_agreements.quote_id = trx_quotes.id WHERE trx_quotes.employee_id = $get_emp->id AND (trx_purchase_agreements.latest_status = 'Fully Approved' OR trx_purchase_agreements.latest_status = 'Completed' OR trx_purchase_agreements.latest_status = 'Waiting to upload')";
+            $countQueryActiveAddendum = "SELECT COUNT(*) as total FROM trx_addendums LEFT JOIN trx_purchase_agreements ON trx_addendums.purchase_agreement_id = trx_purchase_agreements.id LEFT JOIN trx_quotes ON trx_purchase_agreements.quote_id = trx_quotes.id WHERE trx_quotes.employee_id = $get_emp->id AND (trx_addendums.latest_status = 'Fully Approved' OR trx_addendums.latest_status = 'Completed' OR trx_addendums.latest_status = 'Waiting to upload')";
+
+            $countActivePjb = DB::connection('crm')->select($countActivePurchaseAgreement)[0]->total;
+            $countActiveAddendum = DB::connection('crm')->select($countQueryActiveAddendum)[0]->total;
+
+            return response()->json([
+                'data' => [
+                    'totalPjb' => $countActivePjb,
+                    'totalAddendum' => $countActiveAddendum
+                ]
+            ]);
+        }
+    }
+
     function purchaseAgreementDetail(Request $request, $id): JsonResponse
     {
         $bearerToken = $request->bearerToken();
@@ -1116,21 +1121,30 @@ class PurchaseAgreementController extends Controller
             ], 404);
         }
 
-        if ($purchaseAgreement->latest_status === "Fully Approved") {
-            $path = app()->basePath("public/uploads/purchase_agreement/" . $purchaseAgreement->file_pjb_sign_bod);
-            $file = file_get_contents($path);
-            $type = mime_content_type($path);
-            return response($file)->header('Content-Type', $type);
-        } else if ($purchaseAgreement->latest_status === "Completed") {
-            $path = app()->basePath("public/uploads/purchase_agreement/" . $purchaseAgreement->file_pjb_sign_customer);
+        $file_type = $request->type;
+
+        if ($file_type === "pjb_customer") {
+            $path = app()->basePath("public/uploads/purchase_agreement/pjb_customer/" . str_replace("/","_",$purchaseAgreement->agreement_number) . ".pdf");
             $file = file_get_contents($path);
             $type = mime_content_type($path);
             return response($file)->header('Content-Type', $type);
         } else {
-            $path = app()->basePath("public/uploads/purchase_agreement/" . $purchaseAgreement->pjb_customer);
-            $file = file_get_contents($path);
-            $type = mime_content_type($path);
-            return response($file)->header('Content-Type', $type);
+            if ($purchaseAgreement->latest_status === "Fully Approved") {
+                $path = app()->basePath("public/uploads/purchase_agreement/" . $purchaseAgreement->file_pjb_sign_bod);
+                $file = file_get_contents($path);
+                $type = mime_content_type($path);
+                return response($file)->header('Content-Type', $type);
+            } else if ($purchaseAgreement->latest_status === "Completed") {
+                $path = app()->basePath("public/uploads/purchase_agreement/" . $purchaseAgreement->file_pjb_sign_customer);
+                $file = file_get_contents($path);
+                $type = mime_content_type($path);
+                return response($file)->header('Content-Type', $type);
+            } else {
+                $path = app()->basePath("public/uploads/purchase_agreement/" . $purchaseAgreement->pjb_customer);
+                $file = file_get_contents($path);
+                $type = mime_content_type($path);
+                return response($file)->header('Content-Type', $type);
+            }
         }
     }
 
@@ -1177,16 +1191,16 @@ class PurchaseAgreementController extends Controller
                 $purchaseAgreement->file_pjb_sign_bod = $filename;
                 $purchaseAgreement->latest_status = "Fully Approved";
                 // Email File ketika sudah di ttd bod & addendum di controller addendum
-                
+
                 $pjb_id = $purchaseAgreement->id;
                 $transaction_type = "pjb";
-                $get_user = User::where('id', $userId)->first();
+                $bc_name = $purchaseAgreement->quote->employee->full_name;
                 $number_pjb = $purchaseAgreement->agreement_number;
 
                 $bodyMail = "   
                                         
                 <div style='margin: 20px; font-family: Arial, sans-serif; color: #333; max-width: 600px;'>
-                                <p><strong>Dear Name ".$get_user->sname.",</strong></p>
+                                <p><strong>Dear Name ".$bc_name.",</strong></p>
                                             <p>The PJB has been fully approved, please complete it by obtaining the customer's signature as soon as possible. </p>        
                                                 <div style='text-align: center; background-color: #FFFFFF; border-radius: 10px; padding: 20px; border: 1px solid #e0e0e0; display: flex; flex-direction: column; align-items: center;'>
                                            <img src='https://ik.imagekit.io/5axns476ml/WORK/PJB/signing%20full%20approved.svg?updatedAt=1730878970720' alt='Dikantor' width='50' style='display: block;'>
@@ -1210,7 +1224,7 @@ class PurchaseAgreementController extends Controller
                                    <p style='margin-top: 20px;'>After the customer signs, please upload the document to proceed with the PJB process. Thank you!</p>
                                    <p>Best regards,
                                    <strong>
-                                        <br>Sales Division<br>PT Triatra Sinergia Pratama</p>
+                                        <br>Legal<br>PT Triatra Sinergia Pratama</p>
                                </strong>
                                  </div>
                   </div>            
@@ -1233,7 +1247,7 @@ class PurchaseAgreementController extends Controller
                   $newMail->save();
 
 
-            } else if ($purchaseAgreement->latest_status === "Fully Approved") {
+            } else if ($purchaseAgreement->latest_status === "Waiting to upload") {
                 $purchaseAgreement->file_pjb_sign_customer = $filename;
                 $purchaseAgreement->latest_status = "Completed";
                 // Email File complated
@@ -1241,12 +1255,12 @@ class PurchaseAgreementController extends Controller
 
                 $file_pjb = $purchaseAgreement->file_pjb_sign_customer;
                 $number_pjb = $purchaseAgreement->agreement_number;
-                $get_user = User::where('id', $userId)->first();
+                $bc_name = $purchaseAgreement->quote->employee->full_name;
 
                 $bodyMail = "   
                                         
                 <div style='margin: 20px; font-family: Arial, sans-serif; color: #333; max-width: 600px;'>
-                                      <p><strong>Dear Name ".$get_user->sname.",</strong></p>
+                                      <p><strong>Dear Name ".$bc_name.",</strong></p>
                                         <p>The PJB has been completed, you can review the document below. </p>
             
                                           <div style='text-align: center; background-color: #FFFFFF; border-radius: 10px; padding: 20px; border: 1px solid #e0e0e0; display: flex; flex-direction: column; align-items: center;'>
@@ -1268,7 +1282,7 @@ class PurchaseAgreementController extends Controller
                                              <p style='margin-top: 20px;'>The PJB process has reached this point. Thank you!</p>
                                               <p>Best regards,
                                        <strong>
-                                      <br>Legal<br>PT Triatra Sinergia Pratama</p>
+                                      <br>Sales  Division<br>PT Triatra Sinergia Pratama</p>
                                  </strong>
                               </div>
                       </div>       
@@ -1294,12 +1308,12 @@ class PurchaseAgreementController extends Controller
                 //    Email TO Legal
                 $file_pjb = $purchaseAgreement->file_pjb_sign_customer;
                 $number_pjb = $purchaseAgreement->agreement_number;
-                $get_user = User::where('id', $userId)->first();
+                $bc_name = $purchaseAgreement->quote->employee->full_name;
 
                 $bodyMail = "   
                                         
                 <div style='margin: 20px; font-family: Arial, sans-serif; color: #333; max-width: 600px;'>
-                                      <p><strong>Dear Name ".$get_user->sname.",</strong></p>
+                                      <p><strong>Dear Name ".$bc_name.",</strong></p>
                                         <p>The PJB has been completed, you can review the document below. </p>
             
                                           <div style='text-align: center; background-color: #FFFFFF; border-radius: 10px; padding: 20px; border: 1px solid #e0e0e0; display: flex; flex-direction: column; align-items: center;'>
@@ -1321,7 +1335,7 @@ class PurchaseAgreementController extends Controller
                                              <p style='margin-top: 20px;'>The PJB process has reached this point. Thank you!</p>
                                               <p>Best regards,
                                        <strong>
-                                      <br>Legal<br>PT Triatra Sinergia Pratama</p>
+                                      <br>Sales  Division<br>PT Triatra Sinergia Pratama</p>
                                  </strong>
                               </div>
                       </div>       
@@ -1343,6 +1357,7 @@ class PurchaseAgreementController extends Controller
                   $newMail->updated_at = $currentDateTime;
             
                   $newMail->save();
+
 
             } else {
                 $purchaseAgreement->pjb_customer = $filename;
@@ -1619,6 +1634,7 @@ class PurchaseAgreementController extends Controller
 
                     } else {
                         $existingResult = Addendum::findOrFail($approvalData->trx_id);
+
                     }
 
                     // Email request approval manager
@@ -1638,26 +1654,26 @@ class PurchaseAgreementController extends Controller
                         $number_pjb = $trxData->agreement_number;
                         $pjb_id = $trxData->id;
                         $transaction_type = "pjb";
-        
+
                         $get_user = User::where('id', $userId)->first();
-        
+                        $requestor = $trxData->quote->employee->full_name ?? $trxData->purchaseAgreement->quote->employee->full_name;
 
                         $bodyMail = "
                         <div style='margin: 20px; font-family: Arial, sans-serif; color: #333; max-width: 600px;'>
-                                <strong><p>Dear Name ".$trxData->approval->employee->full_name.",</p></strong>
+                                <strong><p>Dear Name ".$san["values"]->employee->full_name.",</p></strong>
                                 <p>Please review and approve the PJB. Please ensure all data is accurate and correct.</p>
 
                                 <div style='display: flex; align-items: center; margin-bottom: 20px;'>
-                                        <img src='https://ui-avatars.com/api/?name=" . $get_user->sname . "'
-                                            alt='" . $get_user->sname . "'
+                                        <img src='https://ui-avatars.com/api/?name=" . $requestor . "&background=A0A2CE&color=fff'
+                                            alt='" . $requestor . "'
                                             style='border-radius: 50%; width: 48px; height: 48px; margin-right: 10px;'>
                                         <div>
-                                        <strong style='display: block;'>" . $get_user->sname . "</strong>
+                                        <strong style='display: block;'>" . $requestor . "</strong>
                                         <span style='color: #888;'>Requester</span>
                                     </div>
                                 </div>
 
-                                <div style='background-color: #FFFFFF; border-radius: 10px; padding: 20px; border: 1px solid #e0e0e0;'>
+                                <div style='text-align: center; background-color: #FFFFFF; border-radius: 10px; padding: 20px; border: 1px solid #e0e0e0;'>
                                 <p>Is sending you a request to approve this PJB</p>
                                     <h3 style='margin-top: 0; font-size: 18px; padding-bottom: 10px;'>".$number_pjb."</h3>
                                 <!-- Approval Button -->
@@ -1680,10 +1696,9 @@ class PurchaseAgreementController extends Controller
                         ";
 
                         $currentDateTime = date('Y-m-d H:i:s');
-
                         $newMail = new EmailQueue;
-                        $newMail->recipient_email = $trxData->approval->employee->office_email;
-                        $newMail->user_id_target = $trxData->approval->employee->user_id;
+                        $newMail->recipient_email = $san["values"]->employee->office_email;
+                        $newMail->user_id_target = $san["values"]->employee->user_id;
                         $newMail->subject = 'Request Approval - ' . $status;
                         $newMail->email_body_custom = $bodyMail;
                         $newMail->action_from = 'Request Approval PJB';
@@ -1697,13 +1712,12 @@ class PurchaseAgreementController extends Controller
                     } elseif ($san["finish"]) {
                         $status = "Pending approval by BOD";
 
-                    
                         $number_pjb = $trxData->agreement_number;
                         $pjb_id = $trxData->id;
                         $transaction_type = "pjb";
-        
+
                         $get_user = User::where('id', $userId)->first();
-        
+                        $requestor = $trxData->quote->employee->full_name ?? $trxData->purchaseAgreement->quote->employee->full_name;
 
                         $bodyMail = "
                         <div style='margin: 20px; font-family: Arial, sans-serif; color: #333; max-width: 600px;'>
@@ -1711,11 +1725,11 @@ class PurchaseAgreementController extends Controller
                                 <p>Please review and approve the PJB. Please ensure all data is accurate and correct.</p>
 
                                 <div style='display: flex; align-items: center; margin-bottom: 20px;'>
-                                        <img src='https://ui-avatars.com/api/?name=" . $get_user->sname . "'
-                                            alt='" . $get_user->sname . "'
+                                        <img src='https://ui-avatars.com/api/?name=" . $requestor . "'
+                                            alt='" . $requestor . "'
                                             style='border-radius: 50%; width: 48px; height: 48px; margin-right: 10px;'>
                                         <div>
-                                        <strong style='display: block;'>" . $get_user->sname . "</strong>
+                                        <strong style='display: block;'>" . $requestor . "</strong>
                                         <span style='color: #888;'>Requester</span>
                                     </div>
                                 </div>
@@ -1745,8 +1759,8 @@ class PurchaseAgreementController extends Controller
                         $currentDateTime = date('Y-m-d H:i:s');
 
                         $newMail = new EmailQueue;
-                        $newMail->recipient_email = $trxData->approval->employee->office_email;
-                        $newMail->user_id_target = $trxData->approval->employee->user_id;
+                        $newMail->recipient_email = $san["values"]->employee->office_email;
+                        $newMail->user_id_target = $san["values"]->employee->user_id;
                         $newMail->subject = 'Request Approval - ' . $status;
                         $newMail->email_body_custom = $bodyMail;
                         $newMail->action_from = 'Request Approval PJB';
@@ -1757,7 +1771,7 @@ class PurchaseAgreementController extends Controller
 
                         $newMail->save();
 
-                    if ($type == "approval-pjb") {
+                        if ($type == "approval-pjb") {
                             $sign_1_bod = $requestData['sign_1_bod'];
                             $sign2_bod = $requestData['sign_2_bod'];
                             $sign_customer = $requestData['sign_customer'];
@@ -1942,7 +1956,7 @@ class PurchaseAgreementController extends Controller
                                             text-align: left;
                                             vertical-align: top;
                                             padding: 4px;
-                                            height: 50px;
+                                            height: 20px;
                                         }
 
                                         .table-detail {
@@ -2016,8 +2030,8 @@ class PurchaseAgreementController extends Controller
                                         }
 
                                         .empty-sign {
-                                            width: 45px;
-                                            height: 45px;
+                                            width: 60px;
+                                            height: 60px;
                                         }
 
                                         .sign-content {
@@ -2065,20 +2079,37 @@ class PurchaseAgreementController extends Controller
                                             text-transform: uppercase;
                                         }
 
-                                        .section-rule {
-                                            break-inside: avoid;
-                                            /* Prevents breaking sections across columns */
-                                            margin-bottom: 20px;
-                                            border: 1px solid black;
-                                            padding: 8px;
+                                        .content-rule {
+                                            width: 100%;
+                                            border-collapse: collapse;
                                         }
 
+                                        .content-rule td {
+                                            border: none;
+                                            vertical-align: top;
+                                        }
+
+                                        .content-rule td p,
+                                        .content-rule td div,
+                                        .content-rule td strong {
+                                            font-size: 7px;
+                                        }
+
+                                        .title {
+                                            text-align: center;
+                                            margin-bottom: 30px;
+                                        }
+
+                                        .title h1 {
+                                            font-size: 1.2em;
+                                            margin-bottom: 5px;
+                                            font-weight: bold;
+                                        }
                                         .section-title {
                                             font-weight: bold;
                                             text-align: center;
                                             margin-bottom: 10px;
                                         }
-
                                         .list-item {
                                             line-height: 1.5;
                                             /* Adjust line spacing here */
@@ -2088,11 +2119,12 @@ class PurchaseAgreementController extends Controller
                                         .list-item-large {
                                             line-height: 1.5;
                                             /* Adjust line spacing here */
-                                            margin-bottom: 10px;
+                                            margin-bottom: 7px;
                                         }
 
                                         .list-item-number {
                                             font-weight: bold;
+                                            font-size: 7px;
                                         }
 
                                         .table-product {
@@ -2216,7 +2248,7 @@ class PurchaseAgreementController extends Controller
                                                     <th style="width: 20%;">WAJIB DIVALIDASI OLEH</th>
                                                 </tr>
                                                 <tr>
-                                                    <td>1</td>
+                                                    <td style="text-align: center;">1</td>
                                                     <td>
                                                         <table class="table-legal-detail">
                                                             <tr>
@@ -2233,10 +2265,10 @@ class PurchaseAgreementController extends Controller
                                                             </tr>
                                                         </table>
                                                     </td>
-                                                    <td>
+                                                    <td style="vertical-align: top;">
                                                         <table class="table-legal-detail">
                                                             <tr>
-                                                                <td rowspan="2">'. $trxData->note .'</td>
+                                                                <td rowspan="2" style="vertical-align: top;">'. $trxData->note .'</td>
                                                             </tr>
                                                         </table>
                                                     </td>
@@ -2263,12 +2295,12 @@ class PurchaseAgreementController extends Controller
                                                                 </tr>
                                                                 <tr>
                                                                     <td class="signature">
-                                                                        '. ( $sign_legal_url ? '<img src="'.$sign_legal_url.'" alt="sign image" width="40" height="40"/>' : '<div class="empty-sign"></div>') .'
+                                                                        '. ( $sign_legal_url ? '<img src="'.$sign_legal_url.'" alt="sign image" width="55" height="55"/>' : '<div class="empty-sign"></div>') .'
                                                                         <div class="signature-line"></div>
                                                                         <div class="name">'.$sign_legal_name.'</div>
                                                                     </td>
                                                                     <td class="signature">
-                                                                        '. ( $sign_finance_url ? '<img src="'.$sign_finance_url.'" alt="sign image" width="40" height="40"/>' : '<div class="empty-sign"></div>' ).'
+                                                                        '. ( $sign_finance_url ? '<img src="'.$sign_finance_url.'" alt="sign image" width="55" height="55"/>' : '<div class="empty-sign"></div>' ).'
                                                                         <div class="signature-line"></div>
                                                                         <div class="name">'.$sign_finance_name.'</div>
                                                                     </td>
@@ -2279,7 +2311,7 @@ class PurchaseAgreementController extends Controller
                                                                 </tr>
                                                                 <tr>
                                                                     <td class="signature">
-                                                                        '.  ( $sign_sales_url ? '<img src="'.$sign_sales_url.'" alt="sign image" width="40" height="40"/>' : '<div class="empty-sign"></div>' ).'
+                                                                        '.  ( $sign_sales_url ? '<img src="'.$sign_sales_url.'" alt="sign image" width="55" height="55"/>' : '<div class="empty-sign"></div>' ).'
                                                                         <div class="signature-line"></div>
                                                                         <div class="name">'.$sign_sales_name.'</div>
                                                                     </td>
@@ -2287,10 +2319,10 @@ class PurchaseAgreementController extends Controller
                                                                         <table class="multi-sign">
                                                                             <tr>
                                                                                 <td>
-                                                                                    '.  ( $sign_mkt_head_url ? '<img src="'.$sign_mkt_head_url.'" alt="sign image" width="40" height="40"/>' : '<div class="empty-sign"></div>' ).'
+                                                                                    '.  ( $sign_mkt_head_url ? '<img src="'.$sign_mkt_head_url.'" alt="sign image" width="55" height="55"/>' : '<div class="empty-sign"></div>' ).'
                                                                                 </td>
                                                                                 <td>
-                                                                                    '.  ( $sign_mkt_div_head_url ? '<img src="'.$sign_mkt_div_head_url.'" alt="sign image" width="40" height="40"/>' : '<div class="empty-sign"></div>' ).'
+                                                                                    '.  ( $sign_mkt_div_head_url ? '<img src="'.$sign_mkt_div_head_url.'" alt="sign image" width="55" height="55"/>' : '<div class="empty-sign"></div>' ).'
                                                                                 </td>
                                                                             </tr>
                                                                         </table>
@@ -2554,450 +2586,409 @@ class PurchaseAgreementController extends Controller
                                     <div class="page-break"></div> <!-- Force a new page -->
 
                                     <div class="container">
-                                        <table class="header-table">
-                                            <tr>
-                                                <td>
-                                                    <img alt="logo triatra" class="img-style" src="data:image/png;base64,' . $logoBase64 . '"/>
-                                                </td>
-                                                <td>
-                                                    <div class="confidential">CONFIDENTIAL</div>
-                                                </td>
-                                            </tr>
-                                        </table>
-
-                                        <div class="title">
+                                        <div class="title" style="margin-bottom: 12px;">
                                             <h1>BAGIAN II</h1>
                                             <h1>KETENTUAN UMUM PERJANJIAN JUAL BELI</h1>
                                         </div>
 
-                                        <div class="content-rule">
-                                            <div class="section-rule">
-                                                <div class="section-title">Pasal 1 - Definisi</div>
-                                                <p style="line-height: 1.5; margin-bottom: 4px;">Kecuali jika konteks ditetapkan lain dalam Perjanjian
-                                                    ini, istilah-istilah
-                                                    yang diawali dengan huruf
-                                                    besar yang
-                                                    didefinisikan untuk Perjanjian ini akan memiliki arti dan penafsiran sebagai berikut:</p>
-                                                <div class="list-content" style="margin-bottom: 18px;">
-                                                    <div class="list-item"><span class="list-item-number">1.</span> <strong>BAST</strong> berarti suatu
-                                                        berita acara serah
-                                                        terima atau penyerahan Produk dari Penjual kepada Pembeli dan ditandatangani
-                                                        oleh orang yang berwenang dari masing-masing Pihak.</div>
-                                                    <div class="list-item"><span class="list-item-number">2.</span> <strong>Head Truck</strong> berarti
-                                                        head
-                                                        truck yang secara sah dimiliki oleh Pembeli dan akan disediakan kepada Penjual dalam rangka
-                                                        pemasangan Produk (assembly) pada head truck tersebut.</div>
-                                                    <div class="list-item"><span class="list-item-number">3.</span> <strong>Ketentuan
-                                                            Pembayaran</strong>
-                                                        berarti cara dan ketentuan pembayaran Total Harga yang akan dilakukan Pembeli sesuai dengan
-                                                        Perjanjian ini.</div>
-                                                    <div class="list-item"><span class="list-item-number">4.</span> <strong>Masa Garansi</strong>
-                                                        berarti
-                                                        masa berlakunya garansi atas Produk yang dberikan Penjual kepada Pembeli.</div>
-                                                    <div class="list-item"><span class="list-item-number">5.</span> <strong>Para Pihak</strong> adalah
-                                                        Penjual dan
-                                                        Pembeli
-                                                        secara bersama-sama, dan masing-masing disebut Pihak.</div>
-                                                    <div class="list-item"><span class="list-item-number">6.</span> <strong>Perjanjian</strong> adalah
-                                                        perjanjian ini yang
-                                                        terdiri dari Bagian I dan Bagian II serta lampiran-lampirannya yang merupakan
-                                                        satu kesatuan yang tidak terpisahkan.</div>
-                                                    <div class="list-item"><span class="list-item-number">7.</span> <strong>Produk</strong> adalah
-                                                        barang
-                                                        yang diperjual
-                                                        belikan oleh Penjual kepada Pembeli menurut Perjanjian ini.</div>
-                                                    <div class="list-item"><span class="list-item-number">8.</span> <strong>Tempat Penyerahan</strong>
-                                                        berarti tempat yang disepakati Para Pihak sebagai tempat penyerahan Produk dari Penjual kepada
-                                                        Pembeli.</div>
-                                                    <div class="list-item"><span class="list-item-number">9.</span> <strong>Total Harga Gross</strong>
-                                                        berarti total harga
-                                                        Produk yang belum termasuk pajak (PPN).</div>
-                                                    <div class="list-item"><span class="list-item-number">10.</span> <strong>Total Harga</strong>
-                                                        berarti
-                                                        Total Harga
-                                                        Gross ditambah pajak (PPN), wajib dibayar oleh Pembeli kepada Penjual.</div>
-                                                    <div class="list-item"><span class="list-item-number">11.</span> <strong>Waktu Penyerahan</strong>
-                                                        berarti jangka
-                                                        waktu yang disepakati oleh Para Pihak sebagai waktu penyerahan Produk dari Penjual
-                                                        kepada Pembeli.</div>
-                                                    <div class="list-item">
-                                                        <span class="list-item-number">12.</span> <strong>Lampiran </strong> berarti lampiran-lampiran
-                                                        Perjanjian berupa gambar Produk, PO, dan dokumen lain yang wajib ada dan terlampir dalam
-                                                        Perjanjian ini.
-                                                    </div>
-                                                </div>
-
-                                                <div class="section-title">Pasal 2 - Ruang Lingkup</div>
-                                                <div class="list-content" style="margin-bottom: 18px;">
-                                                    <div class="list-item">1. Penjual dengan ini sepakat untuk
-                                                        menjual Produk kepada Pembeli sebagaimana Pembeli sepakat membeli Produk dari
-                                                        Penjual.</div>
-                                                    <div class="list-item">
-                                                        2. Rincian spesifikasi teknis dan gambar Produk tercantum dalam Lampiran 1 Perjanjian.
-                                                    </div>
-                                                </div>
-
-                                                <div class="section-title">Pasal 3 - Penyerahan Produk</div>
-                                                <div class="list-content" style="margin-bottom: 18px;">
-                                                    <div class="list-item">
-                                                        1. Para Pihak sepakat bahwa Penjual akan melakukan penyerahan Produk di Tempat Penyerahan sesuai
-                                                        dengan Waktu
-                                                        Penyerahan.
-                                                    </div>
-                                                    <div class="list-item">
-                                                        2. Sehubungan dengan Waktu Penyerahan, Pembeli setuju bahwa keterlambatan pembayaran uang muka
-                                                        sesuai Ketentuan
-                                                        Pembayaran dan/atau adanya keterlambatan kedatangan Head Truck ke pabrik Penjual sesuai jadwal
-                                                        yang telah disepakati
-                                                        Para Pihak (apabila ada), maka dapat mengakibatkan penyesuaian Waktu Penyerahan.
-                                                    </div>
-                                                    <div class="list-item">
-                                                        3. Atas Produk yang diserahkan, Pembeli wajib menandatangani BAST di Tempat Penyerahan. Pembeli
-                                                        menyadari sepenuhnya
-                                                        bahwa BAST merupakan dokumen yang membuktikan bahwa Pembeli telah memeriksa kondisi Produk
-                                                        dengan teliti dan Produk
-                                                        telah diterima dalam keadaan baik dan lengkap sehingga Pembeli sepakat melepaskan haknya untuk
-                                                        menuntut Penjual atas
-                                                        segala kekurangan, kerusakan atau cacat – cacat terlihat atau tersembunyi atas Produk, kecuali
-                                                        masuk dalam lingkup
-                                                        garansi Produk sebagaimana diatur dalam Pasal 5 Perjanjian.
-                                                    </div>
-                                                    <div class="list-item">
-                                                        4. Tanpa mengurangi ketentuan lainnya dalam Perjanjian ini, kepemilikan dan hak atas Produk
-                                                        beralih dari Penjual kepada
-                                                        Pembeli setelah Produk diserahkan Penjual kepada Pembeli dan pembayaran penuh Total Harga telah
-                                                        dilakukan Pembeli dan
-                                                        telah diterima Penjual.
-                                                    </div>
-                                                </div>
-
-                                                <div class="section-title">Pasal 4 - Pembayaran</div>
-                                                <div class="list-content" style="margin-bottom: 18px;">
-                                                    <div class="list-item">
-                                                        1. Atas Produk yang dijual belikan sesuai Perjanjian ini, Pembeli wajib membayar kepada Penjual
-                                                        sebesar Total Harga
-                                                        dengan cara pembayaran sesuai Ketentuan Pembayaran.
-                                                    </div>
-                                                    <div class="list-item">
-                                                        2. Kecuali ditentukan lain dalam Bagian I Perjanjian ini dan Tanpa mengurangi ketentuan lainnya
-                                                        dalam Perjanjian ini,
-                                                        dalam setiap tahap, Pembeli wajib melakukan pembayaran dalam waktu paling lambat 14 (empat
-                                                        belas) hari kalender dari
-                                                        diterimanya dokumen penagihan (invoice) dari Penjual.
-                                                    </div>
-                                                    <div class="list-item">
-                                                        3. Para Pihak sepakat dan tunduk pada ketentuan pajak apapun yang dapat diterapkan dan
-                                                        berhubungan dengan pemenuhan
-                                                        Perjanjian ini sesuai dengan peraturan dan perundang – undangan yang berlaku di Negara Republik
-                                                        Indonesia.
-                                                    </div>
-                                                </div>
-
-                                                <div class="section-title">Pasal 5 - Garansi</div>
-                                                <div class="list-content">
-                                                    <div class="list-item">
-                                                        1. Penjual menjamin kepada Pembeli bahwa Produk yang diserahkan bebas dari cacat rancangan,
-                                                        material dan fabrikasi
-                                                        selama Masa Garansi yang dihitung sejak tanggal BAST.
-                                                    </div>
-                                                    <div class="list-item">
-                                                        2. Lingkup garansi yang diberikan sebagaimana dimaksud dalam Pasal 5 ayat 1 diatas adalah sesuai
-                                                        dengan ketentuan yang
-                                                        diatur dalam Certificate of Warranty sebagaimana terlampir pada Perjanjian ini.
-                                                    </div>
-                                                </div>
-
-                                            </div>
-                                        </div>
-                                    </div>
-
-                                    <div class="page-break"></div>
-
-                                    <div class="container">
-                                        <table class="header-table">
+                                        <table class="content-rule">
                                             <tr>
-                                                <td>
-                                                    <img alt="logo triatra" class="img-style" src="data:image/png;base64,' . $logoBase64 . '"/>
+                                                <td width="33%" style="padding-right: 3px">
+                                                    <div class="section-title">Pasal 1 - Definisi</div>
+                                                    <p style="line-height: 1.5; margin-bottom: 4px;">Kecuali jika konteks ditetapkan lain dalam Perjanjian
+                                                        ini, istilah-istilah
+                                                        yang diawali dengan huruf
+                                                        besar yang
+                                                        didefinisikan untuk Perjanjian ini akan memiliki arti dan penafsiran sebagai berikut:</p>
+
+                                                    <div class="list-content" style="margin-bottom: 18px;">
+                                                        <div class="list-item"><span class="list-item-number">1.</span> <strong>BAST</strong> berarti suatu
+                                                            berita acara serah
+                                                            terima atau penyerahan Produk dari Penjual kepada Pembeli dan ditandatangani
+                                                            oleh orang yang berwenang dari masing-masing Pihak.</div>
+                                                        <div class="list-item"><span class="list-item-number">2.</span> <strong>Head Truck</strong> berarti
+                                                            head
+                                                            truck yang secara sah dimiliki oleh Pembeli dan akan disediakan kepada Penjual dalam rangka
+                                                            pemasangan Produk (assembly) pada head truck tersebut.</div>
+                                                        <div class="list-item"><span class="list-item-number">3.</span> <strong>Ketentuan
+                                                                Pembayaran</strong>
+                                                            berarti cara dan ketentuan pembayaran Total Harga yang akan dilakukan Pembeli sesuai dengan
+                                                            Perjanjian ini.</div>
+                                                        <div class="list-item"><span class="list-item-number">4.</span> <strong>Masa Garansi</strong>
+                                                            berarti
+                                                            masa berlakunya garansi atas Produk yang dberikan Penjual kepada Pembeli.</div>
+                                                        <div class="list-item"><span class="list-item-number">5.</span> <strong>Para Pihak</strong> adalah
+                                                            Penjual dan
+                                                            Pembeli
+                                                            secara bersama-sama, dan masing-masing disebut Pihak.</div>
+                                                        <div class="list-item"><span class="list-item-number">6.</span> <strong>Perjanjian</strong> adalah
+                                                            perjanjian ini yang
+                                                            terdiri dari Bagian I dan Bagian II serta lampiran-lampirannya yang merupakan
+                                                            satu kesatuan yang tidak terpisahkan.</div>
+                                                        <div class="list-item"><span class="list-item-number">7.</span> <strong>Produk</strong> adalah
+                                                            barang
+                                                            yang diperjual
+                                                            belikan oleh Penjual kepada Pembeli menurut Perjanjian ini.</div>
+                                                        <div class="list-item"><span class="list-item-number">8.</span> <strong>Tempat Penyerahan</strong>
+                                                            berarti tempat yang disepakati Para Pihak sebagai tempat penyerahan Produk dari Penjual kepada
+                                                            Pembeli.</div>
+                                                        <div class="list-item"><span class="list-item-number">9.</span> <strong>Total Harga Gross</strong>
+                                                            berarti total harga
+                                                            Produk yang belum termasuk pajak (PPN).</div>
+                                                        <div class="list-item"><span class="list-item-number">10.</span> <strong>Total Harga</strong>
+                                                            berarti
+                                                            Total Harga
+                                                            Gross ditambah pajak (PPN), wajib dibayar oleh Pembeli kepada Penjual.</div>
+                                                        <div class="list-item"><span class="list-item-number">11.</span> <strong>Waktu Penyerahan</strong>
+                                                            berarti jangka
+                                                            waktu yang disepakati oleh Para Pihak sebagai waktu penyerahan Produk dari Penjual
+                                                            kepada Pembeli.</div>
+                                                        <div class="list-item">
+                                                            <span class="list-item-number">12.</span> <strong>Lampiran </strong> berarti lampiran-lampiran
+                                                            Perjanjian berupa gambar Produk, PO, dan dokumen lain yang wajib ada dan terlampir dalam
+                                                            Perjanjian ini.
+                                                        </div>
+                                                    </div>
+
+                                                    <div class="section-title">Pasal 2 - Ruang Lingkup</div>
+                                                    <div class="list-content" style="margin-bottom: 12px;">
+                                                        <div class="list-item">1. Penjual dengan ini sepakat untuk
+                                                            menjual Produk kepada Pembeli sebagaimana Pembeli sepakat membeli Produk dari
+                                                            Penjual.</div>
+                                                        <div class="list-item">
+                                                            2. Rincian spesifikasi teknis dan gambar Produk tercantum dalam Lampiran 1 Perjanjian.
+                                                        </div>
+                                                    </div>
+
+                                                    <div class="section-title">Pasal 3 - Penyerahan Produk</div>
+                                                    <div class="list-content" style="margin-bottom: 12px;">
+                                                        <div class="list-item">
+                                                            1. Para Pihak sepakat bahwa Penjual akan melakukan penyerahan Produk di Tempat Penyerahan sesuai
+                                                            dengan Waktu
+                                                            Penyerahan.
+                                                        </div>
+                                                        <div class="list-item">
+                                                            2. Sehubungan dengan Waktu Penyerahan, Pembeli setuju bahwa keterlambatan pembayaran uang muka
+                                                            sesuai Ketentuan
+                                                            Pembayaran dan/atau adanya keterlambatan kedatangan Head Truck ke pabrik Penjual sesuai jadwal
+                                                            yang telah disepakati
+                                                            Para Pihak (apabila ada), maka dapat mengakibatkan penyesuaian Waktu Penyerahan.
+                                                        </div>
+                                                        <div class="list-item">
+                                                            3. Atas Produk yang diserahkan, Pembeli wajib menandatangani BAST di Tempat Penyerahan. Pembeli
+                                                            menyadari sepenuhnya
+                                                            bahwa BAST merupakan dokumen yang membuktikan bahwa Pembeli telah memeriksa kondisi Produk
+                                                            dengan teliti dan Produk
+                                                            telah diterima dalam keadaan baik dan lengkap sehingga Pembeli sepakat melepaskan haknya untuk
+                                                            menuntut Penjual atas
+                                                            segala kekurangan, kerusakan atau cacat – cacat terlihat atau tersembunyi atas Produk, kecuali
+                                                            masuk dalam lingkup
+                                                            garansi Produk sebagaimana diatur dalam Pasal 5 Perjanjian.
+                                                        </div>
+                                                        <div class="list-item">
+                                                            4. Tanpa mengurangi ketentuan lainnya dalam Perjanjian ini, kepemilikan dan hak atas Produk
+                                                            beralih dari Penjual kepada
+                                                            Pembeli setelah Produk diserahkan Penjual kepada Pembeli dan pembayaran penuh Total Harga telah
+                                                            dilakukan Pembeli dan
+                                                            telah diterima Penjual.
+                                                        </div>
+                                                    </div>
+
+                                                    <div class="section-title">Pasal 4 - Pembayaran</div>
+                                                    <div class="list-content" style="margin-bottom: 12px;">
+                                                        <div class="list-item">
+                                                            1. Atas Produk yang dijual belikan sesuai Perjanjian ini, Pembeli wajib membayar kepada Penjual
+                                                            sebesar Total Harga
+                                                            dengan cara pembayaran sesuai Ketentuan Pembayaran.
+                                                        </div>
+                                                        <div class="list-item">
+                                                            2. Kecuali ditentukan lain dalam Bagian I Perjanjian ini dan Tanpa mengurangi ketentuan lainnya
+                                                            dalam Perjanjian ini,
+                                                            dalam setiap tahap, Pembeli wajib melakukan pembayaran dalam waktu paling lambat 14 (empat
+                                                            belas) hari kalender dari
+                                                            diterimanya dokumen penagihan (invoice) dari Penjual.
+                                                        </div>
+                                                        <div class="list-item">
+                                                            3. Para Pihak sepakat dan tunduk pada ketentuan pajak apapun yang dapat diterapkan dan
+                                                            berhubungan dengan pemenuhan
+                                                            Perjanjian ini sesuai dengan peraturan dan perundang – undangan yang berlaku di Negara Republik
+                                                            Indonesia.
+                                                        </div>
+                                                    </div>
                                                 </td>
-                                                <td>
-                                                    <div class="confidential">CONFIDENTIAL</div>
+                                                <td width="33%" style="padding-right: 3px">
+                                                    <div class="section-title">Pasal 5 - Garansi</div>
+                                                    <div class="list-content">
+                                                        <div class="list-item">
+                                                            1. Penjual menjamin kepada Pembeli bahwa Produk yang diserahkan bebas dari cacat rancangan,
+                                                            material dan fabrikasi
+                                                            selama Masa Garansi yang dihitung sejak tanggal BAST.
+                                                        </div>
+                                                        <div class="list-item">
+                                                            2. Lingkup garansi yang diberikan sebagaimana dimaksud dalam Pasal 5 ayat 1 diatas adalah sesuai
+                                                            dengan ketentuan yang
+                                                            diatur dalam Certificate of Warranty sebagaimana terlampir pada Perjanjian ini.
+                                                        </div>
+                                                    </div>
+
+                                                    <div class="section-title">Pasal 6 <br>
+                                                        Pilihan Hukum dan Penyelesaian Sengketa
+                                                    </div>
+                                                    <div class="list-content" style="margin-bottom: 12px;">
+                                                        <div class="list-item">
+                                                            1. Perjanjian ini tunduk pada dan ditafsirkan menurut hukum yang berlaku di negara Republik
+                                                            Indonesia.
+                                                        </div>
+                                                        <div class="list-item">
+                                                            2. Setiap sengketa atau kesalahpahaman yang timbul akibat pelaksanaan Perjanjian ini, Para Pihak
+                                                            sepakat untuk
+                                                            menyelesaikannya secara musyawarah-mufakat.
+                                                        </div>
+                                                        <div class="list-item">
+                                                            3. Jika setelah 30 (tiga puluh) hari kalender, sengketa atau kesalahpahaman tersebut tidak dapat
+                                                            diselesaikan secara
+                                                            musyawarah-mufakat, Para Pihak setuju untuk menyelesaikannya berdasarkan hukum yang berlaku di
+                                                            Republik Indonesia di
+                                                            Pengadilan Negeri Jakarta Timur.
+                                                        </div>
+                                                    </div>
+
+                                                    <div class="section-title">Pasal 7 - Jangka Waktu Perjanjian</div>
+                                                    <div class="list-content" style="margin-bottom: 12px;">
+                                                        <div class="list-item">
+                                                            1. Perjanjian ini berlaku efektif bagi Para Pihak sejak tanggal sebagaimana
+                                                            tertera pada awal Bagian I Perjanjian ini
+                                                            dan hanya akan berakhir pada saat seluruh hak dan kewajiban masing-masing Pihak berdasarkan
+                                                            Perjanjian ini telah
+                                                            terpenuhi.
+                                                        </div>
+                                                        <div class="list-item">
+                                                            2. Pembeli tidak diperkenankan untuk membatalkan sebagian atau keseluruhan Perjanjian ini,
+                                                            kecuali apabila salah satu
+                                                            Pihak dinyatakan pailit atas putusan pengadilan. Dalam hal Pembeli membatalkan Perjanjian ini
+                                                            secara sepihak tanpa
+                                                            putusan pailit dari Pengadilan yang berwenang, maka Pembeli akan dikenakan denda yaitu tidak
+                                                            dapat dikembalikannya uang
+                                                            muka dan/atau pembayaran yang telah dibayarkan oleh Pembeli kepada Penjual sebelumnya atau
+                                                            membayar seluruh kerugian
+                                                            Penjual akibat pembatalan.
+                                                        </div>
+                                                        <div class="list-item">
+                                                            3. Penjual tidak diperkenankan untuk membatalkan sebagian atau keseluruhan Perjanjian ini,
+                                                            kecuali apabila salah satu
+                                                            Pihak dinyatakan pailit atas putusan pengadilan. Dalam hal Penjual membatalkan Perjanjian ini
+                                                            secara sepihak tanpa
+                                                            putusan pailit dari Pengadilan yang berwenang, maka uang muka yang telah dibayarkan oleh Pembeli
+                                                            kepada Penjual akan
+                                                            dikembalikan ke pihak Pembeli.
+                                                        </div>
+                                                        <div class="list-item">
+                                                            4. Untuk tujuan pengakhiran Perjanjian ini, Para Pihak sepakat untuk mengesampingkan ketentuan
+                                                            Pasal 1266 Kitab
+                                                            Undang–Undang Hukum Perdata Indonesia, sepanjang menyangkut ketentuan bahwa suatu persetujuan
+                                                            dari pengadilan diwajibkan
+                                                            untuk efektifnya pengakhiran Perjanjian ini.
+                                                        </div>
+                                                    </div>
+
+                                                    <div class="section-title">Pasal 8 - Force Majeure</div>
+                                                    <div class="list-content" style="margin-bottom: 12px;">
+                                                        <div class="list-item">
+                                                            1. Setiap Pihak dapat dibebaskan atau melakukan penundaan dalam melakukan kewajibannya
+                                                            sebagaimana diatur Perjanjian
+                                                            ini, baik sebagian atau keseluruhan, jika kegagalan atau keterlambatan pelaksanaan Perjanjian
+                                                            ini disebabkan oleh
+                                                            keadaan Force Majeure.
+                                                        </div>
+                                                        <div class="list-item">
+                                                            2. Force Majeure sebagaimana dimaksud Pasal ini adalah situasi diluar kemampuan atau kontrol
+                                                            setiap Pihak seperti
+                                                            pandemi, endemic, bencana alam, banjir, badai, keadaan yang dinyatakan pemerintah sebagai
+                                                            bencana alam, kerusuhan,
+                                                            kebakaran, demonstrasi buruh, sabotase, perang, epidemi dan kepatuhan atas pelaksanaan
+                                                            undang-undang.
+                                                        </div>
+                                                        <div class="list-item">
+                                                            3. Pihak yang mengalami Force Majeure harus seketika memberikan pemberitahuan lisan setelah
+                                                            Force Majeure terjadi dengan
+                                                            kewajiban untuk memberitahukan secara tertulis kepada Pihak lainnya mengenai terjadinya Force
+                                                            Majeure paling lambat 7
+                                                            (tujuh) hari kalender sejak terjadinya Force Majeure dengan memberikan penjelasan dan perkiraan
+                                                            kapan ketentuan –
+                                                            ketentuan dalam Perjanjian ini dapat dilaksanakan lagi. Keterlambatan atau gagal untuk
+                                                            memberitahukan terjadinya Force
+                                                            Majeure, dapat menyebabkan kejadian tersebut dianggap bukan Force Majeure oleh Pihak lainnya.
+                                                        </div>
+                                                        <div class="list-item">
+                                                            4. Semua dan tiap masalah yang timbul dari terjadinya Force Majeure harus diselesaikan oleh Para
+                                                            Pihak secara musyawarah
+                                                            mencapai mufakat.
+                                                        </div>
+                                                    </div>
+
+                                                    <div class="section-title">Pasal 9 - Jaminan Pembeli</div>
+                                                    <div class="list-content" style="margin-bottom: 12px;">
+                                                        <div class="list-item">
+                                                            1. Pembeli adalah perserorangan dan/atau badan hukum yang didirikan secara patut dan berdiri
+                                                            berdasarkan Hukum Negara
+                                                            Republik Indonesia dan memiliki segala kekuatan hukum dan kewenangan yang disyaratkan untuk
+                                                            menandatangani Perjanjian
+                                                            ini dan untuk menjalankan syarat, ketentuan dan pengaturan dalam Perjanjian ini.
+                                                        </div>
+                                                        <div class="list-item">
+                                                            2. Perjanjian ini memberikan kewajiban yang sah, berlaku dan mengikat bagi Pembeli.
+                                                        </div>
+                                                        <div class="list-item">
+                                                            3. Pembeli menyatakan bahwa masuknya Pembeli sebagai Pihak pada Perjanjian ini tidak dan tidak
+                                                            akan bertentangan dengan
+                                                            perjanjian, kesepakatan apapun dimana Pembeli adalah pihak dalam perjanjian tersebut.
+                                                        </div>
+                                                        <div class="list-item">
+                                                            4. Penandatanganan dari dan pelaksanaan kewajibannya berdasarkan Perjanjian ini oleh
+                                                            masing-masing Pihak tidak akan
+                                                            melanggar Hukum, peraturan, perintah, putusan atau perjanjian atau kewajiban apapun yang mungkin
+                                                            akan mengikat.
+                                                        </div>
+                                                    </div>
+                                                </td>
+                                                <td width="33%">
+                                                    <div class="section-title">Pasal 10 - Lain-lain</div>
+                                                    <div class="list-content">
+                                                        <div class="list-item-large">
+                                                            1. Pembeli dengan ini menyatakan dan mengakui bahwa Pembeli berutang kepada Penjual sejumlah
+                                                            Total Harga hingga Pembeli
+                                                            menyelesaikan pembayaran Total Harga kepada Penjual. Pembeli sepakat bahwa utang berdasarkan
+                                                            Perjanjian ini dari waktu
+                                                            ke waktu akan terbukti dari: <br>
+                                                            a. Tagihan/invoice yang diterbitkan Penjual;<br>
+                                                            b. Pembukuan, catatan dan administrasi yang dipegang dan dipelihara oleh Penjual, termasuk namun
+                                                            tidak terbatas pada
+                                                            pembukuan dan catatan hasil rekonsiliasi oleh Para Pihak;
+                                                        </div>
+                                                        <div class="list-item-large">
+                                                            2. Perjanjian ini merupakan keseluruhan perjanjian dan pengertian dari Para Pihak serta
+                                                            menggantikan
+                                                            segala pengertian
+                                                            atau kesepakatan baik tertulis maupun tidak yang dibuat Para Pihak sebelumnya mengenai pokok
+                                                            kesepakatan yang terkandung
+                                                            dalam Perjanjian ini, oleh karena itu apabila terjadi perbedaan ketentuan diantaranya maka
+                                                            ketentuan
+                                                            dalam Perjanjian
+                                                            ini yang berlaku.
+                                                        </div>
+                                                        <div class="list-item-large">
+                                                            3. Perjanjian ini hanya dapat diubah dengan amandemen dan/atau perjanjian tambahan (addendum)
+                                                            yang
+                                                            dibuat tertulis oleh
+                                                            Para Pihak dan akan menjadi bagian yang tidak terpisahkan dari Perjanjian ini.
+                                                        </div>
+                                                        <div class="list-item-large">
+                                                            4. Pembeli wajib melakukan penerimaan (pengambilan) Produk dan menandatangani BAST di Tempat
+                                                            Penyerahan pada Waktu
+                                                            Penyerahan. Apabila setelah melewati 7 (tujuh) hari kalender dari Waktu Penyerahan dan/atau
+                                                            BAST,
+                                                            Pembeli tidak
+                                                            melakukan penerimaan dan/atau bermaksud menitipkan Produk di lokasi Penjual atau lokasi yang
+                                                            ditunjuk Penjual, maka
+                                                            Pembeli wajib menandatangani Berita Acara Penitipan Barang (“BAPB”) (yang formatnya sebagaimana
+                                                            ditentukan oleh
+                                                            Penjual), dengan ketentuan sebagai berikut: <br>
+                                                            a. Penjual tidak bertanggung jawab atas kejadian apapun yang menimpa Produk yang dititipkan;<br>
+                                                            b. Pembeli membebaskan Penjual dari segala ganti rugi dan/atau tanggung jawab atas Produk yang
+                                                            dititipkan oleh Pembeli
+                                                            kepada Penjual; dan <br>
+                                                            c. Penjual berhak mengalihkan penitipan Produk setelah berakhirnya jangka waktu penitipan Produk
+                                                            kepada pihak ketiga
+                                                            yang disediakan oleh Penjual dan/atau Pembeli dengan beban kewajiban sepenuhnya ditanggung oleh
+                                                            Pembeli. <br>
+                                                        </div>
+                                                        <div class="list-item-large">
+                                                            5. Tidak ada Pihak yang dapat mengalihkan hak atau kewajibannya kecuali dengan persetujuan
+                                                            tertulis
+                                                            terlebih dahulu dari
+                                                            Pihak lainnya.
+                                                        </div>
+                                                        <div class="list-item-large">
+                                                            6. Semua pemberitahuan sehubungan dengan Perjanjian ini akan dianggap telah diberikan
+                                                            sebagaimana
+                                                            mestinya atau dibuat
+                                                            oleh salah satu Pihak kepada Pihak lainnya dalam hal pemberitahuan tersebut dibuat secara
+                                                            tertulis
+                                                            dan disampaikan
+                                                            kepada alamat sebagaimana diatur pada No. 3 Bagian I Perjanjian ini atau alamat lain sebagaimana
+                                                            diberitahukan oleh
+                                                            salah satu Pihak kepada Pihak lainya.
+                                                        </div>
+                                                        <div class="list-item-large">
+                                                            7. Semua rencana, gambar dan dokumen yang dikirimkan pada tiap Pihak, dalam kerangka Perjanjian
+                                                            ini,
+                                                            masih kepunyaan
+                                                            pemiliknya yang mempertahankan semua hak kekayaan intelektual yang terkandung didalamnya. Oleh
+                                                            karena itu tidak dapat
+                                                            dikirim, baik langsung atau tidak langsung, kepada pihak ketiga, tanpa persetujuan sebelumnya
+                                                            dari
+                                                            Pihak lainnya.
+                                                            Pembeli tidak akan menggunakan gambar atau dokumen teknis terkait untuk tujuan selain untuk
+                                                            pengoperasian Produk. Para
+                                                            Pihak harus bertanggung jawab atas pengaplikasian klausul ini oleh para personilnya ketika
+                                                            melaksanakan fungsi mereka
+                                                            dalam perusahaan.
+                                                        </div>
+                                                        <div class="list-item-large">
+                                                            8. Setiap kegagalan, penundaan atau kelalaian oleh setiap Pihak untuk melaksanakan pada setiap
+                                                            saat
+                                                            ketentuan dalam
+                                                            Perjanjian ini atau setiap pengesampingan yang diberikan oleh Pihak tersebut kepada Pihak
+                                                            lainnya
+                                                            tidak akan ditafsirkan
+                                                            dan tidak akan dianggap sebagai suatu pelepasan atas hak-hak dari Pihak tersebut berdasarkan
+                                                            Perjanjian ini atau dengan
+                                                            cara apapun mempengaruhi keabsahan atas seluruh atau sebagian dari Perjanjian ini. Setiap
+                                                            pelepasan
+                                                            atas setiap hak dari
+                                                            Pihak manapun berdasarkan Perjanjian ini hanya akan menjadi efektif apabila dibuat tertulis dan
+                                                            ditandatangani oleh
+                                                            Pihak yang melepaskan dan pelepasan atas hak tertentu dalam hal tertentu bukan merupakan atau
+                                                            tidak
+                                                            dianggap sebagai
+                                                            pelepasan terhadap hak lainnya.
+                                                        </div>
+                                                        <div class="list-item-large">
+                                                            9. Apabila satu atau lebih ketentuan dari Perjanjian ini atau pengaturan yang mengacu dalam
+                                                            Perjanjian ini dinyatakan
+                                                            tidak sah, melanggar hukum atau tidak dapat dilaksanakan dalam hal apapun berdasarkan hukum atau
+                                                            keputusan yang berlaku,
+                                                            maka keabsahan, legalitas dan pelaksanaan atas ketentuan-ketentuan yang lainnya yang termasuk
+                                                            atau
+                                                            mengacu dalam
+                                                            Perjanjian ini tidak akan terpengaruh atau dikurangi dalam hal apapun, dengan syarat bahwa
+                                                            ketentuan
+                                                            tersebut harus
+                                                            diganti dengan ketentuan yang disepakati bersama, yang merupakan ketentuan yang sah dan dapat
+                                                            dilaksanakan dan memenuhi
+                                                            kebijakan pemerintah yang berlaku yang mendekati maksud dari Para Pihak yang mendasari ketentuan
+                                                            yang tidak sah,
+                                                            melanggar hukum atau tidak dapat dilaksanakan tersebut.
+                                                        </div>
+                                                        <div class="list-item-large">
+                                                            10. Perjanjian ini dapat ditandatangani oleh masing-masing Pihak dalam salinan yang terpisah,
+                                                            dimana
+                                                            setiap salinan yang
+                                                            ditandatangani dan disampaikan dianggap sebagai dokumen asli, dan seluruh salinan tersebut
+                                                            secara
+                                                            bersama-sama dianggap
+                                                            sebagai satu kesatuan yang memiliki kekuatan hukum yang sama.
+                                                        </div>
+                                                        <div class="list-item-large">
+                                                            11. Apabila terdapat pertentangan antara isi Bagian II dengan Bagian I Perjanjian ini, maka
+                                                            Bagian I
+                                                            Perjanjian ini yang
+                                                            berlaku.
+                                                        </div>
+                                                    </div>
                                                 </td>
                                             </tr>
                                         </table>
-                                        <div class="content-rule">
-                                            <div class="section-rule">
-                                                <div class="section-title">Pasal 6 <br>
-                                                    Pilihan Hukum dan Penyelesaian Sengketa
-                                                </div>
-                                                <div class="list-content" style="margin-bottom: 18px;">
-                                                    <div class="list-item">
-                                                        1. Perjanjian ini tunduk pada dan ditafsirkan menurut hukum yang berlaku di negara Republik
-                                                        Indonesia.
-                                                    </div>
-                                                    <div class="list-item">
-                                                        2. Setiap sengketa atau kesalahpahaman yang timbul akibat pelaksanaan Perjanjian ini, Para Pihak
-                                                        sepakat untuk
-                                                        menyelesaikannya secara musyawarah-mufakat.
-                                                    </div>
-                                                    <div class="list-item">
-                                                        3. Jika setelah 30 (tiga puluh) hari kalender, sengketa atau kesalahpahaman tersebut tidak dapat
-                                                        diselesaikan secara
-                                                        musyawarah-mufakat, Para Pihak setuju untuk menyelesaikannya berdasarkan hukum yang berlaku di
-                                                        Republik Indonesia di
-                                                        Pengadilan Negeri Jakarta Timur.
-                                                    </div>
-                                                </div>
-
-                                                <div class="section-title">Pasal 7 - Jangka Waktu Perjanjian</div>
-                                                <div class="list-content" style="margin-bottom: 18px;">
-                                                    <div class="list-item">
-                                                        1. Perjanjian ini berlaku efektif bagi Para Pihak sejak tanggal sebagaimana
-                                                        tertera pada awal Bagian I Perjanjian ini
-                                                        dan hanya akan berakhir pada saat seluruh hak dan kewajiban masing-masing Pihak berdasarkan
-                                                        Perjanjian ini telah
-                                                        terpenuhi.
-                                                    </div>
-                                                    <div class="list-item">
-                                                        2. Pembeli tidak diperkenankan untuk membatalkan sebagian atau keseluruhan Perjanjian ini,
-                                                        kecuali apabila salah satu
-                                                        Pihak dinyatakan pailit atas putusan pengadilan. Dalam hal Pembeli membatalkan Perjanjian ini
-                                                        secara sepihak tanpa
-                                                        putusan pailit dari Pengadilan yang berwenang, maka Pembeli akan dikenakan denda yaitu tidak
-                                                        dapat dikembalikannya uang
-                                                        muka dan/atau pembayaran yang telah dibayarkan oleh Pembeli kepada Penjual sebelumnya atau
-                                                        membayar seluruh kerugian
-                                                        Penjual akibat pembatalan.
-                                                    </div>
-                                                    <div class="list-item">
-                                                        3. Penjual tidak diperkenankan untuk membatalkan sebagian atau keseluruhan Perjanjian ini,
-                                                        kecuali apabila salah satu
-                                                        Pihak dinyatakan pailit atas putusan pengadilan. Dalam hal Penjual membatalkan Perjanjian ini
-                                                        secara sepihak tanpa
-                                                        putusan pailit dari Pengadilan yang berwenang, maka uang muka yang telah dibayarkan oleh Pembeli
-                                                        kepada Penjual akan
-                                                        dikembalikan ke pihak Pembeli.
-                                                    </div>
-                                                    <div class="list-item">
-                                                        4. Untuk tujuan pengakhiran Perjanjian ini, Para Pihak sepakat untuk mengesampingkan ketentuan
-                                                        Pasal 1266 Kitab
-                                                        Undang–Undang Hukum Perdata Indonesia, sepanjang menyangkut ketentuan bahwa suatu persetujuan
-                                                        dari pengadilan diwajibkan
-                                                        untuk efektifnya pengakhiran Perjanjian ini.
-                                                    </div>
-                                                </div>
-
-                                                <div class="section-title">Pasal 8 - Force Majeure</div>
-                                                <div class="list-content" style="margin-bottom: 18px;">
-                                                    <div class="list-item">
-                                                        1. Setiap Pihak dapat dibebaskan atau melakukan penundaan dalam melakukan kewajibannya
-                                                        sebagaimana diatur Perjanjian
-                                                        ini, baik sebagian atau keseluruhan, jika kegagalan atau keterlambatan pelaksanaan Perjanjian
-                                                        ini disebabkan oleh
-                                                        keadaan Force Majeure.
-                                                    </div>
-                                                    <div class="list-item">
-                                                        2. Force Majeure sebagaimana dimaksud Pasal ini adalah situasi diluar kemampuan atau kontrol
-                                                        setiap Pihak seperti
-                                                        pandemi, endemic, bencana alam, banjir, badai, keadaan yang dinyatakan pemerintah sebagai
-                                                        bencana alam, kerusuhan,
-                                                        kebakaran, demonstrasi buruh, sabotase, perang, epidemi dan kepatuhan atas pelaksanaan
-                                                        undang-undang.
-                                                    </div>
-                                                    <div class="list-item">
-                                                        3. Pihak yang mengalami Force Majeure harus seketika memberikan pemberitahuan lisan setelah
-                                                        Force Majeure terjadi dengan
-                                                        kewajiban untuk memberitahukan secara tertulis kepada Pihak lainnya mengenai terjadinya Force
-                                                        Majeure paling lambat 7
-                                                        (tujuh) hari kalender sejak terjadinya Force Majeure dengan memberikan penjelasan dan perkiraan
-                                                        kapan ketentuan –
-                                                        ketentuan dalam Perjanjian ini dapat dilaksanakan lagi. Keterlambatan atau gagal untuk
-                                                        memberitahukan terjadinya Force
-                                                        Majeure, dapat menyebabkan kejadian tersebut dianggap bukan Force Majeure oleh Pihak lainnya.
-                                                    </div>
-                                                    <div class="list-item">
-                                                        4. Semua dan tiap masalah yang timbul dari terjadinya Force Majeure harus diselesaikan oleh Para
-                                                        Pihak secara musyawarah
-                                                        mencapai mufakat.
-                                                    </div>
-                                                </div>
-
-                                                <div class="section-title">Pasal 9 - Jaminan Pembeli</div>
-                                                <div class="list-content" style="margin-bottom: 18px;">
-                                                    <div class="list-item">
-                                                        1. Pembeli adalah perserorangan dan/atau badan hukum yang didirikan secara patut dan berdiri
-                                                        berdasarkan Hukum Negara
-                                                        Republik Indonesia dan memiliki segala kekuatan hukum dan kewenangan yang disyaratkan untuk
-                                                        menandatangani Perjanjian
-                                                        ini dan untuk menjalankan syarat, ketentuan dan pengaturan dalam Perjanjian ini.
-                                                    </div>
-                                                    <div class="list-item">
-                                                        2. Perjanjian ini memberikan kewajiban yang sah, berlaku dan mengikat bagi Pembeli.
-                                                    </div>
-                                                    <div class="list-item">
-                                                        3. Pembeli menyatakan bahwa masuknya Pembeli sebagai Pihak pada Perjanjian ini tidak dan tidak
-                                                        akan bertentangan dengan
-                                                        perjanjian, kesepakatan apapun dimana Pembeli adalah pihak dalam perjanjian tersebut.
-                                                    </div>
-                                                    <div class="list-item">
-                                                        4. Penandatanganan dari dan pelaksanaan kewajibannya berdasarkan Perjanjian ini oleh
-                                                        masing-masing Pihak tidak akan
-                                                        melanggar Hukum, peraturan, perintah, putusan atau perjanjian atau kewajiban apapun yang mungkin
-                                                        akan mengikat.
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        </div>
-                                    </div>
-
-                                    <div class="page-break"></div>
-
-                                    <div class="container">
-                                        <table class="header-table">
-                                            <tr>
-                                                <td>
-                                                    <img alt="logo triatra" class="img-style" src="data:image/png;base64,' . $logoBase64 . '"/>
-                                                </td>
-                                                <td>
-                                                    <div class="confidential">CONFIDENTIAL</div>
-                                                </td>
-                                            </tr>
-                                        </table>
-                                        <div class="section-rule">
-                                                <div class="section-title">Pasal 10 - Lain-lain</div>
-                                                <div class="list-content">
-                                                    <div class="list-item-large">
-                                                        1. Pembeli dengan ini menyatakan dan mengakui bahwa Pembeli berutang kepada Penjual sejumlah
-                                                        Total Harga hingga Pembeli
-                                                        menyelesaikan pembayaran Total Harga kepada Penjual. Pembeli sepakat bahwa utang berdasarkan
-                                                        Perjanjian ini dari waktu
-                                                        ke waktu akan terbukti dari: <br>
-                                                        a. Tagihan/invoice yang diterbitkan Penjual;<br>
-                                                        b. Pembukuan, catatan dan administrasi yang dipegang dan dipelihara oleh Penjual, termasuk namun
-                                                        tidak terbatas pada
-                                                        pembukuan dan catatan hasil rekonsiliasi oleh Para Pihak;
-                                                    </div>
-                                                    <div class="list-item-large">
-                                                        2. Perjanjian ini merupakan keseluruhan perjanjian dan pengertian dari Para Pihak serta
-                                                        menggantikan
-                                                        segala pengertian
-                                                        atau kesepakatan baik tertulis maupun tidak yang dibuat Para Pihak sebelumnya mengenai pokok
-                                                        kesepakatan yang terkandung
-                                                        dalam Perjanjian ini, oleh karena itu apabila terjadi perbedaan ketentuan diantaranya maka
-                                                        ketentuan
-                                                        dalam Perjanjian
-                                                        ini yang berlaku.
-                                                    </div>
-                                                    <div class="list-item-large">
-                                                        3. Perjanjian ini hanya dapat diubah dengan amandemen dan/atau perjanjian tambahan (addendum)
-                                                        yang
-                                                        dibuat tertulis oleh
-                                                        Para Pihak dan akan menjadi bagian yang tidak terpisahkan dari Perjanjian ini.
-                                                    </div>
-                                                    <div class="list-item-large">
-                                                        4. Pembeli wajib melakukan penerimaan (pengambilan) Produk dan menandatangani BAST di Tempat
-                                                        Penyerahan pada Waktu
-                                                        Penyerahan. Apabila setelah melewati 7 (tujuh) hari kalender dari Waktu Penyerahan dan/atau
-                                                        BAST,
-                                                        Pembeli tidak
-                                                        melakukan penerimaan dan/atau bermaksud menitipkan Produk di lokasi Penjual atau lokasi yang
-                                                        ditunjuk Penjual, maka
-                                                        Pembeli wajib menandatangani Berita Acara Penitipan Barang (“BAPB”) (yang formatnya sebagaimana
-                                                        ditentukan oleh
-                                                        Penjual), dengan ketentuan sebagai berikut: <br>
-                                                        a. Penjual tidak bertanggung jawab atas kejadian apapun yang menimpa Produk yang dititipkan;<br>
-                                                        b. Pembeli membebaskan Penjual dari segala ganti rugi dan/atau tanggung jawab atas Produk yang
-                                                        dititipkan oleh Pembeli
-                                                        kepada Penjual; dan <br>
-                                                        c. Penjual berhak mengalihkan penitipan Produk setelah berakhirnya jangka waktu penitipan Produk
-                                                        kepada pihak ketiga
-                                                        yang disediakan oleh Penjual dan/atau Pembeli dengan beban kewajiban sepenuhnya ditanggung oleh
-                                                        Pembeli. <br>
-                                                    </div>
-                                                    <div class="list-item-large">
-                                                        5. Tidak ada Pihak yang dapat mengalihkan hak atau kewajibannya kecuali dengan persetujuan
-                                                        tertulis
-                                                        terlebih dahulu dari
-                                                        Pihak lainnya.
-                                                    </div>
-                                                    <div class="list-item-large">
-                                                        6. Semua pemberitahuan sehubungan dengan Perjanjian ini akan dianggap telah diberikan
-                                                        sebagaimana
-                                                        mestinya atau dibuat
-                                                        oleh salah satu Pihak kepada Pihak lainnya dalam hal pemberitahuan tersebut dibuat secara
-                                                        tertulis
-                                                        dan disampaikan
-                                                        kepada alamat sebagaimana diatur pada No. 3 Bagian I Perjanjian ini atau alamat lain sebagaimana
-                                                        diberitahukan oleh
-                                                        salah satu Pihak kepada Pihak lainya.
-                                                    </div>
-                                                    <div class="list-item-large">
-                                                        7. Semua rencana, gambar dan dokumen yang dikirimkan pada tiap Pihak, dalam kerangka Perjanjian
-                                                        ini,
-                                                        masih kepunyaan
-                                                        pemiliknya yang mempertahankan semua hak kekayaan intelektual yang terkandung didalamnya. Oleh
-                                                        karena itu tidak dapat
-                                                        dikirim, baik langsung atau tidak langsung, kepada pihak ketiga, tanpa persetujuan sebelumnya
-                                                        dari
-                                                        Pihak lainnya.
-                                                        Pembeli tidak akan menggunakan gambar atau dokumen teknis terkait untuk tujuan selain untuk
-                                                        pengoperasian Produk. Para
-                                                        Pihak harus bertanggung jawab atas pengaplikasian klausul ini oleh para personilnya ketika
-                                                        melaksanakan fungsi mereka
-                                                        dalam perusahaan.
-                                                    </div>
-                                                    <div class="list-item-large">
-                                                        8. Setiap kegagalan, penundaan atau kelalaian oleh setiap Pihak untuk melaksanakan pada setiap
-                                                        saat
-                                                        ketentuan dalam
-                                                        Perjanjian ini atau setiap pengesampingan yang diberikan oleh Pihak tersebut kepada Pihak
-                                                        lainnya
-                                                        tidak akan ditafsirkan
-                                                        dan tidak akan dianggap sebagai suatu pelepasan atas hak-hak dari Pihak tersebut berdasarkan
-                                                        Perjanjian ini atau dengan
-                                                        cara apapun mempengaruhi keabsahan atas seluruh atau sebagian dari Perjanjian ini. Setiap
-                                                        pelepasan
-                                                        atas setiap hak dari
-                                                        Pihak manapun berdasarkan Perjanjian ini hanya akan menjadi efektif apabila dibuat tertulis dan
-                                                        ditandatangani oleh
-                                                        Pihak yang melepaskan dan pelepasan atas hak tertentu dalam hal tertentu bukan merupakan atau
-                                                        tidak
-                                                        dianggap sebagai
-                                                        pelepasan terhadap hak lainnya.
-                                                    </div>
-                                                    <div class="list-item-large">
-                                                        9. Apabila satu atau lebih ketentuan dari Perjanjian ini atau pengaturan yang mengacu dalam
-                                                        Perjanjian ini dinyatakan
-                                                        tidak sah, melanggar hukum atau tidak dapat dilaksanakan dalam hal apapun berdasarkan hukum atau
-                                                        keputusan yang berlaku,
-                                                        maka keabsahan, legalitas dan pelaksanaan atas ketentuan-ketentuan yang lainnya yang termasuk
-                                                        atau
-                                                        mengacu dalam
-                                                        Perjanjian ini tidak akan terpengaruh atau dikurangi dalam hal apapun, dengan syarat bahwa
-                                                        ketentuan
-                                                        tersebut harus
-                                                        diganti dengan ketentuan yang disepakati bersama, yang merupakan ketentuan yang sah dan dapat
-                                                        dilaksanakan dan memenuhi
-                                                        kebijakan pemerintah yang berlaku yang mendekati maksud dari Para Pihak yang mendasari ketentuan
-                                                        yang tidak sah,
-                                                        melanggar hukum atau tidak dapat dilaksanakan tersebut.
-                                                    </div>
-                                                    <div class="list-item-large">
-                                                        10. Perjanjian ini dapat ditandatangani oleh masing-masing Pihak dalam salinan yang terpisah,
-                                                        dimana
-                                                        setiap salinan yang
-                                                        ditandatangani dan disampaikan dianggap sebagai dokumen asli, dan seluruh salinan tersebut
-                                                        secara
-                                                        bersama-sama dianggap
-                                                        sebagai satu kesatuan yang memiliki kekuatan hukum yang sama.
-                                                    </div>
-                                                    <div class="list-item-large">
-                                                        11. Apabila terdapat pertentangan antara isi Bagian II dengan Bagian I Perjanjian ini, maka
-                                                        Bagian I
-                                                        Perjanjian ini yang
-                                                        berlaku.
-                                                    </div>
-                                                </div>
-                                        </div>
                                     </div>
 
                             ';
@@ -3058,7 +3049,11 @@ class PurchaseAgreementController extends Controller
                                 </body>
                             ";
                             $filename = str_replace("/","_",$trxData->agreement_number) . ".pdf";
-                            $path = app()->basePath("public/uploads/purchase_agreement/pjb_customer/".$filename);
+                            $folder_path = app()->basePath("public/uploads/purchase_agreement/pjb_customer");
+                            if (!is_dir($folder_path)) {
+                                mkdir($folder_path, 0777, true);
+                            }
+                            $path = $folder_path."/".$filename;
                             $responseUrl = "uploads/purchase_agreement/pjb_customer/".$filename;
                         } else {
                             $sign_1_bod = $requestData['sign_1_bod'];
@@ -3110,7 +3105,7 @@ class PurchaseAgreementController extends Controller
                                     return "{$item->total_quantity} Unit " . $this->convertDateIntoIndonesianFormat($item->estimate_delivery) . "";
                                 })->implode(' , ');
                             } else {
-                                $groupingString = $trxData->products->first()->estimate_delivery;
+                                $groupingString = $trxData->addendumProduct->first()->estimate_delivery;
                             }
                             $employee = Employee::with("organizationAssignments.position")->where('id', $trxData->purchaseAgreement->quote->employee_id)->first();
                             $date = new \DateTime($trxData->request_date);
@@ -3326,8 +3321,8 @@ class PurchaseAgreementController extends Controller
                                         }
 
                                         .empty-sign {
-                                            width: 65px;
-                                            height: 65px;
+                                            width: 60px;
+                                            height: 60px;
                                         }
 
                                         .header {
@@ -3369,20 +3364,37 @@ class PurchaseAgreementController extends Controller
                                             text-transform: uppercase;
                                         }
 
-                                        .section-rule {
-                                            break-inside: avoid;
-                                            /* Prevents breaking sections across columns */
-                                            margin-bottom: 20px;
-                                            border: 1px solid black;
-                                            padding: 8px;
+                                        .content-rule {
+                                            width: 100%;
+                                            border-collapse: collapse;
                                         }
 
+                                        .content-rule td {
+                                            border: none;
+                                            vertical-align: top;
+                                        }
+
+                                        .content-rule td p,
+                                        .content-rule td div,
+                                        .content-rule td strong {
+                                            font-size: 7px;
+                                        }
+
+                                        .title {
+                                            text-align: center;
+                                            margin-bottom: 30px;
+                                        }
+
+                                        .title h1 {
+                                            font-size: 1.2em;
+                                            margin-bottom: 5px;
+                                            font-weight: bold;
+                                        }
                                         .section-title {
                                             font-weight: bold;
                                             text-align: center;
                                             margin-bottom: 10px;
                                         }
-
                                         .list-item {
                                             line-height: 1.5;
                                             /* Adjust line spacing here */
@@ -3392,11 +3404,12 @@ class PurchaseAgreementController extends Controller
                                         .list-item-large {
                                             line-height: 1.5;
                                             /* Adjust line spacing here */
-                                            margin-bottom: 10px;
+                                            margin-bottom: 7px;
                                         }
 
                                         .list-item-number {
                                             font-weight: bold;
+                                            font-size: 7px;
                                         }
 
                                         .table-product {
@@ -3520,7 +3533,7 @@ class PurchaseAgreementController extends Controller
                                                     <th style="width: 20%;">WAJIB DIVALIDASI OLEH</th>
                                                 </tr>
                                                 <tr>
-                                                    <td>1</td>
+                                                    <td style="text-align: center;">1</td>
                                                     <td>
                                                         <table class="table-legal-detail">
                                                             <tr>
@@ -3537,10 +3550,10 @@ class PurchaseAgreementController extends Controller
                                                             </tr>
                                                         </table>
                                                     </td>
-                                                    <td>
+                                                    <td style="vertical-align: top;">
                                                         <table class="table-legal-detail">
                                                             <tr>
-                                                                <td rowspan="2">'. $trxData->note .'</td>
+                                                                <td rowspan="2" style="vertical-align: top;">'. $trxData->note .'</td>
                                                             </tr>
                                                         </table>
                                                     </td>
@@ -3567,12 +3580,12 @@ class PurchaseAgreementController extends Controller
                                                                 </tr>
                                                                 <tr>
                                                                     <td class="signature">
-                                                                        '. ( $sign_legal_url ? '<img src="'.$sign_legal_url.'" alt="sign image" width="60" height="60"/>' : '<div class="empty-sign"></div>') .'
+                                                                        '. ( $sign_legal_url ? '<img src="'.$sign_legal_url.'" alt="sign image" width="55" height="55"/>' : '<div class="empty-sign"></div>') .'
                                                                         <div class="signature-line"></div>
                                                                         <div class="name">'.$sign_legal_name.'</div>
                                                                     </td>
                                                                     <td class="signature">
-                                                                        '. ( $sign_finance_url ? '<img src="'.$sign_finance_url.'" alt="sign image" width="60" height="60"/>' : '<div class="empty-sign"></div>' ).'
+                                                                        '. ( $sign_finance_url ? '<img src="'.$sign_finance_url.'" alt="sign image" width="55" height="55"/>' : '<div class="empty-sign"></div>' ).'
                                                                         <div class="signature-line"></div>
                                                                         <div class="name">'.$sign_finance_name.'</div>
                                                                     </td>
@@ -3583,7 +3596,7 @@ class PurchaseAgreementController extends Controller
                                                                 </tr>
                                                                 <tr>
                                                                     <td class="signature">
-                                                                        '.  ( $sign_sales_url ? '<img src="'.$sign_sales_url.'" alt="sign image" width="60" height="60"/>' : '<div class="empty-sign"></div>' ).'
+                                                                        '.  ( $sign_sales_url ? '<img src="'.$sign_sales_url.'" alt="sign image" width="55" height="55"/>' : '<div class="empty-sign"></div>' ).'
                                                                         <div class="signature-line"></div>
                                                                         <div class="name">'.$sign_sales_name.'</div>
                                                                     </td>
@@ -3591,190 +3604,10 @@ class PurchaseAgreementController extends Controller
                                                                         <table class="multi-sign">
                                                                             <tr>
                                                                                 <td>
-                                                                                    '.  ( $sign_mkt_head_url ? '<img src="'.$sign_mkt_head_url.'" alt="sign image" width="60" height="60"/>' : '<div class="empty-sign"></div>' ).'
+                                                                                    '.  ( $sign_mkt_head_url ? '<img src="'.$sign_mkt_head_url.'" alt="sign image" width="55" height="55"/>' : '<div class="empty-sign"></div>' ).'
                                                                                 </td>
                                                                                 <td>
-                                                                                    '.  ( $sign_mkt_div_head_url ? '<img src="'.$sign_mkt_div_head_url.'" alt="sign image" width="60" height="60"/>' : '<div class="empty-sign"></div>' ).'
-                                                                                </td>
-                                                                            </tr>
-                                                                        </table>
-                                                                        <div class="signature-line"></div>
-                                                                        <div class="name">'. $sign_mkt_head_name .' & '.$sign_mkt_div_head_name.'</div>
-                                                                    </td>
-                                                                </tr>
-                                                            </table>
-                                                        </div>
-                                                    </td>
-                                                </tr>
-                                            </table>
-                                        </div>
-                                    </div>
-
-                                    <div class="page-break"></div> <!-- Force a new page -->
-
-                                    <div class="container">
-                                        <table class="header-table">
-                                            <tr>
-                                                <td>
-                                                    <img alt="logo triatra" class="img-style" src="data:image/png;base64,'.$logoBase64.'"/>
-                                                </td>
-                                                <td>
-                                                    <div class="version-title">Version 1.2</div>
-                                                </td>
-                                            </tr>
-                                        </table>
-
-                                        <div class="title">
-                                            <h1>FORM</h1>
-                                            <h1>LEGAL REVIEW</h1>
-                                            <h1>PT TRIATRA SINERGI PRATAMA</h1>
-                                        </div>
-
-                                        <table class="form-table">
-                                            <tr>
-                                                <td class="review-label">TANGGAL DOKUMEN</td>
-                                                <td class="review-separator">:</td>
-                                                <td colspan="4">'.$date->format('d F Y').'</td>
-                                            </tr>
-                                            <tr>
-                                                <td class="review-label">PIC DOKUMEN</td>
-                                                <td class="review-separator">:</td>
-                                                <td>'. $trxData->purchaseAgreement->quote->employee->full_name .'</td>
-                                                <td class="review-label">DEPT</td>
-                                                <td class="review-separator">:</td>
-                                                <td>'.$employee->organizationAssignments[0]->position->sname.'</td>
-                                            </tr>
-                                            <tr>
-                                                <td class="review-label">NAMA PIHAK</td>
-                                                <td class="review-separator">:</td>
-                                                <td colspan="4">'.$trxData->customer->company_name.'</td>
-                                            </tr>
-                                            <tr>
-                                                <td class="review-label">PERJANJIAN</td>
-                                                <td class="review-separator">:</td>
-                                                <td colspan="4">Perjanjian Jual Beli</td>
-                                            </tr>
-                                            <tr>
-                                                <td class="review-label">NOMOR DOKUMEN</td>
-                                                <td class="review-separator">:</td>
-                                                <td colspan="4">'.$trxData->agreement_number.'</td>
-                                            </tr>
-                                            <tr>
-                                                <td class="review-label">NAMA PRODUK</td>
-                                                <td class="review-separator">:</td>
-                                                <td colspan="4">'.$trxData->addendumProduct[0]->quoteProduct->product_name.'</td>
-                                            </tr>
-                                            <tr>
-                                                <td class="review-label">STATUS PRODUK</td>
-                                                <td class="review-separator">:</td>
-                                                <td colspan="4">PRODUKSI</td>
-                                            </tr>
-                                            <tr>
-                                                <td class="review-label">TANGGAL DELIVERY</td>
-                                                <td class="review-separator">:</td>
-                                                <td colspan="4">'.$this->convertWeeksToWorkdays($trxData->leadtime_production).' Hari Kerja terhitung sejak tanggal terakhir diterimanya dan ditandatanganinya Dokumen Perjanjian, Purchase Order, Drawing dan/atau Down Payment oleh Penjual. <br> ('.$groupingString.')</td>
-                                            </tr>
-                                            <tr>
-                                                <td class="review-label">INCOTERMS</td>
-                                                <td class="review-separator">:</td>
-                                                <td colspan="4">'.$trxData->addendumProduct[0]->incoterm.'</td>
-                                            </tr>
-                                            <tr>
-                                                <td class="review-label">TERM OF PAYMENT</td>
-                                                <td class="review-separator">:</td>
-                                                <td colspan="4">'.$trxData->addendumProduct[0]->term_of_payment.'</td>
-                                            </tr>
-                                        </table>
-
-                                        <div class="legal-section">
-                                            <table class="form-table">
-                                                <tr class="legal-note">
-                                                    <th colspan="3">CATATAN LEGAL</th>
-                                                </tr>
-                                            </table>
-                                            <table class="table-detail">
-                                                <tr>
-                                                    <th style="width: 10%;">NO.</th>
-                                                    <th style="width: 30%;">DESKRIPSI</th>
-                                                    <th style="width: 40%;">CATATAN LEGAL</th>
-                                                    <th style="width: 20%;">WAJIB DIVALIDASI OLEH</th>
-                                                </tr>
-                                                <tr>
-                                                    <td>1</td>
-                                                    <td>
-                                                        <table class="table-legal-detail">
-                                                            <tr>
-                                                                <td><strong>A. DENDA</strong></td>
-                                                            </tr>
-                                                            <tr>
-                                                                <td>'. $this->formatRupiah($trxData->penalty) .'</td>
-                                                            </tr>
-                                                            <tr>
-                                                                <td><strong>B. VOUCHER</strong></td>
-                                                            </tr>
-                                                            <tr>
-                                                                <td>'. $this->formatRupiah($trxData->voucher) .'</td>
-                                                            </tr>
-                                                        </table>
-                                                    </td>
-                                                    <td>
-                                                        <table class="table-legal-detail">
-                                                            <tr>
-                                                                <td rowspan="2">'. $trxData->note .'</td>
-                                                            </tr>
-                                                        </table>
-                                                    </td>
-                                                    <td style="vertical-align: top;">SLS - MKT - FIN - GL</td>
-                                                </tr>
-                                            </table>
-                                        </div>
-
-                                        <div class="review-sign-section">
-                                            <table class="review-sign-table">
-                                                <tr>
-                                                    <td>
-                                                        <div class="date-and-place">
-                                                            <p>JAKARTA, '.$currentDate->format('d M y').'</p>
-                                                            <p>
-                                                                <b>MENGETAHUI DAN MENYETUJUI</b>
-                                                            </p>
-                                                        </div>
-                                                        <div class="container-sign">
-                                                            <table class="sign-content">
-                                                                <tr>
-                                                                    <td class="header">LEGAL</td>
-                                                                    <td class="header">FIN</td>
-                                                                </tr>
-                                                                <tr>
-                                                                    <td class="signature">
-                                                                        '. ( $sign_legal_url ? '<img src="'.$sign_legal_url.'" alt="sign image" width="60" height="60"/>' : '<div class="empty-sign"></div>') .'
-                                                                        <div class="signature-line"></div>
-                                                                        <div class="name">'.$sign_legal_name.'</div>
-                                                                    </td>
-                                                                    <td class="signature">
-                                                                        '. ( $sign_finance_url ? '<img src="'.$sign_finance_url.'" alt="sign image" width="60" height="60"/>' : '<div class="empty-sign"></div>' ).'
-                                                                        <div class="signature-line"></div>
-                                                                        <div class="name">'.$sign_finance_name.'</div>
-                                                                    </td>
-                                                                </tr>
-                                                                <tr>
-                                                                    <td class="department">SLS</td>
-                                                                    <td class="department">MKT</td>
-                                                                </tr>
-                                                                <tr>
-                                                                    <td class="signature">
-                                                                        '.  ( $sign_sales_url ? '<img src="'.$sign_sales_url.'" alt="sign image" width="60" height="60"/>' : '<div class="empty-sign"></div>' ).'
-                                                                        <div class="signature-line"></div>
-                                                                        <div class="name">'.$sign_sales_name.'</div>
-                                                                    </td>
-                                                                    <td class="signature">
-                                                                        <table class="multi-sign">
-                                                                            <tr>
-                                                                                <td>
-                                                                                    '.  ( $sign_mkt_head_url ? '<img src="'.$sign_mkt_head_url.'" alt="sign image" width="60" height="60"/>' : '<div class="empty-sign"></div>' ).'
-                                                                                </td>
-                                                                                <td>
-                                                                                    '.  ( $sign_mkt_div_head_url ? '<img src="'.$sign_mkt_div_head_url.'" alt="sign image" width="60" height="60"/>' : '<div class="empty-sign"></div>' ).'
+                                                                                    '.  ( $sign_mkt_div_head_url ? '<img src="'.$sign_mkt_div_head_url.'" alt="sign image" width="55" height="55"/>' : '<div class="empty-sign"></div>' ).'
                                                                                 </td>
                                                                             </tr>
                                                                         </table>
@@ -4038,453 +3871,410 @@ class PurchaseAgreementController extends Controller
                                     <div class="page-break"></div> <!-- Force a new page -->
 
                                     <div class="container">
-                                        <table class="header-table">
-                                            <tr>
-                                                <td>
-                                                    <img alt="logo triatra" class="img-style" src="data:image/png;base64,' . $logoBase64 . '"/>
-                                                </td>
-                                                <td>
-                                                    <div class="confidential">CONFIDENTIAL</div>
-                                                </td>
-                                            </tr>
-                                        </table>
-
-                                        <div class="title">
+                                        <div class="title" style="margin-bottom: 12px;">
                                             <h1>BAGIAN II</h1>
                                             <h1>KETENTUAN UMUM PERJANJIAN JUAL BELI</h1>
                                         </div>
 
-                                        <div class="content-rule">
-                                            <div class="section-rule">
-                                                <div class="section-title">Pasal 1 - Definisi</div>
-                                                <p style="line-height: 1.5; margin-bottom: 4px;">Kecuali jika konteks ditetapkan lain dalam Perjanjian
-                                                    ini, istilah-istilah
-                                                    yang diawali dengan huruf
-                                                    besar yang
-                                                    didefinisikan untuk Perjanjian ini akan memiliki arti dan penafsiran sebagai berikut:</p>
-                                                <div class="list-content" style="margin-bottom: 18px;">
-                                                    <div class="list-item"><span class="list-item-number">1.</span> <strong>BAST</strong> berarti suatu
-                                                        berita acara serah
-                                                        terima atau penyerahan Produk dari Penjual kepada Pembeli dan ditandatangani
-                                                        oleh orang yang berwenang dari masing-masing Pihak.</div>
-                                                    <div class="list-item"><span class="list-item-number">2.</span> <strong>Head Truck</strong> berarti
-                                                        head
-                                                        truck yang secara sah dimiliki oleh Pembeli dan akan disediakan kepada Penjual dalam rangka
-                                                        pemasangan Produk (assembly) pada head truck tersebut.</div>
-                                                    <div class="list-item"><span class="list-item-number">3.</span> <strong>Ketentuan
-                                                            Pembayaran</strong>
-                                                        berarti cara dan ketentuan pembayaran Total Harga yang akan dilakukan Pembeli sesuai dengan
-                                                        Perjanjian ini.</div>
-                                                    <div class="list-item"><span class="list-item-number">4.</span> <strong>Masa Garansi</strong>
-                                                        berarti
-                                                        masa berlakunya garansi atas Produk yang dberikan Penjual kepada Pembeli.</div>
-                                                    <div class="list-item"><span class="list-item-number">5.</span> <strong>Para Pihak</strong> adalah
-                                                        Penjual dan
-                                                        Pembeli
-                                                        secara bersama-sama, dan masing-masing disebut Pihak.</div>
-                                                    <div class="list-item"><span class="list-item-number">6.</span> <strong>Perjanjian</strong> adalah
-                                                        perjanjian ini yang
-                                                        terdiri dari Bagian I dan Bagian II serta lampiran-lampirannya yang merupakan
-                                                        satu kesatuan yang tidak terpisahkan.</div>
-                                                    <div class="list-item"><span class="list-item-number">7.</span> <strong>Produk</strong> adalah
-                                                        barang
-                                                        yang diperjual
-                                                        belikan oleh Penjual kepada Pembeli menurut Perjanjian ini.</div>
-                                                    <div class="list-item"><span class="list-item-number">8.</span> <strong>Tempat Penyerahan</strong>
-                                                        berarti tempat yang disepakati Para Pihak sebagai tempat penyerahan Produk dari Penjual kepada
-                                                        Pembeli.</div>
-                                                    <div class="list-item"><span class="list-item-number">9.</span> <strong>Total Harga Gross</strong>
-                                                        berarti total harga
-                                                        Produk yang belum termasuk pajak (PPN).</div>
-                                                    <div class="list-item"><span class="list-item-number">10.</span> <strong>Total Harga</strong>
-                                                        berarti
-                                                        Total Harga
-                                                        Gross ditambah pajak (PPN), wajib dibayar oleh Pembeli kepada Penjual.</div>
-                                                    <div class="list-item"><span class="list-item-number">11.</span> <strong>Waktu Penyerahan</strong>
-                                                        berarti jangka
-                                                        waktu yang disepakati oleh Para Pihak sebagai waktu penyerahan Produk dari Penjual
-                                                        kepada Pembeli.</div>
-                                                    <div class="list-item">
-                                                        <span class="list-item-number">12.</span> <strong>Lampiran </strong> berarti lampiran-lampiran
-                                                        Perjanjian berupa gambar Produk, PO, dan dokumen lain yang wajib ada dan terlampir dalam
-                                                        Perjanjian ini.
-                                                    </div>
-                                                </div>
-
-                                                <div class="section-title">Pasal 2 - Ruang Lingkup</div>
-                                                <div class="list-content" style="margin-bottom: 18px;">
-                                                    <div class="list-item">1. Penjual dengan ini sepakat untuk
-                                                        menjual Produk kepada Pembeli sebagaimana Pembeli sepakat membeli Produk dari
-                                                        Penjual.</div>
-                                                    <div class="list-item">
-                                                        2. Rincian spesifikasi teknis dan gambar Produk tercantum dalam Lampiran 1 Perjanjian.
-                                                    </div>
-                                                </div>
-
-                                                <div class="section-title">Pasal 3 - Penyerahan Produk</div>
-                                                <div class="list-content" style="margin-bottom: 18px;">
-                                                    <div class="list-item">
-                                                        1. Para Pihak sepakat bahwa Penjual akan melakukan penyerahan Produk di Tempat Penyerahan sesuai
-                                                        dengan Waktu
-                                                        Penyerahan.
-                                                    </div>
-                                                    <div class="list-item">
-                                                        2. Sehubungan dengan Waktu Penyerahan, Pembeli setuju bahwa keterlambatan pembayaran uang muka
-                                                        sesuai Ketentuan
-                                                        Pembayaran dan/atau adanya keterlambatan kedatangan Head Truck ke pabrik Penjual sesuai jadwal
-                                                        yang telah disepakati
-                                                        Para Pihak (apabila ada), maka dapat mengakibatkan penyesuaian Waktu Penyerahan.
-                                                    </div>
-                                                    <div class="list-item">
-                                                        3. Atas Produk yang diserahkan, Pembeli wajib menandatangani BAST di Tempat Penyerahan. Pembeli
-                                                        menyadari sepenuhnya
-                                                        bahwa BAST merupakan dokumen yang membuktikan bahwa Pembeli telah memeriksa kondisi Produk
-                                                        dengan teliti dan Produk
-                                                        telah diterima dalam keadaan baik dan lengkap sehingga Pembeli sepakat melepaskan haknya untuk
-                                                        menuntut Penjual atas
-                                                        segala kekurangan, kerusakan atau cacat – cacat terlihat atau tersembunyi atas Produk, kecuali
-                                                        masuk dalam lingkup
-                                                        garansi Produk sebagaimana diatur dalam Pasal 5 Perjanjian.
-                                                    </div>
-                                                    <div class="list-item">
-                                                        4. Tanpa mengurangi ketentuan lainnya dalam Perjanjian ini, kepemilikan dan hak atas Produk
-                                                        beralih dari Penjual kepada
-                                                        Pembeli setelah Produk diserahkan Penjual kepada Pembeli dan pembayaran penuh Total Harga telah
-                                                        dilakukan Pembeli dan
-                                                        telah diterima Penjual.
-                                                    </div>
-                                                </div>
-
-                                                <div class="section-title">Pasal 4 - Pembayaran</div>
-                                                <div class="list-content" style="margin-bottom: 18px;">
-                                                    <div class="list-item">
-                                                        1. Atas Produk yang dijual belikan sesuai Perjanjian ini, Pembeli wajib membayar kepada Penjual
-                                                        sebesar Total Harga
-                                                        dengan cara pembayaran sesuai Ketentuan Pembayaran.
-                                                    </div>
-                                                    <div class="list-item">
-                                                        2. Kecuali ditentukan lain dalam Bagian I Perjanjian ini dan Tanpa mengurangi ketentuan lainnya
-                                                        dalam Perjanjian ini,
-                                                        dalam setiap tahap, Pembeli wajib melakukan pembayaran dalam waktu paling lambat 14 (empat
-                                                        belas) hari kalender dari
-                                                        diterimanya dokumen penagihan (invoice) dari Penjual.
-                                                    </div>
-                                                    <div class="list-item">
-                                                        3. Para Pihak sepakat dan tunduk pada ketentuan pajak apapun yang dapat diterapkan dan
-                                                        berhubungan dengan pemenuhan
-                                                        Perjanjian ini sesuai dengan peraturan dan perundang – undangan yang berlaku di Negara Republik
-                                                        Indonesia.
-                                                    </div>
-                                                </div>
-
-                                                <div class="section-title">Pasal 5 - Garansi</div>
-                                                <div class="list-content">
-                                                    <div class="list-item">
-                                                        1. Penjual menjamin kepada Pembeli bahwa Produk yang diserahkan bebas dari cacat rancangan,
-                                                        material dan fabrikasi
-                                                        selama Masa Garansi yang dihitung sejak tanggal BAST.
-                                                    </div>
-                                                    <div class="list-item">
-                                                        2. Lingkup garansi yang diberikan sebagaimana dimaksud dalam Pasal 5 ayat 1 diatas adalah sesuai
-                                                        dengan ketentuan yang
-                                                        diatur dalam Certificate of Warranty sebagaimana terlampir pada Perjanjian ini.
-                                                    </div>
-                                                </div>
-
-                                            </div>
-                                        </div>
-                                    </div>
-
-                                    <div class="page-break"></div>
-
-                                    <div class="container">
-                                        <table class="header-table">
+                                        <table class="content-rule">
                                             <tr>
-                                                <td>
-                                                    <img alt="logo triatra" class="img-style" src="data:image/png;base64,' . $logoBase64 . '"/>
+                                                <td width="33%" style="padding-right: 3px">
+                                                    <div class="section-title">Pasal 1 - Definisi</div>
+                                                    <p style="line-height: 1.5; margin-bottom: 4px;">Kecuali jika konteks ditetapkan lain dalam Perjanjian
+                                                        ini, istilah-istilah
+                                                        yang diawali dengan huruf
+                                                        besar yang
+                                                        didefinisikan untuk Perjanjian ini akan memiliki arti dan penafsiran sebagai berikut:</p>
+
+                                                    <div class="list-content" style="margin-bottom: 18px;">
+                                                        <div class="list-item"><span class="list-item-number">1.</span> <strong>BAST</strong> berarti suatu
+                                                            berita acara serah
+                                                            terima atau penyerahan Produk dari Penjual kepada Pembeli dan ditandatangani
+                                                            oleh orang yang berwenang dari masing-masing Pihak.</div>
+                                                        <div class="list-item"><span class="list-item-number">2.</span> <strong>Head Truck</strong> berarti
+                                                            head
+                                                            truck yang secara sah dimiliki oleh Pembeli dan akan disediakan kepada Penjual dalam rangka
+                                                            pemasangan Produk (assembly) pada head truck tersebut.</div>
+                                                        <div class="list-item"><span class="list-item-number">3.</span> <strong>Ketentuan
+                                                                Pembayaran</strong>
+                                                            berarti cara dan ketentuan pembayaran Total Harga yang akan dilakukan Pembeli sesuai dengan
+                                                            Perjanjian ini.</div>
+                                                        <div class="list-item"><span class="list-item-number">4.</span> <strong>Masa Garansi</strong>
+                                                            berarti
+                                                            masa berlakunya garansi atas Produk yang dberikan Penjual kepada Pembeli.</div>
+                                                        <div class="list-item"><span class="list-item-number">5.</span> <strong>Para Pihak</strong> adalah
+                                                            Penjual dan
+                                                            Pembeli
+                                                            secara bersama-sama, dan masing-masing disebut Pihak.</div>
+                                                        <div class="list-item"><span class="list-item-number">6.</span> <strong>Perjanjian</strong> adalah
+                                                            perjanjian ini yang
+                                                            terdiri dari Bagian I dan Bagian II serta lampiran-lampirannya yang merupakan
+                                                            satu kesatuan yang tidak terpisahkan.</div>
+                                                        <div class="list-item"><span class="list-item-number">7.</span> <strong>Produk</strong> adalah
+                                                            barang
+                                                            yang diperjual
+                                                            belikan oleh Penjual kepada Pembeli menurut Perjanjian ini.</div>
+                                                        <div class="list-item"><span class="list-item-number">8.</span> <strong>Tempat Penyerahan</strong>
+                                                            berarti tempat yang disepakati Para Pihak sebagai tempat penyerahan Produk dari Penjual kepada
+                                                            Pembeli.</div>
+                                                        <div class="list-item"><span class="list-item-number">9.</span> <strong>Total Harga Gross</strong>
+                                                            berarti total harga
+                                                            Produk yang belum termasuk pajak (PPN).</div>
+                                                        <div class="list-item"><span class="list-item-number">10.</span> <strong>Total Harga</strong>
+                                                            berarti
+                                                            Total Harga
+                                                            Gross ditambah pajak (PPN), wajib dibayar oleh Pembeli kepada Penjual.</div>
+                                                        <div class="list-item"><span class="list-item-number">11.</span> <strong>Waktu Penyerahan</strong>
+                                                            berarti jangka
+                                                            waktu yang disepakati oleh Para Pihak sebagai waktu penyerahan Produk dari Penjual
+                                                            kepada Pembeli.</div>
+                                                        <div class="list-item">
+                                                            <span class="list-item-number">12.</span> <strong>Lampiran </strong> berarti lampiran-lampiran
+                                                            Perjanjian berupa gambar Produk, PO, dan dokumen lain yang wajib ada dan terlampir dalam
+                                                            Perjanjian ini.
+                                                        </div>
+                                                    </div>
+
+                                                    <div class="section-title">Pasal 2 - Ruang Lingkup</div>
+                                                    <div class="list-content" style="margin-bottom: 12px;">
+                                                        <div class="list-item">1. Penjual dengan ini sepakat untuk
+                                                            menjual Produk kepada Pembeli sebagaimana Pembeli sepakat membeli Produk dari
+                                                            Penjual.</div>
+                                                        <div class="list-item">
+                                                            2. Rincian spesifikasi teknis dan gambar Produk tercantum dalam Lampiran 1 Perjanjian.
+                                                        </div>
+                                                    </div>
+
+                                                    <div class="section-title">Pasal 3 - Penyerahan Produk</div>
+                                                    <div class="list-content" style="margin-bottom: 12px;">
+                                                        <div class="list-item">
+                                                            1. Para Pihak sepakat bahwa Penjual akan melakukan penyerahan Produk di Tempat Penyerahan sesuai
+                                                            dengan Waktu
+                                                            Penyerahan.
+                                                        </div>
+                                                        <div class="list-item">
+                                                            2. Sehubungan dengan Waktu Penyerahan, Pembeli setuju bahwa keterlambatan pembayaran uang muka
+                                                            sesuai Ketentuan
+                                                            Pembayaran dan/atau adanya keterlambatan kedatangan Head Truck ke pabrik Penjual sesuai jadwal
+                                                            yang telah disepakati
+                                                            Para Pihak (apabila ada), maka dapat mengakibatkan penyesuaian Waktu Penyerahan.
+                                                        </div>
+                                                        <div class="list-item">
+                                                            3. Atas Produk yang diserahkan, Pembeli wajib menandatangani BAST di Tempat Penyerahan. Pembeli
+                                                            menyadari sepenuhnya
+                                                            bahwa BAST merupakan dokumen yang membuktikan bahwa Pembeli telah memeriksa kondisi Produk
+                                                            dengan teliti dan Produk
+                                                            telah diterima dalam keadaan baik dan lengkap sehingga Pembeli sepakat melepaskan haknya untuk
+                                                            menuntut Penjual atas
+                                                            segala kekurangan, kerusakan atau cacat – cacat terlihat atau tersembunyi atas Produk, kecuali
+                                                            masuk dalam lingkup
+                                                            garansi Produk sebagaimana diatur dalam Pasal 5 Perjanjian.
+                                                        </div>
+                                                        <div class="list-item">
+                                                            4. Tanpa mengurangi ketentuan lainnya dalam Perjanjian ini, kepemilikan dan hak atas Produk
+                                                            beralih dari Penjual kepada
+                                                            Pembeli setelah Produk diserahkan Penjual kepada Pembeli dan pembayaran penuh Total Harga telah
+                                                            dilakukan Pembeli dan
+                                                            telah diterima Penjual.
+                                                        </div>
+                                                    </div>
+
+                                                    <div class="section-title">Pasal 4 - Pembayaran</div>
+                                                    <div class="list-content" style="margin-bottom: 12px;">
+                                                        <div class="list-item">
+                                                            1. Atas Produk yang dijual belikan sesuai Perjanjian ini, Pembeli wajib membayar kepada Penjual
+                                                            sebesar Total Harga
+                                                            dengan cara pembayaran sesuai Ketentuan Pembayaran.
+                                                        </div>
+                                                        <div class="list-item">
+                                                            2. Kecuali ditentukan lain dalam Bagian I Perjanjian ini dan Tanpa mengurangi ketentuan lainnya
+                                                            dalam Perjanjian ini,
+                                                            dalam setiap tahap, Pembeli wajib melakukan pembayaran dalam waktu paling lambat 14 (empat
+                                                            belas) hari kalender dari
+                                                            diterimanya dokumen penagihan (invoice) dari Penjual.
+                                                        </div>
+                                                        <div class="list-item">
+                                                            3. Para Pihak sepakat dan tunduk pada ketentuan pajak apapun yang dapat diterapkan dan
+                                                            berhubungan dengan pemenuhan
+                                                            Perjanjian ini sesuai dengan peraturan dan perundang – undangan yang berlaku di Negara Republik
+                                                            Indonesia.
+                                                        </div>
+                                                    </div>
                                                 </td>
-                                                <td>
-                                                    <div class="confidential">CONFIDENTIAL</div>
+                                                <td width="33%" style="padding-right: 3px">
+                                                    <div class="section-title">Pasal 5 - Garansi</div>
+                                                    <div class="list-content">
+                                                        <div class="list-item">
+                                                            1. Penjual menjamin kepada Pembeli bahwa Produk yang diserahkan bebas dari cacat rancangan,
+                                                            material dan fabrikasi
+                                                            selama Masa Garansi yang dihitung sejak tanggal BAST.
+                                                        </div>
+                                                        <div class="list-item">
+                                                            2. Lingkup garansi yang diberikan sebagaimana dimaksud dalam Pasal 5 ayat 1 diatas adalah sesuai
+                                                            dengan ketentuan yang
+                                                            diatur dalam Certificate of Warranty sebagaimana terlampir pada Perjanjian ini.
+                                                        </div>
+                                                    </div>
+
+                                                    <div class="section-title">Pasal 6 <br>
+                                                        Pilihan Hukum dan Penyelesaian Sengketa
+                                                    </div>
+                                                    <div class="list-content" style="margin-bottom: 12px;">
+                                                        <div class="list-item">
+                                                            1. Perjanjian ini tunduk pada dan ditafsirkan menurut hukum yang berlaku di negara Republik
+                                                            Indonesia.
+                                                        </div>
+                                                        <div class="list-item">
+                                                            2. Setiap sengketa atau kesalahpahaman yang timbul akibat pelaksanaan Perjanjian ini, Para Pihak
+                                                            sepakat untuk
+                                                            menyelesaikannya secara musyawarah-mufakat.
+                                                        </div>
+                                                        <div class="list-item">
+                                                            3. Jika setelah 30 (tiga puluh) hari kalender, sengketa atau kesalahpahaman tersebut tidak dapat
+                                                            diselesaikan secara
+                                                            musyawarah-mufakat, Para Pihak setuju untuk menyelesaikannya berdasarkan hukum yang berlaku di
+                                                            Republik Indonesia di
+                                                            Pengadilan Negeri Jakarta Timur.
+                                                        </div>
+                                                    </div>
+
+                                                    <div class="section-title">Pasal 7 - Jangka Waktu Perjanjian</div>
+                                                    <div class="list-content" style="margin-bottom: 12px;">
+                                                        <div class="list-item">
+                                                            1. Perjanjian ini berlaku efektif bagi Para Pihak sejak tanggal sebagaimana
+                                                            tertera pada awal Bagian I Perjanjian ini
+                                                            dan hanya akan berakhir pada saat seluruh hak dan kewajiban masing-masing Pihak berdasarkan
+                                                            Perjanjian ini telah
+                                                            terpenuhi.
+                                                        </div>
+                                                        <div class="list-item">
+                                                            2. Pembeli tidak diperkenankan untuk membatalkan sebagian atau keseluruhan Perjanjian ini,
+                                                            kecuali apabila salah satu
+                                                            Pihak dinyatakan pailit atas putusan pengadilan. Dalam hal Pembeli membatalkan Perjanjian ini
+                                                            secara sepihak tanpa
+                                                            putusan pailit dari Pengadilan yang berwenang, maka Pembeli akan dikenakan denda yaitu tidak
+                                                            dapat dikembalikannya uang
+                                                            muka dan/atau pembayaran yang telah dibayarkan oleh Pembeli kepada Penjual sebelumnya atau
+                                                            membayar seluruh kerugian
+                                                            Penjual akibat pembatalan.
+                                                        </div>
+                                                        <div class="list-item">
+                                                            3. Penjual tidak diperkenankan untuk membatalkan sebagian atau keseluruhan Perjanjian ini,
+                                                            kecuali apabila salah satu
+                                                            Pihak dinyatakan pailit atas putusan pengadilan. Dalam hal Penjual membatalkan Perjanjian ini
+                                                            secara sepihak tanpa
+                                                            putusan pailit dari Pengadilan yang berwenang, maka uang muka yang telah dibayarkan oleh Pembeli
+                                                            kepada Penjual akan
+                                                            dikembalikan ke pihak Pembeli.
+                                                        </div>
+                                                        <div class="list-item">
+                                                            4. Untuk tujuan pengakhiran Perjanjian ini, Para Pihak sepakat untuk mengesampingkan ketentuan
+                                                            Pasal 1266 Kitab
+                                                            Undang–Undang Hukum Perdata Indonesia, sepanjang menyangkut ketentuan bahwa suatu persetujuan
+                                                            dari pengadilan diwajibkan
+                                                            untuk efektifnya pengakhiran Perjanjian ini.
+                                                        </div>
+                                                    </div>
+
+                                                    <div class="section-title">Pasal 8 - Force Majeure</div>
+                                                    <div class="list-content" style="margin-bottom: 12px;">
+                                                        <div class="list-item">
+                                                            1. Setiap Pihak dapat dibebaskan atau melakukan penundaan dalam melakukan kewajibannya
+                                                            sebagaimana diatur Perjanjian
+                                                            ini, baik sebagian atau keseluruhan, jika kegagalan atau keterlambatan pelaksanaan Perjanjian
+                                                            ini disebabkan oleh
+                                                            keadaan Force Majeure.
+                                                        </div>
+                                                        <div class="list-item">
+                                                            2. Force Majeure sebagaimana dimaksud Pasal ini adalah situasi diluar kemampuan atau kontrol
+                                                            setiap Pihak seperti
+                                                            pandemi, endemic, bencana alam, banjir, badai, keadaan yang dinyatakan pemerintah sebagai
+                                                            bencana alam, kerusuhan,
+                                                            kebakaran, demonstrasi buruh, sabotase, perang, epidemi dan kepatuhan atas pelaksanaan
+                                                            undang-undang.
+                                                        </div>
+                                                        <div class="list-item">
+                                                            3. Pihak yang mengalami Force Majeure harus seketika memberikan pemberitahuan lisan setelah
+                                                            Force Majeure terjadi dengan
+                                                            kewajiban untuk memberitahukan secara tertulis kepada Pihak lainnya mengenai terjadinya Force
+                                                            Majeure paling lambat 7
+                                                            (tujuh) hari kalender sejak terjadinya Force Majeure dengan memberikan penjelasan dan perkiraan
+                                                            kapan ketentuan –
+                                                            ketentuan dalam Perjanjian ini dapat dilaksanakan lagi. Keterlambatan atau gagal untuk
+                                                            memberitahukan terjadinya Force
+                                                            Majeure, dapat menyebabkan kejadian tersebut dianggap bukan Force Majeure oleh Pihak lainnya.
+                                                        </div>
+                                                        <div class="list-item">
+                                                            4. Semua dan tiap masalah yang timbul dari terjadinya Force Majeure harus diselesaikan oleh Para
+                                                            Pihak secara musyawarah
+                                                            mencapai mufakat.
+                                                        </div>
+                                                    </div>
+
+                                                    <div class="section-title">Pasal 9 - Jaminan Pembeli</div>
+                                                    <div class="list-content" style="margin-bottom: 12px;">
+                                                        <div class="list-item">
+                                                            1. Pembeli adalah perserorangan dan/atau badan hukum yang didirikan secara patut dan berdiri
+                                                            berdasarkan Hukum Negara
+                                                            Republik Indonesia dan memiliki segala kekuatan hukum dan kewenangan yang disyaratkan untuk
+                                                            menandatangani Perjanjian
+                                                            ini dan untuk menjalankan syarat, ketentuan dan pengaturan dalam Perjanjian ini.
+                                                        </div>
+                                                        <div class="list-item">
+                                                            2. Perjanjian ini memberikan kewajiban yang sah, berlaku dan mengikat bagi Pembeli.
+                                                        </div>
+                                                        <div class="list-item">
+                                                            3. Pembeli menyatakan bahwa masuknya Pembeli sebagai Pihak pada Perjanjian ini tidak dan tidak
+                                                            akan bertentangan dengan
+                                                            perjanjian, kesepakatan apapun dimana Pembeli adalah pihak dalam perjanjian tersebut.
+                                                        </div>
+                                                        <div class="list-item">
+                                                            4. Penandatanganan dari dan pelaksanaan kewajibannya berdasarkan Perjanjian ini oleh
+                                                            masing-masing Pihak tidak akan
+                                                            melanggar Hukum, peraturan, perintah, putusan atau perjanjian atau kewajiban apapun yang mungkin
+                                                            akan mengikat.
+                                                        </div>
+                                                    </div>
+                                                </td>
+                                                <td width="33%">
+                                                    <div class="section-title">Pasal 10 - Lain-lain</div>
+                                                    <div class="list-content">
+                                                        <div class="list-item-large">
+                                                            1. Pembeli dengan ini menyatakan dan mengakui bahwa Pembeli berutang kepada Penjual sejumlah
+                                                            Total Harga hingga Pembeli
+                                                            menyelesaikan pembayaran Total Harga kepada Penjual. Pembeli sepakat bahwa utang berdasarkan
+                                                            Perjanjian ini dari waktu
+                                                            ke waktu akan terbukti dari: <br>
+                                                            a. Tagihan/invoice yang diterbitkan Penjual;<br>
+                                                            b. Pembukuan, catatan dan administrasi yang dipegang dan dipelihara oleh Penjual, termasuk namun
+                                                            tidak terbatas pada
+                                                            pembukuan dan catatan hasil rekonsiliasi oleh Para Pihak;
+                                                        </div>
+                                                        <div class="list-item-large">
+                                                            2. Perjanjian ini merupakan keseluruhan perjanjian dan pengertian dari Para Pihak serta
+                                                            menggantikan
+                                                            segala pengertian
+                                                            atau kesepakatan baik tertulis maupun tidak yang dibuat Para Pihak sebelumnya mengenai pokok
+                                                            kesepakatan yang terkandung
+                                                            dalam Perjanjian ini, oleh karena itu apabila terjadi perbedaan ketentuan diantaranya maka
+                                                            ketentuan
+                                                            dalam Perjanjian
+                                                            ini yang berlaku.
+                                                        </div>
+                                                        <div class="list-item-large">
+                                                            3. Perjanjian ini hanya dapat diubah dengan amandemen dan/atau perjanjian tambahan (addendum)
+                                                            yang
+                                                            dibuat tertulis oleh
+                                                            Para Pihak dan akan menjadi bagian yang tidak terpisahkan dari Perjanjian ini.
+                                                        </div>
+                                                        <div class="list-item-large">
+                                                            4. Pembeli wajib melakukan penerimaan (pengambilan) Produk dan menandatangani BAST di Tempat
+                                                            Penyerahan pada Waktu
+                                                            Penyerahan. Apabila setelah melewati 7 (tujuh) hari kalender dari Waktu Penyerahan dan/atau
+                                                            BAST,
+                                                            Pembeli tidak
+                                                            melakukan penerimaan dan/atau bermaksud menitipkan Produk di lokasi Penjual atau lokasi yang
+                                                            ditunjuk Penjual, maka
+                                                            Pembeli wajib menandatangani Berita Acara Penitipan Barang (“BAPB”) (yang formatnya sebagaimana
+                                                            ditentukan oleh
+                                                            Penjual), dengan ketentuan sebagai berikut: <br>
+                                                            a. Penjual tidak bertanggung jawab atas kejadian apapun yang menimpa Produk yang dititipkan;<br>
+                                                            b. Pembeli membebaskan Penjual dari segala ganti rugi dan/atau tanggung jawab atas Produk yang
+                                                            dititipkan oleh Pembeli
+                                                            kepada Penjual; dan <br>
+                                                            c. Penjual berhak mengalihkan penitipan Produk setelah berakhirnya jangka waktu penitipan Produk
+                                                            kepada pihak ketiga
+                                                            yang disediakan oleh Penjual dan/atau Pembeli dengan beban kewajiban sepenuhnya ditanggung oleh
+                                                            Pembeli. <br>
+                                                        </div>
+                                                        <div class="list-item-large">
+                                                            5. Tidak ada Pihak yang dapat mengalihkan hak atau kewajibannya kecuali dengan persetujuan
+                                                            tertulis
+                                                            terlebih dahulu dari
+                                                            Pihak lainnya.
+                                                        </div>
+                                                        <div class="list-item-large">
+                                                            6. Semua pemberitahuan sehubungan dengan Perjanjian ini akan dianggap telah diberikan
+                                                            sebagaimana
+                                                            mestinya atau dibuat
+                                                            oleh salah satu Pihak kepada Pihak lainnya dalam hal pemberitahuan tersebut dibuat secara
+                                                            tertulis
+                                                            dan disampaikan
+                                                            kepada alamat sebagaimana diatur pada No. 3 Bagian I Perjanjian ini atau alamat lain sebagaimana
+                                                            diberitahukan oleh
+                                                            salah satu Pihak kepada Pihak lainya.
+                                                        </div>
+                                                        <div class="list-item-large">
+                                                            7. Semua rencana, gambar dan dokumen yang dikirimkan pada tiap Pihak, dalam kerangka Perjanjian
+                                                            ini,
+                                                            masih kepunyaan
+                                                            pemiliknya yang mempertahankan semua hak kekayaan intelektual yang terkandung didalamnya. Oleh
+                                                            karena itu tidak dapat
+                                                            dikirim, baik langsung atau tidak langsung, kepada pihak ketiga, tanpa persetujuan sebelumnya
+                                                            dari
+                                                            Pihak lainnya.
+                                                            Pembeli tidak akan menggunakan gambar atau dokumen teknis terkait untuk tujuan selain untuk
+                                                            pengoperasian Produk. Para
+                                                            Pihak harus bertanggung jawab atas pengaplikasian klausul ini oleh para personilnya ketika
+                                                            melaksanakan fungsi mereka
+                                                            dalam perusahaan.
+                                                        </div>
+                                                        <div class="list-item-large">
+                                                            8. Setiap kegagalan, penundaan atau kelalaian oleh setiap Pihak untuk melaksanakan pada setiap
+                                                            saat
+                                                            ketentuan dalam
+                                                            Perjanjian ini atau setiap pengesampingan yang diberikan oleh Pihak tersebut kepada Pihak
+                                                            lainnya
+                                                            tidak akan ditafsirkan
+                                                            dan tidak akan dianggap sebagai suatu pelepasan atas hak-hak dari Pihak tersebut berdasarkan
+                                                            Perjanjian ini atau dengan
+                                                            cara apapun mempengaruhi keabsahan atas seluruh atau sebagian dari Perjanjian ini. Setiap
+                                                            pelepasan
+                                                            atas setiap hak dari
+                                                            Pihak manapun berdasarkan Perjanjian ini hanya akan menjadi efektif apabila dibuat tertulis dan
+                                                            ditandatangani oleh
+                                                            Pihak yang melepaskan dan pelepasan atas hak tertentu dalam hal tertentu bukan merupakan atau
+                                                            tidak
+                                                            dianggap sebagai
+                                                            pelepasan terhadap hak lainnya.
+                                                        </div>
+                                                        <div class="list-item-large">
+                                                            9. Apabila satu atau lebih ketentuan dari Perjanjian ini atau pengaturan yang mengacu dalam
+                                                            Perjanjian ini dinyatakan
+                                                            tidak sah, melanggar hukum atau tidak dapat dilaksanakan dalam hal apapun berdasarkan hukum atau
+                                                            keputusan yang berlaku,
+                                                            maka keabsahan, legalitas dan pelaksanaan atas ketentuan-ketentuan yang lainnya yang termasuk
+                                                            atau
+                                                            mengacu dalam
+                                                            Perjanjian ini tidak akan terpengaruh atau dikurangi dalam hal apapun, dengan syarat bahwa
+                                                            ketentuan
+                                                            tersebut harus
+                                                            diganti dengan ketentuan yang disepakati bersama, yang merupakan ketentuan yang sah dan dapat
+                                                            dilaksanakan dan memenuhi
+                                                            kebijakan pemerintah yang berlaku yang mendekati maksud dari Para Pihak yang mendasari ketentuan
+                                                            yang tidak sah,
+                                                            melanggar hukum atau tidak dapat dilaksanakan tersebut.
+                                                        </div>
+                                                        <div class="list-item-large">
+                                                            10. Perjanjian ini dapat ditandatangani oleh masing-masing Pihak dalam salinan yang terpisah,
+                                                            dimana
+                                                            setiap salinan yang
+                                                            ditandatangani dan disampaikan dianggap sebagai dokumen asli, dan seluruh salinan tersebut
+                                                            secara
+                                                            bersama-sama dianggap
+                                                            sebagai satu kesatuan yang memiliki kekuatan hukum yang sama.
+                                                        </div>
+                                                        <div class="list-item-large">
+                                                            11. Apabila terdapat pertentangan antara isi Bagian II dengan Bagian I Perjanjian ini, maka
+                                                            Bagian I
+                                                            Perjanjian ini yang
+                                                            berlaku.
+                                                        </div>
+                                                    </div>
                                                 </td>
                                             </tr>
                                         </table>
-                                        <div class="content-rule">
-                                            <div class="section-rule">
-                                                <div class="section-title">Pasal 6 <br>
-                                                    Pilihan Hukum dan Penyelesaian Sengketa
-                                                </div>
-                                                <div class="list-content" style="margin-bottom: 18px;">
-                                                    <div class="list-item">
-                                                        1. Perjanjian ini tunduk pada dan ditafsirkan menurut hukum yang berlaku di negara Republik
-                                                        Indonesia.
-                                                    </div>
-                                                    <div class="list-item">
-                                                        2. Setiap sengketa atau kesalahpahaman yang timbul akibat pelaksanaan Perjanjian ini, Para Pihak
-                                                        sepakat untuk
-                                                        menyelesaikannya secara musyawarah-mufakat.
-                                                    </div>
-                                                    <div class="list-item">
-                                                        3. Jika setelah 30 (tiga puluh) hari kalender, sengketa atau kesalahpahaman tersebut tidak dapat
-                                                        diselesaikan secara
-                                                        musyawarah-mufakat, Para Pihak setuju untuk menyelesaikannya berdasarkan hukum yang berlaku di
-                                                        Republik Indonesia di
-                                                        Pengadilan Negeri Jakarta Timur.
-                                                    </div>
-                                                </div>
-
-                                                <div class="section-title">Pasal 7 - Jangka Waktu Perjanjian</div>
-                                                <div class="list-content" style="margin-bottom: 18px;">
-                                                    <div class="list-item">
-                                                        1. Perjanjian ini berlaku efektif bagi Para Pihak sejak tanggal sebagaimana
-                                                        tertera pada awal Bagian I Perjanjian ini
-                                                        dan hanya akan berakhir pada saat seluruh hak dan kewajiban masing-masing Pihak berdasarkan
-                                                        Perjanjian ini telah
-                                                        terpenuhi.
-                                                    </div>
-                                                    <div class="list-item">
-                                                        2. Pembeli tidak diperkenankan untuk membatalkan sebagian atau keseluruhan Perjanjian ini,
-                                                        kecuali apabila salah satu
-                                                        Pihak dinyatakan pailit atas putusan pengadilan. Dalam hal Pembeli membatalkan Perjanjian ini
-                                                        secara sepihak tanpa
-                                                        putusan pailit dari Pengadilan yang berwenang, maka Pembeli akan dikenakan denda yaitu tidak
-                                                        dapat dikembalikannya uang
-                                                        muka dan/atau pembayaran yang telah dibayarkan oleh Pembeli kepada Penjual sebelumnya atau
-                                                        membayar seluruh kerugian
-                                                        Penjual akibat pembatalan.
-                                                    </div>
-                                                    <div class="list-item">
-                                                        3. Penjual tidak diperkenankan untuk membatalkan sebagian atau keseluruhan Perjanjian ini,
-                                                        kecuali apabila salah satu
-                                                        Pihak dinyatakan pailit atas putusan pengadilan. Dalam hal Penjual membatalkan Perjanjian ini
-                                                        secara sepihak tanpa
-                                                        putusan pailit dari Pengadilan yang berwenang, maka uang muka yang telah dibayarkan oleh Pembeli
-                                                        kepada Penjual akan
-                                                        dikembalikan ke pihak Pembeli.
-                                                    </div>
-                                                    <div class="list-item">
-                                                        4. Untuk tujuan pengakhiran Perjanjian ini, Para Pihak sepakat untuk mengesampingkan ketentuan
-                                                        Pasal 1266 Kitab
-                                                        Undang–Undang Hukum Perdata Indonesia, sepanjang menyangkut ketentuan bahwa suatu persetujuan
-                                                        dari pengadilan diwajibkan
-                                                        untuk efektifnya pengakhiran Perjanjian ini.
-                                                    </div>
-                                                </div>
-
-                                                <div class="section-title">Pasal 8 - Force Majeure</div>
-                                                <div class="list-content" style="margin-bottom: 18px;">
-                                                    <div class="list-item">
-                                                        1. Setiap Pihak dapat dibebaskan atau melakukan penundaan dalam melakukan kewajibannya
-                                                        sebagaimana diatur Perjanjian
-                                                        ini, baik sebagian atau keseluruhan, jika kegagalan atau keterlambatan pelaksanaan Perjanjian
-                                                        ini disebabkan oleh
-                                                        keadaan Force Majeure.
-                                                    </div>
-                                                    <div class="list-item">
-                                                        2. Force Majeure sebagaimana dimaksud Pasal ini adalah situasi diluar kemampuan atau kontrol
-                                                        setiap Pihak seperti
-                                                        pandemi, endemic, bencana alam, banjir, badai, keadaan yang dinyatakan pemerintah sebagai
-                                                        bencana alam, kerusuhan,
-                                                        kebakaran, demonstrasi buruh, sabotase, perang, epidemi dan kepatuhan atas pelaksanaan
-                                                        undang-undang.
-                                                    </div>
-                                                    <div class="list-item">
-                                                        3. Pihak yang mengalami Force Majeure harus seketika memberikan pemberitahuan lisan setelah
-                                                        Force Majeure terjadi dengan
-                                                        kewajiban untuk memberitahukan secara tertulis kepada Pihak lainnya mengenai terjadinya Force
-                                                        Majeure paling lambat 7
-                                                        (tujuh) hari kalender sejak terjadinya Force Majeure dengan memberikan penjelasan dan perkiraan
-                                                        kapan ketentuan –
-                                                        ketentuan dalam Perjanjian ini dapat dilaksanakan lagi. Keterlambatan atau gagal untuk
-                                                        memberitahukan terjadinya Force
-                                                        Majeure, dapat menyebabkan kejadian tersebut dianggap bukan Force Majeure oleh Pihak lainnya.
-                                                    </div>
-                                                    <div class="list-item">
-                                                        4. Semua dan tiap masalah yang timbul dari terjadinya Force Majeure harus diselesaikan oleh Para
-                                                        Pihak secara musyawarah
-                                                        mencapai mufakat.
-                                                    </div>
-                                                </div>
-
-                                                <div class="section-title">Pasal 9 - Jaminan Pembeli</div>
-                                                <div class="list-content" style="margin-bottom: 18px;">
-                                                    <div class="list-item">
-                                                        1. Pembeli adalah perserorangan dan/atau badan hukum yang didirikan secara patut dan berdiri
-                                                        berdasarkan Hukum Negara
-                                                        Republik Indonesia dan memiliki segala kekuatan hukum dan kewenangan yang disyaratkan untuk
-                                                        menandatangani Perjanjian
-                                                        ini dan untuk menjalankan syarat, ketentuan dan pengaturan dalam Perjanjian ini.
-                                                    </div>
-                                                    <div class="list-item">
-                                                        2. Perjanjian ini memberikan kewajiban yang sah, berlaku dan mengikat bagi Pembeli.
-                                                    </div>
-                                                    <div class="list-item">
-                                                        3. Pembeli menyatakan bahwa masuknya Pembeli sebagai Pihak pada Perjanjian ini tidak dan tidak
-                                                        akan bertentangan dengan
-                                                        perjanjian, kesepakatan apapun dimana Pembeli adalah pihak dalam perjanjian tersebut.
-                                                    </div>
-                                                    <div class="list-item">
-                                                        4. Penandatanganan dari dan pelaksanaan kewajibannya berdasarkan Perjanjian ini oleh
-                                                        masing-masing Pihak tidak akan
-                                                        melanggar Hukum, peraturan, perintah, putusan atau perjanjian atau kewajiban apapun yang mungkin
-                                                        akan mengikat.
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        </div>
                                     </div>
-
-                                    <div class="page-break"></div>
-
-                                    <div class="container">
-                                        <table class="header-table">
-                                            <tr>
-                                                <td>
-                                                    <img alt="logo triatra" class="img-style" src="data:image/png;base64,' . $logoBase64 . '"/>
-                                                </td>
-                                                <td>
-                                                    <div class="confidential">CONFIDENTIAL</div>
-                                                </td>
-                                            </tr>
-                                        </table>
-                                        <div class="section-rule">
-                                                <div class="section-title">Pasal 10 - Lain-lain</div>
-                                                <div class="list-content">
-                                                    <div class="list-item-large">
-                                                        1. Pembeli dengan ini menyatakan dan mengakui bahwa Pembeli berutang kepada Penjual sejumlah
-                                                        Total Harga hingga Pembeli
-                                                        menyelesaikan pembayaran Total Harga kepada Penjual. Pembeli sepakat bahwa utang berdasarkan
-                                                        Perjanjian ini dari waktu
-                                                        ke waktu akan terbukti dari: <br>
-                                                        a. Tagihan/invoice yang diterbitkan Penjual;<br>
-                                                        b. Pembukuan, catatan dan administrasi yang dipegang dan dipelihara oleh Penjual, termasuk namun
-                                                        tidak terbatas pada
-                                                        pembukuan dan catatan hasil rekonsiliasi oleh Para Pihak;
-                                                    </div>
-                                                    <div class="list-item-large">
-                                                        2. Perjanjian ini merupakan keseluruhan perjanjian dan pengertian dari Para Pihak serta
-                                                        menggantikan
-                                                        segala pengertian
-                                                        atau kesepakatan baik tertulis maupun tidak yang dibuat Para Pihak sebelumnya mengenai pokok
-                                                        kesepakatan yang terkandung
-                                                        dalam Perjanjian ini, oleh karena itu apabila terjadi perbedaan ketentuan diantaranya maka
-                                                        ketentuan
-                                                        dalam Perjanjian
-                                                        ini yang berlaku.
-                                                    </div>
-                                                    <div class="list-item-large">
-                                                        3. Perjanjian ini hanya dapat diubah dengan amandemen dan/atau perjanjian tambahan (addendum)
-                                                        yang
-                                                        dibuat tertulis oleh
-                                                        Para Pihak dan akan menjadi bagian yang tidak terpisahkan dari Perjanjian ini.
-                                                    </div>
-                                                    <div class="list-item-large">
-                                                        4. Pembeli wajib melakukan penerimaan (pengambilan) Produk dan menandatangani BAST di Tempat
-                                                        Penyerahan pada Waktu
-                                                        Penyerahan. Apabila setelah melewati 7 (tujuh) hari kalender dari Waktu Penyerahan dan/atau
-                                                        BAST,
-                                                        Pembeli tidak
-                                                        melakukan penerimaan dan/atau bermaksud menitipkan Produk di lokasi Penjual atau lokasi yang
-                                                        ditunjuk Penjual, maka
-                                                        Pembeli wajib menandatangani Berita Acara Penitipan Barang (“BAPB”) (yang formatnya sebagaimana
-                                                        ditentukan oleh
-                                                        Penjual), dengan ketentuan sebagai berikut: <br>
-                                                        a. Penjual tidak bertanggung jawab atas kejadian apapun yang menimpa Produk yang dititipkan;<br>
-                                                        b. Pembeli membebaskan Penjual dari segala ganti rugi dan/atau tanggung jawab atas Produk yang
-                                                        dititipkan oleh Pembeli
-                                                        kepada Penjual; dan <br>
-                                                        c. Penjual berhak mengalihkan penitipan Produk setelah berakhirnya jangka waktu penitipan Produk
-                                                        kepada pihak ketiga
-                                                        yang disediakan oleh Penjual dan/atau Pembeli dengan beban kewajiban sepenuhnya ditanggung oleh
-                                                        Pembeli. <br>
-                                                    </div>
-                                                    <div class="list-item-large">
-                                                        5. Tidak ada Pihak yang dapat mengalihkan hak atau kewajibannya kecuali dengan persetujuan
-                                                        tertulis
-                                                        terlebih dahulu dari
-                                                        Pihak lainnya.
-                                                    </div>
-                                                    <div class="list-item-large">
-                                                        6. Semua pemberitahuan sehubungan dengan Perjanjian ini akan dianggap telah diberikan
-                                                        sebagaimana
-                                                        mestinya atau dibuat
-                                                        oleh salah satu Pihak kepada Pihak lainnya dalam hal pemberitahuan tersebut dibuat secara
-                                                        tertulis
-                                                        dan disampaikan
-                                                        kepada alamat sebagaimana diatur pada No. 3 Bagian I Perjanjian ini atau alamat lain sebagaimana
-                                                        diberitahukan oleh
-                                                        salah satu Pihak kepada Pihak lainya.
-                                                    </div>
-                                                    <div class="list-item-large">
-                                                        7. Semua rencana, gambar dan dokumen yang dikirimkan pada tiap Pihak, dalam kerangka Perjanjian
-                                                        ini,
-                                                        masih kepunyaan
-                                                        pemiliknya yang mempertahankan semua hak kekayaan intelektual yang terkandung didalamnya. Oleh
-                                                        karena itu tidak dapat
-                                                        dikirim, baik langsung atau tidak langsung, kepada pihak ketiga, tanpa persetujuan sebelumnya
-                                                        dari
-                                                        Pihak lainnya.
-                                                        Pembeli tidak akan menggunakan gambar atau dokumen teknis terkait untuk tujuan selain untuk
-                                                        pengoperasian Produk. Para
-                                                        Pihak harus bertanggung jawab atas pengaplikasian klausul ini oleh para personilnya ketika
-                                                        melaksanakan fungsi mereka
-                                                        dalam perusahaan.
-                                                    </div>
-                                                    <div class="list-item-large">
-                                                        8. Setiap kegagalan, penundaan atau kelalaian oleh setiap Pihak untuk melaksanakan pada setiap
-                                                        saat
-                                                        ketentuan dalam
-                                                        Perjanjian ini atau setiap pengesampingan yang diberikan oleh Pihak tersebut kepada Pihak
-                                                        lainnya
-                                                        tidak akan ditafsirkan
-                                                        dan tidak akan dianggap sebagai suatu pelepasan atas hak-hak dari Pihak tersebut berdasarkan
-                                                        Perjanjian ini atau dengan
-                                                        cara apapun mempengaruhi keabsahan atas seluruh atau sebagian dari Perjanjian ini. Setiap
-                                                        pelepasan
-                                                        atas setiap hak dari
-                                                        Pihak manapun berdasarkan Perjanjian ini hanya akan menjadi efektif apabila dibuat tertulis dan
-                                                        ditandatangani oleh
-                                                        Pihak yang melepaskan dan pelepasan atas hak tertentu dalam hal tertentu bukan merupakan atau
-                                                        tidak
-                                                        dianggap sebagai
-                                                        pelepasan terhadap hak lainnya.
-                                                    </div>
-                                                    <div class="list-item-large">
-                                                        9. Apabila satu atau lebih ketentuan dari Perjanjian ini atau pengaturan yang mengacu dalam
-                                                        Perjanjian ini dinyatakan
-                                                        tidak sah, melanggar hukum atau tidak dapat dilaksanakan dalam hal apapun berdasarkan hukum atau
-                                                        keputusan yang berlaku,
-                                                        maka keabsahan, legalitas dan pelaksanaan atas ketentuan-ketentuan yang lainnya yang termasuk
-                                                        atau
-                                                        mengacu dalam
-                                                        Perjanjian ini tidak akan terpengaruh atau dikurangi dalam hal apapun, dengan syarat bahwa
-                                                        ketentuan
-                                                        tersebut harus
-                                                        diganti dengan ketentuan yang disepakati bersama, yang merupakan ketentuan yang sah dan dapat
-                                                        dilaksanakan dan memenuhi
-                                                        kebijakan pemerintah yang berlaku yang mendekati maksud dari Para Pihak yang mendasari ketentuan
-                                                        yang tidak sah,
-                                                        melanggar hukum atau tidak dapat dilaksanakan tersebut.
-                                                    </div>
-                                                    <div class="list-item-large">
-                                                        10. Perjanjian ini dapat ditandatangani oleh masing-masing Pihak dalam salinan yang terpisah,
-                                                        dimana
-                                                        setiap salinan yang
-                                                        ditandatangani dan disampaikan dianggap sebagai dokumen asli, dan seluruh salinan tersebut
-                                                        secara
-                                                        bersama-sama dianggap
-                                                        sebagai satu kesatuan yang memiliki kekuatan hukum yang sama.
-                                                    </div>
-                                                    <div class="list-item-large">
-                                                        11. Apabila terdapat pertentangan antara isi Bagian II dengan Bagian I Perjanjian ini, maka
-                                                        Bagian I
-                                                        Perjanjian ini yang
-                                                        berlaku.
-                                                    </div>
-                                                </div>
-                                        </div>
-                                    </div>
-
-
                             ';
 
                             if ($totalUnit > 1) {
@@ -4565,6 +4355,8 @@ class PurchaseAgreementController extends Controller
 
                         file_put_contents($path, $pdfOutput);
 
+                        $filesize = filesize($path);
+
                         $existingResult->latest_status = $status;
                         $existingResult->save();
                         // DB::commit();
@@ -4572,56 +4364,58 @@ class PurchaseAgreementController extends Controller
                         return response()->json([
                             "message" => "approval successfully",
                             "pdf_link" => app("url")->to($responseUrl),
+                            "file_size" => number_format($filesize / 1024, 2),
                         ]);
                     }
+
                     if ($san['values'] != 'Done approve') {
                         $existingResult->approval_id = $san['values']->id;
-                    
+
                         $existingResult->latest_status = $status;
                         $existingResult->save();
 
                         // Email Approve pjb
                         $pjb_id = $trxData->id;
                         $transaction_type = "pjb";
-                    
+
                         $number_pjb = $trxData->agreement_number;
                         $nameApproverData = Employee::where('user_id', $userId)->first();
                         $name_approver = $nameApproverData->full_name;
-                        $get_user = User::where('id', $userId)->first();
+                        $bc_name = $trxData->quote->employee->full_name;
                         $next_approver = Employee::find($trxData->approval->organization->employee->full_name);
                         $next_approver = $san['values']->employee->full_name;
-                    
+
                         $bodyMail = "
-                        <div style='margin: 20px; font-family: Arial, sans-serif; color: #333; max-width: 600px;'>
-                          <p>Dear " . $get_user->sname . ",</p>
-                          <p>The PJB has been approved by ". $name_approver ." </p>
-                          <div style='text-align: center; background-color: #FFFFFF; border-radius: 10px; padding: 20px; border: 1px solid #e0e0e0;'>
-                             <img src='https://ik.imagekit.io/5axns476ml/WORK/PJB/Approved.svg?updatedAt=1730878970332' alt='Dikantor' width='50'>
-                             <h3 style='margin-top: 0; font-size: 18px; padding: 10px;'>". $number_pjb ."</h3>
-                             <p> Has Been Approved - by <strong>".$name_approver."</strong></p>
-                             <p>Next Approver</p>
-                             <p><strong>".$next_approver."</strong></p>
-                             <!-- Approval Button -->
-                             <div style=' margin-top: 20px; align-item: center;'>
-                               <a href='" . env('URL_DESKTOP') . "/#/sales/business-consultant/pjb/259?id=".$pjb_id."&type=".$transaction_type."' target='_blank'
-                                  style='display: inline-block; padding: 12px 24px; font-size: 16px; color: white; background-color: #FB7B70; border-radius: 5px; text-decoration: none;'>
-                                  View PJB
-                               </a>
-                             </div>
-                          </div>
-                          <!-- Footer -->
-                          <p style='margin-top: 20px;'>The PJB will proceed to the next stage of the process. Thank you!</p>
-                          <p>Best regards,
-                            <strong>
-                              <br>Staging (".$trxData->latest_status.")<br>PT Triatra Sinergia Pratama
-                            </strong>
-                          </p>
-                        </div>
+                            <div style='margin: 20px; font-family: Arial, sans-serif; color: #333; max-width: 600px;'>
+                                <p>Dear " . $bc_name . ",</p>
+                                <p>The PJB has been approved by ". $name_approver ." </p>
+                                <div style='text-align: center; background-color: #FFFFFF; border-radius: 10px; padding: 20px; border: 1px solid #e0e0e0;'>
+                                    <img src='https://ik.imagekit.io/5axns476ml/WORK/PJB/Approved.svg?updatedAt=1730878970332' alt='Dikantor' width='50'>
+                                    <h3 style='margin-top: 0; font-size: 18px; padding: 10px;'>". $number_pjb ."</h3>
+                                    <p> Has Been Approved - by <strong>".$name_approver."</strong></p>
+                                    <p>Next Approver</p>
+                                    <p><strong>".$next_approver."</strong></p>
+                                    <!-- Approval Button -->
+                                    <div style=' margin-top: 20px; align-item: center;'>
+                                    <a href='" . env('URL_DESKTOP') . "/#/sales/business-consultant/pjb/259?id=".$pjb_id."&type=".$transaction_type."' target='_blank'
+                                        style='display: inline-block; padding: 12px 24px; font-size: 16px; color: white; background-color: #FB7B70; border-radius: 5px; text-decoration: none;'>
+                                        View PJB
+                                    </a>
+                                    </div>
+                                </div>
+                                <!-- Footer -->
+                                <p style='margin-top: 20px;'>The PJB will proceed to the next stage of the process. Thank you!</p>
+                                <p>Best regards,
+                                    <strong>
+                                    <br>Staging (".$trxData->latest_status.")<br>PT Triatra Sinergia Pratama
+                                    </strong>
+                                </p>
+                            </div>
                         ";
-                    
+
                         $currentDateTime = date('Y-m-d H:i:s');
-                    
-                        $findEmployee = Employee::where('id', $trxData->approval->employee_id)->first();
+
+                        $findEmployee = Employee::where('id', $trxData->quote->employee_id)->first();
                         // send mail
                         $newMail = new EmailQueue;
                         $newMail->recipient_email = $findEmployee->office_email;
@@ -4633,54 +4427,53 @@ class PurchaseAgreementController extends Controller
                         $newMail->created_by = $userId;
                         $newMail->created_at = $currentDateTime;
                         $newMail->updated_at = $currentDateTime;
-                    
+
                         $newMail->save();
-                    
+
                         $existingResult->latest_status = $status;
                         $existingResult->save();
                     } else {
-               
-                        
+
                         $pjb_id = $trxData->id;
                         $transaction_type = "addendum";
-                    
+
                         $number_pjb = $trxData->agreement_number;
                         $nameApproverData = Employee::where('user_id', $userId)->first();
                         $name_approver = $nameApproverData->full_name;
-                        $get_user = User::where('id', $userId)->first();
+                        $bc_name = $trxData->quote->employee->full_name;
                         $next_approver = Employee::find($trxData->approval->organization->employee->full_name);
                         $next_approver = $san['values']->employee->full_name;
-                    
+
                         $bodyMail = "
-                        <div style='margin: 20px; font-family: Arial, sans-serif; color: #333; max-width: 600px;'>
-                          <p>Dear " . $get_user->sname . ",</p>
-                          <p>The PJB has been approved by ". $name_approver ." </p>
-                          <div style='text-align: center; background-color: #FFFFFF; border-radius: 10px; padding: 20px; border: 1px solid #e0e0e0;'>
-                             <img src='https://ik.imagekit.io/5axns476ml/WORK/PJB/Approved.svg?updatedAt=1730878970332' alt='Dikantor' width='50'>
-                             <h3 style='margin-top: 0; font-size: 18px; padding: 10px;'>". $number_pjb ."</h3>
-                             <p> Has Been Approved - by <strong>".$name_approver."</strong></p>
-                             <p>Next Approver</p>
-                             <p><strong>".$next_approver."</strong></p>
-                             <!-- Approval Button -->
-                             <div style=' margin-top: 20px; align-item: center;'>
-                               <a href='" . env('URL_DESKTOP') . "/#/sales/business-consultant/pjb/259?id=".$pjb_id."&type=".$transaction_type."' target='_blank'
-                                  style='display: inline-block; padding: 12px 24px; font-size: 16px; color: white; background-color: #FB7B70; border-radius: 5px; text-decoration: none;'>
-                                  View PJB
-                               </a>
-                             </div>
-                          </div>
-                          <!-- Footer -->
-                          <p style='margin-top: 20px;'>The PJB will proceed to the next stage of the process. Thank you!</p>
-                          <p>Best regards,
-                            <strong>
-                              <br>Staging (".$trxData->latest_status.")<br>PT Triatra Sinergia Pratama
-                            </strong>
-                          </p>
-                        </div>
+                            <div style='margin: 20px; font-family: Arial, sans-serif; color: #333; max-width: 600px;'>
+                                <p>Dear " . $bc_name . ",</p>
+                                <p>The PJB has been approved by ". $name_approver ." </p>
+                                <div style='text-align: center; background-color: #FFFFFF; border-radius: 10px; padding: 20px; border: 1px solid #e0e0e0;'>
+                                    <img src='https://ik.imagekit.io/5axns476ml/WORK/PJB/Approved.svg?updatedAt=1730878970332' alt='Dikantor' width='50'>
+                                    <h3 style='margin-top: 0; font-size: 18px; padding: 10px;'>". $number_pjb ."</h3>
+                                    <p> Has Been Approved - by <strong>".$name_approver."</strong></p>
+                                    <p>Next Approver</p>
+                                    <p><strong>".$next_approver."</strong></p>
+                                    <!-- Approval Button -->
+                                    <div style=' margin-top: 20px; align-item: center;'>
+                                    <a href='" . env('URL_DESKTOP') . "/#/sales/business-consultant/pjb/259?id=".$pjb_id."&type=".$transaction_type."' target='_blank'
+                                        style='display: inline-block; padding: 12px 24px; font-size: 16px; color: white; background-color: #FB7B70; border-radius: 5px; text-decoration: none;'>
+                                        View PJB
+                                    </a>
+                                    </div>
+                                </div>
+                                <!-- Footer -->
+                                <p style='margin-top: 20px;'>The PJB will proceed to the next stage of the process. Thank you!</p>
+                                <p>Best regards,
+                                    <strong>
+                                    <br>Staging (".$trxData->latest_status.")<br>PT Triatra Sinergia Pratama
+                                    </strong>
+                                </p>
+                            </div>
                         ";
-                    
+
                         $currentDateTime = date('Y-m-d H:i:s');
-                    
+
                         $findEmployee = Employee::where('id', $trxData->approval->employee_id)->first();
                         // send mail
                         $newMail = new EmailQueue;
@@ -4693,12 +4486,10 @@ class PurchaseAgreementController extends Controller
                         $newMail->created_by = $userId;
                         $newMail->created_at = $currentDateTime;
                         $newMail->updated_at = $currentDateTime;
-                    
+
                         $newMail->save();
 
                     }
-
-                    
                 } catch (\Exception $e) {
                     DB::rollBack();
                     dd($e->getMessage());
@@ -4771,6 +4562,7 @@ class PurchaseAgreementController extends Controller
                         $status = "Rejected by BOD";
                     } else {
                         switch ($approvalData->level) {
+                            // Email Reject
                             case 1 :
                                 $status = "Rejected by Sales Manager";
                                 break;
@@ -4790,74 +4582,75 @@ class PurchaseAgreementController extends Controller
                     if ($type == "approval-pjb") {
                         // Email reject pjb
                         $existingResult = PurchaseAgreement::findOrFail($approvalData->trx_id);
-
-                        $rejected = $trxData->approval->employee->full_name;
                         $remark = $trxData->remark_delivery;
                         $staging = $trxData->latest_status;
+                        $bc_name = $trxData->quote->employee->full_name;
                         $number_pjb = $trxData->agreement_number;
-                        $get_user = User::where('id', $userId)->first();
-                        $pjb_id = $purchaseAgreement->id;
-                        $transaction_type = "pjb";
+                        $nameApproverData = Employee::where('user_id', $userId)->first();
+                        $name_reject = $nameApproverData->full_name;
+
 
                         $bodyMail = "
-                        <div style='margin: 20px; font-family: Arial, sans-serif; color: #333; max-width: 600px;'>
-                            <p>Dear Name ".$get_user->sname.",</p>
-                            <p>The PJB has been rejected. Please review the remarks below for necessary revisions.</p>
-                            <div style='background-color: #FFFFFF; border-radius: 10px; padding: 20px; border: 1px solid #e0e0e0;'>
-                                <img src='https://ik.imagekit.io/5axns476ml/WORK/PJB/Rejected.svg?updatedAt=1730878969876' alt='Dikantor' width='50' style='display: block;'>
-                                <h3 style='font-size: 18px;'>". $number_pjb ."</h3>
-                                 <p> Has Been Rejected - by <strong>".$rejected."</strong></p>
-                                <p>Remark</p>
-                                <div style='background-color: #FFFFFF; border-radius: 10px; padding: 20px; border: 1px solid #e0e0e0;'>
-                                    ".$remark."
+                            <div style='margin: 20px; font-family: Arial, sans-serif; color: #333; max-width: 600px;'>
+                                <p>Dear Name ".$employee_name.",</p>
+                                <p>The PJB has been rejected. Please review the remarks below for necessary revisions.</p>
+                                <div style='text-align: center; background-color: #FFFFFF; border-radius: 10px; padding: 20px; border: 1px solid #e0e0e0;'>
+                                    <img src='https://ik.imagekit.io/5axns476ml/WORK/PJB/Rejected.svg?updatedAt=1730878969876' alt='Dikantor' width='50''>
+                                    <h3 style='margin-top: 0; font-size: 18px; padding: 10px;'>". $number_pjb ."</h3>
+                                       <p> Has Been Approved - by <strong>".$name_reject."</strong></p>
+                                    <p>Remark:</p>
+                                    <div style='background-color: #FFFFFF; border-radius: 10px; padding: 20px; border: 1px solid #e0e0e0;'>
+                                        ".$reason."
+                                    </div>
+                                    <div style='margin-top: 20px; text-align: center;'>
+                                        <a href='". env('URL_MOBILE') ."/approval-sales-price/' target='_blank'
+                                            style='display: inline-block; padding: 12px 24px; font-size: 16px; color: white; background-color: #FB7B70; border-radius: 5px; text-decoration: none;'>
+                                            View PJB & Revision
+                                        </a>
+                                    </div>
                                 </div>
-                                <div style='margin-top: 20px; text-align: center;'>
-                                    <a href='" . env('URL_DESKTOP') . "/#/sales/business-consultant/pjb/259?id=".$pjb_id."&type=".$transaction_type."' target='_blank'
-                                        style='display: inline-block; padding: 12px 24px; font-size: 16px; color: white; background-color: #FB7B70; border-radius: 5px; text-decoration: none;'>
-                                        View PJB & Revision
-                                    </a>
-                                </div>
+                                <p style='margin-top: 20px;'>The PJB process cannot proceed until the issues are addressed. Thank you!</p>
+                                <p>Best regards,<br><strong>". $staging ."<br>PT Triatra Sinergia Pratama</strong></p>
                             </div>
-                            <p style='margin-top: 20px;'>The PJB process cannot proceed until the issues are addressed. Thank you!</p>
-                            <p>Best regards,<br><strong>". $staging ."<br>PT Triatra Sinergia Pratama</strong></p>
-                        </div>
-                    ";
+                        ";
 
+                        $recepient = $trxData->quote->employee->office_email;
                     } else {
+
                         // Email reject pjb addendum
                         $existingResult = Addendum::findOrFail($approvalData->trx_id);
-                        
-                        $rejected = $trxData->approval->employee->full_name;
                         $remark = $trxData->remark_delivery;
                         $staging = $trxData->latest_status;
+                        $bc_name = $trxData->quote->employee->full_name;
                         $number_pjb = $trxData->agreement_number;
-                        $get_user = User::where('id', $userId)->first();
-                        $pjb_id = $purchaseAgreement->id;
-                        $transaction_type = "addendum";
+                        $nameApproverData = Employee::where('user_id', $userId)->first();
+                        $name_reject = $nameApproverData->full_name;
 
                         $bodyMail = "
-                         <div style='margin: 20px; font-family: Arial, sans-serif; color: #333; max-width: 600px;'>
-                            <p>Dear Name ".$get_user->sname.",</p>
-                            <p>The PJB has been rejected. Please review the remarks below for necessary revisions.</p>
-                            <div style='background-color: #FFFFFF; border-radius: 10px; padding: 20px; border: 1px solid #e0e0e0;'>
-                                <img src='https://ik.imagekit.io/5axns476ml/WORK/PJB/Rejected.svg?updatedAt=1730878969876' alt='Dikantor' width='50' style='display: block;'>
-                                <h3 style='font-size: 18px;'>". $number_pjb ."</h3>
-                                 <p> Has Been Rejected - by <strong>".$rejected."</strong></p>
-                                <p>Remark</p>
-                                <div style='background-color: #FFFFFF; border-radius: 10px; padding: 20px; border: 1px solid #e0e0e0;'>
-                                    ".$remark."
+                            <div style='margin: 20px; font-family: Arial, sans-serif; color: #333; max-width: 600px;'>
+                                <p>Dear Name ".$bc_name.",</p>
+                                <p>The PJB has been rejected. Please review the remarks below for necessary revisions.</p>
+                                <div style='text-align: center; background-color: #FFFFFF; border-radius: 10px; padding: 20px; border: 1px solid #e0e0e0;'>
+                                    <img src='https://ik.imagekit.io/5axns476ml/WORK/PJB/Rejected.svg?updatedAt=1730878969876' alt='Dikantor' width='50''>
+                                    <h3 style='margin-top: 0; font-size: 18px; padding: 10px;'>". $number_pjb ."</h3>
+                                    <p> Has Been Approved - by <strong>".$name_reject."</strong></p>
+                                    <p>Remark:</p>
+                                    <div style='background-color: #FFFFFF; border-radius: 10px; padding: 20px; border: 1px solid #e0e0e0;'>
+                                        ".$reason."
+                                    </div>
+                                    <div style='margin-top: 20px; text-align: center;'>
+                                        <a href='". env('URL_MOBILE') ."/approval-sales-price/' target='_blank'
+                                            style='display: inline-block; padding: 12px 24px; font-size: 16px; color: white; background-color: #FB7B70; border-radius: 5px; text-decoration: none;'>
+                                            View PJB & Revision
+                                        </a>
+                                    </div>
                                 </div>
-                                <div style='margin-top: 20px; text-align: center;'>
-                                    <a href='" . env('URL_DESKTOP') . "/#/sales/business-consultant/pjb/259?id=".$pjb_id."&type=".$transaction_type."' target='_blank'
-                                        style='display: inline-block; padding: 12px 24px; font-size: 16px; color: white; background-color: #FB7B70; border-radius: 5px; text-decoration: none;'>
-                                        View PJB & Revision
-                                    </a>
-                                </div>
+                                <p style='margin-top: 20px;'>The PJB process cannot proceed until the issues are addressed. Thank you!</p>
+                                <p>Best regards,<br><strong>". $staging ."<br>PT Triatra Sinergia Pratama</strong></p>
                             </div>
-                            <p style='margin-top: 20px;'>The PJB process cannot proceed until the issues are addressed. Thank you!</p>
-                            <p>Best regards,<br><strong>". $staging ."<br>PT Triatra Sinergia Pratama</strong></p>
-                        </div>
-                    ";
+                        ";
+
+                        $recepient = $trxData->purchaseAgreement->quote->employee->email;
                     }
 
                     $currentDateTime = date('Y-m-d H:i:s');
@@ -4865,7 +4658,7 @@ class PurchaseAgreementController extends Controller
                     $findEmployee = Employee::where('id', $trxData->approval->employee_id)->first();
 
                     $newMail = new EmailQueue;
-                    $newMail->recipient_email = $findEmployee->office_email;
+                    $newMail->recipient_email = $recepient;
                     $newMail->user_id_target = $findEmployee->user_id;
                     $newMail->subject = 'Bad News! Your PJB ' . $number_pjb . ' has been Rejected!';
                     $newMail->email_body_custom = $bodyMail;
@@ -5007,7 +4800,7 @@ class PurchaseAgreementController extends Controller
 
         if ($status == 'outstanding') {
             if (!$latest_status) {
-                $specialWhere = "(trx_purchase_agreements.latest_status != 'Fully Approved' AND trx_purchase_agreements.latest_status != 'Completed' AND trx_purchase_agreements.latest_status != 'In Progress')";
+                $specialWhere = "(trx_purchase_agreements.latest_status != 'Fully Approved' AND trx_purchase_agreements.latest_status != 'Completed' AND trx_purchase_agreements.latest_status != 'In Progress' AND trx_purchase_agreements.latest_status != 'Waiting to upload')";
             } else {
                 $specialWhere = "(trx_purchase_agreements.latest_status = '$latest_status')";
             }
@@ -5077,7 +4870,7 @@ class PurchaseAgreementController extends Controller
                 ]);
             }
         } else {
-            $specialWhere = "(trx_purchase_agreements.latest_status = 'Fully Approved' OR trx_purchase_agreements.latest_status = 'Completed')";
+            $specialWhere = "(trx_purchase_agreements.latest_status = 'Completed')";
             if ($whereCondition || $specialWhere) {
                 $countQuery .= " WHERE ";
                 $conditions = [];
@@ -5148,6 +4941,39 @@ class PurchaseAgreementController extends Controller
                 ]);
             }
         }
+    }
+
+    public function countAllApprovalMonitoring(Request $request) {
+        $status = $request->status;
+
+        if ($status === "outstanding") {
+            $countOtsPurchaseAgreement = "SELECT COUNT(*) as total FROM trx_purchase_agreements WHERE latest_status != 'Fully Approved' AND latest_status != 'Completed' AND latest_status != 'Waiting to upload' AND latest_status != 'In Progress'";
+            $countOtsAddendum = "SELECT COUNT(*) as total FROM trx_addendums WHERE latest_status != 'Fully Approved' AND latest_status != 'Completed' AND latest_status != 'Waiting to upload'";
+
+            $countOtsPurchaseAgreementQuery = DB::connection('crm')->select($countOtsPurchaseAgreement)[0]->total;
+            $countOtsAddendumQuery = DB::connection('crm')->select($countOtsAddendum)[0]->total;
+
+            return response()->json([
+                "data" => [
+                    "totalPjb" => $countOtsPurchaseAgreementQuery,
+                    "totalAddendum" => $countOtsAddendumQuery
+                ]
+            ]);
+        } else {
+            $countActivePurchaseAgreement = "SELECT COUNT(*) as total FROM trx_purchase_agreements WHERE latest_status = 'Completed'";
+            $countActiveAddendum = "SELECT COUNT(*) as total FROM trx_addendums WHERE latest_status = 'Completed'";
+
+            $countActivePurchaseAgreementQuery = DB::connection('crm')->select($countActivePurchaseAgreement)[0]->total;
+            $countActiveAddendumQuery = DB::connection('crm')->select($countActiveAddendum)[0]->total;
+
+            return response()->json([
+                "data" => [
+                    "totalPjb" => $countActivePurchaseAgreementQuery,
+                    "totalAddendum" => $countActiveAddendumQuery
+                ]
+            ]);
+        }
+
     }
 
     public function listNeedApproval(Request $request)
@@ -5328,6 +5154,112 @@ class PurchaseAgreementController extends Controller
                 'related' => $related,
             ]);
         }
+    }
+
+    public function countListNeedApproval(Request $request) {
+         $bearerToken = $request->bearerToken();
+        if (!$bearerToken) {
+            return response()->json([
+                'message' => 'Authentication required!'
+            ], 401);
+        }
+        $auth = (object) $this->globalController->auth($bearerToken);
+        if (isset($auth->original['error'])) {
+            return response()->json([
+                "message" => 'Token Verification failed!'
+            ], 401);
+        }
+        $data_user = $this->globalController->get_info_user($auth->userId);
+        $userId = $auth->userId;
+        $employee = Employee::where("user_id", $userId)->first();
+
+        $bearerToken = $request->bearerToken();
+        if (!$bearerToken) {
+            return response()->json([
+                'message' => 'Authentication required!'
+            ], 401);
+        }
+        $auth = (object) $this->globalController->auth($bearerToken);
+        if (isset($auth->original['error'])) {
+            return response()->json([
+                "message" => 'Token Verification failed!'
+            ], 401);
+        }
+        $userId = $auth->userId;
+        $get_emp = Employee::where("user_id", $userId)->first();
+
+        $countPurchaseAgreementQuery = "
+            SELECT COUNT(DISTINCT  trx_purchase_agreements.id,
+                                trx_quotes.quote_number_id_crm,
+                                trx_purchase_agreements.agreement_number,
+                                trx_purchase_agreements.request_date,
+                                trx_purchase_agreements.latest_status,
+                                trx_purchase_agreements.pjb_type) as total
+            FROM trx_purchase_agreements
+                LEFT JOIN trx_quotes ON trx_purchase_agreements.quote_id = trx_quotes.id
+                LEFT JOIN trx_purchase_agreement_products ON trx_purchase_agreements.id = trx_purchase_agreement_products.purchase_agreement_id
+                LEFT JOIN trx_quote_products ON trx_quotes.id = trx_quote_products.quote_id
+                LEFT JOIN `main-db`.trx_approvals ON  trx_purchase_agreements.approval_id = `main-db`.trx_approvals.id
+        ";
+
+        $countQueryAddendum = "
+            SELECT COUNT(DISTINCT  trx_addendums.id,
+                                trx_quotes.quote_number_id_crm,
+                                trx_purchase_agreements.agreement_number,
+                                trx_addendums.request_date,
+                                trx_addendums.latest_status,
+                                trx_purchase_agreements.pjb_type) as total
+            FROM trx_addendums
+                LEFT JOIN trx_purchase_agreements ON trx_addendums.purchase_agreement_id = trx_purchase_agreements.id
+                LEFT JOIN trx_quotes ON trx_purchase_agreements.quote_id = trx_quotes.id
+                LEFT JOIN trx_addendum_products ON trx_addendums.id = trx_addendum_products.addendum_id
+                LEFT JOIN trx_quote_products ON trx_quotes.id = trx_quote_products.quote_id
+                LEFT JOIN `main-db`.trx_approvals ON  trx_addendums.approval_id = `main-db`.trx_approvals.id
+        ";
+
+        $position_name = $data_user["findOra"]->position->sname;
+        if ($position_name === "LEGAL ASSOCIATE") {
+            $specialWherePjb = "((trx_approvals.processed = 'waiting' AND trx_approvals.employee_id = $get_emp->id) OR trx_purchase_agreements.latest_status = 'Pending approval by BOD')";
+            $specialWhereAddendum = "((trx_approvals.processed = 'waiting' AND trx_approvals.employee_id = $get_emp->id) OR trx_addendums.latest_status = 'Pending approval by BOD')";
+        } else {
+            $specialWherePjb = "(trx_approvals.processed = 'waiting' AND trx_approvals.employee_id = $get_emp->id)";
+            $specialWhereAddendum = "(trx_approvals.processed = 'waiting' AND trx_approvals.employee_id = $get_emp->id)";
+        }
+
+        if ($specialWherePjb) {
+            $countPurchaseAgreementQuery .= " WHERE ";
+            $conditions = [];
+            if ($specialWherePjb) {
+                $conditions[] = $specialWherePjb;
+            }
+
+            $countPurchaseAgreementQuery .= implode(' AND ', $conditions);
+        }
+
+        if ($specialWhereAddendum) {
+            $countQueryAddendum .= " WHERE ";
+            $conditions = [];
+            if ($specialWhereAddendum) {
+                $conditions[] = $specialWhereAddendum;
+            }
+
+            $countQueryAddendum .= implode(' AND ', $conditions);
+        }
+
+        $countQueryAddendum .= ";";
+        $countPurchaseAgreementQuery .= ";";
+        $totalCountPjb = DB::connection('crm')->select($countPurchaseAgreementQuery)[0]->total;
+        $totalCountAddendum = DB::connection('crm')->select($countQueryAddendum)[0]->total;
+
+        return response()->json([
+            "data" => [
+                "totalPjb" => $totalCountPjb,
+                "totalAddendum" => $totalCountAddendum,
+            ],
+            "message" => "Success"
+        ], 200);
+
+
     }
 
     public function approvalSummary(Request $request)
@@ -6916,5 +6848,15 @@ class PurchaseAgreementController extends Controller
     public function getHoliday() {
         $holidays = Holiday::all();
         return response()->json($holidays);
+    }
+
+    public function updateStatus(Request $request, $id) {
+        $status = $request->status;
+        $purchaseAgreement = PurchaseAgreement::find($id);
+        $purchaseAgreement->latest_status = $status;
+        $purchaseAgreement->save();
+        return response()->json([
+            "data" => $purchaseAgreement,
+        ]);
     }
 }
