@@ -793,7 +793,7 @@ class PurchaseAgreementController extends Controller
             ";
 
         if ($status == 'active') {
-            $specialWhere = "(trx_purchase_agreements.latest_status = 'Fully Approved' OR trx_purchase_agreements.latest_status = 'Completed')";
+            $specialWhere = "(trx_purchase_agreements.latest_status = 'Fully Approved' OR trx_purchase_agreements.latest_status = 'Completed' OR trx_purchase_agreements.latest_status = 'Waiting to upload')";
             if ($whereCondition || $specialWhere) {
                 $countQuery .= " WHERE ";
                 $conditions = [];
@@ -856,7 +856,7 @@ class PurchaseAgreementController extends Controller
             }
         } else {
              if ($position_name === "BUSINESS CONSULTANT") {
-                $specialWhere = "(trx_purchase_agreements.latest_status != 'Fully Approved' AND trx_purchase_agreements.latest_status != 'Completed') AND (trx_quotes.employee_id = $get_emp->id)";
+                $specialWhere = "(trx_purchase_agreements.latest_status != 'Fully Approved' AND trx_purchase_agreements.latest_status != 'Completed' AND trx_purchase_agreements.latest_status != 'Waiting to upload') AND (trx_quotes.employee_id = $get_emp->id)";
                 if ($whereCondition || $specialWhere) {
                     $countQuery .= " WHERE ";
                     $conditions = [];
@@ -1015,6 +1015,61 @@ class PurchaseAgreementController extends Controller
         }
     }
 
+    function countPurchaseAgreementAndAddendumList(Request $request) : JsonResponse {
+        $bearerToken = $request->bearerToken();
+        if (!$bearerToken) {
+            return response()->json([
+                'message' => 'Authentication required!'
+            ], 401);
+        }
+        $auth = (object) $this->globalController->auth($bearerToken);
+        if (isset($auth->original['error'])) {
+            return response()->json([
+                "message" => 'Token Verification failed!'
+            ], 401);
+        }
+
+
+        $data_user = $this->globalController->get_info_user($auth->userId);
+        $position_name = $data_user["findOra"]->position->sname;
+        if ($position_name != 'BUSINESS CONSULTANT') {
+            return response()->json([
+                'message' => 'You are not authorized to access this page, please contact your administrator!'
+            ], 503);
+        }
+        $userId = $auth->userId;
+        $get_emp = Employee::where('user_id', $userId)->first();
+        $status = $request->status;
+
+        if ($status === "outstanding") {
+            $countQueryPurchaseAgreement = "SELECT COUNT(*) as total FROM trx_purchase_agreements LEFT JOIN trx_quotes ON trx_purchase_agreements.quote_id = trx_quotes.id WHERE trx_quotes.employee_id = $get_emp->id AND (trx_purchase_agreements.latest_status != 'Fully Approved' AND trx_purchase_agreements.latest_status != 'Completed' AND trx_purchase_agreements.latest_status != 'Waiting to upload')";
+            $countQueryAddendum = "SELECT COUNT(*) as total FROM trx_addendums LEFT JOIN trx_purchase_agreements ON trx_addendums.purchase_agreement_id = trx_purchase_agreements.id LEFT JOIN trx_quotes ON trx_purchase_agreements.quote_id = trx_quotes.id WHERE trx_quotes.employee_id = $get_emp->id AND (trx_addendums.latest_status != 'Fully Approved' AND trx_addendums.latest_status != 'Completed' AND trx_addendums.latest_status != 'Waiting to upload')";
+
+            $countPurchaseAgreement = DB::connection('crm')->select($countQueryPurchaseAgreement)[0]->total;
+            $countAddendum = DB::connection('crm')->select($countQueryAddendum)[0]->total;
+
+            return response()->json([
+                'data' => [
+                    'totalPjb' => $countPurchaseAgreement,
+                    'totalAddendum' => $countAddendum
+                ]
+            ]);
+        } else {
+            $countActivePurchaseAgreement = "SELECT COUNT(*) as total FROM trx_purchase_agreements LEFT JOIN trx_quotes ON trx_purchase_agreements.quote_id = trx_quotes.id WHERE trx_quotes.employee_id = $get_emp->id AND (trx_purchase_agreements.latest_status = 'Fully Approved' OR trx_purchase_agreements.latest_status = 'Completed' OR trx_purchase_agreements.latest_status = 'Waiting to upload')";
+            $countQueryActiveAddendum = "SELECT COUNT(*) as total FROM trx_addendums LEFT JOIN trx_purchase_agreements ON trx_addendums.purchase_agreement_id = trx_purchase_agreements.id LEFT JOIN trx_quotes ON trx_purchase_agreements.quote_id = trx_quotes.id WHERE trx_quotes.employee_id = $get_emp->id AND (trx_addendums.latest_status = 'Fully Approved' OR trx_addendums.latest_status = 'Completed' OR trx_addendums.latest_status = 'Waiting to upload')";
+
+            $countActivePjb = DB::connection('crm')->select($countActivePurchaseAgreement)[0]->total;
+            $countActiveAddendum = DB::connection('crm')->select($countQueryActiveAddendum)[0]->total;
+
+            return response()->json([
+                'data' => [
+                    'totalPjb' => $countActivePjb,
+                    'totalAddendum' => $countActiveAddendum
+                ]
+            ]);
+        }
+    }
+
     function purchaseAgreementDetail(Request $request, $id): JsonResponse
     {
         $bearerToken = $request->bearerToken();
@@ -1135,7 +1190,7 @@ class PurchaseAgreementController extends Controller
                 $purchaseAgreement->file_pjb_sign_bod = $filename;
                 $purchaseAgreement->latest_status = "Fully Approved";
                 // Email File ketika sudah di ttd bod & addendum di controller addendum
-            } else if ($purchaseAgreement->latest_status === "Fully Approved") {
+            } else if ($purchaseAgreement->latest_status === "Waiting to upload") {
                 $purchaseAgreement->file_pjb_sign_customer = $filename;
                 $purchaseAgreement->latest_status = "Completed";
                 // Email File complated
@@ -1432,58 +1487,57 @@ class PurchaseAgreementController extends Controller
                                 break;
                         }
 
-                        $userId = auth()->user()->id;
-                        $recipientEmail = $approvalData->approval->employee->office_email;
-                        $fullName = $approvalData->approval->employee->full_name;
-                        $number_pjb = $existingResult->id;
-                        $transaction_type = "pjb";
-
+                        $number_pjb = $trxData->agreement_number;
                         $pjb_id = $trxData->id;
                         $transaction_type = "pjb";
 
+                        $get_user = User::where('id', $userId)->first();
+                        $requestor = $trxData->quote->employee->full_name ?? $trxData->purchaseAgreement->quote->employee->full_name;
+
                         $bodyMail = "
                         <div style='margin: 20px; font-family: Arial, sans-serif; color: #333; max-width: 600px;'>
-                            <strong><p>Dear ".$fullName.",</p></strong>
-                            <p>Please review and approve the PJB. Please ensure all data is accurate and correct.</p>
+                                <strong><p>Dear Name ".$san["values"]->employee->full_name.",</p></strong>
+                                <p>Please review and approve the PJB. Please ensure all data is accurate and correct.</p>
 
-                            <div style='display: flex; align-items: center; margin-bottom: 20px;'>
-                                <img src='https://ui-avatars.com/api/?name=" . $userId->sname . "'
-                                    alt='" . $userId->sname . "'
-                                    style='border-radius: 50%; width: 48px; height: 48px; margin-right: 10px;'>
-                                <div>
-                                    <strong style='display: block;'>" . $userId->sname . "</strong>
-                                    <span style='color: #888;'>Requester</span>
+                                <div style='display: flex; align-items: center; margin-bottom: 20px;'>
+                                        <img src='https://ui-avatars.com/api/?name=" . $requestor . "'
+                                            alt='" . $requestor . "'
+                                            style='border-radius: 50%; width: 48px; height: 48px; margin-right: 10px;'>
+                                        <div>
+                                        <strong style='display: block;'>" . $requestor . "</strong>
+                                        <span style='color: #888;'>Requester</span>
+                                    </div>
                                 </div>
-                            </div>
 
-                            <div style='background-color: #FFFFFF; border-radius: 10px; padding: 20px; border: 1px solid #e0e0e0;'>
-                                <h3 style='margin-top: 0; font-size: 18px; padding-bottom: 10px;'>PJB ID: {$number_pjb}</h3>
-
+                                <div style='background-color: #FFFFFF; border-radius: 10px; padding: 20px; border: 1px solid #e0e0e0;'>
+                                <p>Is sending you a request to approve this PJB</p>
+                                    <h3 style='margin-top: 0; font-size: 18px; padding-bottom: 10px;'>".$number_pjb."</h3>
                                 <!-- Approval Button -->
                                 <div style=' margin-top: 20px; align-item: center;'>
-                                <a href='" . env('URL_DESKTOP') . "/#/hc/employee-management/approval-monitoring/203?id=" .$pjb_id. "&type=".$transaction_type."' target='_blank'
+                                <a href='" . env('URL_DESKTOP') . "/#/sales/business-consultant/pjb/259?id=".$pjb_id."&type=".$transaction_type."' target='_blank'
                                         style='display: inline-block; padding: 12px 24px; font-size: 16px; color: white; background-color: #FB7B70; border-radius: 5px; text-decoration: none;'>
                                         Review & Approve
                                     </a>
                                 </div>
-                            </div>
 
-                            <p style='margin-top: 20px;'>Approval is required before proceeding. Thank you for your prompt attention to this matter.</p>
-                            <p>Best regards,
-                            <strong>
-                                <br>Sales Division<br>PT Triatra Sinergia Pratama</p>
-                            </strong>
+                                </div>
+
+                                <p style='margin-top: 20px;'>Approval is required before proceeding. Thank you for your prompt attention to this matter. Thank you!</p>
+                                    <p>Best regards,
+                                <strong>
+                                    <br>Sales Division<br>PT Triatra Sinergia Pratama</p>
+                                </strong>
+                            </div>
                         </div>
                         ";
 
                         $currentDateTime = date('Y-m-d H:i:s');
-
                         $newMail = new EmailQueue;
-                        $newMail->recipient_email = $recipientEmail;
-                        $newMail->user_id_target = $approvalData->approval->employee->user_id;
+                        $newMail->recipient_email = $san["values"]->employee->office_email;
+                        $newMail->user_id_target = $san["values"]->employee->user_id;
                         $newMail->subject = 'Request Approval - ' . $status;
                         $newMail->email_body_custom = $bodyMail;
-                        $newMail->action_from = 'Request Approval';
+                        $newMail->action_from = 'Request Approval PJB';
                         $newMail->status_send = false;
                         $newMail->created_by = $userId;
                         $newMail->created_at = $currentDateTime;
@@ -1494,56 +1548,58 @@ class PurchaseAgreementController extends Controller
                     } elseif ($san["finish"]) {
                         $status = "Pending approval by BOD";
 
-                        $userId = auth()->user()->id;
-                        $recipientEmail = $approvalData->approval->employee->office_email;
-                        $fullName = $approvalData->approval->employee->full_name;
-                        $number_pjb = $existingResult->id;
+                        $number_pjb = $trxData->agreement_number;
+                        $pjb_id = $trxData->id;
                         $transaction_type = "pjb";
+
+                        $get_user = User::where('id', $userId)->first();
+                        $requestor = $trxData->quote->employee->full_name ?? $trxData->purchaseAgreement->quote->employee->full_name;
 
                         $bodyMail = "
                         <div style='margin: 20px; font-family: Arial, sans-serif; color: #333; max-width: 600px;'>
-                            <strong><p>Dear {$fullName},</p></strong>
-                            <p>Please review and approve the PJB. Please ensure all data is accurate and correct.</p>
+                                <strong><p>Dear Name ".$trxData->approval->employee->full_name.",</p></strong>
+                                <p>Please review and approve the PJB. Please ensure all data is accurate and correct.</p>
 
-                            <div style='display: flex; align-items: center; margin-bottom: 20px;'>
-                                <img src='https://ui-avatars.com/api/?name=" . $userId->sname . "'
-                                    alt='" . $userId->sname . "'
-                                    style='border-radius: 50%; width: 48px; height: 48px; margin-right: 10px;'>
-                                <div>
-                                    <strong style='display: block;'>" . $userId->sname . "</strong>
-                                    <span style='color: #888;'>Requester</span>
+                                <div style='display: flex; align-items: center; margin-bottom: 20px;'>
+                                        <img src='https://ui-avatars.com/api/?name=" . $requestor . "'
+                                            alt='" . $requestor . "'
+                                            style='border-radius: 50%; width: 48px; height: 48px; margin-right: 10px;'>
+                                        <div>
+                                        <strong style='display: block;'>" . $requestor . "</strong>
+                                        <span style='color: #888;'>Requester</span>
+                                    </div>
                                 </div>
-                            </div>
 
-                            <div style='background-color: #FFFFFF; border-radius: 10px; padding: 20px; border: 1px solid #e0e0e0;'>
-                                <h3 style='margin-top: 0; font-size: 18px; padding-bottom: 10px;'>PJB ID: {$number_pjb}</h3>
-                                <p>Status: {$status}</p>
-
+                                <div style='background-color: #FFFFFF; border-radius: 10px; padding: 20px; border: 1px solid #e0e0e0;'>
+                                <p>Is sending you a request to approve this PJB</p>
+                                    <h3 style='margin-top: 0; font-size: 18px; padding-bottom: 10px;'>".$number_pjb."</h3>
                                 <!-- Approval Button -->
                                 <div style=' margin-top: 20px; align-item: center;'>
-                                <a href='" . env('APP_URL') . "/hc/employee-management/approval-monitoring/{$number_pjb}?id={$existingResult->id}&type={$transaction_type}' target='_blank'
+                                <a href='" . env('URL_DESKTOP') . "/#/sales/business-consultant/pjb/259?id=".$pjb_id."&type=".$transaction_type."' target='_blank'
                                         style='display: inline-block; padding: 12px 24px; font-size: 16px; color: white; background-color: #FB7B70; border-radius: 5px; text-decoration: none;'>
                                         Review & Approve
                                     </a>
                                 </div>
-                            </div>
 
-                            <p style='margin-top: 20px;'>Approval is required before proceeding. Thank you for your prompt attention to this matter.</p>
-                            <p>Best regards,
-                            <strong>
-                                <br>Sales Division<br>PT Triatra Sinergia Pratama</p>
-                            </strong>
+                                </div>
+
+                                <p style='margin-top: 20px;'>Approval is required before proceeding. Thank you for your prompt attention to this matter. Thank you!</p>
+                                    <p>Best regards,
+                                <strong>
+                                    <br>Sales Division<br>PT Triatra Sinergia Pratama</p>
+                                </strong>
+                            </div>
                         </div>
                         ";
 
                         $currentDateTime = date('Y-m-d H:i:s');
 
                         $newMail = new EmailQueue;
-                        $newMail->recipient_email = $recipientEmail;
-                        $newMail->user_id_target = $approvalData->approval->employee->user_id;
+                        $newMail->recipient_email = $san["values"]->employee->office_email;
+                        $newMail->user_id_target = $san["values"]->employee->user_id;
                         $newMail->subject = 'Request Approval - ' . $status;
                         $newMail->email_body_custom = $bodyMail;
-                        $newMail->action_from = 'Request Approval';
+                        $newMail->action_from = 'Request Approval PJB';
                         $newMail->status_send = false;
                         $newMail->created_by = $userId;
                         $newMail->created_at = $currentDateTime;
@@ -1551,7 +1607,7 @@ class PurchaseAgreementController extends Controller
 
                         $newMail->save();
 
-                    if ($type == "approval-pjb") {
+                        if ($type == "approval-pjb") {
                             $sign_1_bod = $requestData['sign_1_bod'];
                             $sign2_bod = $requestData['sign_2_bod'];
                             $sign_customer = $requestData['sign_customer'];
@@ -4147,67 +4203,129 @@ class PurchaseAgreementController extends Controller
                             "file_size" => number_format($filesize / 1024, 2),
                         ]);
                     }
+
                     if ($san['values'] != 'Done approve') {
                         $existingResult->approval_id = $san['values']->id;
+
+                        $existingResult->latest_status = $status;
+                        $existingResult->save();
+
+                        // Email Approve pjb
+                        $pjb_id = $trxData->id;
+                        $transaction_type = "pjb";
+
+                        $number_pjb = $trxData->agreement_number;
+                        $nameApproverData = Employee::where('user_id', $userId)->first();
+                        $name_approver = $nameApproverData->full_name;
+                        $get_user = User::where('id', $userId)->first();
+                        $next_approver = Employee::find($trxData->approval->organization->employee->full_name);
+                        $next_approver = $san['values']->employee->full_name;
+
+                        $bodyMail = "
+                            <div style='margin: 20px; font-family: Arial, sans-serif; color: #333; max-width: 600px;'>
+                                <p>Dear " . $get_user->sname . ",</p>
+                                <p>The PJB has been approved by ". $name_approver ." </p>
+                                <div style='text-align: center; background-color: #FFFFFF; border-radius: 10px; padding: 20px; border: 1px solid #e0e0e0;'>
+                                    <img src='https://ik.imagekit.io/5axns476ml/WORK/PJB/Approved.svg?updatedAt=1730878970332' alt='Dikantor' width='50'>
+                                    <h3 style='margin-top: 0; font-size: 18px; padding: 10px;'>". $number_pjb ."</h3>
+                                    <p> Has Been Approved - by <strong>".$name_approver."</strong></p>
+                                    <p>Next Approver</p>
+                                    <p><strong>".$next_approver."</strong></p>
+                                    <!-- Approval Button -->
+                                    <div style=' margin-top: 20px; align-item: center;'>
+                                    <a href='" . env('URL_DESKTOP') . "/#/sales/business-consultant/pjb/259?id=".$pjb_id."&type=".$transaction_type."' target='_blank'
+                                        style='display: inline-block; padding: 12px 24px; font-size: 16px; color: white; background-color: #FB7B70; border-radius: 5px; text-decoration: none;'>
+                                        View PJB
+                                    </a>
+                                    </div>
+                                </div>
+                                <!-- Footer -->
+                                <p style='margin-top: 20px;'>The PJB will proceed to the next stage of the process. Thank you!</p>
+                                <p>Best regards,
+                                    <strong>
+                                    <br>Staging (".$trxData->latest_status.")<br>PT Triatra Sinergia Pratama
+                                    </strong>
+                                </p>
+                            </div>
+                        ";
+
+                        $currentDateTime = date('Y-m-d H:i:s');
+
+                        $findEmployee = Employee::where('id', $trxData->quote->employee_id)->first();
+                        // send mail
+                        $newMail = new EmailQueue;
+                        $newMail->recipient_email = $findEmployee->office_email;
+                        $newMail->user_id_target = $findEmployee->user_id;
+                        $newMail->subject = 'Yeay! Your PJB' . $trxData->agreement_number . 'has been Approved!';
+                        $newMail->email_body_custom = $bodyMail;
+                        $newMail->action_from = 'Approval PJB';
+                        $newMail->status_send = false;
+                        $newMail->created_by = $userId;
+                        $newMail->created_at = $currentDateTime;
+                        $newMail->updated_at = $currentDateTime;
+
+                        $newMail->save();
+
+                        $existingResult->latest_status = $status;
+                        $existingResult->save();
+                    } else {
+
+                        $pjb_id = $trxData->id;
+                        $transaction_type = "addendum";
+
+                        $number_pjb = $trxData->agreement_number;
+                        $nameApproverData = Employee::where('user_id', $userId)->first();
+                        $name_approver = $nameApproverData->full_name;
+                        $get_user = User::where('id', $userId)->first();
+                        $next_approver = Employee::find($trxData->approval->organization->employee->full_name);
+                        $next_approver = $san['values']->employee->full_name;
+
+                        $bodyMail = "
+                            <div style='margin: 20px; font-family: Arial, sans-serif; color: #333; max-width: 600px;'>
+                                <p>Dear " . $get_user->sname . ",</p>
+                                <p>The PJB has been approved by ". $name_approver ." </p>
+                                <div style='text-align: center; background-color: #FFFFFF; border-radius: 10px; padding: 20px; border: 1px solid #e0e0e0;'>
+                                    <img src='https://ik.imagekit.io/5axns476ml/WORK/PJB/Approved.svg?updatedAt=1730878970332' alt='Dikantor' width='50'>
+                                    <h3 style='margin-top: 0; font-size: 18px; padding: 10px;'>". $number_pjb ."</h3>
+                                    <p> Has Been Approved - by <strong>".$name_approver."</strong></p>
+                                    <p>Next Approver</p>
+                                    <p><strong>".$next_approver."</strong></p>
+                                    <!-- Approval Button -->
+                                    <div style=' margin-top: 20px; align-item: center;'>
+                                    <a href='" . env('URL_DESKTOP') . "/#/sales/business-consultant/pjb/259?id=".$pjb_id."&type=".$transaction_type."' target='_blank'
+                                        style='display: inline-block; padding: 12px 24px; font-size: 16px; color: white; background-color: #FB7B70; border-radius: 5px; text-decoration: none;'>
+                                        View PJB
+                                    </a>
+                                    </div>
+                                </div>
+                                <!-- Footer -->
+                                <p style='margin-top: 20px;'>The PJB will proceed to the next stage of the process. Thank you!</p>
+                                <p>Best regards,
+                                    <strong>
+                                    <br>Staging (".$trxData->latest_status.")<br>PT Triatra Sinergia Pratama
+                                    </strong>
+                                </p>
+                            </div>
+                        ";
+
+                        $currentDateTime = date('Y-m-d H:i:s');
+
+                        $findEmployee = Employee::where('id', $trxData->approval->employee_id)->first();
+                        // send mail
+                        $newMail = new EmailQueue;
+                        $newMail->recipient_email = $findEmployee->office_email;
+                        $newMail->user_id_target = $findEmployee->user_id;
+                        $newMail->subject = 'Yeay! Your PJB' . $trxData->agreement_number . 'has been Approved!';
+                        $newMail->email_body_custom = $bodyMail;
+                        $newMail->action_from = 'Approval PJB';
+                        $newMail->status_send = false;
+                        $newMail->created_by = $userId;
+                        $newMail->created_at = $currentDateTime;
+                        $newMail->updated_at = $currentDateTime;
+
+                        $newMail->save();
+
                     }
-
-                    // Email APPROVE
-                    $pjb_id = $trxData->id;
-                    $transaction_type = "pjb";
-
-                    $employee_name = User::find($trxData->created_by)->name;
-                    $next_approver = User::find($trxData->approval->employee_id)->name;
-
-                    $bodyMail = "
-
-                    <div style='margin: 20px; font-family: Arial, sans-serif; color: #333; max-width: 600px;'>
-                      <p>Dear Name " . $employee_name . ",</p>
-                            <p>The PJB has been approved by Nama Approver. </p>
-
-                               <div style='background-color: #FFFFFF; border-radius: 10px; padding: 20px; border: 1px solid #e0e0e0;'>
-                                  <img src='https://ik.imagekit.io/5axns476ml/WORK/PJB/Approved.svg?updatedAt=1730878970332' alt='Dikantor' width='50' style='display: block;'>
-                                  <h3 style='margin-top: 0; font-size: 18px; padding: 10px;'>$trxData->agreement_number</h3>
-                                      <p> Has Been Approved - by <strong>".$next_approver."</strong></p>
-                                      <p>Next Approver</p>
-                                         <p><strong>".$next_approver."</strong></p>
-                                           <!-- Approval Button -->
-                                              <div style=' margin-top: 20px; align-item: center;'>
-                                                <a href='" . env('URL_DESKTOP') . "/#/sales/business-consultant/pjb/259?id=".$pjb_id."&type=".$transaction_type."' target='_blank'
-                                                   style='display: inline-block; padding: 12px 24px; font-size: 16px; color: white; background-color: #FB7B70; border-radius: 5px; text-decoration: none;'>
-                                                     View PJB
-                                                </a>
-                                                </div>
-                                               </div>
-
-                                          <!-- Footer -->
-                                             <p style='margin-top: 20px;'>The PJB will proceed to the next stage of the process. Thank you!</p>
-                                                   <p>Best regards,
-                                                 <strong>
-                                                   <br>Staging (".$trxData->latest_status.")<br>PT Triatra Sinergia Pratama</p>
-                                                 </strong>
-                                          </div>
-                                        </div>
-                    ";
-
-                    $currentDateTime = date('Y-m-d H:i:s');
-
-                    $findEmployee = Employee::where('id', $trxData->approval->employee_id)->first();
-                    // send mail
-                    $newMail = new EmailQueue;
-                    $newMail->recipient_email = $findEmployee->office_email;
-                    $newMail->user_id_target = $findEmployee->user_id;
-                    $newMail->subject = 'Yeay! Your PJB' . $trxData->agreement_number . 'has been Approved!';
-                    $newMail->email_body_custom = $bodyMail;
-                    $newMail->action_from = 'approval';
-                    $newMail->status_send = false;
-                    $newMail->created_by = $userId;
-                    $newMail->created_at = $currentDateTime;
-                    $newMail->updated_at = $currentDateTime;
-
-                    $newMail->save();
-
-                    $existingResult->latest_status = $status;
-                    $existingResult->save();
                 } catch (\Exception $e) {
                     DB::rollBack();
                     dd($e->getMessage());
@@ -4302,7 +4420,7 @@ class PurchaseAgreementController extends Controller
                         $existingResult = PurchaseAgreement::findOrFail($approvalData->trx_id);
                         $remark = $trxData->remark_delivery;
                         $staging = $trxData->latest_status;
-                        $employee_name = User::find($trxData->created_by)->name;
+                        $employee_name = $trxData->quote->employee->full_name;
                         $number_pjb = $trxData->agreement_number;
 
 
@@ -4315,7 +4433,7 @@ class PurchaseAgreementController extends Controller
                                     <h3 style='margin-top: 0; font-size: 18px; padding-bottom: 10px;'>". $number_pjb ."</h3>
                                     <p>Remark:</p>
                                     <div style='background-color: #FFFFFF; border-radius: 10px; padding: 20px; border: 1px solid #e0e0e0;'>
-                                        ".$remark."
+                                        ".$reason."
                                     </div>
                                     <div style='margin-top: 20px; text-align: center;'>
                                         <a href='". env('URL_MOBILE') ."/approval-sales-price/' target='_blank'
@@ -4329,12 +4447,13 @@ class PurchaseAgreementController extends Controller
                             </div>
                         ";
 
+                        $recepient = $trxData->quote->employee->office_email;
                     } else {
                         // Email reject pjb addendum
                         $existingResult = Addendum::findOrFail($approvalData->trx_id);
                         $remark = $trxData->remark_delivery;
                         $staging = $trxData->latest_status;
-                        $employee_name = User::find($trxData->created_by)->name;
+                        $employee_name = $trxData->purchaseAgreement->quote->employee->full_name;
                         $number_pjb = $trxData->agreement_number;
 
                         $bodyMail = "
@@ -4346,7 +4465,7 @@ class PurchaseAgreementController extends Controller
                                     <h3 style='margin-top: 0; font-size: 18px; padding-bottom: 10px;'>". $number_pjb ."</h3>
                                     <p>Remark:</p>
                                     <div style='background-color: #FFFFFF; border-radius: 10px; padding: 20px; border: 1px solid #e0e0e0;'>
-                                        ".$remark."
+                                        ".$reason."
                                     </div>
                                     <div style='margin-top: 20px; text-align: center;'>
                                         <a href='". env('URL_MOBILE') ."/approval-sales-price/' target='_blank'
@@ -4359,6 +4478,8 @@ class PurchaseAgreementController extends Controller
                                 <p>Best regards,<br><strong>". $staging ."<br>PT Triatra Sinergia Pratama</strong></p>
                             </div>
                         ";
+
+                        $recepient = $trxData->purchaseAgreement->quote->employee->email;
                     }
 
                     $currentDateTime = date('Y-m-d H:i:s');
@@ -4366,7 +4487,7 @@ class PurchaseAgreementController extends Controller
                     $findEmployee = Employee::where('id', $trxData->approval->employee_id)->first();
 
                     $newMail = new EmailQueue;
-                    $newMail->recipient_email = $findEmployee->office_email;
+                    $newMail->recipient_email = $recepient;
                     $newMail->user_id_target = $findEmployee->user_id;
                     $newMail->subject = 'Bad News! Your PJB ' . $number_pjb . ' has been Rejected!';
                     $newMail->email_body_custom = $bodyMail;
@@ -4508,7 +4629,7 @@ class PurchaseAgreementController extends Controller
 
         if ($status == 'outstanding') {
             if (!$latest_status) {
-                $specialWhere = "(trx_purchase_agreements.latest_status != 'Fully Approved' AND trx_purchase_agreements.latest_status != 'Completed' AND trx_purchase_agreements.latest_status != 'In Progress')";
+                $specialWhere = "(trx_purchase_agreements.latest_status != 'Fully Approved' AND trx_purchase_agreements.latest_status != 'Completed' AND trx_purchase_agreements.latest_status != 'In Progress' AND trx_purchase_agreements.latest_status != 'Waiting to upload')";
             } else {
                 $specialWhere = "(trx_purchase_agreements.latest_status = '$latest_status')";
             }
@@ -4578,7 +4699,7 @@ class PurchaseAgreementController extends Controller
                 ]);
             }
         } else {
-            $specialWhere = "(trx_purchase_agreements.latest_status = 'Fully Approved' OR trx_purchase_agreements.latest_status = 'Completed')";
+            $specialWhere = "(trx_purchase_agreements.latest_status = 'Completed')";
             if ($whereCondition || $specialWhere) {
                 $countQuery .= " WHERE ";
                 $conditions = [];
@@ -4649,6 +4770,39 @@ class PurchaseAgreementController extends Controller
                 ]);
             }
         }
+    }
+
+    public function countAllApprovalMonitoring(Request $request) {
+        $status = $request->status;
+
+        if ($status === "outstanding") {
+            $countOtsPurchaseAgreement = "SELECT COUNT(*) as total FROM trx_purchase_agreements WHERE latest_status != 'Fully Approved' AND latest_status != 'Completed' AND latest_status != 'Waiting to upload' AND latest_status != 'In Progress'";
+            $countOtsAddendum = "SELECT COUNT(*) as total FROM trx_addendums WHERE latest_status != 'Fully Approved' AND latest_status != 'Completed' AND latest_status != 'Waiting to upload'";
+
+            $countOtsPurchaseAgreementQuery = DB::connection('crm')->select($countOtsPurchaseAgreement)[0]->total;
+            $countOtsAddendumQuery = DB::connection('crm')->select($countOtsAddendum)[0]->total;
+
+            return response()->json([
+                "data" => [
+                    "totalPjb" => $countOtsPurchaseAgreementQuery,
+                    "totalAddendum" => $countOtsAddendumQuery
+                ]
+            ]);
+        } else {
+            $countActivePurchaseAgreement = "SELECT COUNT(*) as total FROM trx_purchase_agreements WHERE latest_status = 'Completed'";
+            $countActiveAddendum = "SELECT COUNT(*) as total FROM trx_addendums WHERE latest_status = 'Completed'";
+
+            $countActivePurchaseAgreementQuery = DB::connection('crm')->select($countActivePurchaseAgreement)[0]->total;
+            $countActiveAddendumQuery = DB::connection('crm')->select($countActiveAddendum)[0]->total;
+
+            return response()->json([
+                "data" => [
+                    "totalPjb" => $countActivePurchaseAgreementQuery,
+                    "totalAddendum" => $countActiveAddendumQuery
+                ]
+            ]);
+        }
+
     }
 
     public function listNeedApproval(Request $request)
@@ -4829,6 +4983,112 @@ class PurchaseAgreementController extends Controller
                 'related' => $related,
             ]);
         }
+    }
+
+    public function countListNeedApproval(Request $request) {
+         $bearerToken = $request->bearerToken();
+        if (!$bearerToken) {
+            return response()->json([
+                'message' => 'Authentication required!'
+            ], 401);
+        }
+        $auth = (object) $this->globalController->auth($bearerToken);
+        if (isset($auth->original['error'])) {
+            return response()->json([
+                "message" => 'Token Verification failed!'
+            ], 401);
+        }
+        $data_user = $this->globalController->get_info_user($auth->userId);
+        $userId = $auth->userId;
+        $employee = Employee::where("user_id", $userId)->first();
+
+        $bearerToken = $request->bearerToken();
+        if (!$bearerToken) {
+            return response()->json([
+                'message' => 'Authentication required!'
+            ], 401);
+        }
+        $auth = (object) $this->globalController->auth($bearerToken);
+        if (isset($auth->original['error'])) {
+            return response()->json([
+                "message" => 'Token Verification failed!'
+            ], 401);
+        }
+        $userId = $auth->userId;
+        $get_emp = Employee::where("user_id", $userId)->first();
+
+        $countPurchaseAgreementQuery = "
+            SELECT COUNT(DISTINCT  trx_purchase_agreements.id,
+                                trx_quotes.quote_number_id_crm,
+                                trx_purchase_agreements.agreement_number,
+                                trx_purchase_agreements.request_date,
+                                trx_purchase_agreements.latest_status,
+                                trx_purchase_agreements.pjb_type) as total
+            FROM trx_purchase_agreements
+                LEFT JOIN trx_quotes ON trx_purchase_agreements.quote_id = trx_quotes.id
+                LEFT JOIN trx_purchase_agreement_products ON trx_purchase_agreements.id = trx_purchase_agreement_products.purchase_agreement_id
+                LEFT JOIN trx_quote_products ON trx_quotes.id = trx_quote_products.quote_id
+                LEFT JOIN `main-db`.trx_approvals ON  trx_purchase_agreements.approval_id = `main-db`.trx_approvals.id
+        ";
+
+        $countQueryAddendum = "
+            SELECT COUNT(DISTINCT  trx_addendums.id,
+                                trx_quotes.quote_number_id_crm,
+                                trx_purchase_agreements.agreement_number,
+                                trx_addendums.request_date,
+                                trx_addendums.latest_status,
+                                trx_purchase_agreements.pjb_type) as total
+            FROM trx_addendums
+                LEFT JOIN trx_purchase_agreements ON trx_addendums.purchase_agreement_id = trx_purchase_agreements.id
+                LEFT JOIN trx_quotes ON trx_purchase_agreements.quote_id = trx_quotes.id
+                LEFT JOIN trx_addendum_products ON trx_addendums.id = trx_addendum_products.addendum_id
+                LEFT JOIN trx_quote_products ON trx_quotes.id = trx_quote_products.quote_id
+                LEFT JOIN `main-db`.trx_approvals ON  trx_addendums.approval_id = `main-db`.trx_approvals.id
+        ";
+
+        $position_name = $data_user["findOra"]->position->sname;
+        if ($position_name === "LEGAL ASSOCIATE") {
+            $specialWherePjb = "((trx_approvals.processed = 'waiting' AND trx_approvals.employee_id = $get_emp->id) OR trx_purchase_agreements.latest_status = 'Pending approval by BOD')";
+            $specialWhereAddendum = "((trx_approvals.processed = 'waiting' AND trx_approvals.employee_id = $get_emp->id) OR trx_addendums.latest_status = 'Pending approval by BOD')";
+        } else {
+            $specialWherePjb = "(trx_approvals.processed = 'waiting' AND trx_approvals.employee_id = $get_emp->id)";
+            $specialWhereAddendum = "(trx_approvals.processed = 'waiting' AND trx_approvals.employee_id = $get_emp->id)";
+        }
+
+        if ($specialWherePjb) {
+            $countPurchaseAgreementQuery .= " WHERE ";
+            $conditions = [];
+            if ($specialWherePjb) {
+                $conditions[] = $specialWherePjb;
+            }
+
+            $countPurchaseAgreementQuery .= implode(' AND ', $conditions);
+        }
+
+        if ($specialWhereAddendum) {
+            $countQueryAddendum .= " WHERE ";
+            $conditions = [];
+            if ($specialWhereAddendum) {
+                $conditions[] = $specialWhereAddendum;
+            }
+
+            $countQueryAddendum .= implode(' AND ', $conditions);
+        }
+
+        $countQueryAddendum .= ";";
+        $countPurchaseAgreementQuery .= ";";
+        $totalCountPjb = DB::connection('crm')->select($countPurchaseAgreementQuery)[0]->total;
+        $totalCountAddendum = DB::connection('crm')->select($countQueryAddendum)[0]->total;
+
+        return response()->json([
+            "data" => [
+                "totalPjb" => $totalCountPjb,
+                "totalAddendum" => $totalCountAddendum,
+            ],
+            "message" => "Success"
+        ], 200);
+
+
     }
 
     public function approvalSummary(Request $request)
@@ -6417,5 +6677,15 @@ class PurchaseAgreementController extends Controller
     public function getHoliday() {
         $holidays = Holiday::all();
         return response()->json($holidays);
+    }
+
+    public function updateStatus(Request $request, $id) {
+        $status = $request->status;
+        $purchaseAgreement = PurchaseAgreement::find($id);
+        $purchaseAgreement->latest_status = $status;
+        $purchaseAgreement->save();
+        return response()->json([
+            "data" => $purchaseAgreement,
+        ]);
     }
 }

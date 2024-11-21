@@ -37,11 +37,15 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     $router->get('/purchase-agreement/approval/approval-summary','crm\PurchaseAgreementController@approvalSummary');
     $router->get('/purchase-agreement/approval/list-approver/{id}','crm\PurchaseAgreementController@getApproverList');
     $router->get("/purchase-agreement/pdf/generate-pdf/{id}",'crm\PurchaseAgreementController@generatePdf');
+    $router->put("/purchase-agreement/status/update/{id}",'crm\PurchaseAgreementController@updateStatus');
 
     //PJB / Addendum System Config
     $router->get("/purchase-agreement/system-config/terms-conditions", 'crm\PurchaseAgreementController@getTermsConditions');
     $router->get("purchase-agreement/system-config/get-file-size/{id}",'crm\PurchaseAgreementController@getFileSize');
     $router->get("purchase-agreement/system-config/get-holiday",'crm\PurchaseAgreementController@getHoliday');
+    $router->get("purchase-agreement/count/bc/all",'crm\PurchaseAgreementController@countPurchaseAgreementAndAddendumList');
+    $router->get("purchase-agreement/count/approval-monitoring/all", 'crm\PurchaseAgreementController@countAllApprovalMonitoring');
+    $router->get("purchase-agreement/count/list-need-approval/all", 'crm\PurchaseAgreementController@countListNeedApproval');
 
     //PJB Addendum
     $router->get('/addendum','crm\AddendumController@addendumList');
@@ -54,6 +58,7 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     $router->get('/addendum/approval/list-need-approval','crm\AddendumController@listNeedApproval');
     $router->get('/addendum/attachment/download/{id}', 'crm\AddendumController@getAttachment');
     $router->post("/addendum/attachment/upload/{id}",'crm\AddendumController@uploadAttachment');
+    $router->put("/addendum/status/update/{id}",'crm\AddendumController@updateStatus');
 
     // VHS - mobile
     $router->post('/vhs/index-mobile', 'VendorHeldStocksController@getTotalTransaction');

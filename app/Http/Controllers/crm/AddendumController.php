@@ -437,7 +437,7 @@ class AddendumController extends Controller
             ";
 
         if ($status == 'active') {
-            $specialWhere = "(trx_addendums.latest_status = 'Fully Approved' OR trx_addendums.latest_status = 'Completed')";
+            $specialWhere = "(trx_addendums.latest_status = 'Fully Approved' OR trx_addendums.latest_status = 'Completed' OR trx_addendums.latest_status = 'Waiting to upload')";
             if ($whereCondition || $specialWhere) {
                 $countQuery .= " WHERE ";
                 $conditions = [];
@@ -502,7 +502,7 @@ class AddendumController extends Controller
         } else {
             $position_name = $data_user["findOra"]->position->sname;
             if ($position_name === "BUSINESS CONSULTANT") {
-                $specialWhere = "(trx_addendums.latest_status != 'Fully Approved' AND trx_addendums.latest_status != 'Completed') AND (trx_quotes.employee_id = $get_emp->id)";
+                $specialWhere = "(trx_addendums.latest_status != 'Fully Approved' AND trx_addendums.latest_status != 'Completed' AND trx_addendums.latest_status != 'Waiting to upload') AND (trx_quotes.employee_id = $get_emp->id)";
                 if ($whereCondition || $specialWhere) {
                     $countQuery .= " WHERE ";
                     $conditions = [];
@@ -1005,7 +1005,7 @@ class AddendumController extends Controller
         if ($addendum->latest_status === "Pending approval by BOD") {
             $addendum->file_pjb_sign_bod = $filename;
             $addendum->latest_status = "Fully Approved";
-        } else if ($addendum->latest_status === "Fully Approved") {
+        } else if ($addendum->latest_status === "Waiting to upload") {
             $addendum->file_pjb_sign_customer = $filename;
             $addendum->latest_status = "Completed";
         }
@@ -1028,7 +1028,7 @@ class AddendumController extends Controller
             $query = $query ." (YEAR(request_date) = $year AND MONTH(request_date) = $month) AND";
         }
 
-        $whereOutstanding = $query." (latest_status != 'Fully Approved' OR latest_status != 'Completed')";
+        $whereOutstanding = $query." (latest_status != 'Fully Approved' AND latest_status != 'Completed' AND latest_status != 'Waiting to upload')";
         $whereCompleted = $query." (latest_status = 'Fully Approved' OR latest_status = 'Completed')";
         $whereBySales = $query." latest_status REGEXP '(^|[^a-zA-Z])sales([^a-zA-Z]|$)'";
         $whereByFinance = $query." latest_status REGEXP '(^|[^a-zA-Z])finance([^a-zA-Z]|$)'";
@@ -1165,7 +1165,7 @@ class AddendumController extends Controller
             ";
 
         if ($status == 'active') {
-            $specialWhere = "(trx_addendums.latest_status = 'Fully Approved' OR trx_addendums.latest_status = 'Completed')";
+            $specialWhere = "(trx_addendums.latest_status = 'Fully Approved' OR trx_addendums.latest_status = 'Completed' OR trx_addendums.latest_status = 'Waiting to upload')";
             if ($whereCondition || $specialWhere) {
                 $countQuery .= " WHERE ";
                 $conditions = [];
@@ -1232,7 +1232,7 @@ class AddendumController extends Controller
                 ]);
             }
         } else {
-            $specialWhere = "(trx_addendums.latest_status != 'Fully Approved' AND trx_addendums.latest_status != 'Completed')";
+            $specialWhere = "(trx_addendums.latest_status != 'Fully Approved' AND trx_addendums.latest_status != 'Completed' AND trx_addendums.latest_status != 'Waiting to upload')";
             $countQuery = "
                 SELECT COUNT(DISTINCT  trx_addendums.id,
                                  trx_quotes.quote_number_id_crm,
@@ -1495,5 +1495,15 @@ class AddendumController extends Controller
                 'related' => $related,
             ]);
         }
+    }
+
+    public function updateStatus(Request $request, $id) {
+        $status = $request->status;
+        $purchaseAgreement = Addendum::find($id);
+        $purchaseAgreement->latest_status = $status;
+        $purchaseAgreement->save();
+        return response()->json([
+            "data" => $purchaseAgreement,
+        ]);
     }
 }
