@@ -50,7 +50,6 @@ class PriceCalculationRequestsController extends Controller
     public function saveApproval(Request $request)
     {
         date_default_timezone_set('Asia/Jakarta');
-        $error_log = "error:call function & variable declaration";
         $parameter = $request->all();
         $bearerToken = $request->bearerToken();
 
@@ -58,195 +57,194 @@ class PriceCalculationRequestsController extends Controller
         if ($bearerToken != '' && $bearerToken != null) {
             $auth = (object) $this->globalController->auth($bearerToken);
             if (!isset($auth->original['error'])) {
-                // if (property_exists($auth, 'expiredAt')) {
-                //     $date = strtotime($auth->expiredAt);
-                //     $date_now = date('Ymd H:i:s');
+                if (property_exists($auth, 'expiredAt')) {
+                    $date = strtotime($auth->expiredAt);
+                    $date_now = date('Ymd H:i:s');
 
-                //     if ($auth->nrp == 'E0000001' || $auth->nrp == 'EKT7A5XZ') {
-                //         if ($date_now < date('Ymd H:i:s', $date)) {
-                $opportunity_id_crm = $parameter["opportunity_id_crm"];
-                $quote_number_id_crm = $parameter["quote_number_id_crm"];
-                $quote_id_crm = $parameter["quote_id_crm"];
-                $quote_no_crm = $parameter["quote_no_crm"];
-                $quote_name_crm = $parameter["quote_name_crm"];
-                $quote_description = $parameter["quote_description"];
-                $business_type = $parameter["business_type"];
-                $transaction_type = $parameter["transaction_type"];
-                $transaction_sub_type = $parameter["transaction_sub_type"];
-                $service_category = $parameter["service_category"];
-                $job_type = $parameter["job_type"];
-                $topic = $parameter["topic"];
-                $material_group = $parameter["material_group"];
-                $currency = $parameter["currency"];
-                $serial_number = $parameter["serial_number"];
-                $owner = $parameter["owner"];
-                $sold_to_party = $parameter["sold_to_party"];
-                $site = $parameter["site"];
-                $quote_status_crm = $parameter["quote_status_crm"];
-                $quote_status_reason_crm = $parameter["quote_status_reason_crm"];
+                    if ($auth->nrp == 'E0000001' || $auth->nrp == 'EKT7A5XZ') {
+                        if ($date_now < date('Ymd H:i:s', $date)) {
+                            $opportunity_id_crm = $parameter["opportunity_id_crm"];
+                            $quote_number_id_crm = $parameter["quote_number_id_crm"];
+                            $quote_id_crm = $parameter["quote_id_crm"];
+                            $quote_no_crm = $parameter["quote_no_crm"];
+                            $quote_name_crm = $parameter["quote_name_crm"];
+                            $quote_description = $parameter["quote_description"];
+                            $business_type = $parameter["business_type"];
+                            $transaction_type = $parameter["transaction_type"];
+                            $transaction_sub_type = $parameter["transaction_sub_type"];
+                            $service_category = $parameter["service_category"];
+                            $job_type = $parameter["job_type"];
+                            $topic = $parameter["topic"];
+                            $material_group = $parameter["material_group"];
+                            $currency = $parameter["currency"];
+                            $serial_number = $parameter["serial_number"];
+                            $owner = $parameter["owner"];
+                            $sold_to_party = $parameter["sold_to_party"];
+                            $site = $parameter["site"];
+                            $quote_status_crm = $parameter["quote_status_crm"];
+                            $quote_status_reason_crm = $parameter["quote_status_reason_crm"];
 
-                $pcr_header_id_crm = $parameter["pcr_header_id_crm"];
-                $pcr_description = $parameter["pcr_description"];
-                $attachment_pcr = $parameter["attachment_pcr"];
-                $need_support_ho = $parameter["need_support_ho"];
+                            $pcr_header_id_crm = $parameter["pcr_header_id_crm"];
+                            $pcr_description = $parameter["pcr_description"];
+                            $attachment_pcr = $parameter["attachment_pcr"];
+                            $need_support_ho = $parameter["need_support_ho"];
 
-                $existingQuote = Quote::where("quote_number_id_crm", $quote_number_id_crm)->first();
+                            $existingQuote = Quote::where("quote_number_id_crm", $quote_number_id_crm)->first();
 
-                $save_quote = $existingQuote ?: new Quote;
+                            $save_quote = $existingQuote ?: new Quote;
 
-                if (!$existingQuote) {
-                    $save_quote->quote_number_id_crm = $quote_number_id_crm;
-                    $save_quote->quote_id_crm = $quote_id_crm;
-                    $save_quote->quote_no_crm = $quote_no_crm;
-                    $save_quote->quote_name_crm = $quote_name_crm;
-                    $save_quote->quote_description = $quote_description;
-                    $save_quote->business_type = $business_type;
-                    $save_quote->transaction_type = $transaction_type;
-                    $save_quote->transaction_sub_type = $transaction_sub_type;
-                    $save_quote->job_type = $job_type;
-                    $save_quote->service_category = $service_category;
-                    $save_quote->opportunity_id_crm = $opportunity_id_crm;
-                    $save_quote->topic = $topic;
-                    $save_quote->quote_status_crm = $quote_status_crm;
-                    $save_quote->quote_status_reason_crm = $quote_status_reason_crm;
-                    $save_quote->latest_status = "Submitted by Sales";
-                    $save_quote->material_group = $material_group;
-                    $save_quote->currency = $currency;
-                    $save_quote->serial_number = $serial_number;
-                }
+                            if (!$existingQuote) {
+                                $save_quote->quote_number_id_crm = $quote_number_id_crm;
+                                $save_quote->quote_id_crm = $quote_id_crm;
+                                $save_quote->quote_no_crm = $quote_no_crm;
+                                $save_quote->quote_name_crm = $quote_name_crm;
+                                $save_quote->quote_description = $quote_description;
+                                $save_quote->business_type = $business_type;
+                                $save_quote->transaction_type = $transaction_type;
+                                $save_quote->transaction_sub_type = $transaction_sub_type;
+                                $save_quote->job_type = $job_type;
+                                $save_quote->service_category = $service_category;
+                                $save_quote->opportunity_id_crm = $opportunity_id_crm;
+                                $save_quote->topic = $topic;
+                                $save_quote->quote_status_crm = $quote_status_crm;
+                                $save_quote->quote_status_reason_crm = $quote_status_reason_crm;
+                                $save_quote->latest_status = "Submitted by Sales";
+                                $save_quote->material_group = $material_group;
+                                $save_quote->currency = $currency;
+                                $save_quote->serial_number = $serial_number;
+                            }
 
-                $get_emp = Employee::where('nrp', '=', $owner)->first();
-                if ($get_emp) {
-                    $save_quote->employee_id = $get_emp->id;
-                    $save_quote->created_by = $get_emp->user_id;
-                } else {
-                    $data['result'] = 'error';
-                    $data['message'] = "Employee not found!, please check owner input";
+                            $get_emp = Employee::where('nrp', '=', $owner)->first();
+                            if ($get_emp) {
+                                $save_quote->employee_id = $get_emp->id;
+                                $save_quote->created_by = $get_emp->user_id;
+                            } else {
+                                $data['result'] = 'error';
+                                $data['message'] = "Employee not found!, please check owner input";
 
-                    return response()->json(['data' => $data], 200);
-                }
+                                return response()->json(['data' => $data], 200);
+                            }
 
-                $get_cus = Customer::where('code', '=', $sold_to_party)->first();
-                if ($get_cus) {
-                    $save_quote->customer_id = $get_cus->id;
-                } else {
-                    $data['result'] = 'error';
-                    $data['message'] = "Customer not found!, please check sold_to_party input";
+                            $get_cus = Customer::where('code', '=', $sold_to_party)->first();
+                            if ($get_cus) {
+                                $save_quote->customer_id = $get_cus->id;
+                            } else {
+                                $data['result'] = 'error';
+                                $data['message'] = "Customer not found!, please check sold_to_party input";
 
-                    return response()->json(['data' => $data], 200);
-                }
+                                return response()->json(['data' => $data], 200);
+                            }
 
-                $get_work_loc = WorkLocation::where('sname', 'LIKE', $site . '%')->first();
-                if ($get_work_loc) {
-                    $save_quote->work_location_id = $get_work_loc->id;
-                } else {
-                    $data['result'] = 'error';
-                    $data['message'] = "Work Location not found!, please check site input";
+                            $get_work_loc = WorkLocation::where('sname', 'LIKE', $site . '%')->first();
+                            if ($get_work_loc) {
+                                $save_quote->work_location_id = $get_work_loc->id;
+                            } else {
+                                $data['result'] = 'error';
+                                $data['message'] = "Work Location not found!, please check site input";
 
-                    return response()->json(['data' => $data], 200);
-                }
+                                return response()->json(['data' => $data], 200);
+                            }
 
-                // Create PCR
-                $save_pcr = new PriceCalculationRequest();
-                $save_pcr->pcr_header_id_crm = $pcr_header_id_crm;
-                $save_pcr->pcr_description = $pcr_description;
-                $save_pcr->attachment_pcr = $attachment_pcr;
-                $save_pcr->need_support_ho = $need_support_ho;
-                $save_pcr->created_by = $save_quote->created_by;
-                $save_pcr->latest_status = "Submitted by Sales";
+                            // Create PCR
+                            $save_pcr = new PriceCalculationRequest();
+                            $save_pcr->pcr_header_id_crm = $pcr_header_id_crm;
+                            $save_pcr->pcr_description = $pcr_description;
+                            $save_pcr->attachment_pcr = $attachment_pcr;
+                            $save_pcr->need_support_ho = $need_support_ho;
+                            $save_pcr->created_by = $save_quote->created_by;
+                            $save_pcr->latest_status = "Submitted by Sales";
 
-                if ($save_quote->save()) {
-                    $save_pcr->quote_id = $save_quote->id;
-                    $save_pcr->save();
+                            if ($save_quote->save()) {
+                                $save_pcr->quote_id = $save_quote->id;
+                                $save_pcr->save();
 
-                    $san = $this->addnewApproval($save_quote, $save_pcr, $get_emp->user_id, $get_emp->user_id, $get_emp->id, $get_work_loc->id, date('Y-m-d'), $save_pcr->id, 1);
-                    if (!$san['status']) {
-                        PriceCalculationRequest::find($save_pcr->id)->delete();
-                        Quote::find($save_quote->id)->delete();
-                        // return response()->json(['status' => 500, 'values' => $san]);
+                                $san = $this->addnewApproval($save_quote, $save_pcr, $get_emp->user_id, $get_emp->user_id, $get_emp->id, $get_work_loc->id, date('Y-m-d'), $save_pcr->id, 1);
+                                if (!$san['status']) {
+                                    PriceCalculationRequest::find($save_pcr->id)->delete();
+                                    Quote::find($save_quote->id)->delete();
 
-                        $data['result'] = 'error';
-                        $data['message'] = $san['values'];
+                                    $data['result'] = 'error';
+                                    $data['message'] = $san['values'];
 
-                        return response()->json(['data' => $data], 200);
-                    }
+                                    return response()->json(['data' => $data], 200);
+                                }
 
-                    $existingData = Quote::findOrFail($save_quote->id);
-                    $existingData->approval_id = $san['values']->id;
-                    $existingPCR = PriceCalculationRequest::findOrFail($save_pcr->id);
-                    $existingPCR->approval_id = $san['values']->id;
+                                $existingData = Quote::findOrFail($save_quote->id);
+                                $existingData->approval_id = $san['values']->id;
+                                $existingPCR = PriceCalculationRequest::findOrFail($save_pcr->id);
+                                $existingPCR->approval_id = $san['values']->id;
 
-                    // Kirim notifikasi
-                    $this->sendFCMNotification(
-                        $existingData->approval->employee->user->fcm_token,
-                        'Please review and approve the price calculation for id ' . $existingPCR->pcr_header_id_crm
-                    );
+                                // Kirim notifikasi
+                                $this->sendFCMNotification(
+                                    $existingData->approval->employee->user->fcm_token,
+                                    'Please review and approve the price calculation for id ' . $existingPCR->pcr_header_id_crm
+                                );
 
-                    $existingData->save();
-                    $existingPCR->save();
+                                $existingData->save();
+                                $existingPCR->save();
 
-                    $item_product = $parameter["items"];
-                    for ($i = 0; $i < count($item_product); $i++) {
-                        $product_name = $item_product[$i]["product_name"];
-                        $part_number = $item_product[$i]["part_number"];
-                        $material_type = $item_product[$i]["material_type"];
-                        $storage_location = $item_product[$i]["storage_location"];
-                        $customer_material_number = $item_product[$i]["part_number_component"];
-                        $product_description = $item_product[$i]["product_description"];
-                        $quote_product_id_crm = $item_product[$i]["quote_product_id_crm"];
-                        $quote_product_reference = $item_product[$i]["quote_product_reference"];
-                        $quantity = $item_product[$i]["quantity"];
-                        $material_group_product = $item_product[$i]["material_group_product"];
-                        $currency_product = $item_product[$i]["currency_product"];
-                        $pcr_product_id_crm = $item_product[$i]["pcr_product_id_crm"];
-                        $serial_number_product = $item_product[$i]["serial_number_product"];
+                                $item_product = $parameter["items"];
+                                for ($i = 0; $i < count($item_product); $i++) {
+                                    $product_name = $item_product[$i]["product_name"];
+                                    $part_number = $item_product[$i]["part_number"];
+                                    $material_type = $item_product[$i]["material_type"];
+                                    $storage_location = $item_product[$i]["storage_location"];
+                                    $customer_material_number = $item_product[$i]["part_number_component"];
+                                    $product_description = $item_product[$i]["product_description"];
+                                    $quote_product_id_crm = $item_product[$i]["quote_product_id_crm"];
+                                    $quote_product_reference = $item_product[$i]["quote_product_reference"];
+                                    $quantity = $item_product[$i]["quantity"];
+                                    $material_group_product = $item_product[$i]["material_group_product"];
+                                    $currency_product = $item_product[$i]["currency_product"];
+                                    $pcr_product_id_crm = $item_product[$i]["pcr_product_id_crm"];
+                                    $serial_number_product = $item_product[$i]["serial_number_product"];
 
-                        $existingQuoteProduct = QuoteProduct::where('quote_id', $existingData->id)->first();
-                        $save_quote_product = $existingQuoteProduct ?: new QuoteProduct;
-                        if (!$existingQuoteProduct) {
-                            $save_quote_product->quote_id = $existingData->id;
-                            $save_quote_product->product_name = $product_name;
-                            $save_quote_product->part_number = $part_number;
-                            $save_quote_product->material_type = $material_type;
-                            $save_quote_product->storage_location = $storage_location;
-                            $save_quote_product->customer_material_number = $customer_material_number;
-                            $save_quote_product->product_description = $product_description;
-                            $save_quote_product->quote_product_id_crm = $quote_product_id_crm;
-                            $save_quote_product->quote_product_reference = $quote_product_reference;
-                            $save_quote_product->quantity = $quantity;
-                            $save_quote_product->material_group_product = $material_group_product;
-                            $save_quote_product->currency_product = $currency_product;
-                            $save_quote_product->serial_number_product = $serial_number_product;
-                            $save_quote_product->created_by = $existingData->created_by;
-                            $save_quote_product->save();
+                                    $existingQuoteProduct = QuoteProduct::where('quote_id', $existingData->id)->first();
+                                    $save_quote_product = $existingQuoteProduct ?: new QuoteProduct;
+                                    if (!$existingQuoteProduct) {
+                                        $save_quote_product->quote_id = $existingData->id;
+                                        $save_quote_product->product_name = $product_name;
+                                        $save_quote_product->part_number = $part_number;
+                                        $save_quote_product->material_type = $material_type;
+                                        $save_quote_product->storage_location = $storage_location;
+                                        $save_quote_product->customer_material_number = $customer_material_number;
+                                        $save_quote_product->product_description = $product_description;
+                                        $save_quote_product->quote_product_id_crm = $quote_product_id_crm;
+                                        $save_quote_product->quote_product_reference = $quote_product_reference;
+                                        $save_quote_product->quantity = $quantity;
+                                        $save_quote_product->material_group_product = $material_group_product;
+                                        $save_quote_product->currency_product = $currency_product;
+                                        $save_quote_product->serial_number_product = $serial_number_product;
+                                        $save_quote_product->created_by = $existingData->created_by;
+                                        $save_quote_product->save();
+                                    }
+
+                                    $save_pcr_product = new PriceCalculationRequestProduct();
+                                    $save_pcr_product->pcr_id = $save_pcr->id;
+                                    $save_pcr_product->quote_product_id = $save_quote_product->id;
+                                    $save_pcr_product->created_by = $existingData->created_by;
+                                    $save_pcr_product->pcr_product_id_crm = $pcr_product_id_crm;
+                                    $save_pcr_product->quantity = $quantity;
+                                    $save_pcr_product->save();
+                                }
+                                $data['result'] = $save_pcr->id;
+                                $data['message'] = 'Successfully processed!';
+                            } else {
+                                $data['result'] = 'error';
+                                $data['message'] = 'Somethings error to save data!';
+                            }
+                        } else {
+                            $data['result'] = 'error';
+                            $data['message'] = 'Token Expired!';
                         }
-
-                        $save_pcr_product = new PriceCalculationRequestProduct();
-                        $save_pcr_product->pcr_id = $save_pcr->id;
-                        $save_pcr_product->quote_product_id = $save_quote_product->id;
-                        $save_pcr_product->created_by = $existingData->created_by;
-                        $save_pcr_product->pcr_product_id_crm = $pcr_product_id_crm;
-                        $save_pcr_product->quantity = $quantity;
-                        $save_pcr_product->save();
+                    } else {
+                        $data['result'] = 'error';
+                        $data['message'] = 'Access Denied!';
                     }
-                    $data['result'] = $save_pcr->id;
-                    $data['message'] = 'Successfully processed!';
                 } else {
                     $data['result'] = 'error';
-                    $data['message'] = 'Somethings error to save data!';
+                    $data['message'] = 'Token verification is wrong!';
                 }
-                //         } else {
-                //             $data['result'] = 'error';
-                //             $data['message'] = 'Token Expired!';
-                //         }
-                //     } else {
-                //         $data['result'] = 'error';
-                //         $data['message'] = 'Access Denied!';
-                //     }
-                // } else {
-                //     $data['result'] = 'error';
-                //     $data['message'] = 'Token verification is wrong!';
-                // }
             } else {
                 $data['result'] = 'error';
                 $data['message'] = 'Token verification failed!';
@@ -264,22 +262,7 @@ class PriceCalculationRequestsController extends Controller
 
     public function addnewApproval($savedQuote, $savedPCR, $userId, $oraId, $employeeId, $locationId, $dateProcess, $trxId, $levelProcess)
     {
-        $flowName = "";
-
-        switch ($savedPCR->quote->transaction_type) {
-            case 'Job Order':
-                $flowName = "Price Calculation Request Job Order";
-                break;
-            case 'General Overhaul':
-                $flowName = "Price Calculation Request General Overhaul";
-                break;
-            case 'Ordinary':
-                $flowName = "Price Calculation Request Ordinary";
-                break;
-            default:
-                # code...
-                break;
-        }
+        $flowName = "Price Calculation Request" . $savedQuote->quote->transaction_type;
 
         $seeAllDataLocation = SystemConfig::where('id', 26)->first();
 
@@ -383,14 +366,13 @@ class PriceCalculationRequestsController extends Controller
                     if (!$findSuperior) {
                         $levelProcess++; // Move to the next level
                         $notes = 'tidak ada superior';
-                        continue; // Continue to the next iteration of the loop
+                        continue;
                     }
 
                     $approverPosition = $approverList[0];
                     $approverData = $findSuperior;
-                    break; // Break the loop if an approver is found for the current level
+                    break;
                 } else { // by position ID
-                    // if ('PCR' == "E-SPB") {
                     /*
                         Handle non-superior approvers
                         ketika pada workflow yang termaintan terdapat lebih dari satu posisi,
@@ -421,27 +403,14 @@ class PriceCalculationRequestsController extends Controller
                         return $a['approver_employee_id'] <=> $b['approver_employee_id'];
                     });
 
-                    // Mengubah array menjadi JSON string, ketika terdapat lebih dari 1 approver, maka akan diambil yang paling awal
                     $json = json_encode($array_data_approver);
 
-                    // Mengubah JSON string menjadi stdClass object
                     $approver = json_decode($json);
-
-                    // print_r($approver); exit();
-                    // } else {
-                    //     $approver = OrganizationAssignment::select('empSpr.id as approver_employee_id', 'empSpr.office_email', 'empSpr.user_id', 'trx_organization_assignments.id as approver_ora_id', 'positionOra.sname as position_name')
-                    //         ->where('position_id', $approverList[0])
-                    //         ->where('work_location_id', $locationId)
-                    //         ->leftJoin('ms_employees as empSpr', 'trx_organization_assignments.employee_id', '=', 'empSpr.id')
-                    //         ->leftJoin('ms_positions as positionOra', 'trx_organization_assignments.position_id', '=', 'positionOra.id')
-                    //         ->first();
-                    // }
-
 
                     if (!$approver[0]) {
                         $levelProcess++; // Move to the next level
                         $notes = $approverList[0] . ' - ' . $locationId;
-                        continue; // Continue to the next iteration of the loop
+                        continue;
                     }
 
                     $approverPosition = $approver[0]->position_name;
@@ -451,9 +420,9 @@ class PriceCalculationRequestsController extends Controller
                 if (count($approverData) == 0) {
                     $levelProcess++; // Move to the next level
                     $notes = 'tidak ada approver data';
-                    continue; // Continue to the next iteration of the loop
+                    continue;
                 }
-                break; // Break the loop if an approver is found for the current level
+                break;
             }
         }
 
@@ -863,21 +832,16 @@ class PriceCalculationRequestsController extends Controller
                     // Add more related models and fields as needed
                 ];
 
-                // Default sorting
                 $sortBy = $parameter['sortBy'] ?? 'pcrs.id';
                 $sortOrder = $parameter['sortOrder'] ?? 'asc';
 
-                // Validate sortOrder
                 $sortOrder = in_array(strtolower($sortOrder), ['asc', 'desc']) ? $sortOrder : 'asc';
 
                 $whereCondition = '';
                 if ($filters) {
-                    // $filterObj = json_decode($filters, true);
-                    // $whereCondition = $this->buildCustomWhereClause($filterObj, $related);
                     $whereCondition = $this->buildCustomWhereClause($filters, $related);
                 }
 
-                // Build the custom SQL query for count
                 $countQuery = "
                     SELECT
                         COUNT(*) AS total
@@ -901,14 +865,11 @@ class PriceCalculationRequestsController extends Controller
                     $conditions[] = $specialWhere;
                 if ($isApproval === true) {
                     $conditions[] = "pcrs.latest_status = 'Submitted by Sales'";
-
-                    if ($workLocation != $seeAllDataLocation->value) {
-                        $conditions[] = "pcrs.need_support_ho = 'No' AND quotes.work_location_id = $workLocation";
-                    } else {
-                        $conditions[] = "pcrs.need_support_ho = 'Yes'";
-                    }
+                }
+                if ($workLocation != $seeAllDataLocation->value) {
+                    $conditions[] = "pcrs.need_support_ho = 'No' AND quotes.work_location_id = $workLocation";
                 } else {
-                    $conditions[] = "quotes.work_location_id = ?";
+                    $conditions[] = "pcrs.need_support_ho = 'Yes'";
                 }
                 $conditions[] = "workflow_details.position_id_included = $position";
                 $conditions[] = "quotes.transaction_type = '$transactionType'";
@@ -918,10 +879,8 @@ class PriceCalculationRequestsController extends Controller
                 }
                 $countQuery .= ";";
 
-                // Get the total count of records that match the filter criteria
-                $totalCount = DB::connection('crm')->select($countQuery, [$workLocation, $transactionType])[0]->total;
+                $totalCount = DB::connection('crm')->select($countQuery)[0]->total;
 
-                // Build the custom SQL query for data retrieval
                 $dataQuery = "
                     SELECT
                         pcrs.id, pcrs.latest_status, pcrs.pcr_header_id_crm, pcrs.created_at, pcrs.pcr_description, pcrs.need_support_ho, pcrs.approval_id, pcrs.integration_status,
@@ -949,14 +908,11 @@ class PriceCalculationRequestsController extends Controller
                     $conditions[] = $specialWhere;
                 if ($isApproval === true) {
                     $conditions[] = "pcrs.latest_status = 'Submitted by Sales'";
-
-                    if ($workLocation != $seeAllDataLocation->value) {
-                        $conditions[] = "pcrs.need_support_ho = 'No' AND quotes.work_location_id = $workLocation";
-                    } else {
-                        $conditions[] = "pcrs.need_support_ho = 'Yes'";
-                    }
+                }
+                if ($workLocation != $seeAllDataLocation->value) {
+                    $conditions[] = "pcrs.need_support_ho = 'No' AND quotes.work_location_id = $workLocation";
                 } else {
-                    $conditions[] = "quotes.work_location_id = ?";
+                    $conditions[] = "pcrs.need_support_ho = 'Yes'";
                 }
                 $conditions[] = "workflow_details.position_id_included = $position";
                 $conditions[] = "quotes.transaction_type = '$transactionType'";
@@ -995,7 +951,7 @@ class PriceCalculationRequestsController extends Controller
         return response()->json(['data' => $data], 200);
     }
 
-    public function getById(Request $request, $id)
+    public function getByIdApproval(Request $request, $id)
     {
         date_default_timezone_set('Asia/Jakarta');
         $parameter = $request->all();
@@ -1018,6 +974,53 @@ class PriceCalculationRequestsController extends Controller
                     $data['result'] = NULL;
                     $data['message'] = 'No data found!';
                     return response()->json(['data' => $data], 404);
+                }
+
+                return response()->json(['data' => $pcr], 200);
+            } else {
+                $data['result'] = NULL;
+                $data['message'] = 'Token verification failed!';
+                return response()->json(['data' => $data], 401);
+            }
+        } else {
+            $data['result'] = NULL;
+            $data['message'] = 'Authorization Required!';
+            return response()->json(['data' => $data], 401);
+        }
+    }
+
+    public function getByIdPriceCalculation(Request $request, $id)
+    {
+        date_default_timezone_set('Asia/Jakarta');
+        $parameter = $request->all();
+        $bearerToken = $request->bearerToken();
+
+        if ($bearerToken != '' && $bearerToken != null) {
+            $auth = (object) $this->globalController->auth($bearerToken);
+            if (!isset($auth->original['error'])) {
+                $data_user = $this->globalController->get_info_user($auth->userId);
+
+                if ($data_user['status'] == 500) {
+                    return response()->json(['status' => 500, 'values' => $data_user['values']]);
+                }
+
+                $workLocation = $data_user['findOra']->work_location_id;
+                $seeAllDataLocation = SystemConfig::where('id', 26)->first();
+
+                $pcr = PriceCalculationRequest::with(['quote.employee', 'quote.customer', 'products.quoteProduct'])
+                    ->where('id', $id)
+                    ->first();
+
+                if (!$pcr) {
+                    $data['result'] = NULL;
+                    $data['message'] = 'No data found!';
+                    return response()->json(['data' => $data], 404);
+                }
+
+                if ($workLocation != $pcr->quote->work_location_id && $workLocation != $seeAllDataLocation->value) {
+                    $data['result'] = NULL;
+                    $data['message'] = 'You are not allowed to access this data';
+                    return response()->json(['data' => $data], 403);
                 }
 
                 $transactionType = TransactionType::where('description', $pcr->quote->transaction_type)->first();
@@ -1071,6 +1074,9 @@ class PriceCalculationRequestsController extends Controller
                     return response()->json(['status' => 500, 'values' => $data_user['values']]);
                 }
 
+                $workLocation = $data_user['findOra']->work_location_id;
+                $seeAllDataLocation = SystemConfig::where('id', 26)->first();
+
                 $cogs = $parameter["cogs"] ?? null;
                 $gp_margin_standard_price = $parameter["gp_margin_standard_price"] ?? null;
                 $standard_price = $parameter["standard_price"] ?? null;
@@ -1089,6 +1095,12 @@ class PriceCalculationRequestsController extends Controller
                     $data['result'] = NULL;
                     $data['message'] = 'No PCR Product data found!';
                     return response()->json(['data' => $data], 404);
+                }
+
+                if ($workLocation != $pcrProduct->pcr->quote->work_location_id && $workLocation != $seeAllDataLocation->value) {
+                    $data['result'] = NULL;
+                    $data['message'] = 'You are not allowed to access this data';
+                    return response()->json(['data' => $data], 403);
                 }
 
                 if (!str_contains($pcrProduct->pcr->latest_status, 'Approved')) {
@@ -1111,13 +1123,11 @@ class PriceCalculationRequestsController extends Controller
                     $get_token_crm = $this->globalController->get_token_crm_triatra();
                     if ($get_token_crm != 'failed get token') {
                         $status_token = 'finish';
-                        // break;
                     }
                     $limit_loop++;
                 }
 
                 if ($status_token == 'finish') {
-                    // Do something with the response (e.g., display or process it)
                     $token = $get_token_crm;
 
                     $payload = array(
@@ -1152,8 +1162,6 @@ class PriceCalculationRequestsController extends Controller
                     $decode3 = json_decode($response3);
 
                     if (isset($decode3->error)) {
-                        // Handle the case where the cURL request failed
-
                         $pcrProduct->update([
                             'integration_status' => 'fail to crm',
                             'updated_at' => Carbon::now(),
@@ -1212,10 +1220,10 @@ class PriceCalculationRequestsController extends Controller
 
                 // Check organization assignments
                 $workLocation = $data_user['findOra']->work_location_id;
+                $seeAllDataLocation = SystemConfig::where('id', 26)->first();
 
                 $file = $request->file('attachment');
                 if ($file) {
-                    // Dapatkan request berdasarkan ID
                     $pcrData = PriceCalculationRequest::with('quote.spk')
                         ->where('id', $id)
                         ->where('latest_status', 'LIKE', 'Approved by%')
@@ -1233,7 +1241,9 @@ class PriceCalculationRequestsController extends Controller
                         return response()->json(['data' => $data], 404);
                     }
 
+
                     $spk = WorkOrderLetter::where('quote_id', $pcrData->quote_id)->first();
+
 
                     if ($pcrData->quote->transaction_type == "Ordinary" && $spk && !str_contains($spk->latest_status, 'Approved')) {
                         $data['result'] = NULL;
@@ -1243,7 +1253,7 @@ class PriceCalculationRequestsController extends Controller
 
                     $fileName = $pcrData->pcr_header_id_crm . ' - ' . date("Ymd") . '_' . uniqid() . '.' . $file->getClientOriginalExtension();
 
-                    if ($workLocation != $pcrData->quote->work_location_id) {
+                    if ($workLocation != $pcrData->quote->work_location_id && $workLocation != $seeAllDataLocation->value) {
                         $data['result'] = NULL;
                         $data['message'] = 'You are not allowed to access this data';
                         return response()->json(['data' => $data], 403);
@@ -1260,7 +1270,7 @@ class PriceCalculationRequestsController extends Controller
 
                             if ($validator->fails()) {
                                 $data['result'] = NULL;
-                                $data['message'] = $validator->errors();
+                                $data['message'] = $validator->errors()->first();
                                 return response()->json(['data' => $data], 400);
                             }
 
@@ -1289,7 +1299,7 @@ class PriceCalculationRequestsController extends Controller
 
                             if ($validator->fails()) {
                                 $data['result'] = NULL;
-                                $data['message'] = $validator->errors();
+                                $data['message'] = $validator->errors()->first();
                                 return response()->json(['data' => $data], 400);
                             }
 
@@ -1318,7 +1328,7 @@ class PriceCalculationRequestsController extends Controller
 
                             if ($validator->fails()) {
                                 $data['result'] = NULL;
-                                $data['message'] = $validator->errors();
+                                $data['message'] = $validator->errors()->first();
                                 return response()->json(['data' => $data], 400);
                             }
 
@@ -1381,7 +1391,8 @@ class PriceCalculationRequestsController extends Controller
 
                 // Check organization assignments
                 $workLocation = $data_user['findOra']->work_location_id;
-                // Dapatkan request berdasarkan ID
+                $seeAllDataLocation = SystemConfig::where('id', 26)->first();
+
                 $pcrData = PriceCalculationRequest::with('quote.spk')
                     ->where('id', $id)
                     ->where('latest_status', 'LIKE', 'Approved by%')
@@ -1407,7 +1418,7 @@ class PriceCalculationRequestsController extends Controller
                     return response()->json(['data' => $data], 404);
                 }
 
-                if ($workLocation != $pcrData->quote->work_location_id) {
+                if ($workLocation != $pcrData->quote->work_location_id && $workLocation != $seeAllDataLocation->value) {
                     $data['result'] = NULL;
                     $data['message'] = 'You are not allowed to access this data';
                     return response()->json(['data' => $data], 403);
@@ -1495,8 +1506,8 @@ class PriceCalculationRequestsController extends Controller
 
                 // Check organization assignments
                 $workLocation = $data_user['findOra']->work_location_id;
+                $seeAllDataLocation = SystemConfig::where('id', 26)->first();
 
-                // Dapatkan request berdasarkan ID
                 $pcrData = PriceCalculationRequest::with('quote')
                     ->where('id', $id)
                     ->where('latest_status', 'LIKE', 'Approved by%')
@@ -1508,7 +1519,7 @@ class PriceCalculationRequestsController extends Controller
                     return response()->json(['data' => $data], 404);
                 }
 
-                if ($workLocation != $pcrData->quote->work_location_id) {
+                if ($workLocation != $pcrData->quote->work_location_id && $workLocation != $seeAllDataLocation->value) {
                     $data['result'] = NULL;
                     $data['message'] = 'You are not allowed to access this data';
                     return response()->json(['data' => $data], 403);
@@ -1698,10 +1709,8 @@ class PriceCalculationRequestsController extends Controller
 
         $html .= "</div>";
 
-        // Memuat HTML ke Dompdf
         $dompdf->loadHtml($html);
 
-        // Render PDF
         $dompdf->render();
 
         $fileName = 'Attachment Quote Lembar 2 - ' . $pcr->pcr_header_id_crm . ' - ' . date('Ymd') . '_' . uniqid();
@@ -1714,7 +1723,6 @@ class PriceCalculationRequestsController extends Controller
             }
         }
 
-        // Menyimpan file PDF ke lokasi yang ditentukan
         file_put_contents($filePath, $dompdf->output());
 
         $pcr->update([
@@ -1758,6 +1766,9 @@ class PriceCalculationRequestsController extends Controller
                 $scope_resp_company = $parameter["scope_resp_company"] ?? null;
                 $scope_resp_customer = $parameter["scope_resp_customer"] ?? null;
 
+                $workLocation = $data_user['findOra']->work_location_id;
+                $seeAllDataLocation = SystemConfig::where('id', 26)->first();
+
                 $pcr = PriceCalculationRequest::with(['quote.customer', 'quote.employee', 'quote.workLocation', 'quote.spk', 'products', 'approval.organization.position'])
                     ->where('id', $id)
                     ->where('latest_status', 'LIKE', 'Approved by%')
@@ -1767,6 +1778,12 @@ class PriceCalculationRequestsController extends Controller
                     $data['result'] = NULL;
                     $data['message'] = 'No PCR data found or not in the correct status!';
                     return response()->json(['data' => $data], 404);
+                }
+
+                if ($workLocation != $pcr->quote->work_location_id && $workLocation != $seeAllDataLocation->value) {
+                    $data['result'] = NULL;
+                    $data['message'] = 'You are not allowed to access this data';
+                    return response()->json(['data' => $data], 403);
                 }
 
                 if (!str_contains($pcr->latest_status, 'Approved')) {
@@ -1824,13 +1841,11 @@ class PriceCalculationRequestsController extends Controller
                     $get_token_crm = $this->globalController->get_token_crm_triatra();
                     if ($get_token_crm != 'failed get token') {
                         $status_token = 'finish';
-                        // break;
                     }
                     $limit_loop++;
                 }
 
                 if ($status_token == 'finish') {
-                    // Do something with the response (e.g., display or process it)
                     $token = $get_token_crm;
 
                     // Update PCR
@@ -1845,7 +1860,7 @@ class PriceCalculationRequestsController extends Controller
                     );
                     $payload = json_encode($payload);
 
-                    $url = SystemConfig::where('id', '84')->first()->value; //dev&prod
+                    $url = SystemConfig::where('id', '84')->first()->value;
                     $url = str_replace('<pcr_header_id_crm>', $pcr->pcr_header_id_crm, $url);
                     $ch = curl_init();
 
@@ -1869,8 +1884,6 @@ class PriceCalculationRequestsController extends Controller
                     $decode3 = json_decode($response3);
 
                     if (isset($decode3->error)) {
-                        // Handle the case where the cURL request failed
-
                         $pcr->update([
                             'updated_at' => Carbon::now(),
                             'updated_by' => $userId,
@@ -1915,8 +1928,6 @@ class PriceCalculationRequestsController extends Controller
                     $decode3 = json_decode($response3);
 
                     if (isset($decode3->error)) {
-                        // Handle the case where the cURL request failed
-
                         $pcr->update([
                             'updated_at' => Carbon::now(),
                             'updated_by' => $userId,
@@ -2111,6 +2122,9 @@ class PriceCalculationRequestsController extends Controller
                 $scope_resp_company = $parameter["scope_resp_company"] ?? null;
                 $scope_resp_customer = $parameter["scope_resp_customer"] ?? null;
 
+                $workLocation = $data_user['findOra']->work_location_id;
+                $seeAllDataLocation = SystemConfig::where('id', 26)->first();
+
                 $pcr = PriceCalculationRequest::with(['quote.spk', 'products'])
                     ->where('id', $id)
                     ->where('latest_status', 'LIKE', 'Approved by%')
@@ -2120,6 +2134,12 @@ class PriceCalculationRequestsController extends Controller
                     $data['result'] = NULL;
                     $data['message'] = 'No PCR data found or not in the correct status!';
                     return response()->json(['data' => $data], 404);
+                }
+
+                if ($workLocation != $pcr->quote->work_location_id && $workLocation != $seeAllDataLocation->value) {
+                    $data['result'] = NULL;
+                    $data['message'] = 'You are not allowed to access this data';
+                    return response()->json(['data' => $data], 403);
                 }
 
                 if (!str_contains($pcr->latest_status, 'Approved')) {
