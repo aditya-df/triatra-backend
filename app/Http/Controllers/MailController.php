@@ -129,7 +129,7 @@ class MailController extends Controller
         }
 
         // Tautan reset password
-        //$linkReset = url('/api2/reset-password?mail_to=' . urlencode($mailTo));
+        // $linkReset = url('/api2/reset-password?mail_to=' . urlencode($mailTo));
         // Kirim email
         $emailQueue = new EmailQueue();
         $emailQueue->recipient_email = $mailTo;
