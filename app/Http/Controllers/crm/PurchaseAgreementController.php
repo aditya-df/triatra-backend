@@ -1122,7 +1122,7 @@ class PurchaseAgreementController extends Controller
 
         $file_type = $request->type;
 
-        if ($file_type === "pjb_customer") {
+        if ($file_type === "pjb-generated") {
             $path = app()->basePath("public/uploads/purchase_agreement/pjb_customer/" . str_replace("/","_",$purchaseAgreement->agreement_number) . ".pdf");
             $file = file_get_contents($path);
             $type = mime_content_type($path);
