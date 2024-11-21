@@ -50,7 +50,6 @@ class PriceCalculationRequestsController extends Controller
     public function saveApproval(Request $request)
     {
         date_default_timezone_set('Asia/Jakarta');
-        $error_log = "error:call function & variable declaration";
         $parameter = $request->all();
         $bearerToken = $request->bearerToken();
 
@@ -163,7 +162,6 @@ class PriceCalculationRequestsController extends Controller
                     if (!$san['status']) {
                         PriceCalculationRequest::find($save_pcr->id)->delete();
                         Quote::find($save_quote->id)->delete();
-                        // return response()->json(['status' => 500, 'values' => $san]);
 
                         $data['result'] = 'error';
                         $data['message'] = $san['values'];
@@ -264,22 +262,7 @@ class PriceCalculationRequestsController extends Controller
 
     public function addnewApproval($savedQuote, $savedPCR, $userId, $oraId, $employeeId, $locationId, $dateProcess, $trxId, $levelProcess)
     {
-        $flowName = "";
-
-        switch ($savedPCR->quote->transaction_type) {
-            case 'Job Order':
-                $flowName = "Price Calculation Request Job Order";
-                break;
-            case 'General Overhaul':
-                $flowName = "Price Calculation Request General Overhaul";
-                break;
-            case 'Ordinary':
-                $flowName = "Price Calculation Request Ordinary";
-                break;
-            default:
-                # code...
-                break;
-        }
+        $flowName = "Price Calculation Request" . $savedQuote->quote->transaction_type;
 
         $seeAllDataLocation = SystemConfig::where('id', 26)->first();
 
@@ -383,14 +366,13 @@ class PriceCalculationRequestsController extends Controller
                     if (!$findSuperior) {
                         $levelProcess++; // Move to the next level
                         $notes = 'tidak ada superior';
-                        continue; // Continue to the next iteration of the loop
+                        continue;
                     }
 
                     $approverPosition = $approverList[0];
                     $approverData = $findSuperior;
-                    break; // Break the loop if an approver is found for the current level         
+                    break;
                 } else { // by position ID
-                    // if ('PCR' == "E-SPB") {
                     /*
                         Handle non-superior approvers
                         ketika pada workflow yang termaintan terdapat lebih dari satu posisi, 
@@ -421,27 +403,14 @@ class PriceCalculationRequestsController extends Controller
                         return $a['approver_employee_id'] <=> $b['approver_employee_id'];
                     });
 
-                    // Mengubah array menjadi JSON string, ketika terdapat lebih dari 1 approver, maka akan diambil yang paling awal
                     $json = json_encode($array_data_approver);
 
-                    // Mengubah JSON string menjadi stdClass object
                     $approver = json_decode($json);
-
-                    // print_r($approver); exit();
-                    // } else {
-                    //     $approver = OrganizationAssignment::select('empSpr.id as approver_employee_id', 'empSpr.office_email', 'empSpr.user_id', 'trx_organization_assignments.id as approver_ora_id', 'positionOra.sname as position_name')
-                    //         ->where('position_id', $approverList[0])
-                    //         ->where('work_location_id', $locationId)
-                    //         ->leftJoin('ms_employees as empSpr', 'trx_organization_assignments.employee_id', '=', 'empSpr.id')
-                    //         ->leftJoin('ms_positions as positionOra', 'trx_organization_assignments.position_id', '=', 'positionOra.id')
-                    //         ->first();
-                    // }
-
 
                     if (!$approver[0]) {
                         $levelProcess++; // Move to the next level
                         $notes = $approverList[0] . ' - ' . $locationId;
-                        continue; // Continue to the next iteration of the loop
+                        continue;
                     }
 
                     $approverPosition = $approver[0]->position_name;
@@ -451,9 +420,9 @@ class PriceCalculationRequestsController extends Controller
                 if (count($approverData) == 0) {
                     $levelProcess++; // Move to the next level
                     $notes = 'tidak ada approver data';
-                    continue; // Continue to the next iteration of the loop
+                    continue;
                 }
-                break; // Break the loop if an approver is found for the current level
+                break;
             }
         }
 
@@ -829,21 +798,16 @@ class PriceCalculationRequestsController extends Controller
                     // Add more related models and fields as needed
                 ];
 
-                // Default sorting
                 $sortBy = $parameter['sortBy'] ?? 'pcrs.id';
                 $sortOrder = $parameter['sortOrder'] ?? 'asc';
 
-                // Validate sortOrder
                 $sortOrder = in_array(strtolower($sortOrder), ['asc', 'desc']) ? $sortOrder : 'asc';
 
                 $whereCondition = '';
                 if ($filters) {
-                    // $filterObj = json_decode($filters, true);
-                    // $whereCondition = $this->buildCustomWhereClause($filterObj, $related);
                     $whereCondition = $this->buildCustomWhereClause($filters, $related);
                 }
 
-                // Build the custom SQL query for count
                 $countQuery = "
                     SELECT
                         COUNT(*) AS total
@@ -867,14 +831,11 @@ class PriceCalculationRequestsController extends Controller
                     $conditions[] = $specialWhere;
                 if ($isApproval === true) {
                     $conditions[] = "pcrs.latest_status = 'Submitted by Sales'";
-
-                    if ($workLocation != $seeAllDataLocation->value) {
-                        $conditions[] = "pcrs.need_support_ho = 'No' AND quotes.work_location_id = $workLocation";
-                    } else {
-                        $conditions[] = "pcrs.need_support_ho = 'Yes'";
-                    }
+                }
+                if ($workLocation != $seeAllDataLocation->value) {
+                    $conditions[] = "pcrs.need_support_ho = 'No' AND quotes.work_location_id = $workLocation";
                 } else {
-                    $conditions[] = "quotes.work_location_id = $workLocation";
+                    $conditions[] = "pcrs.need_support_ho = 'Yes'";
                 }
                 $conditions[] = "workflow_details.position_id_included = $position";
                 $conditions[] = "quotes.transaction_type = '$transactionType'";
@@ -884,10 +845,8 @@ class PriceCalculationRequestsController extends Controller
                 }
                 $countQuery .= ";";
 
-                // Get the total count of records that match the filter criteria
                 $totalCount = DB::connection('crm')->select($countQuery)[0]->total;
 
-                // Build the custom SQL query for data retrieval
                 $dataQuery = "
                     SELECT
                         pcrs.id, pcrs.latest_status, pcrs.pcr_header_id_crm, pcrs.created_at, pcrs.pcr_description, pcrs.need_support_ho, pcrs.approval_id, pcrs.integration_status,
@@ -915,14 +874,11 @@ class PriceCalculationRequestsController extends Controller
                     $conditions[] = $specialWhere;
                 if ($isApproval === true) {
                     $conditions[] = "pcrs.latest_status = 'Submitted by Sales'";
-
-                    if ($workLocation != $seeAllDataLocation->value) {
-                        $conditions[] = "pcrs.need_support_ho = 'No' AND quotes.work_location_id = $workLocation";
-                    } else {
-                        $conditions[] = "pcrs.need_support_ho = 'Yes'";
-                    }
+                }
+                if ($workLocation != $seeAllDataLocation->value) {
+                    $conditions[] = "pcrs.need_support_ho = 'No' AND quotes.work_location_id = $workLocation";
                 } else {
-                    $conditions[] = "quotes.work_location_id = $workLocation";
+                    $conditions[] = "pcrs.need_support_ho = 'Yes'";
                 }
                 $conditions[] = "workflow_details.position_id_included = $position";
                 $conditions[] = "quotes.transaction_type = '$transactionType'";
@@ -1014,6 +970,9 @@ class PriceCalculationRequestsController extends Controller
                     return response()->json(['status' => 500, 'values' => $data_user['values']]);
                 }
 
+                $workLocation = $data_user['findOra']->work_location_id;
+                $seeAllDataLocation = SystemConfig::where('id', 26)->first();
+
                 $pcr = PriceCalculationRequest::with(['quote.employee', 'quote.customer', 'products.quoteProduct'])
                     ->where('id', $id)
                     ->first();
@@ -1022,6 +981,12 @@ class PriceCalculationRequestsController extends Controller
                     $data['result'] = NULL;
                     $data['message'] = 'No data found!';
                     return response()->json(['data' => $data], 404);
+                }
+
+                if ($workLocation != $pcr->quote->work_location_id && $workLocation != $seeAllDataLocation->value) {
+                    $data['result'] = NULL;
+                    $data['message'] = 'You are not allowed to access this data';
+                    return response()->json(['data' => $data], 403);
                 }
 
                 $transactionType = TransactionType::where('description', $pcr->quote->transaction_type)->first();
@@ -1075,6 +1040,9 @@ class PriceCalculationRequestsController extends Controller
                     return response()->json(['status' => 500, 'values' => $data_user['values']]);
                 }
 
+                $workLocation = $data_user['findOra']->work_location_id;
+                $seeAllDataLocation = SystemConfig::where('id', 26)->first();
+
                 $cogs = $parameter["cogs"] ?? null;
                 $gp_margin_standard_price = $parameter["gp_margin_standard_price"] ?? null;
                 $standard_price = $parameter["standard_price"] ?? null;
@@ -1093,6 +1061,12 @@ class PriceCalculationRequestsController extends Controller
                     $data['result'] = NULL;
                     $data['message'] = 'No PCR Product data found!';
                     return response()->json(['data' => $data], 404);
+                }
+
+                if ($workLocation != $pcrProduct->pcr->quote->work_location_id && $workLocation != $seeAllDataLocation->value) {
+                    $data['result'] = NULL;
+                    $data['message'] = 'You are not allowed to access this data';
+                    return response()->json(['data' => $data], 403);
                 }
 
                 if (!str_contains($pcrProduct->pcr->latest_status, 'Approved')) {
@@ -1115,13 +1089,11 @@ class PriceCalculationRequestsController extends Controller
                     $get_token_crm = $this->globalController->get_token_crm_triatra();
                     if ($get_token_crm != 'failed get token') {
                         $status_token = 'finish';
-                        // break;
                     }
                     $limit_loop++;
                 }
 
                 if ($status_token == 'finish') {
-                    // Do something with the response (e.g., display or process it)
                     $token = $get_token_crm;
 
                     $payload = array(
@@ -1156,8 +1128,6 @@ class PriceCalculationRequestsController extends Controller
                     $decode3 = json_decode($response3);
 
                     if (isset($decode3->error)) {
-                        // Handle the case where the cURL request failed
-
                         $pcrProduct->update([
                             'integration_status' => 'fail to crm',
                             'updated_at' => Carbon::now(),
@@ -1216,10 +1186,10 @@ class PriceCalculationRequestsController extends Controller
 
                 // Check organization assignments
                 $workLocation = $data_user['findOra']->work_location_id;
+                $seeAllDataLocation = SystemConfig::where('id', 26)->first();
 
                 $file = $request->file('attachment');
                 if ($file) {
-                    // Dapatkan request berdasarkan ID
                     $pcrData = PriceCalculationRequest::with('quote.spk')
                         ->where('id', $id)
                         ->where('latest_status', 'LIKE', 'Approved by%')
@@ -1247,7 +1217,7 @@ class PriceCalculationRequestsController extends Controller
 
                     $fileName = $pcrData->pcr_header_id_crm . ' - ' . date("Ymd") . '_' . uniqid() . '.' . $file->getClientOriginalExtension();
 
-                    if ($workLocation != $pcrData->quote->work_location_id) {
+                    if ($workLocation != $pcrData->quote->work_location_id && $workLocation != $seeAllDataLocation->value) {
                         $data['result'] = NULL;
                         $data['message'] = 'You are not allowed to access this data';
                         return response()->json(['data' => $data], 403);
@@ -1264,7 +1234,7 @@ class PriceCalculationRequestsController extends Controller
 
                             if ($validator->fails()) {
                                 $data['result'] = NULL;
-                                $data['message'] = $validator->errors();
+                                $data['message'] = $validator->errors()->first();
                                 return response()->json(['data' => $data], 400);
                             }
 
@@ -1293,7 +1263,7 @@ class PriceCalculationRequestsController extends Controller
 
                             if ($validator->fails()) {
                                 $data['result'] = NULL;
-                                $data['message'] = $validator->errors();
+                                $data['message'] = $validator->errors()->first();
                                 return response()->json(['data' => $data], 400);
                             }
 
@@ -1322,7 +1292,7 @@ class PriceCalculationRequestsController extends Controller
 
                             if ($validator->fails()) {
                                 $data['result'] = NULL;
-                                $data['message'] = $validator->errors();
+                                $data['message'] = $validator->errors()->first();
                                 return response()->json(['data' => $data], 400);
                             }
 
@@ -1385,7 +1355,8 @@ class PriceCalculationRequestsController extends Controller
 
                 // Check organization assignments
                 $workLocation = $data_user['findOra']->work_location_id;
-                // Dapatkan request berdasarkan ID
+                $seeAllDataLocation = SystemConfig::where('id', 26)->first();
+
                 $pcrData = PriceCalculationRequest::with('quote.spk')
                     ->where('id', $id)
                     ->where('latest_status', 'LIKE', 'Approved by%')
@@ -1411,7 +1382,7 @@ class PriceCalculationRequestsController extends Controller
                     return response()->json(['data' => $data], 404);
                 }
 
-                if ($workLocation != $pcrData->quote->work_location_id) {
+                if ($workLocation != $pcrData->quote->work_location_id && $workLocation != $seeAllDataLocation->value) {
                     $data['result'] = NULL;
                     $data['message'] = 'You are not allowed to access this data';
                     return response()->json(['data' => $data], 403);
@@ -1499,8 +1470,8 @@ class PriceCalculationRequestsController extends Controller
 
                 // Check organization assignments
                 $workLocation = $data_user['findOra']->work_location_id;
+                $seeAllDataLocation = SystemConfig::where('id', 26)->first();
 
-                // Dapatkan request berdasarkan ID
                 $pcrData = PriceCalculationRequest::with('quote')
                     ->where('id', $id)
                     ->where('latest_status', 'LIKE', 'Approved by%')
@@ -1512,7 +1483,7 @@ class PriceCalculationRequestsController extends Controller
                     return response()->json(['data' => $data], 404);
                 }
 
-                if ($workLocation != $pcrData->quote->work_location_id) {
+                if ($workLocation != $pcrData->quote->work_location_id && $workLocation != $seeAllDataLocation->value) {
                     $data['result'] = NULL;
                     $data['message'] = 'You are not allowed to access this data';
                     return response()->json(['data' => $data], 403);
@@ -1702,10 +1673,8 @@ class PriceCalculationRequestsController extends Controller
 
         $html .= "</div>";
 
-        // Memuat HTML ke Dompdf
         $dompdf->loadHtml($html);
 
-        // Render PDF
         $dompdf->render();
 
         $fileName = 'Attachment Quote Lembar 2 - ' . $pcr->pcr_header_id_crm . ' - ' . date('Ymd') . '_' . uniqid();
@@ -1718,7 +1687,6 @@ class PriceCalculationRequestsController extends Controller
             }
         }
 
-        // Menyimpan file PDF ke lokasi yang ditentukan
         file_put_contents($filePath, $dompdf->output());
 
         $pcr->update([
@@ -1762,6 +1730,9 @@ class PriceCalculationRequestsController extends Controller
                 $scope_resp_company = $parameter["scope_resp_company"] ?? null;
                 $scope_resp_customer = $parameter["scope_resp_customer"] ?? null;
 
+                $workLocation = $data_user['findOra']->work_location_id;
+                $seeAllDataLocation = SystemConfig::where('id', 26)->first();
+
                 $pcr = PriceCalculationRequest::with(['quote.customer', 'quote.employee', 'quote.workLocation', 'quote.spk', 'products', 'approval.organization.position'])
                     ->where('id', $id)
                     ->where('latest_status', 'LIKE', 'Approved by%')
@@ -1771,6 +1742,12 @@ class PriceCalculationRequestsController extends Controller
                     $data['result'] = NULL;
                     $data['message'] = 'No PCR data found or not in the correct status!';
                     return response()->json(['data' => $data], 404);
+                }
+
+                if ($workLocation != $pcr->quote->work_location_id && $workLocation != $seeAllDataLocation->value) {
+                    $data['result'] = NULL;
+                    $data['message'] = 'You are not allowed to access this data';
+                    return response()->json(['data' => $data], 403);
                 }
 
                 if (!str_contains($pcr->latest_status, 'Approved')) {
@@ -1828,13 +1805,11 @@ class PriceCalculationRequestsController extends Controller
                     $get_token_crm = $this->globalController->get_token_crm_triatra();
                     if ($get_token_crm != 'failed get token') {
                         $status_token = 'finish';
-                        // break;
                     }
                     $limit_loop++;
                 }
 
                 if ($status_token == 'finish') {
-                    // Do something with the response (e.g., display or process it)
                     $token = $get_token_crm;
 
                     // Update PCR
@@ -1849,7 +1824,7 @@ class PriceCalculationRequestsController extends Controller
                     );
                     $payload = json_encode($payload);
 
-                    $url = SystemConfig::where('id', '84')->first()->value; //dev&prod
+                    $url = SystemConfig::where('id', '84')->first()->value;
                     $url = str_replace('<pcr_header_id_crm>', $pcr->pcr_header_id_crm, $url);
                     $ch = curl_init();
 
@@ -1873,8 +1848,6 @@ class PriceCalculationRequestsController extends Controller
                     $decode3 = json_decode($response3);
 
                     if (isset($decode3->error)) {
-                        // Handle the case where the cURL request failed
-
                         $pcr->update([
                             'updated_at' => Carbon::now(),
                             'updated_by' => $userId,
@@ -1919,8 +1892,6 @@ class PriceCalculationRequestsController extends Controller
                     $decode3 = json_decode($response3);
 
                     if (isset($decode3->error)) {
-                        // Handle the case where the cURL request failed
-
                         $pcr->update([
                             'updated_at' => Carbon::now(),
                             'updated_by' => $userId,
@@ -2115,6 +2086,9 @@ class PriceCalculationRequestsController extends Controller
                 $scope_resp_company = $parameter["scope_resp_company"] ?? null;
                 $scope_resp_customer = $parameter["scope_resp_customer"] ?? null;
 
+                $workLocation = $data_user['findOra']->work_location_id;
+                $seeAllDataLocation = SystemConfig::where('id', 26)->first();
+
                 $pcr = PriceCalculationRequest::with(['quote.spk', 'products'])
                     ->where('id', $id)
                     ->where('latest_status', 'LIKE', 'Approved by%')
@@ -2124,6 +2098,12 @@ class PriceCalculationRequestsController extends Controller
                     $data['result'] = NULL;
                     $data['message'] = 'No PCR data found or not in the correct status!';
                     return response()->json(['data' => $data], 404);
+                }
+
+                if ($workLocation != $pcr->quote->work_location_id && $workLocation != $seeAllDataLocation->value) {
+                    $data['result'] = NULL;
+                    $data['message'] = 'You are not allowed to access this data';
+                    return response()->json(['data' => $data], 403);
                 }
 
                 if (!str_contains($pcr->latest_status, 'Approved')) {

@@ -169,8 +169,6 @@ class WorkOrderLettersController extends Controller
                     $san = $this->addnewApproval($save_quote, $save_spk, $get_emp->user_id, $get_emp->user_id, $get_emp->id, $get_work_loc->id, date('Y-m-d'), $save_spk->id, 1);
                     if (!$san['status']) {
                         WorkOrderLetter::find($save_spk->id)->delete();
-                        Quote::find($save_quote->id)->delete();
-                        // return response()->json(['status' => 500, 'values' => $san]);
 
                         $data['result'] = 'error';
                         $data['message'] = $san['values'];
@@ -266,7 +264,6 @@ class WorkOrderLettersController extends Controller
                         $response = $approval->approveSPK($existingSPK, $auth->userId, $approvalData);
 
                         if ($response["status"] != 200) {
-                            // $existingData->delete();
                             WorkOrderLetterProduct::where('spk_id', $existingSPK->id)->delete();
                             $existingSPK->delete();
 
@@ -422,7 +419,6 @@ class WorkOrderLettersController extends Controller
                     $approverData = $findSuperior;
                     break; // Break the loop if an approver is found for the current level         
                 } else { // by position ID
-                    // if ('SPK' == "E-SPB") {
                     /*
                         Handle non-superior approvers
                         ketika pada workflow yang termaintan terdapat lebih dari satu posisi, 
@@ -453,27 +449,14 @@ class WorkOrderLettersController extends Controller
                         return $a['approver_employee_id'] <=> $b['approver_employee_id'];
                     });
 
-                    // Mengubah array menjadi JSON string, ketika terdapat lebih dari 1 approver, maka akan diambil yang paling awal
                     $json = json_encode($array_data_approver);
 
-                    // Mengubah JSON string menjadi stdClass object
                     $approver = json_decode($json);
-
-                    // print_r($approver); exit();
-                    // } else {
-                    //     $approver = OrganizationAssignment::select('empSpr.id as approver_employee_id', 'empSpr.office_email', 'empSpr.user_id', 'trx_organization_assignments.id as approver_ora_id', 'positionOra.sname as position_name')
-                    //         ->where('position_id', $approverList[0])
-                    //         ->where('work_location_id', $locationId)
-                    //         ->leftJoin('ms_employees as empSpr', 'trx_organization_assignments.employee_id', '=', 'empSpr.id')
-                    //         ->leftJoin('ms_positions as positionOra', 'trx_organization_assignments.position_id', '=', 'positionOra.id')
-                    //         ->first();
-                    // }
-
 
                     if (!$approver[0]) {
                         $levelProcess++; // Move to the next level
                         $notes = $approverList[0] . ' - ' . $locationId;
-                        continue; // Continue to the next iteration of the loop
+                        continue;
                     }
 
                     $approverPosition = $approver[0]->position_name;
@@ -483,9 +466,9 @@ class WorkOrderLettersController extends Controller
                 if (count($approverData) == 0) {
                     $levelProcess++; // Move to the next level
                     $notes = 'tidak ada approver data';
-                    continue; // Continue to the next iteration of the loop
+                    continue;
                 }
-                break; // Break the loop if an approver is found for the current level
+                break;
             }
         }
 
@@ -853,8 +836,6 @@ class WorkOrderLettersController extends Controller
 
                 // Check organization assignments
                 $workLocation = $data_user['findOra']->work_location_id;
-                $position = $data_user['findOra']->position_id;
-                $seeAllDataLocation = SystemConfig::where('id', 26)->first();
 
                 $perPage = $parameter['perPage'] ?? 5;
                 $page = $parameter['page'] ?? 1;
@@ -906,24 +887,18 @@ class WorkOrderLettersController extends Controller
                         'model' => 'employees',
                         'fields' => ['full_name'],
                     ]
-                    // Add more related models and fields as needed
                 ];
 
-                // Default sorting
                 $sortBy = $parameter['sortBy'] ?? 'spks.id';
                 $sortOrder = $parameter['sortOrder'] ?? 'asc';
 
-                // Validate sortOrder
                 $sortOrder = in_array(strtolower($sortOrder), ['asc', 'desc']) ? $sortOrder : 'asc';
 
                 $whereCondition = '';
                 if ($filters) {
-                    // $filterObj = json_decode($filters, true);
-                    // $whereCondition = $this->buildCustomWhereClause($filterObj, $related);
                     $whereCondition = $this->buildCustomWhereClause($filters, $related);
                 }
 
-                // Build the custom SQL query for count
                 $countQuery = "
                     SELECT
                         COUNT(*) AS total
@@ -954,10 +929,8 @@ class WorkOrderLettersController extends Controller
                 }
                 $countQuery .= ";";
 
-                // Get the total count of records that match the filter criteria
                 $totalCount = DB::connection('crm')->select($countQuery)[0]->total;
 
-                // Build the custom SQL query for data retrieval
                 $dataQuery = "
                     SELECT
                         spks.id, spks.latest_status, spks.spk_header_id_crm, spks.created_at, spks.spk_description, spks.approval_id, spks.sro_number_sap,
@@ -1024,7 +997,6 @@ class WorkOrderLettersController extends Controller
     public function getById(Request $request, $id)
     {
         date_default_timezone_set('Asia/Jakarta');
-        $parameter = $request->all();
         $bearerToken = $request->bearerToken();
 
         if ($bearerToken != '' && $bearerToken != null) {
