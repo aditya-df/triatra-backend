@@ -109,7 +109,7 @@ class WorkOrderLettersController extends Controller
                     $save_quote->topic = $topic;
                     $save_quote->quote_status_crm = $quote_status_crm;
                     $save_quote->quote_status_reason_crm = $quote_status_reason_crm;
-                    $save_quote->latest_status = "Submitted";
+                    $save_quote->latest_status = "Submitted by Sales";
                     $save_quote->material_group = $material_group;
                     $save_quote->currency = $currency;
                 }
@@ -159,7 +159,7 @@ class WorkOrderLettersController extends Controller
                 $save_spk->gp_margin_standard_price = $gp_margin_standard_price;
                 $save_spk->gp_margin_sales_price = $gp_margin_sales_price;
                 $save_spk->created_by = $save_quote->created_by;
-                $save_spk->latest_status = "Submitted";
+                $save_spk->latest_status = "Submitted by Sales";
                 $save_spk->approval_id = 1;
 
                 if ($save_quote->save()) {
@@ -188,33 +188,6 @@ class WorkOrderLettersController extends Controller
                     $existingSPK->approval_id = $san['values']->id;
                     $existingSPK->save();
 
-                    // Jika Ordinary, langsung approve spk
-                    if ($existingSPK->quote->transaction_type == "Ordinary") {
-                        $approvalData = Approval::select('trx_approvals.*', 'detailData.level')
-                            ->where('trx_approvals.id', $existingSPK->approval_id)
-                            ->leftJoin('ms_workflow_details as detailData', 'trx_approvals.workflow_detail_id', '=', 'detailData.id')
-                            ->first();
-
-                        $approval = new ApprovalsController($this->globalController);
-                        $response = $approval->approveSPK($existingSPK, $auth->userId, $approvalData);
-
-                        if ($response) {
-                            $existingData->delete();
-                            $existingSPK->delete();
-
-                            $data['result'] = 'error';
-                            $data['message'] = "Error while approving SPK";
-
-                            return response()->json(['data' => $data], 200);
-                        }
-                    } else {
-                        // Kirim notifikasi
-                        $this->sendFCMNotification(
-                            $existingData->approval->employee->user->fcm_token,
-                            'Please review and approve the standard price for id ' . $existingSPK->spk_header_id_crm
-                        );
-                    }
-
                     $item_product = $parameter["items"];
                     for ($i = 0; $i < count($item_product); $i++) {
                         $spk_product_crm_id = $item_product[$i]["spk_product_crm_id"];
@@ -242,25 +215,27 @@ class WorkOrderLettersController extends Controller
                         $discount = $item_product[$i]["discount"];
                         $pricing_date = $item_product[$i]["pricing_date"];
 
-                        $existingQuoteProduct = QuoteProduct::where('quote_product_id_crm', $quote_product_id_crm)->first();
+                        $existingQuoteProduct = QuoteProduct::where('quote_id', $existingData->id)->first();
                         $save_quote_product = $existingQuoteProduct ?: new QuoteProduct;
-                        $save_quote_product->quote_id = $existingData->id;
-                        $save_quote_product->product_name = $product_name;
-                        $save_quote_product->part_number = $part_number;
-                        $save_quote_product->material_type = $material_type;
-                        $save_quote_product->storage_location = $storage_location;
-                        $save_quote_product->customer_material_number = $customer_material_number;
-                        $save_quote_product->product_description = $product_description;
-                        $save_quote_product->quote_product_id_crm = $quote_product_id_crm;
-                        $save_quote_product->quote_product_reference = $quote_product_reference;
-                        $save_quote_product->material_group_product = $material_group_product;
-                        $save_quote_product->currency_product = $currency_product;
-                        $save_quote_product->quantity = $quantity;
-                        $save_quote_product->bottom_price = $bottom_price;
-                        $save_quote_product->discount = $discount;
-                        $save_quote_product->pricing_date = $pricing_date;
-                        $save_quote_product->created_by = $existingData->created_by;
-                        $save_quote_product->save();
+                        if (!$existingQuoteProduct) {
+                            $save_quote_product->quote_id = $existingData->id;
+                            $save_quote_product->product_name = $product_name;
+                            $save_quote_product->part_number = $part_number;
+                            $save_quote_product->material_type = $material_type;
+                            $save_quote_product->storage_location = $storage_location;
+                            $save_quote_product->customer_material_number = $customer_material_number;
+                            $save_quote_product->product_description = $product_description;
+                            $save_quote_product->quote_product_id_crm = $quote_product_id_crm;
+                            $save_quote_product->quote_product_reference = $quote_product_reference;
+                            $save_quote_product->material_group_product = $material_group_product;
+                            $save_quote_product->currency_product = $currency_product;
+                            $save_quote_product->quantity = $quantity;
+                            $save_quote_product->bottom_price = $bottom_price;
+                            $save_quote_product->discount = $discount;
+                            $save_quote_product->pricing_date = $pricing_date;
+                            $save_quote_product->created_by = $existingData->created_by;
+                            $save_quote_product->save();
+                        }
 
                         $save_spk_product = new WorkOrderLetterProduct();
                         $save_spk_product->spk_id = $save_spk->id;
@@ -280,6 +255,33 @@ class WorkOrderLettersController extends Controller
                         $save_spk_product->save();
                     }
 
+                    // Jika Ordinary, langsung approve spk
+                    if ($existingSPK->quote->transaction_type == "Ordinary") {
+                        $approvalData = Approval::select('trx_approvals.*', 'detailData.level')
+                            ->where('trx_approvals.id', $existingSPK->approval_id)
+                            ->leftJoin('ms_workflow_details as detailData', 'trx_approvals.workflow_detail_id', '=', 'detailData.id')
+                            ->first();
+
+                        $approval = new ApprovalsController($this->globalController);
+                        $response = $approval->approveSPK($existingSPK, $auth->userId, $approvalData);
+
+                        if ($response["status"] != 200) {
+                            // $existingData->delete();
+                            WorkOrderLetterProduct::where('spk_id', $existingSPK->id)->delete();
+                            $existingSPK->delete();
+
+                            $data['result'] = 'Error while approving SPK';
+                            $data['message'] = $response["message"];
+
+                            return response()->json(['data' => $data], 200);
+                        }
+                    } else {
+                        // Kirim notifikasi
+                        $this->sendFCMNotification(
+                            $existingData->approval->employee->user->fcm_token,
+                            'Please review and approve the standard price for id ' . $existingSPK->spk_header_id_crm
+                        );
+                    }
 
                     $data['result'] = $save_spk->id;
                     $data['message'] = 'Successfully processed!';
@@ -517,7 +519,7 @@ class WorkOrderLettersController extends Controller
             $position = $newApproval->workflowDetail->position->sname ?? null;
 
             $bodyMail = $Quote->transaction_type == "Ordinary" ?
-            "
+                "
                 <div style='margin: 20px; font-family: Arial, sans-serif;'>
                     <p>Dear " . $position . ",</p>
                     <p>Please review and kindly approve the Surat Perintah Kerja (SPK) below to initiate the service order process. Please note that for service ordinary transactions, the system will proceed with automatic approval.</p>
@@ -635,7 +637,7 @@ class WorkOrderLettersController extends Controller
 
                 // Tambahkan user_id ke array
                 $processedUserIds[] = $approver->user_id;
-                
+
                 // send mail
                 $newMail = new EmailQueue;
                 $newMail->recipient_email = $approver->office_email;
@@ -693,6 +695,62 @@ class WorkOrderLettersController extends Controller
             Log::error('Notification Error: ' . $e->getMessage());
             return false;
         }
+    }
+
+    public function listTypeSPK(Request $request)
+    {
+        date_default_timezone_set('Asia/Jakarta');
+        $parameter = $request->all();
+        $bearerToken = $request->bearerToken();
+
+        if ($bearerToken != '' && $bearerToken != null) {
+            $auth = (object) $this->globalController->auth($bearerToken);
+            if (!isset($auth->original['error'])) {
+                $data_user = $this->globalController->get_info_user($auth->userId);
+
+                if ($data_user['status'] == 500) {
+                    return response()->json(['status' => 500, 'values' => $data_user['values']]);
+                }
+
+                $position = $data_user['findOra']->position_id;
+
+                $transaction_types = WorkOrderLetter::join('trx_quotes as quotes', 'quote_id', '=', 'quotes.id')
+                    ->distinct()
+                    ->pluck('quotes.transaction_type')
+                    ->toArray();
+
+                $return_values = array();
+                for ($i = 0; $i < count($transaction_types); $i++) {
+                    $transaction_type = $transaction_types[$i];
+
+                    $query = "SELECT count(*) as total
+                        FROM `crm-db`.trx_spks as spks
+                        JOIN `main-db`.trx_approvals as approvals on spks.approval_id = approvals.id
+                        JOIN `main-db`.ms_workflow_details as workflow_details on approvals.workflow_detail_id = workflow_details.id
+                        JOIN `crm-db`.trx_quotes as quotes on spks.quote_id = quotes.id
+                        WHERE spks.latest_status = 'Submitted by Sales' AND workflow_details.position_id_included = $position AND quotes.transaction_type = '$transaction_type'";
+
+                    $count_data = DB::connection('main')->select($query);
+
+                    $return_values[] = array(
+                        'label' => $transaction_type,
+                        'url' => "",
+                        'count' => $count_data[0]->total
+                    );
+                }
+
+                $data['result'] = $return_values;
+                $data['message'] = 'Success';
+            } else {
+                $data['result'] = NULL;
+                $data['message'] = 'Token verification failed!';
+            }
+        } else {
+            $data['result'] = NULL;
+            $data['message'] = 'Authorization Required!';
+        }
+
+        return response()->json(['data' => $data], 200);
     }
 
     private function buildCustomWhereClause($filterObj, $related)
@@ -798,12 +856,6 @@ class WorkOrderLettersController extends Controller
                 $position = $data_user['findOra']->position_id;
                 $seeAllDataLocation = SystemConfig::where('id', 26)->first();
 
-                // if ($position != 1221) {
-                //     $data['result'] = NULL;
-                //     $data['message'] = 'You are not allowed to access this data!';
-                //     return response()->json(['data' => $data], 403);
-                // }
-
                 $perPage = $parameter['perPage'] ?? 5;
                 $page = $parameter['page'] ?? 1;
                 $filters = $parameter['filters'] ?? null;
@@ -880,7 +932,7 @@ class WorkOrderLettersController extends Controller
                     LEFT JOIN
                         trx_quotes AS quotes ON spks.quote_id = quotes.id
                     LEFT JOIN
-                        `main-db`.trx_approvals AS approvals ON quotes.approval_id = approvals.id
+                        `main-db`.trx_approvals AS approvals ON spks.approval_id = approvals.id
                     LEFT JOIN
                         `main-db`.ms_work_locations AS work_locations ON quotes.work_location_id = work_locations.id
                     LEFT JOIN
@@ -892,10 +944,10 @@ class WorkOrderLettersController extends Controller
                 if ($specialWhere)
                     $conditions[] = $specialWhere;
                 if ($isApproval === true) {
-                    $conditions[] = "spks.latest_status = 'Submitted'";
+                    $conditions[] = "spks.latest_status = 'Submitted by Sales'";
                 }
-                $conditions[] = "quotes.work_location_id = ?";
-                $conditions[] = "quotes.transaction_type = ?";
+                $conditions[] = "quotes.work_location_id = $workLocation";
+                $conditions[] = "quotes.transaction_type = '$transactionType'";
 
                 if (count($conditions) > 0) {
                     $countQuery .= " WHERE " . implode(" AND ", $conditions);
@@ -903,7 +955,7 @@ class WorkOrderLettersController extends Controller
                 $countQuery .= ";";
 
                 // Get the total count of records that match the filter criteria
-                $totalCount = DB::connection('crm')->select($countQuery, [$workLocation, $transactionType])[0]->total;
+                $totalCount = DB::connection('crm')->select($countQuery)[0]->total;
 
                 // Build the custom SQL query for data retrieval
                 $dataQuery = "
@@ -918,7 +970,7 @@ class WorkOrderLettersController extends Controller
                     LEFT JOIN
                         trx_quotes AS quotes ON spks.quote_id = quotes.id
                     LEFT JOIN
-                        `main-db`.trx_approvals AS approvals ON quotes.approval_id = approvals.id
+                        `main-db`.trx_approvals AS approvals ON spks.approval_id = approvals.id
                     LEFT JOIN
                         `main-db`.ms_work_locations AS work_locations ON quotes.work_location_id = work_locations.id
                     LEFT JOIN
@@ -930,10 +982,10 @@ class WorkOrderLettersController extends Controller
                 if ($specialWhere)
                     $conditions[] = $specialWhere;
                 if ($isApproval === true) {
-                    $conditions[] = "spks.latest_status = 'Submitted'";
+                    $conditions[] = "spks.latest_status = 'Submitted by Sales'";
                 }
-                $conditions[] = "quotes.work_location_id = ?";
-                $conditions[] = "quotes.transaction_type = ?";
+                $conditions[] = "quotes.work_location_id = $workLocation";
+                $conditions[] = "quotes.transaction_type = '$transactionType'";
 
                 if (count($conditions) > 0) {
                     $dataQuery .= " WHERE " . implode(" AND ", $conditions);
@@ -941,7 +993,7 @@ class WorkOrderLettersController extends Controller
 
                 $dataQuery .= " ORDER BY $sortBy $sortOrder LIMIT $perPage OFFSET $offset;";
 
-                $data = DB::connection('crm')->select($dataQuery, [$workLocation, $transactionType]);
+                $data = DB::connection('crm')->select($dataQuery);
 
                 $pagination = [
                     'currentPage' => $page,
@@ -994,7 +1046,10 @@ class WorkOrderLettersController extends Controller
                     return response()->json(['data' => $data], 404);
                 }
 
-                return response()->json(['data' => $spk], 200);
+                $pcr = PriceCalculationRequest::where('quote_id', $spk->quote_id)
+                    ->first();
+
+                return response()->json(['data' => ["spk" => $spk, "pcr" => $pcr]], 200);
             } else {
                 $data['result'] = NULL;
                 $data['message'] = 'Token verification failed!';
