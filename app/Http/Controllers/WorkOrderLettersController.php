@@ -109,7 +109,7 @@ class WorkOrderLettersController extends Controller
                     $save_quote->topic = $topic;
                     $save_quote->quote_status_crm = $quote_status_crm;
                     $save_quote->quote_status_reason_crm = $quote_status_reason_crm;
-                    $save_quote->latest_status = "Submitted";
+                    $save_quote->latest_status = "Submitted by Sales";
                     $save_quote->material_group = $material_group;
                     $save_quote->currency = $currency;
                 }
@@ -159,7 +159,7 @@ class WorkOrderLettersController extends Controller
                 $save_spk->gp_margin_standard_price = $gp_margin_standard_price;
                 $save_spk->gp_margin_sales_price = $gp_margin_sales_price;
                 $save_spk->created_by = $save_quote->created_by;
-                $save_spk->latest_status = "Submitted";
+                $save_spk->latest_status = "Submitted by Sales";
                 $save_spk->approval_id = 1;
 
                 if ($save_quote->save()) {
@@ -728,7 +728,7 @@ class WorkOrderLettersController extends Controller
                         JOIN `main-db`.trx_approvals as approvals on spks.approval_id = approvals.id
                         JOIN `main-db`.ms_workflow_details as workflow_details on approvals.workflow_detail_id = workflow_details.id
                         JOIN `crm-db`.trx_quotes as quotes on spks.quote_id = quotes.id
-                        WHERE approvals.processed = 'waiting' AND workflow_details.position_id_included = $position AND lower(quotes.transaction_type) = '$transaction_type'";
+                        WHERE spks.latest_status = 'Submitted by Sales' AND workflow_details.position_id_included = $position AND quotes.transaction_type = '$transaction_type'";
 
                     $count_data = DB::connection('main')->select($query);
 
@@ -856,12 +856,6 @@ class WorkOrderLettersController extends Controller
                 $position = $data_user['findOra']->position_id;
                 $seeAllDataLocation = SystemConfig::where('id', 26)->first();
 
-                // if ($position != 1221) {
-                //     $data['result'] = NULL;
-                //     $data['message'] = 'You are not allowed to access this data!';
-                //     return response()->json(['data' => $data], 403);
-                // }
-
                 $perPage = $parameter['perPage'] ?? 5;
                 $page = $parameter['page'] ?? 1;
                 $filters = $parameter['filters'] ?? null;
@@ -938,7 +932,7 @@ class WorkOrderLettersController extends Controller
                     LEFT JOIN
                         trx_quotes AS quotes ON spks.quote_id = quotes.id
                     LEFT JOIN
-                        `main-db`.trx_approvals AS approvals ON quotes.approval_id = approvals.id
+                        `main-db`.trx_approvals AS approvals ON spks.approval_id = approvals.id
                     LEFT JOIN
                         `main-db`.ms_work_locations AS work_locations ON quotes.work_location_id = work_locations.id
                     LEFT JOIN
@@ -950,7 +944,7 @@ class WorkOrderLettersController extends Controller
                 if ($specialWhere)
                     $conditions[] = $specialWhere;
                 if ($isApproval === true) {
-                    $conditions[] = "spks.latest_status = 'Submitted'";
+                    $conditions[] = "spks.latest_status = 'Submitted by Sales'";
                 }
                 $conditions[] = "quotes.work_location_id = $workLocation";
                 $conditions[] = "quotes.transaction_type = '$transactionType'";
@@ -976,7 +970,7 @@ class WorkOrderLettersController extends Controller
                     LEFT JOIN
                         trx_quotes AS quotes ON spks.quote_id = quotes.id
                     LEFT JOIN
-                        `main-db`.trx_approvals AS approvals ON quotes.approval_id = approvals.id
+                        `main-db`.trx_approvals AS approvals ON spks.approval_id = approvals.id
                     LEFT JOIN
                         `main-db`.ms_work_locations AS work_locations ON quotes.work_location_id = work_locations.id
                     LEFT JOIN
@@ -988,7 +982,7 @@ class WorkOrderLettersController extends Controller
                 if ($specialWhere)
                     $conditions[] = $specialWhere;
                 if ($isApproval === true) {
-                    $conditions[] = "spks.latest_status = 'Submitted'";
+                    $conditions[] = "spks.latest_status = 'Submitted by Sales'";
                 }
                 $conditions[] = "quotes.work_location_id = $workLocation";
                 $conditions[] = "quotes.transaction_type = '$transactionType'";
@@ -1052,7 +1046,10 @@ class WorkOrderLettersController extends Controller
                     return response()->json(['data' => $data], 404);
                 }
 
-                return response()->json(['data' => $spk], 200);
+                $pcr = PriceCalculationRequest::where('quote_id', $spk->quote_id)
+                    ->first();
+
+                return response()->json(['data' => ["spk" => $spk, "pcr" => $pcr]], 200);
             } else {
                 $data['result'] = NULL;
                 $data['message'] = 'Token verification failed!';
