@@ -505,6 +505,46 @@ class PurchaseAgreementController extends Controller
                         ], 500);
                     }
                 }
+                // Email CRM
+
+                $pjb_id = $purchase_agreement->id;
+                $transaction_type = "pjb";
+                $bodyMail = "   
+                <div style='margin: 20px; font-family: Arial, sans-serif; color: #333; max-width: 600px;'>
+                        <p><strong>Dear Name ".$get_emp->full_name.",</strong></p>
+                        <p>Your PJB form is still incomplete. Please complete it at your earliest convenience.</p>
+                        <div style='text-align: center; background-color: #FFFFFF; border-radius: 10px; padding: 20px; border: 1px solid #e0e0e0;'>
+                            <h3 style='margin-top: 0; font-size: 18px; padding-bottom: 10px;'>". $purchase_agreement->agreement_number ."</h3>
+                        <!-- Approval Button -->
+                        <div style=' margin-top: 20px; align-item: center;'>
+                             <a href='" . env('URL_DESKTOP') . "/#/hc/employee-management/approval-monitoring/203?id=".$pjb_id."&type=".$transaction_type."' target='_blank'
+                                style='display: inline-block; padding: 12px 24px; font-size: 16px; color: white; background-color: #FB7B70; border-radius: 5px; text-decoration: none;'>
+                                Click here to access
+                            </a>
+                        </div>
+                          
+                        </div>
+                        <!-- Footer -->
+                        <p style='margin-top: 20px;'>Needs to be completed before proceeding. Thank you for your prompt attention to this matter.  Thank you!</p>
+                            <p>Best regards,
+                        <strong>
+                            <br>Dikantor Team<br>PT Triatra Sinergia Pratama</p>
+                        </strong>
+                    </div>
+                </div>
+                ";
+      
+                    // send mail
+                    $newMail = new EmailQueue;
+                    $newMail->recipient_email = $get_emp->office_email;
+                    $newMail->user_id_target = $get_emp->user_id;
+                    $newMail->subject = 'Complete Your PJB Form' . $Quote . '-' . $name . '-' . $type;
+                    $newMail->email_type = 'triatra';
+                    $newMail->email_body_custom = $bodyMail;
+                    $newMail->action_from = 'approval';
+                    $newMail->status_send = false;
+                    $newMail->created_by =  $get_emp->user->id;
+                    $newMail->save();
 
                 return response()->json([
                     'message' => 'Purchase Agreement created successfully'
