@@ -375,7 +375,7 @@ class PriceCalculationRequestsController extends Controller
                 } else { // by position ID
                     /*
                         Handle non-superior approvers
-                        ketika pada workflow yang termaintan terdapat lebih dari satu posisi, 
+                        ketika pada workflow yang termaintan terdapat lebih dari satu posisi,
                         maka akan diambil posisi yang paling awal saja
                         diperhatikan proses maintain workflow yang sesuai dengan lapangan
                         digunakan pada : Presence (setelah dari Superior), E-SPB
@@ -427,7 +427,7 @@ class PriceCalculationRequestsController extends Controller
         }
 
         if ($levelProcess > $maxLevel) {
-            return ['status' => true, 'finish' => true, 'values' => 'Done approve', 'workflow' => $flowName, 'notes' => 'at ' . $notes];
+            return ['status' => true, 'finish' => true, 'values' => 'Done approve', 'workflow' => 'PCR', 'notes' => 'at ' . $notes];
         }
 
         $currentDateTime = date('Y-m-d H:i:s');
@@ -459,7 +459,7 @@ class PriceCalculationRequestsController extends Controller
                     <div style='margin: 20px; font-family: Arial, sans-serif;'>
                         <p>Dear " . $position . ",</p>
                     <p>Please assist in providing the standard price for the following product or service:</p>
-                    
+
                     <h3>Request Detail:</h3>
                     <table style='width: 100%; border-collapse: collapse;'>
                         <tr>
@@ -495,7 +495,7 @@ class PriceCalculationRequestsController extends Controller
                             <td style='border: 1px solid #ddd; padding: 8px;'>" . $savedQuote->workLocation->sname . "</td>
                         </tr>
                     </table>
-                    <br> 
+                    <br>
                     <p>We appreciate your prompt response to ensure that we can continue with the necessary calculations and quotations.</p>
                     <br>
                     <p>You can view the detailed request in the Dikantor Apps.</p>
@@ -511,30 +511,48 @@ class PriceCalculationRequestsController extends Controller
 
             DB::commit();
 
-            $processedUserIds = [];
+            if ($savedPCR->need_support_ho == "Yes") {
+                // Jika need_support_ho == Yes maka kirim email ke MKTSR
+                $approvers = OrganizationAssignment::select('empSpr.id as approver_employee_id', 'empSpr.office_email', 'empSpr.user_id', 'trx_organization_assignments.id as approver_ora_id', 'positionOra.sname as position_name', 'trx_organization_assignments.work_location_id as work_location')
+                    ->where('position_id', 1273)
+                    ->where('trx_organization_assignments.end_date', '=', null)
+                    ->leftJoin('ms_employees as empSpr', 'trx_organization_assignments.employee_id', '=', 'empSpr.id')
+                    ->leftJoin('ms_positions as positionOra', 'trx_organization_assignments.position_id', '=', 'positionOra.id')
+                    ->orderBy('trx_organization_assignments.id', 'asc')
+                    ->get();
 
-            foreach ($approverData as $approver) {
-                // Jika user_id sudah ada dalam array, skip iterasi
-                if (in_array($approver->user_id, $processedUserIds)) {
-                    continue;
+                foreach ($approvers as $approver) {
+                    // send mail
+                    $newMail = new EmailQueue;
+                    $newMail->recipient_email = $approver->office_email;
+                    $newMail->subject = 'Request Price Calculation -' . $savedPCR->pcr_header_id_crm . '-' . $SalesName . '-' . $Type;
+                    $newMail->user_id_target = $approver->user_id;
+                    $newMail->email_body_custom = $bodyMail;
+                    $newMail->action_from = 'approval';
+                    $newMail->status_send = false;
+                    $newMail->created_by = $userId;
+                    $newMail->created_at = $currentDateTime;
+                    $newMail->updated_at = $currentDateTime;
+
+                    $newMail->save();
                 }
+            } else {
+                // Jika need_support_ho == No maka kirim email ke MSDH
+                foreach ($approverData as $approver) {
+                    // send mail
+                    $newMail = new EmailQueue;
+                    $newMail->recipient_email = $approver->office_email;
+                    $newMail->subject = 'Request Price Calculation -' . $savedPCR->pcr_header_id_crm . '-' . $SalesName . '-' . $Type;
+                    $newMail->user_id_target = $approver->user_id;
+                    $newMail->email_body_custom = $bodyMail;
+                    $newMail->action_from = 'approval';
+                    $newMail->status_send = false;
+                    $newMail->created_by = $userId;
+                    $newMail->created_at = $currentDateTime;
+                    $newMail->updated_at = $currentDateTime;
 
-                // Tambahkan user_id ke array
-                $processedUserIds[] = $approver->user_id;
-
-                // send mail
-                $newMail = new EmailQueue;
-                $newMail->recipient_email = $approver->office_email;
-                $newMail->subject = 'Request Price Calculation -' . $savedPCR->pcr_header_id_crm . '-' . $SalesName . '-' . $Type;
-                $newMail->user_id_target = $approver->user_id;
-                $newMail->email_body_custom = $bodyMail;
-                $newMail->action_from = 'approval';
-                $newMail->status_send = false;
-                $newMail->created_by = $userId;
-                $newMail->created_at = $currentDateTime;
-                $newMail->updated_at = $currentDateTime;
-
-                $newMail->save();
+                    $newMail->save();
+                }
             }
 
             return ['status' => true, 'finish' => false, 'values' => $newApproval, 'approverPosition' => $approverPosition];
@@ -595,10 +613,19 @@ class PriceCalculationRequestsController extends Controller
                 if ($data_user['status'] == 500) {
                     return response()->json(['status' => 500, 'values' => $data_user['values']]);
                 }
+                // $userId = 2965;
 
-                $position = $data_user['findOra']->position_id;
-                $workLocation = $data_user['findOra']->work_location_id;
-                $seeAllDataLocation = SystemConfig::where('id', 26)->first();
+                /*------------------------------------------------------------------*/
+                /* get info user login in Global
+                    findNrp -> data from table user
+                    findEmp -> data from table Employee
+                    findOra -> data from table OrganizationAssignment
+                    findEwt -> data from table EmployeeWorktime
+                    to call data : $data_user['findEmp']->id
+                */
+                /*------------------------------------------------------------------*/
+
+                $ora_id = $data_user['findOra']->id;
 
                 $get_list = Flow::where('flow_name', 'LIKE', 'Price Calculation Request%')->get();
                 $transaction_types = array();
@@ -606,17 +633,18 @@ class PriceCalculationRequestsController extends Controller
                     $transaction_types[] = substr($flow->flow_name, 26);
                 }
 
+                // $get_list = SystemConfig::where('id', '=', value: 67)->first();
+                // $exp_datas = explode(',', str_replace("_", " ", $get_list->value));
                 $return_values = array();
                 for ($i = 0; $i < count($transaction_types); $i++) {
+                    // $data = explode('~', $exp_datas[$i]);
                     $transaction_type = $transaction_types[$i];
 
                     $query = "SELECT count(*) as total
                         FROM `crm-db`.trx_pcrs as pcrs
                         JOIN `main-db`.trx_approvals as approvals on pcrs.approval_id = approvals.id
-                        JOIN `main-db`.ms_workflow_details as workflow_details on approvals.workflow_detail_id = workflow_details.id
                         JOIN `crm-db`.trx_quotes as quotes on pcrs.quote_id = quotes.id
-                        WHERE pcrs.latest_status = 'Submitted by Sales' AND workflow_details.position_id_included = $position AND quotes.transaction_type = '$transaction_type'" .
-                        ($workLocation != $seeAllDataLocation->value ? "AND pcrs.need_support_ho = 'No' AND quotes.work_location_id = $workLocation" : "AND pcrs.need_support_ho = 'Yes'");
+                        WHERE approvals.processed = 'waiting' AND approvals.ora_id = $ora_id AND lower(quotes.transaction_type) = '$transaction_type'";
 
                     $count_data = DB::connection('main')->select($query);
 
@@ -743,6 +771,12 @@ class PriceCalculationRequestsController extends Controller
                 $workLocation = $data_user['findOra']->work_location_id;
                 $position = $data_user['findOra']->position_id;
                 $seeAllDataLocation = SystemConfig::where('id', 26)->first();
+
+                if ($position != 1175 && $position != 1273) {
+                    $data['result'] = NULL;
+                    $data['message'] = 'You are not allowed to access this data!';
+                    return response()->json(['data' => $data], 403);
+                }
 
                 $perPage = $parameter['perPage'] ?? 5;
                 $page = $parameter['page'] ?? 1;
@@ -889,7 +923,7 @@ class PriceCalculationRequestsController extends Controller
 
                 $dataQuery .= " ORDER BY $sortBy $sortOrder LIMIT $perPage OFFSET $offset;";
 
-                $data = DB::connection('crm')->select($dataQuery);
+                $data = DB::connection('crm')->select($dataQuery, [$workLocation, $transactionType]);
 
                 $pagination = [
                     'currentPage' => $page,
@@ -1207,7 +1241,9 @@ class PriceCalculationRequestsController extends Controller
                         return response()->json(['data' => $data], 404);
                     }
 
+
                     $spk = WorkOrderLetter::where('quote_id', $pcrData->quote_id)->first();
+
 
                     if ($pcrData->quote->transaction_type == "Ordinary" && $spk && !str_contains($spk->latest_status, 'Approved')) {
                         $data['result'] = NULL;
