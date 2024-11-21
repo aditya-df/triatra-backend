@@ -521,7 +521,16 @@ class PriceCalculationRequestsController extends Controller
                     ->orderBy('trx_organization_assignments.id', 'asc')
                     ->get();
 
+                $processedUserIds = [];
                 foreach ($approvers as $approver) {
+                    // Jika user_id sudah ada dalam array, skip iterasi
+                    if (in_array($approver->user_id, $processedUserIds)) {
+                        continue;
+                    }
+
+                    // Tambahkan user_id ke array
+                    $processedUserIds[] = $approver->user_id;
+
                     // send mail
                     $newMail = new EmailQueue;
                     $newMail->recipient_email = $approver->office_email;
@@ -538,7 +547,16 @@ class PriceCalculationRequestsController extends Controller
                 }
             } else {
                 // Jika need_support_ho == No maka kirim email ke MSDH
+                $processedUserIds = [];
                 foreach ($approverData as $approver) {
+                    // Jika user_id sudah ada dalam array, skip iterasi
+                    if (in_array($approver->user_id, $processedUserIds)) {
+                        continue;
+                    }
+
+                    // Tambahkan user_id ke array
+                    $processedUserIds[] = $approver->user_id;
+
                     // send mail
                     $newMail = new EmailQueue;
                     $newMail->recipient_email = $approver->office_email;

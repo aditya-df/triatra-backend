@@ -609,6 +609,7 @@ class WorkOrderLettersController extends Controller
 
             DB::commit();
 
+            $processedUserIds = [];
             foreach ($approverData as $approver) {
                 // Jika user_id sudah ada dalam array, skip iterasi
                 if (in_array($approver->user_id, $processedUserIds)) {
