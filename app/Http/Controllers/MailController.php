@@ -67,7 +67,6 @@ class MailController extends Controller
 
         $data = [
             'email_target' => $mailFrom,
-            'bcc_email' => $bcc_email,
             'subject' => $subjectAdminToUser,
             'email_body' => $bodyAdminToUser,
             'source' => 'To User',
