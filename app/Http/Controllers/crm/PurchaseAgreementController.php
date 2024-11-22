@@ -4825,7 +4825,7 @@ class PurchaseAgreementController extends Controller
             $filterObj = json_decode($filters, true);
             $whereCondition = $this->buildCustomWhereClause($filterObj);
         }
-
+        
         $countQuery = "SELECT COUNT(*) as total FROM trx_purchase_agreements LEFT JOIN trx_quotes ON trx_purchase_agreements.quote_id = trx_quotes.id";
         $dataQuery = "
                 SELECT DISTINCT
