@@ -315,8 +315,9 @@ class WorkOrderLettersController extends Controller
 
     public function addnewApproval($savedQuote, $savedSPK, $userId, $oraId, $employeeId, $locationId, $dateProcess, $trxId, $levelProcess)
     {
+        $flowName = 'Surat Perintah Kerja';
         // Find approval hierarchy
-        $flow = Flow::where('flow_name', 'Surat Perintah Kerja')->first();
+        $flow = Flow::where('flow_name', $flowName)->first();
 
         if (!$flow) {
             return ['status' => true, 'values' => '... contact IT now!', 'workflow' => 'Surat Perintah Kerja'];
@@ -411,12 +412,12 @@ class WorkOrderLettersController extends Controller
                     if (!$findSuperior) {
                         $levelProcess++; // Move to the next level
                         $notes = 'tidak ada superior';
-                        continue; // Continue to the next iteration of the loop
+                        continue;
                     }
 
                     $approverPosition = $approverList[0];
                     $approverData = $findSuperior;
-                    break; // Break the loop if an approver is found for the current level
+                    break;
                 } else { // by position ID
                     /*
                         Handle non-superior approvers
@@ -472,14 +473,14 @@ class WorkOrderLettersController extends Controller
         }
 
         if ($levelProcess > $maxLevel) {
-            return ['status' => true, 'finish' => true, 'values' => 'Done approve', 'workflow' => 'SPK', 'notes' => 'at ' . $notes];
+            return ['status' => true, 'finish' => true, 'values' => 'Done approve', 'workflow' => $flowName, 'notes' => 'at ' . $notes];
         }
 
         $currentDateTime = date('Y-m-d H:i:s');
 
         $newApproval = new Approval;
         $newApproval->trx_id = $trxId;
-        $newApproval->flow_name = 'Surat Perintah Kerja';
+        $newApproval->flow_name = $flowName;
         $newApproval->workflow_detail_id = $workflowData->id;
         $newApproval->processed = 'waiting';
         $newApproval->ora_id = $approverData[0]->approver_ora_id;
@@ -610,6 +611,7 @@ class WorkOrderLettersController extends Controller
             DB::commit();
 
             $processedUserIds = [];
+
             foreach ($approverData as $approver) {
                 // Jika user_id sudah ada dalam array, skip iterasi
                 if (in_array($approver->user_id, $processedUserIds)) {
@@ -681,7 +683,6 @@ class WorkOrderLettersController extends Controller
     public function listTypeSPK(Request $request)
     {
         date_default_timezone_set('Asia/Jakarta');
-        $parameter = $request->all();
         $bearerToken = $request->bearerToken();
 
         if ($bearerToken != '' && $bearerToken != null) {
@@ -694,6 +695,7 @@ class WorkOrderLettersController extends Controller
                 }
 
                 $position = $data_user['findOra']->position_id;
+                $workLocation = $data_user['findOra']->work_location_id;
 
                 $transaction_types = WorkOrderLetter::join('trx_quotes as quotes', 'quote_id', '=', 'quotes.id')
                     ->distinct()
@@ -709,7 +711,7 @@ class WorkOrderLettersController extends Controller
                         JOIN `main-db`.trx_approvals as approvals on spks.approval_id = approvals.id
                         JOIN `main-db`.ms_workflow_details as workflow_details on approvals.workflow_detail_id = workflow_details.id
                         JOIN `crm-db`.trx_quotes as quotes on spks.quote_id = quotes.id
-                        WHERE spks.latest_status = 'Submitted by Sales' AND workflow_details.position_id_included = $position AND quotes.transaction_type = '$transaction_type'";
+                        WHERE spks.latest_status = 'Submitted by Sales' AND workflow_details.position_id_included = $position AND quotes.transaction_type = '$transaction_type' AND quotes.work_location_id = $workLocation";
 
                     $count_data = DB::connection('main')->select($query);
 
@@ -869,7 +871,8 @@ class WorkOrderLettersController extends Controller
                     'sname' => null,
                     'full_name' => null,
                     'spk_description' => null,
-                    'approval_id' => null
+                    'approval_id' => null,
+                    'sro_number_crm' => null
                 ];
 
                 $related = [
@@ -931,7 +934,7 @@ class WorkOrderLettersController extends Controller
 
                 $dataQuery = "
                     SELECT
-                        spks.id, spks.latest_status, spks.spk_header_id_crm, spks.created_at, spks.spk_description, spks.approval_id,
+                        spks.id, spks.latest_status, spks.spk_header_id_crm, spks.created_at, spks.spk_description, spks.approval_id, spks.sro_number_sap,
                         quotes.transaction_type,
                         approvals.flow_name, approvals.processed,
                         work_locations.sname,
@@ -1016,10 +1019,7 @@ class WorkOrderLettersController extends Controller
                     return response()->json(['data' => $data], 404);
                 }
 
-                $pcr = PriceCalculationRequest::where('quote_id', $spk->quote_id)
-                    ->first();
-
-                return response()->json(['data' => ["spk" => $spk, "pcr" => $pcr]], 200);
+                return response()->json(['data' => $spk], 200);
             } else {
                 $data['result'] = NULL;
                 $data['message'] = 'Token verification failed!';
