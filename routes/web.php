@@ -210,6 +210,10 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     ]);
 
     // PCR
+    $router->get('/pcr/list-type-pcr', [
+        // 'middleware' => 'access:PCR - INDEX',
+        'uses' => 'PriceCalculationRequestsController@listTypePCR',
+    ]);
     $router->post('/pcr/index', [
         // 'middleware' => 'access:PCR - INDEX',
         'uses' => 'PriceCalculationRequestsController@index',
@@ -218,9 +222,13 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
         // 'middleware' => 'access:PCR - INDEX',
         'uses' => 'PriceCalculationRequestsController@saveApproval',
     ]);
-    $router->get('/pcr/{id}', [
+    $router->get('/pcr/detail-approval/{id}', [
         // 'middleware' => 'access:PCR - INDEX',
-        'uses' => 'PriceCalculationRequestsController@getById',
+        'uses' => 'PriceCalculationRequestsController@getByIdApproval',
+    ]);
+    $router->get('/pcr/detail-price-calculation/{id}', [
+        // 'middleware' => 'access:PCR - INDEX',
+        'uses' => 'PriceCalculationRequestsController@getByIdPriceCalculation',
     ]);
     $router->post('/pcr/submit-product/{id}', [
         // 'middleware' => 'access:PCR - INDEX',

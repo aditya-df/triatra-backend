@@ -517,7 +517,7 @@ class PurchaseAgreementController extends Controller
                             <h3 style='margin-top: 0; font-size: 18px; padding-bottom: 10px;'>". $purchase_agreement->agreement_number ."</h3>
                         <!-- Approval Button -->
                         <div style=' margin-top: 20px; align-item: center;'>
-                             <a href='" . env('URL_DESKTOP') . "/#/hc/employee-management/approval-monitoring/203?id=".$pjb_id."&type=".$transaction_type."' target='_blank'
+                             <a href='" . env('URL_DESKTOP') . "/#/sales/business-consultant/pjb/request/". $purchase_agreement->id ."' target='_blank'
                                 style='display: inline-block; padding: 12px 24px; font-size: 16px; color: white; background-color: #FB7B70; border-radius: 5px; text-decoration: none;'>
                                 Click here to access
                             </a>
@@ -535,16 +535,16 @@ class PurchaseAgreementController extends Controller
                 ";
 
                     // send mail
-                    // $newMail = new EmailQueue;
-                    // $newMail->recipient_email = $get_emp->office_email;
-                    // $newMail->user_id_target = $get_emp->user_id;
-                    // $newMail->subject = 'Complete Your PJB Form' . $Quote . '-' . $name . '-' . $type;
-                    // $newMail->email_type = 'triatra';
-                    // $newMail->email_body_custom = $bodyMail;
-                    // $newMail->action_from = 'approval';
-                    // $newMail->status_send = false;
-                    // $newMail->created_by =  $get_emp->user->id;
-                    // $newMail->save();
+                    $newMail = new EmailQueue;
+                    $newMail->recipient_email = $get_emp->office_email;
+                    $newMail->user_id_target = $get_emp->user_id;
+                    $newMail->subject = 'Complete Your PJB Form' . $purchase_agreement->agreement_number;
+                    $newMail->email_type = 'triatra';
+                    $newMail->email_body_custom = $bodyMail;
+                    $newMail->action_from = 'approval';
+                    $newMail->status_send = false;
+                    $newMail->created_by =  $get_emp->user->id;
+                    $newMail->save();
 
                 return response()->json([
                     'message' => 'Purchase Agreement created successfully'
@@ -584,27 +584,29 @@ class PurchaseAgreementController extends Controller
                 'message' => 'Purchase Agreement not found'
             ], 404);
         }
-        $this->validate($request, [
-            'agreement_number' => 'required',
-            'request_date' => 'required|date',
-            'seller_name' => 'required',
-            'seller_address' => 'required',
-            'seller_province' => 'required',
-            'seller_city' => 'required',
-            'seller_district' => 'required',
-            'seller_postal_code' => 'required',
-            'customer_id' => 'required',
-            'products' => 'required|array|min:1', // make sure products is an array and has at least 1 item,
-            'products.*.id' => 'required',
-            'products.*.quote_product_id' => 'required',
-            'products.*.quantity' => 'required',
-            'products.*.estimate_delivery' => 'required',
-            'products.*.location_delivery' => 'required',
-            'products.*.incoterm' => 'required',
-            'type_payment' => 'required',
-            'down_payment' => 'required',
-            'term_of_payment' => 'required',
-        ]);
+        if(!$request->latest_status){
+            $this->validate($request, [
+                'agreement_number' => 'required',
+                'request_date' => 'required|date',
+                'seller_name' => 'required',
+                'seller_address' => 'required',
+                'seller_province' => 'required',
+                'seller_city' => 'required',
+                'seller_district' => 'required',
+                'seller_postal_code' => 'required',
+                'customer_id' => 'required',
+                'products' => 'required|array|min:1', // make sure products is an array and has at least 1 item,
+                'products.*.id' => 'required',
+                'products.*.quote_product_id' => 'required',
+                'products.*.quantity' => 'required',
+                'products.*.estimate_delivery' => 'required',
+                'products.*.location_delivery' => 'required',
+                'products.*.incoterm' => 'required',
+                'type_payment' => 'required',
+                'down_payment' => 'required',
+                'term_of_payment' => 'required',
+            ]);
+        }
 
         $get_emp = Employee::where('id', $purchaseAgreement->quote->employee_id)->first();
 
@@ -633,9 +635,9 @@ class PurchaseAgreementController extends Controller
                     PurchaseAgreementProduct::where("id", $product['id'])->update([
                         "quote_product_id" => $product['quote_product_id'],
                         "quantity" => $product['quantity'],
-                        "location_delivery" => $product['location_delivery'],
-                        "estimate_delivery" => $product['estimate_delivery'],
-                        "start_production" => $product['start_production'],
+                        "location_delivery" => $product['location_delivery'] ,
+                        "estimate_delivery" => $product['estimate_delivery'] == "" ? null : $product['estimate_delivery'],
+                        "start_production" => $product['start_production'] == "" ? null : $product['start_production'],
                         "incoterm" => $product['incoterm'],
                         "updated_by" => $userId,
                         "created_by" => $userId,
@@ -4441,7 +4443,7 @@ class PurchaseAgreementController extends Controller
                                     <p><strong>".$next_approver."</strong></p>
                                     <!-- Approval Button -->
                                     <div style=' margin-top: 20px; align-item: center;'>
-                                    <a href='" . env('URL_DESKTOP') . "/#/sales/business-consultant/pjb/259?id=".$pjb_id."&type=".$transaction_type."' target='_blank'
+                                    <a href='" . env('URL_DESKTOP') . "/#/hc/employee-management/approval-monitoring/203?id=".$pjb_id."&type=".$transaction_type."' target='_blank'
                                         style='display: inline-block; padding: 12px 24px; font-size: 16px; color: white; background-color: #FB7B70; border-radius: 5px; text-decoration: none;'>
                                         View PJB
                                     </a>
@@ -4500,7 +4502,7 @@ class PurchaseAgreementController extends Controller
                                     <p><strong>".$next_approver."</strong></p>
                                     <!-- Approval Button -->
                                     <div style=' margin-top: 20px; align-item: center;'>
-                                    <a href='" . env('URL_DESKTOP') . "/#/sales/business-consultant/pjb/259?id=".$pjb_id."&type=".$transaction_type."' target='_blank'
+                                   <a href='" . env('URL_DESKTOP') . "/#/hc/employee-management/approval-monitoring/203?id=".$pjb_id."&type=".$transaction_type."' target='_blank'
                                         style='display: inline-block; padding: 12px 24px; font-size: 16px; color: white; background-color: #FB7B70; border-radius: 5px; text-decoration: none;'>
                                         View PJB
                                     </a>
