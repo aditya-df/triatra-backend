@@ -1052,7 +1052,8 @@ class AddendumController extends Controller
               $newMail = new EmailQueue;
               $newMail->recipient_email = $findEmployee->office_email;
               $newMail->user_id_target = $findEmployee->user_id;
-              $newMail->subject = 'Good News! Your' . $number_pjb . 'has been fully approved!';
+              $newMail->subject = 'Good News! Your ' . $number_pjb . ' has been fully approved!';
+              $newMail->email_type = 'dikantor';
               $newMail->email_body_custom = $bodyMail;
               $newMail->action_from = 'approval';
               $newMail->status_send = false;
@@ -1111,6 +1112,7 @@ class AddendumController extends Controller
                   $newMail->recipient_email = $findEmployee->office_email;
                   $newMail->user_id_target = $findEmployee->user_id;
                   $newMail->subject = 'Awesome! Your PJB ' . $number_pjb . 'has been Completed!';
+                  $newMail->email_type = 'dikantor';
                   $newMail->email_body_custom = $bodyMail;
                   $newMail->action_from = 'Complated PJB';
                   $newMail->status_send = false;
@@ -1163,7 +1165,8 @@ class AddendumController extends Controller
                   $newMail = new EmailQueue;
                   $newMail->recipient_email = $findEmployee->office_email;
                   $newMail->user_id_target = $findEmployee->user_id;
-                  $newMail->subject = 'Awesome! Your PJB ' . $number_pjb . 'has been Completed!';
+                  $newMail->subject = 'Awesome! Your PJB ' . $number_pjb . ' has been Completed!';
+                  $newMail->email_type = 'dikantor';
                   $newMail->email_body_custom = $bodyMail;
                   $newMail->action_from = 'Complated PJB';
                   $newMail->status_send = false;
