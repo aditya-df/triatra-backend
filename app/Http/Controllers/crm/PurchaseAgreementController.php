@@ -1702,7 +1702,7 @@ class PurchaseAgreementController extends Controller
                         $transaction_type = "pjb";
 
                         $get_user = User::where('id', $userId)->first();
-                        $requestor = $trxData->quote->employee->full_name ?? $trxData->purchaseAgreement->quote->employee->full_name;
+                        $requestor = $type == "approval-pjb" ? $trxData->quote->employee->full_name : $trxData->purchaseAgreement->quote->employee->full_name;
 
                         $bodyMail = "
                         <div style='margin: 20px; font-family: Arial, sans-serif; color: #333; max-width: 600px;'>
@@ -4422,12 +4422,12 @@ class PurchaseAgreementController extends Controller
 
                         // Email Approve pjb
                         $pjb_id = $trxData->id;
-                        $transaction_type = "pjb";
+                        $transaction_type = $type === "approval-pjb" ? "pjb" : "addendum";
 
                         $number_pjb = $trxData->agreement_number;
                         $nameApproverData = Employee::where('user_id', $userId)->first();
                         $name_approver = $nameApproverData->full_name;
-                        $bc_name = $trxData->quote->employee->full_name;
+                        $bc_name = $type === "approval-pjb" ? $trxData->quote->employee->full_name : $trxData->purchaseAgreement->quote->employee->full_name;
                         $next_approver = Employee::find($trxData->approval->organization->employee->full_name);
                         $next_approver = $san['values']->employee->full_name;
 
@@ -4461,7 +4461,7 @@ class PurchaseAgreementController extends Controller
 
                         $currentDateTime = date('Y-m-d H:i:s');
 
-                        $findEmployee = Employee::where('id', $trxData->quote->employee_id)->first();
+                        $findEmployee = Employee::where('id', $type === "approval-pjb" ? $trxData->quote->employee_id : $trxData->purchaseAgreement->quote->employee_id)->first();
                         // send mail
                         $newMail = new EmailQueue;
                         $newMail->recipient_email = $findEmployee->office_email;
@@ -4481,12 +4481,11 @@ class PurchaseAgreementController extends Controller
                     } else {
 
                         $pjb_id = $trxData->id;
-                        $transaction_type = "addendum";
-
+                        $transaction_type = $type === "approval-pjb" ? "pjb" : "addendum";
                         $number_pjb = $trxData->agreement_number;
                         $nameApproverData = Employee::where('user_id', $userId)->first();
                         $name_approver = $nameApproverData->full_name;
-                        $bc_name = $trxData->quote->employee->full_name;
+                        $bc_name = $trxData->purchaseAgreement->quote->employee->full_name;
                         $next_approver = Employee::find($trxData->approval->organization->employee->full_name);
                         $next_approver = $san['values']->employee->full_name;
 
@@ -4837,12 +4836,16 @@ class PurchaseAgreementController extends Controller
                     trx_purchase_agreements.latest_status,
                     trx_purchase_agreements.pjb_type,
                     trx_purchase_agreements.file_pjb_sign_customer,
+                    trx_purchase_agreements.reject_reason,
+                    ms_employees.full_name AS pic,
+                    ms_employees.full_name AS request_by,
                     GROUP_CONCAT(trx_quote_products.product_name SEPARATOR ', ') AS product_name
                 FROM
                     trx_purchase_agreements
                 LEFT JOIN trx_quotes ON trx_purchase_agreements.quote_id = trx_quotes.id
                 LEFT JOIN trx_purchase_agreement_products ON trx_purchase_agreements.id = trx_purchase_agreement_products.purchase_agreement_id
                 LEFT JOIN trx_quote_products ON trx_purchase_agreement_products.quote_product_id = trx_quote_products.id
+                LEFT JOIN `main-db`.ms_employees ON  trx_quotes.employee_id = `main-db`.ms_employees.id
             ";
 
         if ($status == 'outstanding') {
@@ -4891,7 +4894,8 @@ class PurchaseAgreementController extends Controller
                     trx_purchase_agreements.request_date,
                     trx_purchase_agreements.latest_status,
                     trx_purchase_agreements.pjb_type,
-                    trx_purchase_agreements.file_pjb_sign_customer
+                    trx_purchase_agreements.file_pjb_sign_customer,
+                    trx_purchase_agreements.reject_reason
                 ORDER BY $sort_by $sort_type LIMIT $per_page OFFSET $offset;
             ";
             $purchaseAgreement = DB::connection('crm')->select($dataQuery);
