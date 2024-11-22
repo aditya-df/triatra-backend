@@ -261,7 +261,7 @@ class WorkOrderLettersController extends Controller
                                         ->first();
 
                                     $approval = new ApprovalsController($this->globalController);
-                                    $response = $approval->approveSPK($existingSPK, $auth->userId, $approvalData);
+                                    $response = $approval->approveSPK($approvalData, $auth->userId, $approvalData);
 
                                     if ($response["status"] != 200) {
                                         WorkOrderLetterProduct::where('spk_id', $existingSPK->id)->delete();
