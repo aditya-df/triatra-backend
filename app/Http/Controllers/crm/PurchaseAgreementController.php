@@ -509,7 +509,7 @@ class PurchaseAgreementController extends Controller
 
                 $pjb_id = $purchase_agreement->id;
                 $transaction_type = "pjb";
-                $bodyMail = "   
+                $bodyMail = "
                 <div style='margin: 20px; font-family: Arial, sans-serif; color: #333; max-width: 600px;'>
                         <p><strong>Dear Name ".$get_emp->full_name.",</strong></p>
                         <p>Your PJB form is still incomplete. Please complete it at your earliest convenience.</p>
@@ -522,7 +522,7 @@ class PurchaseAgreementController extends Controller
                                 Click here to access
                             </a>
                         </div>
-                          
+
                         </div>
                         <!-- Footer -->
                         <p style='margin-top: 20px;'>Needs to be completed before proceeding. Thank you for your prompt attention to this matter.  Thank you!</p>
@@ -533,18 +533,18 @@ class PurchaseAgreementController extends Controller
                     </div>
                 </div>
                 ";
-      
+
                     // send mail
-                    $newMail = new EmailQueue;
-                    $newMail->recipient_email = $get_emp->office_email;
-                    $newMail->user_id_target = $get_emp->user_id;
-                    $newMail->subject = 'Complete Your PJB Form' . $Quote . '-' . $name . '-' . $type;
-                    $newMail->email_type = 'triatra';
-                    $newMail->email_body_custom = $bodyMail;
-                    $newMail->action_from = 'approval';
-                    $newMail->status_send = false;
-                    $newMail->created_by =  $get_emp->user->id;
-                    $newMail->save();
+                    // $newMail = new EmailQueue;
+                    // $newMail->recipient_email = $get_emp->office_email;
+                    // $newMail->user_id_target = $get_emp->user_id;
+                    // $newMail->subject = 'Complete Your PJB Form' . $Quote . '-' . $name . '-' . $type;
+                    // $newMail->email_type = 'triatra';
+                    // $newMail->email_body_custom = $bodyMail;
+                    // $newMail->action_from = 'approval';
+                    // $newMail->status_send = false;
+                    // $newMail->created_by =  $get_emp->user->id;
+                    // $newMail->save();
 
                 return response()->json([
                     'message' => 'Purchase Agreement created successfully'
@@ -647,6 +647,8 @@ class PurchaseAgreementController extends Controller
                     ], 500);
                 }
             }
+
+            $purchaseAgreement->save();
 
             if (!$request->latest_status) {
                 $approval = $this->addNewApproval("PJB", $get_emp->user_id, $data_user['findOra']->id, $get_emp->id, 25, date("Y-m-d"), $id, 1, "");
@@ -1225,6 +1227,8 @@ class PurchaseAgreementController extends Controller
         }
 
         if ($isReupload) {
+            $currentFile = app()->basePath("public/uploads/purchase_agreement/" . $purchaseAgreement->file_pjb_sign_customer);
+            unlink($currentFile);
             $purchaseAgreement->file_pjb_sign_customer = $filename;
         } else {
             if ($purchaseAgreement->latest_status === "Pending approval by BOD") {
@@ -4632,7 +4636,7 @@ class PurchaseAgreementController extends Controller
 
                         $bodyMail = "
                             <div style='margin: 20px; font-family: Arial, sans-serif; color: #333; max-width: 600px;'>
-                                <p>Dear Name ".$employee_name.",</p>
+                                <p>Dear ".$bc_name.",</p>
                                 <p>The PJB has been rejected. Please review the remarks below for necessary revisions.</p>
                                 <div style='text-align: center; background-color: #FFFFFF; border-radius: 10px; padding: 20px; border: 1px solid #e0e0e0;'>
                                     <img src='https://ik.imagekit.io/5axns476ml/WORK/PJB/Rejected.svg?updatedAt=1730878969876' alt='Dikantor' width='50''>
@@ -4715,6 +4719,7 @@ class PurchaseAgreementController extends Controller
                     $existingResult->save();
                 } catch (\Exception $e) {
                     DB::rollBack();
+                    dd($e->getMessage());
                     return response()->json(['status' => 500, 'values' => "Error when running approval process"]);
                 }
             }
@@ -4733,7 +4738,7 @@ class PurchaseAgreementController extends Controller
             SELECT COUNT(*) as total FROM trx_purchase_agreements WHERE YEAR(request_date) = $year AND MONTH(request_date) = $month
         ";
 
-        $whereOutstanding = $query . " AND (latest_status != 'Fully Approved' AND latest_status != 'Completed' AND latest_status != 'In Progress')";
+        $whereOutstanding = $query . " AND (latest_status != 'Fully Approved' AND latest_status != 'Completed' AND latest_status != 'Waiting to upload' AND latest_status != 'In Progress')";
         $whereCompleted = $query . " AND latest_status = 'Completed'";
         $whereBySales = $query . " AND latest_status REGEXP '(^|[^a-zA-Z])sales([^a-zA-Z]|$)'";
         $whereByFinance = $query . " AND latest_status REGEXP '(^|[^a-zA-Z])finance([^a-zA-Z]|$)'";
@@ -6893,10 +6898,16 @@ class PurchaseAgreementController extends Controller
     public function updateStatus(Request $request, $id) {
         $status = $request->status;
         $purchaseAgreement = PurchaseAgreement::find($id);
-        $purchaseAgreement->latest_status = $status;
-        $purchaseAgreement->save();
-        return response()->json([
-            "data" => $purchaseAgreement,
-        ]);
+        if ($purchaseAgreement->latest_status !== "Completed") {
+            $purchaseAgreement->latest_status = $status;
+            $purchaseAgreement->save();
+            return response()->json([
+                "data" => $purchaseAgreement,
+            ]);
+        } else {
+            return response()->json([
+                "data" => $purchaseAgreement
+            ]);
+        }
     }
 }
