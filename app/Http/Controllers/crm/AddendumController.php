@@ -1107,7 +1107,7 @@ class AddendumController extends Controller
 
                   $currentDateTime = date('Y-m-d H:i:s');
 
-                  $findEmployee = Employee::where('id', $addendum->employee_id)->first();
+                  $findEmployee = Employee::where('id', $addendum->purchaseAgreement->quote->employee_id)->first();
                   // send mail
                   $newMail = new EmailQueue;
                   $newMail->recipient_email = $findEmployee->office_email;
@@ -1161,7 +1161,7 @@ class AddendumController extends Controller
 
                   $currentDateTime = date('Y-m-d H:i:s');
 
-                  $findEmployee = Employee::where('id', $addendum->aproval->employee_id)->first();
+                  $findEmployee = Employee::where('id', $addendum->purchaseAgreement->quote->employee_id)->first();
                   // send mail
                   $newMail = new EmailQueue;
                   $newMail->recipient_email = $findEmployee->office_email;
