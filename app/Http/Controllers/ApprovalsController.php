@@ -4353,7 +4353,7 @@ class ApprovalsController extends BaseController
         $payload = array(
             'kre_sro_status@odata.bind' => "/kre_sro_statuses(kre_sro_status_code='$sroStatus')",
             'kre_sro_number' => $sroNumber,
-            'statecode' => 2,
+            'statecode' => 0, // Active
         );
         $payload = json_encode($payload);
 
@@ -4624,7 +4624,7 @@ class ApprovalsController extends BaseController
         $payload = array(
             'kre_sro_status@odata.bind' => null,
             'kre_sro_number' => null,
-            'statecode' => 5,
+            'statecode' => 1, // Inactive
         );
         $payload = json_encode($payload);
 
