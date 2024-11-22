@@ -538,7 +538,7 @@ class PurchaseAgreementController extends Controller
                     $newMail = new EmailQueue;
                     $newMail->recipient_email = $get_emp->office_email;
                     $newMail->user_id_target = $get_emp->user_id;
-                    $newMail->subject = 'Complete Your PJB Form' . $Quote . '-' . $name . '-' . $type;
+                    $newMail->subject = 'Complete Your PJB Form' . $purchase_agreement->agreement_number;
                     $newMail->email_type = 'triatra';
                     $newMail->email_body_custom = $bodyMail;
                     $newMail->action_from = 'approval';
