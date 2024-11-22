@@ -262,7 +262,7 @@ class PriceCalculationRequestsController extends Controller
 
     public function addnewApproval($savedQuote, $savedPCR, $userId, $oraId, $employeeId, $locationId, $dateProcess, $trxId, $levelProcess)
     {
-        $flowName = "Price Calculation Request" . $savedQuote->quote->transaction_type;
+        $flowName = "Price Calculation Request " . $savedQuote->transaction_type;
 
         $seeAllDataLocation = SystemConfig::where('id', 26)->first();
 
