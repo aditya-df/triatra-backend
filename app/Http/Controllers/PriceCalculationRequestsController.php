@@ -602,25 +602,38 @@ class PriceCalculationRequestsController extends Controller
                 foreach ($get_list as $flow) {
                     $transaction_types[] = substr($flow->flow_name, 26);
                 }
+
+                $get_url = SystemConfig::find(67);
+                $exp_datas = explode(',', str_replace("_", " ", $get_url->value));
+                $exp_data_map = [];
+                foreach ($exp_datas as $exp_data) {
+                    [$url, $type] = explode('~', $exp_data);
+                    $exp_data_map[trim($type)] = trim($url);
+                }
                 
                 $return_values = array();
-                for ($i = 0; $i < count($transaction_types); $i++) {
-                    $transaction_type = $transaction_types[$i];
-
+                foreach ($transaction_types as $transaction_type) {
+                    $url = $exp_data_map[$transaction_type] ?? '';
+                    
                     $query = "SELECT count(*) as total
                         FROM `crm-db`.trx_pcrs as pcrs
                         JOIN `main-db`.trx_approvals as approvals on pcrs.approval_id = approvals.id
                         JOIN `main-db`.ms_workflow_details as workflow_details on approvals.workflow_detail_id = workflow_details.id
                         JOIN `crm-db`.trx_quotes as quotes on pcrs.quote_id = quotes.id
-                        WHERE pcrs.latest_status = 'Submitted by Sales' AND workflow_details.position_id_included = $position AND quotes.transaction_type = '$transaction_type'" .
-                        ($workLocation != $seeAllDataLocation->value ? "AND pcrs.need_support_ho = 'No' AND quotes.work_location_id = $workLocation" : "AND pcrs.need_support_ho = 'Yes'");
+                        WHERE pcrs.latest_status = 'Submitted by Sales' 
+                        AND workflow_details.position_id_included = $position 
+                        AND quotes.transaction_type = '$transaction_type' " .
+                        ($workLocation != $seeAllDataLocation->value ? 
+                        "AND pcrs.need_support_ho = 'No' 
+                        AND quotes.work_location_id = $workLocation" : 
+                        "AND pcrs.need_support_ho = 'Yes'");
 
                     $count_data = DB::connection('main')->select($query);
 
                     $return_values[] = array(
                         'label' => $transaction_type,
-                        'url' => "",
-                        'count' => $count_data[0]->total
+                        'url' => $url,
+                        'count' => $count_data[0]->total ?? 0
                     );
                 }
 
