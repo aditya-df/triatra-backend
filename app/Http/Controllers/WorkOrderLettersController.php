@@ -702,24 +702,39 @@ class WorkOrderLettersController extends Controller
                     ->pluck('quotes.transaction_type')
                     ->toArray();
 
+                $get_list = SystemConfig::find(67);
+                $exp_datas = explode(',', str_replace("_", " ", $get_list->value));
+                $exp_data_map = [];
+                foreach ($exp_datas as $exp_data) {
+                    [$url, $type] = explode('~', $exp_data);
+                    $exp_data_map[trim($type)] = trim($url);
+                }
+
                 $return_values = array();
-                for ($i = 0; $i < count($transaction_types); $i++) {
-                    $transaction_type = $transaction_types[$i];
+                foreach ($transaction_types as $transaction_type) {
+                    $url = $exp_data_map[$transaction_type] ?? '';
 
                     $query = "SELECT count(*) as total
-                        FROM `crm-db`.trx_spks as spks
-                        JOIN `main-db`.trx_approvals as approvals on spks.approval_id = approvals.id
-                        JOIN `main-db`.ms_workflow_details as workflow_details on approvals.workflow_detail_id = workflow_details.id
-                        JOIN `crm-db`.trx_quotes as quotes on spks.quote_id = quotes.id
-                        WHERE spks.latest_status = 'Submitted by Sales' AND workflow_details.position_id_included = $position AND quotes.transaction_type = '$transaction_type' AND quotes.work_location_id = $workLocation";
+                              FROM `crm-db`.trx_spks as spks
+                              JOIN `main-db`.trx_approvals as approvals ON spks.approval_id = approvals.id
+                              JOIN `main-db`.ms_workflow_details as workflow_details ON approvals.workflow_detail_id = workflow_details.id
+                              JOIN `crm-db`.trx_quotes as quotes ON spks.quote_id = quotes.id
+                              WHERE spks.latest_status = 'Submitted by Sales' 
+                              AND workflow_details.position_id_included = :position 
+                              AND quotes.transaction_type = :transaction_type 
+                              AND quotes.work_location_id = :workLocation";
 
-                    $count_data = DB::connection('main')->select($query);
+                    $count_data = DB::connection('main')->select($query, [
+                        'position' => $position,
+                        'transaction_type' => $transaction_type,
+                        'workLocation' => $workLocation
+                    ]);
 
-                    $return_values[] = array(
+                    $return_values[] = [
                         'label' => $transaction_type,
-                        'url' => "",
-                        'count' => $count_data[0]->total
-                    );
+                        'url' => $url,
+                        'count' => $count_data[0]->total ?? 0,
+                    ];
                 }
 
                 $data['result'] = $return_values;
