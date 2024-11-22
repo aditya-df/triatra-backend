@@ -517,7 +517,7 @@ class PurchaseAgreementController extends Controller
                             <h3 style='margin-top: 0; font-size: 18px; padding-bottom: 10px;'>". $purchase_agreement->agreement_number ."</h3>
                         <!-- Approval Button -->
                         <div style=' margin-top: 20px; align-item: center;'>
-                             <a href='" . env('URL_DESKTOP') . "/#/sales/business-consultant/pjb/request/:". $purchase_agreement->id ."' target='_blank'
+                             <a href='" . env('URL_DESKTOP') . "/#/sales/business-consultant/pjb/request/". $purchase_agreement->id ."' target='_blank'
                                 style='display: inline-block; padding: 12px 24px; font-size: 16px; color: white; background-color: #FB7B70; border-radius: 5px; text-decoration: none;'>
                                 Click here to access
                             </a>
@@ -539,7 +539,7 @@ class PurchaseAgreementController extends Controller
                     $newMail->recipient_email = $get_emp->office_email;
                     $newMail->user_id_target = $get_emp->user_id;
                     $newMail->subject = 'Complete Your PJB Form' . $purchase_agreement->agreement_number;
-                    $newMail->email_type = 'triatra';
+                    $newMail->email_type = 'dikantor';
                     $newMail->email_body_custom = $bodyMail;
                     $newMail->action_from = 'approval';
                     $newMail->status_send = false;
@@ -713,7 +713,8 @@ class PurchaseAgreementController extends Controller
                 $newMail = new EmailQueue;
                 $newMail->recipient_email = $purchaseAgreement->approval->employee->office_email;
                 $newMail->user_id_target = $purchaseAgreement->approval->employee->user_id;
-                $newMail->subject = 'Request Approval PJB' . 'PJB - ' . $number_pjb ;
+                $newMail->subject = 'Request Approval '. $number_pjb ;
+                $newMail->email_type = 'dikantor';
                 $newMail->email_body_custom = $bodyMail;
                 $newMail->action_from = 'Request Approval PJB';
                 $newMail->status_send = false;
@@ -1276,7 +1277,8 @@ class PurchaseAgreementController extends Controller
                   $newMail = new EmailQueue;
                   $newMail->recipient_email = $findEmployee->office_email;
                   $newMail->user_id_target = $findEmployee->user_id;
-                  $newMail->subject = 'Good News! Your' . $number_pjb . 'has been fully approved!';
+                  $newMail->subject = 'Good News! Your ' . $number_pjb . ' has been fully approved!';
+                  $newMail->email_type = 'dikantor';
                   $newMail->email_body_custom = $bodyMail;
                   $newMail->action_from = 'approval';
                   $newMail->status_send = false;
@@ -1335,7 +1337,8 @@ class PurchaseAgreementController extends Controller
                   $newMail = new EmailQueue;
                   $newMail->recipient_email = $findEmployee->office_email;
                   $newMail->user_id_target = $findEmployee->user_id;
-                  $newMail->subject = 'Awesome! Your PJB ' . $number_pjb . 'has been Completed!';
+                  $newMail->subject = 'Awesome! Your PJB ' . $number_pjb . ' has been Completed!';
+                  $newMail->email_type = 'dikantor';
                   $newMail->email_body_custom = $bodyMail;
                   $newMail->action_from = 'Complated PJB';
                   $newMail->status_send = false;
@@ -1388,7 +1391,8 @@ class PurchaseAgreementController extends Controller
                   $newMail = new EmailQueue;
                   $newMail->recipient_email = $findEmployee->office_email;
                   $newMail->user_id_target = $findEmployee->user_id;
-                  $newMail->subject = 'Awesome! Your PJB ' . $number_pjb . 'has been Completed!';
+                  $newMail->subject = 'Awesome! Your PJB ' . $number_pjb . ' has been Completed!';
+                  $newMail->email_type = 'dikantor';
                   $newMail->email_body_custom = $bodyMail;
                   $newMail->action_from = 'Complated PJB';
                   $newMail->status_send = false;
@@ -1739,7 +1743,8 @@ class PurchaseAgreementController extends Controller
                         $newMail = new EmailQueue;
                         $newMail->recipient_email = $san["values"]->employee->office_email;
                         $newMail->user_id_target = $san["values"]->employee->user_id;
-                        $newMail->subject = 'Request Approval - ' . $status;
+                        $newMail->subject = 'Request Approval ' . $number_pjb;
+                        $newMail->email_type = 'dikantor';
                         $newMail->email_body_custom = $bodyMail;
                         $newMail->action_from = 'Request Approval PJB';
                         $newMail->status_send = false;
@@ -1801,7 +1806,8 @@ class PurchaseAgreementController extends Controller
                         $newMail = new EmailQueue;
                         $newMail->recipient_email = $san["values"]->employee->office_email;
                         $newMail->user_id_target = $san["values"]->employee->user_id;
-                        $newMail->subject = 'Request Approval - ' . $status;
+                        $newMail->subject = 'Request Approval ' . $number_pjb;
+                        $newMail->email_type = 'dikantor';
                         $newMail->email_body_custom = $bodyMail;
                         $newMail->action_from = 'Request Approval PJB';
                         $newMail->status_send = false;
@@ -4460,7 +4466,8 @@ class PurchaseAgreementController extends Controller
                         $newMail = new EmailQueue;
                         $newMail->recipient_email = $findEmployee->office_email;
                         $newMail->user_id_target = $findEmployee->user_id;
-                        $newMail->subject = 'Yeay! Your PJB' . $trxData->agreement_number . 'has been Approved!';
+                        $newMail->subject = 'Yeay! Your ' . $trxData->agreement_number . ' has been Approved!';
+                        $newMail->email_type = 'dikantor';
                         $newMail->email_body_custom = $bodyMail;
                         $newMail->action_from = 'Approval PJB';
                         $newMail->status_send = false;
@@ -4519,7 +4526,8 @@ class PurchaseAgreementController extends Controller
                         $newMail = new EmailQueue;
                         $newMail->recipient_email = $findEmployee->office_email;
                         $newMail->user_id_target = $findEmployee->user_id;
-                        $newMail->subject = 'Yeay! Your PJB' . $trxData->agreement_number . 'has been Approved!';
+                        $newMail->subject = 'Yeay! Your ' . $trxData->agreement_number . ' has been Approved!';
+                        $newMail->email_type = 'dikantor';
                         $newMail->email_body_custom = $bodyMail;
                         $newMail->action_from = 'Approval PJB';
                         $newMail->status_send = false;
@@ -4700,7 +4708,8 @@ class PurchaseAgreementController extends Controller
                     $newMail = new EmailQueue;
                     $newMail->recipient_email = $recepient;
                     $newMail->user_id_target = $findEmployee->user_id;
-                    $newMail->subject = 'Bad News! Your PJB ' . $number_pjb . ' has been Rejected!';
+                    $newMail->subject = 'Bad News! Your ' . $number_pjb . ' has been Rejected!';
+                    $newMail->email_type = 'dikantor';
                     $newMail->email_body_custom = $bodyMail;
                     $newMail->action_from = 'approval';
                     $newMail->status_send = false;
