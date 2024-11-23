@@ -2082,8 +2082,8 @@ class PurchaseAgreementController extends Controller
                                         }
 
                                         .empty-sign {
-                                            width: 60px;
-                                            height: 60px;
+                                            width: 65px;
+                                            height: 65px;
                                         }
 
                                         .sign-content {
@@ -2282,7 +2282,7 @@ class PurchaseAgreementController extends Controller
                                             <tr>
                                                 <td class="review-label">TERM OF PAYMENT</td>
                                                 <td class="review-separator">:</td>
-                                                <td colspan="4">'.$trxData->products[0]->term_of_payment.'</td>
+                                                <td colspan="4">'.$trxData->term_of_payment.'</td>
                                             </tr>
                                         </table>
 
@@ -3567,7 +3567,7 @@ class PurchaseAgreementController extends Controller
                                             <tr>
                                                 <td class="review-label">TERM OF PAYMENT</td>
                                                 <td class="review-separator">:</td>
-                                                <td colspan="4">'.$trxData->addendumProduct[0]->term_of_payment.'</td>
+                                                <td colspan="4">'.$trxData->term_of_payment.'</td>
                                             </tr>
                                         </table>
 
@@ -4834,7 +4834,7 @@ class PurchaseAgreementController extends Controller
             $filterObj = json_decode($filters, true);
             $whereCondition = $this->buildCustomWhereClause($filterObj);
         }
-        
+
         $countQuery = "SELECT COUNT(*) as total FROM trx_purchase_agreements LEFT JOIN trx_quotes ON trx_purchase_agreements.quote_id = trx_quotes.id";
         $dataQuery = "
                 SELECT DISTINCT
