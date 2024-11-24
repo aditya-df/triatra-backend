@@ -1168,7 +1168,7 @@ class PurchaseAgreementController extends Controller
 
         $file_type = $request->type;
 
-        if ($file_type === "pjb-generated") {
+        if ($file_type === "pjb_generated") {
             $path = app()->basePath("public/uploads/purchase_agreement/pjb_customer/" . str_replace("/","_",$purchaseAgreement->agreement_number) . ".pdf");
             $file = file_get_contents($path);
             $type = mime_content_type($path);
@@ -1854,8 +1854,8 @@ class PurchaseAgreementController extends Controller
                             $sign_mkt_div_head_img = Employee::where("id",$sign_mkt_div_head_employee_id)->first();
                             $sign_mkt_div_head_url = $sign_mkt_div_head_img->signature ? config("envconfig.api1") . "/". $sign_mkt_div_head_img->signature : "";
 
-                            $logoPath = app()->basePath("public\uploads\purchase_agreement\pdf\logo.png");
-                            $logoBase64 = base64_encode(file_get_contents($logoPath));
+                            // $logoPath = app()->basePath("public\uploads\purchase_agreement\pdf\logo.png");
+                            // $logoBase64 = base64_encode(file_get_contents($logoPath));
 
                             $totalUnit = PurchaseAgreementProduct::where("purchase_agreement_id", $trxData->id)->sum("quantity");
                             $pjbProduct = PurchaseAgreementProduct::with("quoteProduct")->where("purchase_agreement_id", $trxData->id)->get();
@@ -2216,7 +2216,7 @@ class PurchaseAgreementController extends Controller
                                         <table class="header-table">
                                             <tr>
                                                 <td>
-                                                    <img alt="logo triatra" class="img-style" src="data:image/png;base64,' . $logoBase64 . '"/>
+                                                    <img alt="logo triatra" class="img-style" src="https://ik.imagekit.io/5axns476ml/WORK/LOGO%20TRIATRA/Logo%20Triatra%20Black%20BG.png?updatedAt=1730771240490"/>
                                                 </td>
                                                 <td>
                                                     <div class="version-title">Version 1.2</div>
@@ -2396,7 +2396,7 @@ class PurchaseAgreementController extends Controller
                                         <table class="header-table">
                                             <tr>
                                                 <td>
-                                                    <img alt="logo triatra" class="img-style" src="data:image/png;base64,' . $logoBase64 . '"/>
+                                                     <img alt="logo triatra" class="img-style" src="https://ik.imagekit.io/5axns476ml/WORK/LOGO%20TRIATRA/Logo%20Triatra%20Black%20BG.png?updatedAt=1730771240490"/>
                                                 </td>
                                                 <td>
                                                     <div class="confidential">CONFIDENTIAL</div>
@@ -2590,7 +2590,7 @@ class PurchaseAgreementController extends Controller
                                         <table class="header-table">
                                             <tr>
                                                 <td>
-                                                    <img alt="logo triatra" class="img-style" src="data:image/png;base64,' . $logoBase64 . '"/>
+                                                     <img alt="logo triatra" class="img-style" src="https://ik.imagekit.io/5axns476ml/WORK/LOGO%20TRIATRA/Logo%20Triatra%20Black%20BG.png?updatedAt=1730771240490"/>
                                                 </td>
                                                 <td>
                                                     <div class="confidential">CONFIDENTIAL</div>
@@ -3053,7 +3053,7 @@ class PurchaseAgreementController extends Controller
                                         <table class="header-table">
                                             <tr>
                                                 <td>
-                                                    <img alt="logo triatra" class="img-style" src="data:image/png;base64,' . $logoBase64 . '"/>
+                                                     <img alt="logo triatra" class="img-style" src="https://ik.imagekit.io/5axns476ml/WORK/LOGO%20TRIATRA/Logo%20Triatra%20Black%20BG.png?updatedAt=1730771240490"/>
                                                 </td>
                                                 <td>
                                                     <div class="confidential">CONFIDENTIAL</div>
@@ -3138,8 +3138,8 @@ class PurchaseAgreementController extends Controller
                             $sign_mkt_div_head_img = Employee::where("id",$sign_mkt_div_head_employee_id)->first();
                             $sign_mkt_div_head_url = $sign_mkt_div_head_img->signature ? config("envconfig.api1") . "/". $sign_mkt_div_head_img->signature : "";
 
-                            $logoPath = app()->basePath("public\uploads\purchase_agreement\pdf\logo.png");
-                            $logoBase64 = base64_encode(file_get_contents($logoPath));
+                            // $logoPath = app()->basePath("public\uploads\purchase_agreement\pdf\logo.png");
+                            // $logoBase64 = base64_encode(file_get_contents($logoPath));
 
                             $totalUnit = AddendumProduct::where("addendum_id", $trxData->id)->sum("quantity");
 
@@ -3501,7 +3501,7 @@ class PurchaseAgreementController extends Controller
                                         <table class="header-table">
                                             <tr>
                                                 <td>
-                                                    <img alt="logo triatra" class="img-style" src="data:image/png;base64,' . $logoBase64 . '"/>
+                                                     <img alt="logo triatra" class="img-style" src="https://ik.imagekit.io/5axns476ml/WORK/LOGO%20TRIATRA/Logo%20Triatra%20Black%20BG.png?updatedAt=1730771240490"/>
                                                 </td>
                                                 <td>
                                                     <div class="version-title">Version 1.2</div>
@@ -3681,7 +3681,7 @@ class PurchaseAgreementController extends Controller
                                         <table class="header-table">
                                             <tr>
                                                 <td>
-                                                    <img alt="logo triatra" class="img-style" src="data:image/png;base64,' . $logoBase64 . '"/>
+                                                     <img alt="logo triatra" class="img-style" src="https://ik.imagekit.io/5axns476ml/WORK/LOGO%20TRIATRA/Logo%20Triatra%20Black%20BG.png?updatedAt=1730771240490"/>
                                                 </td>
                                                 <td>
                                                     <div class="confidential">CONFIDENTIAL</div>
@@ -3875,7 +3875,7 @@ class PurchaseAgreementController extends Controller
                                         <table class="header-table">
                                             <tr>
                                                 <td>
-                                                    <img alt="logo triatra" class="img-style" src="data:image/png;base64,' . $logoBase64 . '"/>
+                                                     <img alt="logo triatra" class="img-style" src="https://ik.imagekit.io/5axns476ml/WORK/LOGO%20TRIATRA/Logo%20Triatra%20Black%20BG.png?updatedAt=1730771240490"/>
                                                 </td>
                                                 <td>
                                                     <div class="confidential">CONFIDENTIAL</div>
@@ -4337,7 +4337,7 @@ class PurchaseAgreementController extends Controller
                                         <table class="header-table">
                                             <tr>
                                                 <td>
-                                                    <img alt="logo triatra" class="img-style" src="data:image/png;base64,' . $logoBase64 . '"/>
+                                                     <img alt="logo triatra" class="img-style" src="https://ik.imagekit.io/5axns476ml/WORK/LOGO%20TRIATRA/Logo%20Triatra%20Black%20BG.png?updatedAt=1730771240490"/>
                                                 </td>
                                                 <td>
                                                     <div class="confidential">CONFIDENTIAL</div>
