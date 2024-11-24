@@ -1021,7 +1021,7 @@ class AddendumController extends Controller
             $type = mime_content_type($path);
             return response($file)->header('Content-Type', $type);
         } else {
-            if ($addendum->latest_status === "Fully Approved") {
+            if ($addendum->latest_status === "Fully Approved" || $addendum->latest_status === "Waiting to upload") {
                 $path = app()->basePath("public/uploads/addendum/".$addendum->file_pjb_sign_bod);
                 $file = file_get_contents($path);
                 $type = mime_content_type($path);
