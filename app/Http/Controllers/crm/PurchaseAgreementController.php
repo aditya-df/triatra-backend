@@ -4683,6 +4683,7 @@ class PurchaseAgreementController extends Controller
                         $number_pjb = $trxData->agreement_number;
                         $nameApproverData = Employee::where('user_id', $userId)->first();
                         $name_reject = $nameApproverData->full_name;
+                        $pjb_id = $trxData->id;
 
                         $bodyMail = "
                             <div style='margin: 20px; font-family: Arial, sans-serif; color: #333; max-width: 600px;'>
