@@ -4266,6 +4266,13 @@ class ApprovalsController extends BaseController
         }
 
         if (!$existingDataSPK->quote->quoteProduct[0]->serial_number_product) {
+            $existingData->processed = 'waiting';
+            $existingData->save();
+
+            $existingDataSPK->integration_status = "fail to sap";
+            $existingDataSPK->updated_by = $userId;
+            $existingDataSPK->save();
+            
             $data['status'] = 500;
             $data['result'] = $resultError;
             $data['message'] = $errorMessage . 'cURL Create SRO error: No data serial number product!';
