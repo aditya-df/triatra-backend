@@ -4252,12 +4252,12 @@ class ApprovalsController extends BaseController
                 $pmactivityType = "912";
                 break;
             case 'General Overhaul':
-                $orderType = "ZS05";
-                $pmactivityType = "916";
-                break;
-            case 'Ordinary':
                 $orderType = "ZS06";
                 $pmactivityType = "917";
+                break;
+            case 'Ordinary':
+                $orderType = "ZS05";
+                $pmactivityType = "916";
                 break;
 
             default:
