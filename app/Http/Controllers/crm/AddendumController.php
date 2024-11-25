@@ -805,6 +805,7 @@ class AddendumController extends Controller
             $newAddendum->latest_status = "Pending approval by Sales Manager";
             $newAddendum->save();
 
+            // Email Addendum req approval
             $number_pjb = $newAddendum->agreement_number;
             $pjb_id = $newAddendum;
             $transaction_type = "addendum";
@@ -832,7 +833,7 @@ class AddendumController extends Controller
                         <h3 style='margin-top: 0; font-size: 18px; padding-bottom: 10px;'>".$number_pjb."</h3>
                     <!-- Approval Button -->
                     <div style=' margin-top: 20px; align-item: center;'>
-                       <a href='" . env('URL_DESKTOP') . "/#/sales/business-consultant/pjb/259?id=".$pjb_id."&type=".$transaction_type."' target='_blank'
+                         <a href='" . env('URL_DESKTOP') . " /#/hc/employee-management/approval-monitoring/203?id=".$pjb_id."&type=".$transaction_type."' target='_blank'
                             style='display: inline-block; padding: 12px 24px; font-size: 16px; color: white; background-color: #FB7B70; border-radius: 5px; text-decoration: none;'>
                             Review & Approve
                         </a>
@@ -1078,7 +1079,7 @@ class AddendumController extends Controller
                 // Email full approve addendum
 
                 $pjb_id = $addendum->id;
-                $transaction_type = "pjb";
+                $transaction_type = "addendum";
                 $bc_name = $addendum->purchaseAgreement->quote->employee->full_name;
                 $number_pjb = $addendum->agreement_number;
 
@@ -1124,7 +1125,7 @@ class AddendumController extends Controller
                 $newMail->subject = 'Good News! Your ' . $number_pjb . ' has been fully approved!';
                 $newMail->email_type = 'dikantor';
                 $newMail->email_body_custom = $bodyMail;
-                $newMail->action_from = 'approval';
+                $newMail->action_from = 'full approved pjb (addendum)';
                 $newMail->status_send = false;
                 $newMail->created_by = $userId;
                 $newMail->created_at = $currentDateTime;
@@ -1138,9 +1139,11 @@ class AddendumController extends Controller
 
                 // Email Complated addendum to bc
 
-                $file_pjb = $addendum->file_pjb_sign_customer;
+                    $file_pjb = $addendum->file_pjb_sign_customer;
                     $number_pjb = $addendum->agreement_number;
                     $bc_name = $addendum->purchaseAgreement->quote->employee->full_name;
+                    $pjb_id = $addendum->id;
+                    $transaction_type = "addendum";
 
                     $bodyMail = "
 
@@ -1155,7 +1158,7 @@ class AddendumController extends Controller
 
                                                     <!-- Approval Button -->
                                                         <div style=' margin-top: 20px; align-item: center;'>
-                                                                <a href='". env('URL_DESKTOP') ."/uploads/purchase_agreement/". $file_pjb ."' target='_blank'
+                                                                <a href='". env('URL_DESKTOP') ."/#/sales/business-consultant/pjb/259?id=".$pjb_id."&status=active&type=".$transaction_type."' target='_blank'
                                                         style='display: inline-block; padding: 12px 24px; font-size: 16px; color: white; background-color: #FB7B70; border-radius: 5px; text-decoration: none;'>
                                                         View Document
                                                                 </a>
@@ -1183,7 +1186,7 @@ class AddendumController extends Controller
                     $newMail->subject = 'Awesome! Your PJB ' . $number_pjb . 'has been Completed!';
                     $newMail->email_type = 'dikantor';
                     $newMail->email_body_custom = $bodyMail;
-                    $newMail->action_from = 'Complated PJB';
+                    $newMail->action_from = 'Complated PJB (Addendum)';
                     $newMail->status_send = false;
                     $newMail->created_by = $userId;
                     $newMail->created_at = $currentDateTime;
@@ -1195,36 +1198,38 @@ class AddendumController extends Controller
                     $file_pjb = $addendum->file_pjb_sign_customer;
                     $number_pjb = $addendum->agreement_number;
                     $bc_name = $addendum->purchaseAgreement->quote->employee->full_name;
+                    $pjb_id = $addendum->id;
+                    $transaction_type = "addendum";
 
                     $bodyMail = "
 
-                        <div style='margin: 20px; font-family: Arial, sans-serif; color: #333; max-width: 600px;'>
-                                        <p><strong>Dear Name ".$bc_name.",</strong></p>
-                                            <p>The PJB has been completed, you can review the document below. </p>
+                      <div style='margin: 20px; font-family: Arial, sans-serif; color: #333; max-width: 600px;'>
+                                      <p><strong>Dear Name ".$bc_name.",</strong></p>
+                                        <p>The PJB has been completed, you can review the document below. </p>
 
-                                            <div style='text-align: center; background-color: #FFFFFF; border-radius: 10px; padding: 20px; border: 1px solid #e0e0e0; display: flex; flex-direction: column; align-items: center;'>
-                                                        <img src='https://ik.imagekit.io/5axns476ml/WORK/PJB/signing%20Completed.svg?updatedAt=1730878969935' alt='Dikantor' width='50' style='display: block;'>
-                                                        <h3 style='margin-top: 0; font-size: 18px; padding-top: 10px;'>".$number_pjb."</h3>
-                                                        <p>Has Been Completed!</p>
+                                          <div style='text-align: center; background-color: #FFFFFF; border-radius: 10px; padding: 20px; border: 1px solid #e0e0e0; display: flex; flex-direction: column; align-items: center;'>
+                                                    <img src='https://ik.imagekit.io/5axns476ml/WORK/PJB/signing%20Completed.svg?updatedAt=1730878969935' alt='Dikantor' width='50' style='display: block;'>
+                                                    <h3 style='margin-top: 0; font-size: 18px; padding-top: 10px;'>".$number_pjb."</h3>
+                                                    <p>Has Been Completed!</p>
 
-                                                    <!-- Approval Button -->
-                                                        <div style=' margin-top: 20px; align-item: center;'>
-                                                                <a href='". env('URL_DESKTOP') ."/uploads/purchase_agreement/". $file_pjb ."' target='_blank'
-                                                        style='display: inline-block; padding: 12px 24px; font-size: 16px; color: white; background-color: #FB7B70; border-radius: 5px; text-decoration: none;'>
-                                                        View Document
-                                                                </a>
-                                                            </div>
+                                                <!-- Approval Button -->
+                                                       <div style=' margin-top: 20px; align-item: center;'>
+                                                              <a href='". env('URL_DESKTOP') ."/#/sales/business-consultant/pjb/259?id=".$pjb_id."&status=active&type=".$transaction_type."' target='_blank'
+                                                    style='display: inline-block; padding: 12px 24px; font-size: 16px; color: white; background-color: #FB7B70; border-radius: 5px; text-decoration: none;'>
+                                                    View Document
+                                                               </a>
+                                                           </div>
 
-                                                        </div>
+                                                       </div>
 
-                                                    <!-- Footer -->
-                                                <p style='margin-top: 20px;'>The PJB process has reached this point. Thank you!</p>
-                                                <p>Best regards,
-                                        <strong>
-                                        <br>Sales  Division<br>PT Triatra Sinergia Pratama</p>
-                                    </strong>
-                                </div>
-                        </div>
+                                                 <!-- Footer -->
+                                             <p style='margin-top: 20px;'>The PJB process has reached this point. Thank you!</p>
+                                              <p>Best regards,
+                                       <strong>
+                                      <br>Sales  Division<br>PT Triatra Sinergia Pratama</p>
+                                 </strong>
+                              </div>
+                      </div>
                     ";
 
                     $currentDateTime = date('Y-m-d H:i:s');
@@ -1237,7 +1242,7 @@ class AddendumController extends Controller
                     $newMail->subject = 'Awesome! Your PJB ' . $number_pjb . ' has been Completed!';
                     $newMail->email_type = 'dikantor';
                     $newMail->email_body_custom = $bodyMail;
-                    $newMail->action_from = 'Complated PJB';
+                    $newMail->action_from = 'Complated PJB (Addendum)';
                     $newMail->status_send = false;
                     $newMail->created_by = $userId;
                     $newMail->created_at = $currentDateTime;
