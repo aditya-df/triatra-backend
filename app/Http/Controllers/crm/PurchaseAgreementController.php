@@ -694,7 +694,7 @@ class PurchaseAgreementController extends Controller
                             <h3 style='margin-top: 0; font-size: 18px; padding-bottom: 10px;'>".$number_pjb."</h3>
                         <!-- Approval Button -->
                         <div style=' margin-top: 20px; align-item: center;'>
-                           <a href='" . env('URL_DESKTOP') . "/#/sales/business-consultant/pjb/259?id=".$pjb_id."&type=".$transaction_type."' target='_blank'
+                           <a href='" . env('URL_DESKTOP') . " /#/hc/employee-management/approval-monitoring/203?id=".$pjb_id."&type=".$transaction_type."' target='_blank'
                                 style='display: inline-block; padding: 12px 24px; font-size: 16px; color: white; background-color: #FB7B70; border-radius: 5px; text-decoration: none;'>
                                 Review & Approve
                             </a>
@@ -1301,6 +1301,8 @@ class PurchaseAgreementController extends Controller
                 // Email File complated
                 // untuk legal pakai aproval->employee_id
 
+                $pjb_id = $purchaseAgreement->id;
+                $transaction_type = "pjb";
                 $file_pjb = $purchaseAgreement->file_pjb_sign_customer;
                 $number_pjb = $purchaseAgreement->agreement_number;
                 $bc_name = $purchaseAgreement->quote->employee->full_name;
@@ -1318,7 +1320,7 @@ class PurchaseAgreementController extends Controller
 
                                                 <!-- Approval Button -->
                                                        <div style=' margin-top: 20px; align-item: center;'>
-                                                               <a href='". env('URL_DESKTOP') ."/uploads/purchase_agreement/". $file_pjb ."' target='_blank'
+                                                       <a href='". env('URL_DESKTOP') ."/#/sales/business-consultant/pjb/259?id=".$pjb_id."&status=active&type=".$transaction_type."' target='_blank'
                                                     style='display: inline-block; padding: 12px 24px; font-size: 16px; color: white; background-color: #FB7B70; border-radius: 5px; text-decoration: none;'>
                                                     View Document
                                                                </a>
@@ -1355,6 +1357,8 @@ class PurchaseAgreementController extends Controller
                   $newMail->save();
 
                 //    Email TO Legal
+                $pjb_id = $purchaseAgreement->id;
+                $transaction_type = "pjb";
                 $file_pjb = $purchaseAgreement->file_pjb_sign_customer;
                 $number_pjb = $purchaseAgreement->agreement_number;
                 $bc_name = $purchaseAgreement->quote->employee->full_name;
@@ -1372,7 +1376,7 @@ class PurchaseAgreementController extends Controller
 
                                                 <!-- Approval Button -->
                                                        <div style=' margin-top: 20px; align-item: center;'>
-                                                               <a href='". env('URL_DESKTOP') ."/uploads/purchase_agreement/". $file_pjb ."' target='_blank'
+                                                               <a href='". env('URL_DESKTOP') ."/#/sales/business-consultant/pjb/259?id=".$pjb_id."&status=active&type=".$transaction_type."' target='_blank'
                                                     style='display: inline-block; padding: 12px 24px; font-size: 16px; color: white; background-color: #FB7B70; border-radius: 5px; text-decoration: none;'>
                                                     View Document
                                                                </a>
@@ -1728,7 +1732,7 @@ class PurchaseAgreementController extends Controller
                                     <h3 style='margin-top: 0; font-size: 18px; padding-bottom: 10px;'>".$number_pjb."</h3>
                                 <!-- Approval Button -->
                                 <div style=' margin-top: 20px; align-item: center;'>
-                                <a href='" . env('URL_DESKTOP') . "/#/sales/business-consultant/pjb/259?id=".$pjb_id."&type=".$transaction_type."' target='_blank'
+                               <a href='" . env('URL_DESKTOP') . " /#/hc/employee-management/approval-monitoring/203?id=".$pjb_id."&type=".$transaction_type."' target='_blank'
                                         style='display: inline-block; padding: 12px 24px; font-size: 16px; color: white; background-color: #FB7B70; border-radius: 5px; text-decoration: none;'>
                                         Review & Approve
                                     </a>
@@ -4634,6 +4638,7 @@ class PurchaseAgreementController extends Controller
                     $reason = $requestData["reject_reason"];
                     if ($type == "approval-pjb") {
                         // Email reject pjb
+                        $pjb_id = $trxData->id;
                         $existingResult = PurchaseAgreement::findOrFail($approvalData->trx_id);
                         $remark = $trxData->remark_delivery;
                         $staging = $trxData->latest_status;
@@ -4656,7 +4661,7 @@ class PurchaseAgreementController extends Controller
                                         ".$reason."
                                     </div>
                                     <div style='margin-top: 20px; text-align: center;'>
-                                        <a href='". env('URL_MOBILE') ."/approval-sales-price/' target='_blank'
+                                        <a href='" . env('URL_DESKTOP') . "/#/sales/business-consultant/pjb/request/".$pjb_id."' target='_blank'
                                             style='display: inline-block; padding: 12px 24px; font-size: 16px; color: white; background-color: #FB7B70; border-radius: 5px; text-decoration: none;'>
                                             View PJB & Revision
                                         </a>
@@ -4692,7 +4697,7 @@ class PurchaseAgreementController extends Controller
                                         ".$reason."
                                     </div>
                                     <div style='margin-top: 20px; text-align: center;'>
-                                        <a href='". env('URL_MOBILE') ."/approval-sales-price/' target='_blank'
+                                         <a href='" . env('URL_DESKTOP') . "/#/sales/business-consultant/pjb/request/".$pjb_id."' target='_blank'
                                             style='display: inline-block; padding: 12px 24px; font-size: 16px; color: white; background-color: #FB7B70; border-radius: 5px; text-decoration: none;'>
                                             View PJB & Revision
                                         </a>
