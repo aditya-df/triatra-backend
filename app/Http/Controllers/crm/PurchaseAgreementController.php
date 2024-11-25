@@ -517,7 +517,7 @@ class PurchaseAgreementController extends Controller
                             <h3 style='margin-top: 0; font-size: 18px; padding-bottom: 10px;'>". $purchase_agreement->agreement_number ."</h3>
                         <!-- Approval Button -->
                         <div style=' margin-top: 20px; align-item: center;'>
-                             <a href='" . env('URL_DESKTOP') . "/#/sales/business-consultant/pjb/request/". $purchase_agreement->id ."' target='_blank'
+                            <a href='" . env('URL_DESKTOP') . "/#/sales/business-consultant/pjb/request/". $purchase_agreement->id ."' target='_blank'
                                 style='display: inline-block; padding: 12px 24px; font-size: 16px; color: white; background-color: #FB7B70; border-radius: 5px; text-decoration: none;'>
                                 Click here to access
                             </a>
@@ -1168,7 +1168,7 @@ class PurchaseAgreementController extends Controller
 
         $file_type = $request->type;
 
-        if ($file_type === "pjb-generated") {
+        if ($file_type === "pjb_generated") {
             $path = app()->basePath("public/uploads/purchase_agreement/pjb_customer/" . str_replace("/","_",$purchaseAgreement->agreement_number) . ".pdf");
             $file = file_get_contents($path);
             $type = mime_content_type($path);
@@ -1678,6 +1678,8 @@ class PurchaseAgreementController extends Controller
 
             $existingData->save();
 
+            $logo_sysconf = SystemConfig::where("id",88)->first();
+
             if ($approvalData->flow_name === "PJB") {
                 try {
                     $type = $requestData["type"];
@@ -1732,7 +1734,7 @@ class PurchaseAgreementController extends Controller
                                     <h3 style='margin-top: 0; font-size: 18px; padding-bottom: 10px;'>".$number_pjb."</h3>
                                 <!-- Approval Button -->
                                 <div style=' margin-top: 20px; align-item: center;'>
-                               <a href='" . env('URL_DESKTOP') . " /#/hc/employee-management/approval-monitoring/203?id=".$pjb_id."&type=".$transaction_type."' target='_blank'
+                                <a href='" . env('URL_DESKTOP') . "/#/hc/employee-management/approval-monitoring/203?id=".$pjb_id."&type=".$transaction_type."' target='_blank'
                                         style='display: inline-block; padding: 12px 24px; font-size: 16px; color: white; background-color: #FB7B70; border-radius: 5px; text-decoration: none;'>
                                         Review & Approve
                                     </a>
@@ -1794,7 +1796,7 @@ class PurchaseAgreementController extends Controller
                                     <h3 style='margin-top: 0; font-size: 18px; padding-bottom: 10px;'>".$number_pjb."</h3>
                                 <!-- Approval Button -->
                                 <div style=' margin-top: 20px; align-item: center;'>
-                                <a href='" . env('URL_DESKTOP') . "/#/sales/business-consultant/pjb/259?id=".$pjb_id."&type=".$transaction_type."' target='_blank'
+                                <a href='" . env('URL_DESKTOP') . "/#/hc/employee-management/approval-monitoring/203?id=".$pjb_id."&type=".$transaction_type."' target='_blank'
                                         style='display: inline-block; padding: 12px 24px; font-size: 16px; color: white; background-color: #FB7B70; border-radius: 5px; text-decoration: none;'>
                                         Review & Approve
                                     </a>
@@ -1858,8 +1860,8 @@ class PurchaseAgreementController extends Controller
                             $sign_mkt_div_head_img = Employee::where("id",$sign_mkt_div_head_employee_id)->first();
                             $sign_mkt_div_head_url = $sign_mkt_div_head_img->signature ? config("envconfig.api1") . "/". $sign_mkt_div_head_img->signature : "";
 
-                            $logoPath = app()->basePath("public\uploads\purchase_agreement\pdf\logo.png");
-                            $logoBase64 = base64_encode(file_get_contents($logoPath));
+                            // $logoPath = app()->basePath("public\uploads\purchase_agreement\pdf\logo.png");
+                            // $logoBase64 = base64_encode(file_get_contents($logoPath));
 
                             $totalUnit = PurchaseAgreementProduct::where("purchase_agreement_id", $trxData->id)->sum("quantity");
                             $pjbProduct = PurchaseAgreementProduct::with("quoteProduct")->where("purchase_agreement_id", $trxData->id)->get();
@@ -2220,7 +2222,7 @@ class PurchaseAgreementController extends Controller
                                         <table class="header-table">
                                             <tr>
                                                 <td>
-                                                    <img alt="logo triatra" class="img-style" src="data:image/png;base64,' . $logoBase64 . '"/>
+                                                    <img alt="logo triatra" class="img-style" src="'.$logo_sysconf->value.'"/>
                                                 </td>
                                                 <td>
                                                     <div class="version-title">Version 1.2</div>
@@ -2400,7 +2402,7 @@ class PurchaseAgreementController extends Controller
                                         <table class="header-table">
                                             <tr>
                                                 <td>
-                                                    <img alt="logo triatra" class="img-style" src="data:image/png;base64,' . $logoBase64 . '"/>
+                                                    <img alt="logo triatra" class="img-style" src="'.$logo_sysconf->value.'"/>
                                                 </td>
                                                 <td>
                                                     <div class="confidential">CONFIDENTIAL</div>
@@ -2594,7 +2596,7 @@ class PurchaseAgreementController extends Controller
                                         <table class="header-table">
                                             <tr>
                                                 <td>
-                                                    <img alt="logo triatra" class="img-style" src="data:image/png;base64,' . $logoBase64 . '"/>
+                                                    <img alt="logo triatra" class="img-style" src="'.$logo_sysconf->value.'"/>
                                                 </td>
                                                 <td>
                                                     <div class="confidential">CONFIDENTIAL</div>
@@ -3057,7 +3059,7 @@ class PurchaseAgreementController extends Controller
                                         <table class="header-table">
                                             <tr>
                                                 <td>
-                                                    <img alt="logo triatra" class="img-style" src="data:image/png;base64,' . $logoBase64 . '"/>
+                                                    <img alt="logo triatra" class="img-style" src="'.$logo_sysconf->value.'"/>
                                                 </td>
                                                 <td>
                                                     <div class="confidential">CONFIDENTIAL</div>
@@ -3142,8 +3144,8 @@ class PurchaseAgreementController extends Controller
                             $sign_mkt_div_head_img = Employee::where("id",$sign_mkt_div_head_employee_id)->first();
                             $sign_mkt_div_head_url = $sign_mkt_div_head_img->signature ? config("envconfig.api1") . "/". $sign_mkt_div_head_img->signature : "";
 
-                            $logoPath = app()->basePath("public\uploads\purchase_agreement\pdf\logo.png");
-                            $logoBase64 = base64_encode(file_get_contents($logoPath));
+                            // $logoPath = app()->basePath("public\uploads\purchase_agreement\pdf\logo.png");
+                            // $logoBase64 = base64_encode(file_get_contents($logoPath));
 
                             $totalUnit = AddendumProduct::where("addendum_id", $trxData->id)->sum("quantity");
 
@@ -3505,7 +3507,7 @@ class PurchaseAgreementController extends Controller
                                         <table class="header-table">
                                             <tr>
                                                 <td>
-                                                    <img alt="logo triatra" class="img-style" src="data:image/png;base64,' . $logoBase64 . '"/>
+                                                    <img alt="logo triatra" class="img-style" src="'.$logo_sysconf->value.'"/>
                                                 </td>
                                                 <td>
                                                     <div class="version-title">Version 1.2</div>
@@ -3685,7 +3687,7 @@ class PurchaseAgreementController extends Controller
                                         <table class="header-table">
                                             <tr>
                                                 <td>
-                                                    <img alt="logo triatra" class="img-style" src="data:image/png;base64,' . $logoBase64 . '"/>
+                                                    <img alt="logo triatra" class="img-style" src="'.$logo_sysconf->value.'"/>
                                                 </td>
                                                 <td>
                                                     <div class="confidential">CONFIDENTIAL</div>
@@ -3879,7 +3881,7 @@ class PurchaseAgreementController extends Controller
                                         <table class="header-table">
                                             <tr>
                                                 <td>
-                                                    <img alt="logo triatra" class="img-style" src="data:image/png;base64,' . $logoBase64 . '"/>
+                                                    <img alt="logo triatra" class="img-style" src="'.$logo_sysconf->value.'"/>
                                                 </td>
                                                 <td>
                                                     <div class="confidential">CONFIDENTIAL</div>
@@ -4341,7 +4343,7 @@ class PurchaseAgreementController extends Controller
                                         <table class="header-table">
                                             <tr>
                                                 <td>
-                                                    <img alt="logo triatra" class="img-style" src="data:image/png;base64,' . $logoBase64 . '"/>
+                                                    <img alt="logo triatra" class="img-style" src="'.$logo_sysconf->value.'"/>
                                                 </td>
                                                 <td>
                                                     <div class="confidential">CONFIDENTIAL</div>
@@ -4453,7 +4455,7 @@ class PurchaseAgreementController extends Controller
                                     <p><strong>".$next_approver."</strong></p>
                                     <!-- Approval Button -->
                                     <div style=' margin-top: 20px; align-item: center;'>
-                                    <a href='" . env('URL_DESKTOP') . "/#/hc/employee-management/approval-monitoring/203?id=".$pjb_id."&type=".$transaction_type."' target='_blank'
+                                    <a href='" . env('URL_DESKTOP') . "/#/sales/business-consultant/pjb/259' target='_blank'
                                         style='display: inline-block; padding: 12px 24px; font-size: 16px; color: white; background-color: #FB7B70; border-radius: 5px; text-decoration: none;'>
                                         View PJB
                                     </a>
@@ -4512,7 +4514,7 @@ class PurchaseAgreementController extends Controller
                                     <p><strong>".$next_approver."</strong></p>
                                     <!-- Approval Button -->
                                     <div style=' margin-top: 20px; align-item: center;'>
-                                   <a href='" . env('URL_DESKTOP') . "/#/hc/employee-management/approval-monitoring/203?id=".$pjb_id."&type=".$transaction_type."' target='_blank'
+                                    <a href='" . env('URL_DESKTOP') . "/#/sales/business-consultant/pjb/259' target='_blank'
                                         style='display: inline-block; padding: 12px 24px; font-size: 16px; color: white; background-color: #FB7B70; border-radius: 5px; text-decoration: none;'>
                                         View PJB
                                     </a>
@@ -4655,7 +4657,7 @@ class PurchaseAgreementController extends Controller
                                 <div style='text-align: center; background-color: #FFFFFF; border-radius: 10px; padding: 20px; border: 1px solid #e0e0e0;'>
                                     <img src='https://ik.imagekit.io/5axns476ml/WORK/PJB/PNG/Rejected.png?updatedAt=1732509012043' alt='Dikantor' width='50''>
                                     <h3 style='margin-top: 0; font-size: 18px; padding: 10px;'>". $number_pjb ."</h3>
-                                       <p> Has Been Approved - by <strong>".$name_reject."</strong></p>
+                                       <p> Has Been Rejected - by <strong>".$name_reject."</strong></p>
                                     <p>Remark:</p>
                                     <div style='background-color: #FFFFFF; border-radius: 10px; padding: 20px; border: 1px solid #e0e0e0;'>
                                         ".$reason."
@@ -4679,10 +4681,11 @@ class PurchaseAgreementController extends Controller
                         $existingResult = Addendum::findOrFail($approvalData->trx_id);
                         $remark = $trxData->remark_delivery;
                         $staging = $trxData->latest_status;
-                        $bc_name = $trxData->quote->employee->full_name;
+                        $bc_name = $trxData->purchase_agreement->quote->employee->full_name;
                         $number_pjb = $trxData->agreement_number;
                         $nameApproverData = Employee::where('user_id', $userId)->first();
                         $name_reject = $nameApproverData->full_name;
+                        $pjb_id = $trxData->id;
 
                         $bodyMail = "
                             <div style='margin: 20px; font-family: Arial, sans-serif; color: #333; max-width: 600px;'>
@@ -4691,7 +4694,7 @@ class PurchaseAgreementController extends Controller
                                 <div style='text-align: center; background-color: #FFFFFF; border-radius: 10px; padding: 20px; border: 1px solid #e0e0e0;'>
                                     <img src='https://ik.imagekit.io/5axns476ml/WORK/PJB/PNG/Rejected.png?updatedAt=1732509012043' alt='cancel' width='50''>
                                     <h3 style='margin-top: 0; font-size: 18px; padding: 10px;'>". $number_pjb ."</h3>
-                                    <p> Has Been Approved - by <strong>".$name_reject."</strong></p>
+                                    <p> Has Been Rejected - by <strong>".$name_reject."</strong></p>
                                     <p>Remark:</p>
                                     <div style='background-color: #FFFFFF; border-radius: 10px; padding: 20px; border: 1px solid #e0e0e0;'>
                                         ".$reason."
@@ -5359,40 +5362,54 @@ class PurchaseAgreementController extends Controller
 
     public function getApproverList(Request $request, $id)
     {
-        $approverList = Approval::with("employee.organizationAssignments.position")->where("trx_id", $id)->where("flow_name", "PJB")->where(function ($q) {
-            $q->where('processed', 'approved')
-                ->orWhere('processed', 'waiting');
-        })->get();
+        // $approverList = Approval::where("trx_id", $id)->where("flow_name", "PJB")->where(function ($q) {
+        //     $q->where('processed', 'approved')
+        //         ->orWhere('processed', 'waiting');
+        // })->get();
+        $approverList = DB::select(
+            "
+                SELECT DISTINCT
+                    ms_employees.full_name,
+                    ms_employees.id
+                FROM trx_approvals JOIN `main-db`.ms_employees ON trx_approvals.employee_id = ms_employees.id
+                WHERE trx_id = 38 AND flow_name = 'PJB' AND (processed = 'approved' OR processed = 'waiting')
+            "
+        );
         $mktHead = Position::where("sname", "MARKETING DIVISION HEAD")->first();
         $organizationAssignment = OrganizationAssignment::with("employee")->where("position_id", $mktHead->id)->where("work_location_id", 25)->first();
-        $data = $approverList->map(function ($item, $index) {
-            $position = "";
-            switch ($index) {
-                case 0:
-                    $position = "SALES";
-                    break;
-                case 1:
-                    $position = "MARKETING";
-                    break;
-                case 2:
-                    $position = "FINANCE";
-                    break;
-                case 3:
-                    $position = "LEGAL";
-                    break;
+        $data = [];
+        if (is_array($approverList)) {
+            foreach ($approverList as $index => $item) {
+                $position = "";
+                switch ($index) {
+                    case 0:
+                        $position = "SALES";
+                        break;
+                    case 1:
+                        $position = "MARKETING";
+                        break;
+                    case 2:
+                        $position = "FINANCE";
+                        break;
+                    case 3:
+                        $position = "LEGAL";
+                        break;
+                }
+                $data[] = [
+                    'employee_id' => $item->id,
+                    'employee_name' => $item->full_name,
+                    'employee_position' => $position,
+                ];
             }
-            return [
-                'employee_id' => $item['employee']['id'],
-                'employee_name' => $item['employee']['full_name'],
-                'employee_position' => $position,
-            ];
-        });
+        }
 
-        $data->push([
-            "employee_id" => $organizationAssignment->employee->id,
-            "employee_name" => $organizationAssignment->employee->full_name,
-            "employee_position" => $mktHead->sname
-        ]);
+        if (is_array($data)) {
+            $data[] = [
+                "employee_id" => $organizationAssignment->employee->id,
+                "employee_name" => $organizationAssignment->employee->full_name,
+                "employee_position" => $mktHead->sname
+            ];
+        }
         return response()->json([
             "approver_list" => $data
         ]);
