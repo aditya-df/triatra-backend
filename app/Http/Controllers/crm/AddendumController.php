@@ -977,6 +977,68 @@ class AddendumController extends Controller
 
                 $addendum->approval_id = $approval['values']->id;
                 $addendum->latest_status = "Pending approval by Sales Manager";
+
+                // Email Req Approval for reject addendum
+                $number_pjb = $addendum->agreement_number;
+                $pjb_id = $addendum->id;
+                $transaction_type = "pjb";
+
+                $get_user = User::where('id', $userId)->first();
+
+                $bodyMail = "
+
+                <div style='margin: 20px; font-family: Arial, sans-serif; color: #333; max-width: 600px;'>
+                        <strong><p>Dear Name ".$addendum->approval->employee->full_name.",</p></strong>
+                        <p>Please review and approve the PJB. Please ensure all data is accurate and correct.</p>
+
+                           <div style='display: flex; align-items: center; margin-bottom: 20px;'>
+                              <img src='https://ui-avatars.com/api/?name=" . $get_user->sname . "&background=A0A2CE&color=fff'
+                                alt='" . $get_user->sname . "'
+                                style='border-radius: 50%; width: 48px; height: 48px; margin-right: 10px;'>
+                                <div>
+                                <strong style='display: block;'>" . $get_user->sname . "</strong>
+                                <span style='color: #888;'>Requester</span>
+                            </div>
+                        </div>
+
+                        <div style='text-align: center; background-color: #FFFFFF; border-radius: 10px; padding: 20px; border: 1px solid #e0e0e0;'>
+                          <p>Is sending you a request to approve this PJB</p>
+                            <h3 style='margin-top: 0; font-size: 18px; padding-bottom: 10px;'>".$number_pjb."</h3>
+                        <!-- Approval Button -->
+                        <div style=' margin-top: 20px; align-item: center;'>
+                           <a href='" . env('URL_DESKTOP') . " /#/hc/employee-management/approval-monitoring/203?id=".$pjb_id."&type=".$transaction_type."' target='_blank'
+                                style='display: inline-block; padding: 12px 24px; font-size: 16px; color: white; background-color: #FB7B70; border-radius: 5px; text-decoration: none;'>
+                                Review & Approve
+                            </a>
+                        </div>
+
+                        </div>
+
+                        <p style='margin-top: 20px;'>Approval is required before proceeding. Thank you for your prompt attention to this matter. Thank you!</p>
+                            <p>Best regards,
+                        <strong>
+                            <br>Sales Division<br>PT Triatra Sinergia Pratama</p>
+                        </strong>
+                    </div>
+                </div>
+            ";
+
+                $currentDateTime = date('Y-m-d H:i:s');
+
+                // send mail
+                $newMail = new EmailQueue;
+                $newMail->recipient_email = $addendum->approval->employee->office_email;
+                $newMail->user_id_target = $addendum->approval->employee->user_id;
+                $newMail->subject = 'Request Approval '. $number_pjb ;
+                $newMail->email_type = 'dikantor';
+                $newMail->email_body_custom = $bodyMail;
+                $newMail->action_from = 'Request Approval PJB';
+                $newMail->status_send = false;
+                $newMail->created_by = $userId;
+                $newMail->created_at = $currentDateTime;
+                $newMail->updated_at = $currentDateTime;
+
+                $newMail->save();
             }
 
             $addendum->save();
