@@ -59,6 +59,7 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     $router->get('/addendum/attachment/download/{id}', 'crm\AddendumController@getAttachment');
     $router->post("/addendum/attachment/upload/{id}",'crm\AddendumController@uploadAttachment');
     $router->put("/addendum/status/update/{id}",'crm\AddendumController@updateStatus');
+    $router->get("/addendum/check/status/{id}", 'crm\AddendumController@checkStatusAddendum');
 
     // VHS - mobile
     $router->post('/vhs/index-mobile', 'VendorHeldStocksController@getTotalTransaction');
@@ -210,6 +211,10 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     ]);
 
     // PCR
+    $router->get('/pcr/list-type-pcr', [
+        // 'middleware' => 'access:PCR - INDEX',
+        'uses' => 'PriceCalculationRequestsController@listTypePCR',
+    ]);
     $router->post('/pcr/index', [
         // 'middleware' => 'access:PCR - INDEX',
         'uses' => 'PriceCalculationRequestsController@index',
@@ -218,9 +223,17 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
         // 'middleware' => 'access:PCR - INDEX',
         'uses' => 'PriceCalculationRequestsController@saveApproval',
     ]);
-    $router->get('/pcr/{id}', [
+    $router->get('/pcr/detail-approval/{id}', [
         // 'middleware' => 'access:PCR - INDEX',
-        'uses' => 'PriceCalculationRequestsController@getById',
+        'uses' => 'PriceCalculationRequestsController@getByIdApproval',
+    ]);
+    $router->get('/pcr/detail-price-calculation/{id}', [
+        // 'middleware' => 'access:PCR - INDEX',
+        'uses' => 'PriceCalculationRequestsController@getByIdPriceCalculation',
+    ]);
+    $router->get('/pcr/product/{id}', [
+        // 'middleware' => 'access:PCR - INDEX',
+        'uses' => 'PriceCalculationRequestsController@getProductById',
     ]);
     $router->post('/pcr/submit-product/{id}', [
         // 'middleware' => 'access:PCR - INDEX',
@@ -267,6 +280,10 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     $router->get('/spk/{id}', [
         // 'middleware' => 'access:SPK - INDEX',
         'uses' => 'WorkOrderLettersController@getById',
+    ]);
+    $router->get('/spk/product/{id}', [
+        // 'middleware' => 'access:SPK - INDEX',
+        'uses' => 'WorkOrderLettersController@getProductById',
     ]);
 
     //not yet used

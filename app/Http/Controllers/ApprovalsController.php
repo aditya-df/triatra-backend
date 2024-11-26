@@ -535,83 +535,79 @@ class ApprovalsController extends BaseController
 
             $levelProcess = $approvalData->level + 1;
             /////////////////
+            if (strpos($approvalData->flow_name, 'Price Calculation Request') !== false) {
+                $trxData = PriceCalculationRequest::where('id', $approvalData->trx_id)->first();
 
-            switch ($approvalData->flow_name) {
-                case 'Presences':
-                    $trxData = Presence::where('id', $approvalData->trx_id)->first();
+                if (!$trxData) {
+                    return response()->json(['status' => 500, 'values' => 'No transaction found!']);
+                }
+            } else {
+                switch ($approvalData->flow_name) {
+                    case 'Presences':
+                        $trxData = Presence::where('id', $approvalData->trx_id)->first();
 
-                    if (!$trxData) {
-                        return response()->json(['status' => 500, 'values' => 'No transaction found!']);
-                    }
+                        if (!$trxData) {
+                            return response()->json(['status' => 500, 'values' => 'No transaction found!']);
+                        }
 
-                    $oraData = OrganizationAssignment::where('id', $trxData->ora_id)->first();
+                        $oraData = OrganizationAssignment::where('id', $trxData->ora_id)->first();
 
-                    if (!$oraData) {
-                        return response()->json(['status' => 500, 'values' => 'No ORA data found!']);
-                    }
+                        if (!$oraData) {
+                            return response()->json(['status' => 500, 'values' => 'No ORA data found!']);
+                        }
 
-                    $findEmployee = Employee::where('id', $trxData->employee_id)->first();
-                    if (!$findEmployee) {
-                        return response()->json(['status' => 500, 'values' => 'No employee found!']);
-                    }
+                        $findEmployee = Employee::where('id', $trxData->employee_id)->first();
+                        if (!$findEmployee) {
+                            return response()->json(['status' => 500, 'values' => 'No employee found!']);
+                        }
 
-                    $formattedDate = Carbon::parse($trxData->check_date)->isoFormat('D MMMM YYYY');
-                    $bodyMail = "
-                        <div " . 'style="margin: 20px"' . ">
-                        Dengan hormat,
-                        <br>
-                        <br>
-                        <b> $findEmployee->nrp - $findEmployee->full_name </b> telah mengajukan permintaan persetujuan presensi backdate
-                        untuk tanggal $formattedDate pada jenjang ke $levelProcess,
-                        Mohon segera melakukan proses pengecekkan.
-                        <br>
-                        <br> 
-                        Terima kasih dan Salam Hormat,
-                        <br>
-                        </div>
-                    ";
+                        $formattedDate = Carbon::parse($trxData->check_date)->isoFormat('D MMMM YYYY');
+                        $bodyMail = "
+                            <div " . 'style="margin: 20px"' . ">
+                            Dengan hormat,
+                            <br>
+                            <br>
+                            <b> $findEmployee->nrp - $findEmployee->full_name </b> telah mengajukan permintaan persetujuan presensi backdate
+                            untuk tanggal $formattedDate pada jenjang ke $levelProcess,
+                            Mohon segera melakukan proses pengecekkan.
+                            <br>
+                            <br> 
+                            Terima kasih dan Salam Hormat,
+                            <br>
+                            </div>
+                        ";
 
-                    $san = $this->addnewApproval($approvalData->flow_name, $userId, $oraData->id, $oraData->employee_id, $oraData->work_location_id, date('Y-m-d'), $trxData->id, $levelProcess, $bodyMail);
+                        $san = $this->addnewApproval($approvalData->flow_name, $userId, $oraData->id, $oraData->employee_id, $oraData->work_location_id, date('Y-m-d'), $trxData->id, $levelProcess, $bodyMail);
 
-                    if (!$san['status']) {
-                        DB::rollback();
-                        return response()->json(['status' => 500, 'values' => $san]);
-                    }
-                    break;
-                case 'E-SPB':
-                    $trxData = SpbHeader::where('id', $approvalData->trx_id)->first();
+                        if (!$san['status']) {
+                            DB::rollback();
+                            return response()->json(['status' => 500, 'values' => $san]);
+                        }
+                        break;
+                    case 'E-SPB':
+                        $trxData = SpbHeader::where('id', $approvalData->trx_id)->first();
 
-                    if (!$trxData) {
-                        return response()->json(['status' => 500, 'values' => 'No transaction found!']);
-                    }
-                    break;
-                case 'MTC TECHNICAL':
-                    $trxData = MtcTechnicalDetail::where('id', $approvalData->trx_id)->first();
+                        if (!$trxData) {
+                            return response()->json(['status' => 500, 'values' => 'No transaction found!']);
+                        }
+                        break;
+                    case 'MTC TECHNICAL':
+                        $trxData = MtcTechnicalDetail::where('id', $approvalData->trx_id)->first();
 
-                    if (!$trxData) {
-                        return response()->json(['status' => 500, 'values' => 'No transaction found!']);
-                    }
-                    break;
+                        if (!$trxData) {
+                            return response()->json(['status' => 500, 'values' => 'No transaction found!']);
+                        }
+                        break;
 
-                case 'Price Calculation Request Job Order':
-                case 'Price Calculation Request General Overhaul':
-                case 'Price Calculation Request Ordinary':
-                    $trxData = PriceCalculationRequest::where('id', $approvalData->trx_id)->first();
+                    case 'Surat Perintah Kerja':
+                        $trxData = WorkOrderLetter::where('id', $approvalData->trx_id)->first();
 
-                    if (!$trxData) {
-                        return response()->json(['status' => 500, 'values' => 'No transaction found!']);
-                    }
-                    break;
-
-                case 'Surat Perintah Kerja':
-                    $trxData = WorkOrderLetter::where('id', $approvalData->trx_id)->first();
-
-                    if (!$trxData) {
-                        return response()->json(['status' => 500, 'values' => 'No transaction found!']);
-                    }
-                    break;
+                        if (!$trxData) {
+                            return response()->json(['status' => 500, 'values' => 'No transaction found!']);
+                        }
+                        break;
+                }
             }
-
 
             // update aproval_id
             $existingData = Approval::findOrFail($approvalId);
@@ -621,72 +617,78 @@ class ApprovalsController extends BaseController
             $existingData->save();
             DB::commit();
 
-            switch ($approvalData->flow_name) {
-                case 'Presences':
-                    if ($san['finish'] == true) {
-                        // update status at trx
-                        $statusNew = 'approved';
-                        $formattedDate = Carbon::parse($trxData->check_date)->isoFormat('D MMMM YYYY');
+            if (strpos($approvalData->flow_name, 'Price Calculation Request') !== false) {
+                $resultPCR = $this->approvePCR($existingData, $userId, $approvalData, $request);
+                if ($resultPCR) {
+                    $result[] = $resultPCR;
+                }
+            } else {
+                switch ($approvalData->flow_name) {
+                    case 'Presences':
+                        if ($san['finish'] == true) {
+                            // update status at trx
+                            $statusNew = 'approved';
+                            $formattedDate = Carbon::parse($trxData->check_date)->isoFormat('D MMMM YYYY');
+                            $bodyMail = "
+                                <div " . 'style="margin: 20px"' . ">
+                                Dengan hormat,
+                                <br>
+                                <br>
+                                Pengajuan presnsi backdate tipe $trxData->check_type anda pada tanggal $formattedDate telah di setujui 
+                                <br>
+                                <br> 
+                                Terima kasih dan Salam Hormat,
+                                <br>
+                                </div>
+                            ";
+
+                            $currentDateTime = date('Y-m-d H:i:s');
+                            $newMail = new EmailQueue;
+                            $newMail->recipient_email = $findEmployee->office_email;
+                            $newMail->subject = 'Approval Presence Backdate';
+                            $newMail->user_id_target = $findEmployee->user_id;
+                            $newMail->email_body_custom = $bodyMail;
+                            $newMail->action_from = 'approval';
+                            $newMail->status_send = false;
+                            $newMail->created_by = $userId;
+                            $newMail->created_at = $currentDateTime;
+                            $newMail->updated_at = $currentDateTime;
+
+                            $newMail->save();
+                        } else {
+                            $statusNew = 'pending ' . $levelProcess . ' ' . $san['approverPosition'];
+                        }
+
+                        // update aproval_id
+                        $existingDataPresence = Presence::findOrFail($approvalData->trx_id);
+                        if ($san['values'] != 'Done approve') {
+                            $existingDataPresence->approval_id = $san['values']->id;
+                        }
+                        $existingDataPresence->status = $statusNew;
+
+                        $existingDataPresence->save();
+                        DB::commit();
+
+                        break;
+                    case 'E-SPB':
+                        $existingDataSpb = SpbHeader::findOrFail($approvalData->trx_id);
+                        $existingDataSpb->latest_status = "Released";
+                        $existingDataSpb->save();
+                        DB::commit();
+
+                        $addSpbLog = new SpbLog;
+                        $addSpbLog->created_by = $existingDataSpb->created_by;
+                        $addSpbLog->spb_header_id = $existingDataSpb->id;
+                        $addSpbLog->status = $existingDataSpb->latest_status;
+                        $addSpbLog->save();
+
+                        $findEmployee = Employee::where('user_id', $existingDataSpb->created_by)->first();
+                        if (!$findEmployee) {
+                            return response()->json(['status' => 500, 'values' => 'No employee found!']);
+                        }
+
+
                         $bodyMail = "
-                            <div " . 'style="margin: 20px"' . ">
-                            Dengan hormat,
-                            <br>
-                            <br>
-                            Pengajuan presnsi backdate tipe $trxData->check_type anda pada tanggal $formattedDate telah di setujui 
-                            <br>
-                            <br> 
-                            Terima kasih dan Salam Hormat,
-                            <br>
-                            </div>
-                        ";
-
-                        $currentDateTime = date('Y-m-d H:i:s');
-                        $newMail = new EmailQueue;
-                        $newMail->recipient_email = $findEmployee->office_email;
-                        $newMail->subject = 'Approval Presence Backdate';
-                        $newMail->user_id_target = $findEmployee->user_id;
-                        $newMail->email_body_custom = $bodyMail;
-                        $newMail->action_from = 'approval';
-                        $newMail->status_send = false;
-                        $newMail->created_by = $userId;
-                        $newMail->created_at = $currentDateTime;
-                        $newMail->updated_at = $currentDateTime;
-
-                        $newMail->save();
-                    } else {
-                        $statusNew = 'pending ' . $levelProcess . ' ' . $san['approverPosition'];
-                    }
-
-                    // update aproval_id
-                    $existingDataPresence = Presence::findOrFail($approvalData->trx_id);
-                    if ($san['values'] != 'Done approve') {
-                        $existingDataPresence->approval_id = $san['values']->id;
-                    }
-                    $existingDataPresence->status = $statusNew;
-
-                    $existingDataPresence->save();
-                    DB::commit();
-
-                    break;
-                case 'E-SPB':
-                    $existingDataSpb = SpbHeader::findOrFail($approvalData->trx_id);
-                    $existingDataSpb->latest_status = "Released";
-                    $existingDataSpb->save();
-                    DB::commit();
-
-                    $addSpbLog = new SpbLog;
-                    $addSpbLog->created_by = $existingDataSpb->created_by;
-                    $addSpbLog->spb_header_id = $existingDataSpb->id;
-                    $addSpbLog->status = $existingDataSpb->latest_status;
-                    $addSpbLog->save();
-
-                    $findEmployee = Employee::where('user_id', $existingDataSpb->created_by)->first();
-                    if (!$findEmployee) {
-                        return response()->json(['status' => 500, 'values' => 'No employee found!']);
-                    }
-
-
-                    $bodyMail = "
                         <div " . 'style="margin: 20px"' . ">
                         Dengan hormat,
                         <br>
@@ -699,103 +701,95 @@ class ApprovalsController extends BaseController
                         </div>
                     ";
 
-                    $currentDateTime = date('Y-m-d H:i:s');
-                    $newMail = new EmailQueue;
-                    $newMail->recipient_email = $findEmployee->office_email;
-                    $newMail->subject = 'Form E-SPB (Approved)';
-                    $newMail->user_id_target = $findEmployee->user_id;
-                    $newMail->email_body_custom = $bodyMail;
-                    $newMail->action_from = 'approval';
-                    $newMail->status_send = false;
-                    $newMail->created_by = $userId;
-                    $newMail->created_at = $currentDateTime;
-                    $newMail->updated_at = $currentDateTime;
+                        $currentDateTime = date('Y-m-d H:i:s');
+                        $newMail = new EmailQueue;
+                        $newMail->recipient_email = $findEmployee->office_email;
+                        $newMail->subject = 'Form E-SPB (Approved)';
+                        $newMail->user_id_target = $findEmployee->user_id;
+                        $newMail->email_body_custom = $bodyMail;
+                        $newMail->action_from = 'approval';
+                        $newMail->status_send = false;
+                        $newMail->created_by = $userId;
+                        $newMail->created_at = $currentDateTime;
+                        $newMail->updated_at = $currentDateTime;
 
-                    $newMail->save();
-                    break;
-                case 'MTC TECHNICAL':
-                    $existingDataMtcTech = MtcTechnicalDetail::findOrFail($approvalData->trx_id);
-                    $status_approve = '';
-                    if ($existingDataMtcTech->status == "Submitted") {
-                        $existingDataMtcTech->status = "Approved";
-                        $status_approve = 'Persetujuan';
-                    } else {
-                        $existingDataMtcTech->status = "Canceled";
-                        $status_approve = 'Pembatalan';
-                    }
+                        $newMail->save();
+                        break;
+                    case 'MTC TECHNICAL':
+                        $existingDataMtcTech = MtcTechnicalDetail::findOrFail($approvalData->trx_id);
+                        $status_approve = '';
+                        if ($existingDataMtcTech->status == "Submitted") {
+                            $existingDataMtcTech->status = "Approved";
+                            $status_approve = 'Persetujuan';
+                        } else {
+                            $existingDataMtcTech->status = "Canceled";
+                            $status_approve = 'Pembatalan';
+                        }
 
-                    $existingDataMtcTech->updated_by = $userId;
-                    $existingDataMtcTech->save();
-                    DB::commit();
+                        $existingDataMtcTech->updated_by = $userId;
+                        $existingDataMtcTech->save();
+                        DB::commit();
 
-                    $check_mtc_tech = MtcTechnicalDetail::where('mtc_technical_id', '=', $existingDataMtcTech->mtc_technical_id)
-                        ->whereIn('status', array('Submitted', 'Request Cancel'))
-                        ->first();
+                        $check_mtc_tech = MtcTechnicalDetail::where('mtc_technical_id', '=', $existingDataMtcTech->mtc_technical_id)
+                            ->whereIn('status', array('Submitted', 'Request Cancel'))
+                            ->first();
 
-                    if (!$check_mtc_tech) {
-                        $update_mtch_tech_header = MtcTechnical::findOrFail($existingDataMtcTech->mtc_technical_id);
-                        $update_mtch_tech_header->latest_status = 'Fully Approved';
-                        $update_mtch_tech_header->updated_by = $userId;
-                        $update_mtch_tech_header->latest_status->save();
+                        if (!$check_mtc_tech) {
+                            $update_mtch_tech_header = MtcTechnical::findOrFail($existingDataMtcTech->mtc_technical_id);
+                            $update_mtch_tech_header->latest_status = 'Fully Approved';
+                            $update_mtch_tech_header->updated_by = $userId;
+                            $update_mtch_tech_header->latest_status->save();
 
-                        $get_order_no = OrderNumber::where('id', '=', $update_mtch_tech_header->order_number_id)->first();
-                    }
-
-
-                    $findEmployee = Employee::where('user_id', $existingDataMtcTech->created_by)->first();
-                    if (!$findEmployee) {
-                        return response()->json(['status' => 500, 'values' => 'No employee found!']);
-                    }
+                            $get_order_no = OrderNumber::where('id', '=', $update_mtch_tech_header->order_number_id)->first();
+                        }
 
 
-                    $bodyMail = "
-                        <div " . 'style="margin: 20px"' . ">
-                        Dengan hormat,
-                        <br>
-                        <br>
-                        Pengajuan $status_approve MTC Technical anda $get_order_no->order_number : $existingDataMtcTech->activity telah di setujui 
-                        <br>
-                        <br> 
-                        Terima kasih dan Salam Hormat,
-                        <br>
-                        </div>
-                    ";
+                        $findEmployee = Employee::where('user_id', $existingDataMtcTech->created_by)->first();
+                        if (!$findEmployee) {
+                            return response()->json(['status' => 500, 'values' => 'No employee found!']);
+                        }
 
-                    $currentDateTime = date('Y-m-d H:i:s');
-                    $newMail = new EmailQueue;
-                    $newMail->recipient_email = $findEmployee->office_email;
-                    $newMail->subject = 'Form E-SPB (' . $status_approve . ')';
-                    $newMail->user_id_target = $findEmployee->user_id;
-                    $newMail->email_body_custom = $bodyMail;
-                    $newMail->action_from = 'approval';
-                    $newMail->status_send = false;
-                    $newMail->created_by = $userId;
-                    $newMail->created_at = $currentDateTime;
-                    $newMail->updated_at = $currentDateTime;
 
-                    $newMail->save();
-                    break;
+                        $bodyMail = "
+                            <div " . 'style="margin: 20px"' . ">
+                            Dengan hormat,
+                            <br>
+                            <br>
+                            Pengajuan $status_approve MTC Technical anda $get_order_no->order_number : $existingDataMtcTech->activity telah di setujui 
+                            <br>
+                            <br> 
+                            Terima kasih dan Salam Hormat,
+                            <br>
+                            </div>
+                        ";
 
-                case 'Price Calculation Request Job Order':
-                case 'Price Calculation Request General Overhaul':
-                case 'Price Calculation Request Ordinary':
-                    $resultPCR = $this->approvePCR($existingData, $userId, $approvalData, $request);
-                    if ($resultPCR) {
-                        $result[] = $resultPCR;
-                    }
-                    break;
+                        $currentDateTime = date('Y-m-d H:i:s');
+                        $newMail = new EmailQueue;
+                        $newMail->recipient_email = $findEmployee->office_email;
+                        $newMail->subject = 'Form E-SPB (' . $status_approve . ')';
+                        $newMail->user_id_target = $findEmployee->user_id;
+                        $newMail->email_body_custom = $bodyMail;
+                        $newMail->action_from = 'approval';
+                        $newMail->status_send = false;
+                        $newMail->created_by = $userId;
+                        $newMail->created_at = $currentDateTime;
+                        $newMail->updated_at = $currentDateTime;
 
-                case 'Surat Perintah Kerja':
-                    $resultSPK = $this->approveSPK($existingData, $userId, $approvalData);
-                    if ($resultSPK) {
-                        $result[] = $resultSPK;
-                    }
-                    break;
+                        $newMail->save();
+                        break;
 
-                case 'Overtimes':
-                    // Code for type B
-                    return response()->json(['status' => 500, 'values' => 'Not maintain yet!']);
-                    break;
+                    case 'Surat Perintah Kerja':
+                        $resultSPK = $this->approveSPK($existingData, $userId, $approvalData);
+                        if ($resultSPK) {
+                            $result[] = $resultSPK;
+                        }
+                        break;
+
+                    case 'Overtimes':
+                        // Code for type B
+                        return response()->json(['status' => 500, 'values' => 'Not maintain yet!']);
+                        break;
+                }
             }
         }
 
@@ -3674,7 +3668,6 @@ class ApprovalsController extends BaseController
             $get_token_crm = $this->globalController->get_token_crm_triatra();
             if ($get_token_crm != 'failed get token') {
                 $status_token = 'finish';
-                // break;
             }
             $limit_loop++;
         }
@@ -3686,13 +3679,12 @@ class ApprovalsController extends BaseController
             return $data;
         }
 
-        // Do something with the response (e.g., display or process it)
         $token = $get_token_crm;
 
         $payload = array(
             'kre_validity_to' => null,
             'kre_pricing_date' => null,
-            'kre_pcr_status' => 3,
+            'kre_pcr_status' => 2, // Confirmed
             'kre_lead_time' => null,
             'kre_delivery_term' => null,
             'kre_waranty' => null,
@@ -3730,7 +3722,6 @@ class ApprovalsController extends BaseController
         $decode3 = json_decode($response3);
 
         if (isset($decode3->error)) {
-            // Handle the case where the cURL request failed
             $existingData->processed = 'waiting';
             $existingData->save();
 
@@ -3794,8 +3785,6 @@ class ApprovalsController extends BaseController
         $decode3 = json_decode($response3);
 
         if (isset($decode3->error)) {
-            // Handle the case where the cURL request failed
-
             $existingDataPCR->update([
                 'updated_at' => Carbon::now(),
                 'updated_by' => $userId,
@@ -3933,7 +3922,6 @@ class ApprovalsController extends BaseController
             $get_token_crm = $this->globalController->get_token_crm_triatra();
             if ($get_token_crm != 'failed get token') {
                 $status_token = 'finish';
-                // break;
             }
             $limit_loop++;
         }
@@ -3944,7 +3932,6 @@ class ApprovalsController extends BaseController
             $data['message'] = $errorMessage . 'Failed to get crm token!';
             return $data;
         }
-        // Do something with the response (e.g., display or process it)
         $token = $get_token_crm;
 
         $payload = array(
@@ -3987,7 +3974,6 @@ class ApprovalsController extends BaseController
         $decode3 = json_decode($response3);
 
         if (isset($decode3->error)) {
-            // Handle the case where the cURL request failed
             $existingData->processed = 'waiting';
             $existingData->save();
 
@@ -4051,8 +4037,6 @@ class ApprovalsController extends BaseController
         $decode3 = json_decode($response3);
 
         if (isset($decode3->error)) {
-            // Handle the case where the cURL request failed
-
             $existingDataPCR->update([
                 'updated_at' => Carbon::now(),
                 'updated_by' => $userId,
@@ -4192,7 +4176,6 @@ class ApprovalsController extends BaseController
             $get_token_crm = $this->globalController->get_token_crm_triatra();
             if ($get_token_crm != 'failed get token') {
                 $status_token = 'finish';
-                // break;
             }
             $limit_loop++;
         }
@@ -4208,7 +4191,6 @@ class ApprovalsController extends BaseController
             return $data;
         }
 
-        // Do something with the response (e.g., display or process it)
         $token = $get_token_crm;
 
         // Get Dikantor token untuk akses API create SRO
@@ -4233,7 +4215,6 @@ class ApprovalsController extends BaseController
         $decode3 = json_decode($response3);
 
         if (isset($decode3->error)) {
-            // Handle the case where the cURL request failed
             $existingData->processed = 'waiting';
             $existingData->save();
 
@@ -4271,12 +4252,12 @@ class ApprovalsController extends BaseController
                 $pmactivityType = "912";
                 break;
             case 'General Overhaul':
-                $orderType = "ZS05";
-                $pmactivityType = "916";
-                break;
-            case 'Ordinary':
                 $orderType = "ZS06";
                 $pmactivityType = "917";
+                break;
+            case 'Ordinary':
+                $orderType = "ZS05";
+                $pmactivityType = "916";
                 break;
 
             default:
@@ -4285,6 +4266,13 @@ class ApprovalsController extends BaseController
         }
 
         if (!$existingDataSPK->quote->quoteProduct[0]->serial_number_product) {
+            $existingData->processed = 'waiting';
+            $existingData->save();
+
+            $existingDataSPK->integration_status = "fail to sap";
+            $existingDataSPK->updated_by = $userId;
+            $existingDataSPK->save();
+
             $data['status'] = 500;
             $data['result'] = $resultError;
             $data['message'] = $errorMessage . 'cURL Create SRO error: No data serial number product!';
@@ -4324,7 +4312,6 @@ class ApprovalsController extends BaseController
         $decode3 = json_decode($response3);
 
         if (isset($decode3->error)) {
-            // Handle the case where the cURL request failed
             $existingData->processed = 'waiting';
             $existingData->save();
 
@@ -4373,7 +4360,7 @@ class ApprovalsController extends BaseController
         $payload = array(
             'kre_sro_status@odata.bind' => "/kre_sro_statuses(kre_sro_status_code='$sroStatus')",
             'kre_sro_number' => $sroNumber,
-            'statecode' => 0,
+            'statecode' => 0, // Active
         );
         $payload = json_encode($payload);
 
@@ -4410,7 +4397,6 @@ class ApprovalsController extends BaseController
         $decode3 = json_decode($response3);
 
         if (isset($decode3->error)) {
-            // Handle the case where the cURL request failed
             $existingData->processed = 'waiting';
             $existingData->save();
 
@@ -4626,7 +4612,6 @@ class ApprovalsController extends BaseController
             $get_token_crm = $this->globalController->get_token_crm_triatra();
             if ($get_token_crm != 'failed get token') {
                 $status_token = 'finish';
-                // break;
             }
             $limit_loop++;
         }
@@ -4641,13 +4626,12 @@ class ApprovalsController extends BaseController
             $data['message'] = $errorMessage . 'Failed to get crm token!';
             return $data;
         }
-        // Do something with the response (e.g., display or process it)
         $token = $get_token_crm;
 
         $payload = array(
             'kre_sro_status@odata.bind' => null,
             'kre_sro_number' => null,
-            'statecode' => 1,
+            'statecode' => 1, // Inactive
         );
         $payload = json_encode($payload);
 
@@ -4803,6 +4787,4 @@ class ApprovalsController extends BaseController
         $data['message'] = '';
         return $data;
     }
-
-    /* --------------------------------------*/
 }
