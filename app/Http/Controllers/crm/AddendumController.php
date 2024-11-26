@@ -1823,12 +1823,14 @@ class AddendumController extends Controller
         if ($addendum) {
             return response()->json([
                 "message" => "PJB ID already have addendum",
-                "addendum_id" => $addendum->id
+                "data" => [
+                    "addendum_id" => $addendum->id
+                ]
             ]);
         } else {
             return response()->json([
                 "message" => "PJB ID not have addendum yet",
-                "addendum_id" => null
+                "data" => null,
             ]);
         }
 

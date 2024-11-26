@@ -6971,12 +6971,12 @@ class PurchaseAgreementController extends Controller
             }
 
             if($file_type === "file_pjb_sign_bod") {
-                $file_pjb_sign_bod = app()->basePath("public/uploads/purchase_agreement/" . $addendum->file_pjb_sign_bod ?? "") ?? "";
+                $file_pjb_sign_bod = app()->basePath("public/uploads/addendum/" . $addendum->file_pjb_sign_bod ?? "") ?? "";
                 return response()->json([
                     "file_size" => number_format(filesize($file_pjb_sign_bod)/1024),
                 ]);
             } else if ($file_type === "file_pjb_sign_customer") {
-                $file_pjb_sign_customer = app()->basePath("public/uploads/purchase_agreement/" . $addendum->file_pjb_sign_customer ?? "") ?? "";
+                $file_pjb_sign_customer = app()->basePath("public/uploads/addendum/" . $addendum->file_pjb_sign_customer ?? "") ?? "";
                 return response()->json([
                     "file_size" => number_Format(filesize($file_pjb_sign_customer)/1024),
                 ]);
