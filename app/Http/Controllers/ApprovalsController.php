@@ -3684,7 +3684,7 @@ class ApprovalsController extends BaseController
         $payload = array(
             'kre_validity_to' => null,
             'kre_pricing_date' => null,
-            'kre_pcr_status' => 2,
+            'kre_pcr_status' => 2, // Confirmed
             'kre_lead_time' => null,
             'kre_delivery_term' => null,
             'kre_waranty' => null,
@@ -4272,7 +4272,7 @@ class ApprovalsController extends BaseController
             $existingDataSPK->integration_status = "fail to sap";
             $existingDataSPK->updated_by = $userId;
             $existingDataSPK->save();
-            
+
             $data['status'] = 500;
             $data['result'] = $resultError;
             $data['message'] = $errorMessage . 'cURL Create SRO error: No data serial number product!';

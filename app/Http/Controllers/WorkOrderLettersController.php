@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Models\TransactionType;
+
 set_time_limit(0);
 ini_set('memory_limit', '2G');
 
@@ -213,7 +215,7 @@ class WorkOrderLettersController extends Controller
                                     $discount = $item_product[$i]["discount"];
                                     $pricing_date = $item_product[$i]["pricing_date"];
 
-                                    $existingQuoteProduct = QuoteProduct::where('quote_id', $existingData->id)->first();
+                                    $existingQuoteProduct = QuoteProduct::where('quote_product_id_crm', $quote_product_id_crm)->first();
                                     $save_quote_product = $existingQuoteProduct ?: new QuoteProduct;
                                     if (!$existingQuoteProduct) {
                                         $save_quote_product->quote_id = $existingData->id;
@@ -697,10 +699,7 @@ class WorkOrderLettersController extends Controller
                 $position = $data_user['findOra']->position_id;
                 $workLocation = $data_user['findOra']->work_location_id;
 
-                $transaction_types = WorkOrderLetter::join('trx_quotes as quotes', 'quote_id', '=', 'quotes.id')
-                    ->distinct()
-                    ->pluck('quotes.transaction_type')
-                    ->toArray();
+                $transaction_types = TransactionType::pluck('description');
 
                 $get_list = SystemConfig::find(67);
                 $exp_datas = explode(',', str_replace("_", " ", $get_list->value));
@@ -902,6 +901,27 @@ class WorkOrderLettersController extends Controller
                     [
                         'model' => 'employees',
                         'fields' => ['full_name'],
+                    ],
+                    [
+                        'model' => 'quotes',
+                        'fields' => [
+                            'opportunity_id',
+                            'quote_number_id_crm',
+                            'quote_id_crm',
+                            'quote_no_crm',
+                            'quote_name_crm',
+                            'quote_description',
+                            'business_type',
+                            'transaction_type',
+                            'transaction_sub_type',
+                            'service_category',
+                            'job_type',
+                            'topic',
+                            'material_group',
+                            'currency',
+                            'quote_status_crm',
+                            'quote_status_reason_crm'
+                        ],
                     ]
                 ];
 
@@ -950,7 +970,7 @@ class WorkOrderLettersController extends Controller
                 $dataQuery = "
                     SELECT
                         spks.id, spks.latest_status, spks.spk_header_id_crm, spks.created_at, spks.spk_description, spks.approval_id, spks.sro_number_sap,
-                        quotes.transaction_type,
+                        quotes.opportunity_id_crm, quotes.quote_number_id_crm, quotes.quote_id_crm, quotes.quote_no_crm, quotes.quote_name_crm, quotes.quote_description, quotes.business_type, quotes.transaction_type, quotes.transaction_sub_type, quotes.service_category, quotes.job_type, quotes.topic, quotes.material_group, quotes.currency, quotes.quote_status_crm, quotes.quote_status_reason_crm,
                         approvals.flow_name, approvals.processed,
                         work_locations.sname,
                         employees.full_name
@@ -1035,6 +1055,44 @@ class WorkOrderLettersController extends Controller
                 }
 
                 return response()->json(['data' => $spk], 200);
+            } else {
+                $data['result'] = NULL;
+                $data['message'] = 'Token verification failed!';
+                return response()->json(['data' => $data], 401);
+            }
+        } else {
+            $data['result'] = NULL;
+            $data['message'] = 'Authorization Required!';
+            return response()->json(['data' => $data], 401);
+        }
+    }
+
+    public function getProductById(Request $request, $id)
+    {
+        date_default_timezone_set('Asia/Jakarta');
+        $parameter = $request->all();
+        $bearerToken = $request->bearerToken();
+
+        if ($bearerToken != '' && $bearerToken != null) {
+            $auth = (object) $this->globalController->auth($bearerToken);
+            if (!isset($auth->original['error'])) {
+                $data_user = $this->globalController->get_info_user($auth->userId);
+
+                if ($data_user['status'] == 500) {
+                    return response()->json(['status' => 500, 'values' => $data_user['values']]);
+                }
+
+                $spkProduct = WorkOrderLetterProduct::with(['quoteProduct'])
+                    ->where('spk_id', $id)
+                    ->get();
+
+                if (!$spkProduct) {
+                    $data['result'] = NULL;
+                    $data['message'] = 'No data found!';
+                    return response()->json(['data' => $data], 404);
+                }
+
+                return response()->json(['data' => $spkProduct], 200);
             } else {
                 $data['result'] = NULL;
                 $data['message'] = 'Token verification failed!';
