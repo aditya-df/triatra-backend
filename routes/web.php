@@ -59,6 +59,7 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     $router->get('/addendum/attachment/download/{id}', 'crm\AddendumController@getAttachment');
     $router->post("/addendum/attachment/upload/{id}",'crm\AddendumController@uploadAttachment');
     $router->put("/addendum/status/update/{id}",'crm\AddendumController@updateStatus');
+    $router->get("/addendum/check/status/{id}", 'crm\AddendumController@checkStatusAddendum');
 
     // VHS - mobile
     $router->post('/vhs/index-mobile', 'VendorHeldStocksController@getTotalTransaction');
