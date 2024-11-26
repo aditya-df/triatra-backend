@@ -1217,7 +1217,7 @@ class DeliveryGoodsController extends BaseController
                     ->join('trx_user_sites as usersite', 'users.id', '=', 'usersite.user_id')
                     ->get();           
                 
-                $url = env('API1') . '/system-monitoring/add-mail-queue';
+                $url = env('API1') . '/system-monitoring/add-mail-queue-outside';
 
                 $bodyMail = "
                     <div style='margin: 20px; font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #ddd; border-radius: 8px; background-color: #fff;'>
@@ -1386,7 +1386,7 @@ class DeliveryGoodsController extends BaseController
                     ->join('trx_user_sites as usersite', 'users.id', '=', 'usersite.user_id')
                     ->get();   
                 
-                $url = env('API1') . '/system-monitoring/add-mail-queue';
+                $url = env('API1') . '/system-monitoring/add-mail-queue-outside';
 
                 $photoData = env('API2') . '/image-hm/'. $imageName;
 
