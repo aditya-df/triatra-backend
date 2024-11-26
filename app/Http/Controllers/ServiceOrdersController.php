@@ -150,7 +150,7 @@
                                                     "FINISH_DATE" => date("Ymd", strtotime($finish_date)),
                                                     "EQUIPMENT" => $equipment,
                                                     "SERIALNO" => $serial_no,
-                                                    "DEVICEDATA" => $oppty_id,
+                                                    "DEVICEDATA" => $device_data,
                                                 ]
                                             ],
                         'IT_HEADER_UP' =>   [
