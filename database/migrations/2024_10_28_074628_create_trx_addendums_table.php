@@ -29,11 +29,12 @@ return new class extends Migration
             $table->string('seller_city');
             $table->string('seller_district');
             $table->string('seller_postal_code');
+            $table->string("spesification");
             $table->text('type_payment');
             $table->decimal('down_payment',15,2);
             $table->text('remark_delivery')->nullable();
-            $table->decimal('penalty',15,2)->nullable();
-            $table->decimal('voucher',15,2)->nullable();
+            $table->text('penalty')->nullable();
+            $table->text('voucher')->nullable();
             $table->text('note')->nullable();
             $table->integer("total_quantity");
             $table->integer("leadtime_production");
