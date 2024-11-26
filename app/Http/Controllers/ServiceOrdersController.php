@@ -206,10 +206,7 @@
                             $f_commit->invoke();
 
                             
-                            $data['result'] = array(
-                                'sro_number_sap' => $service_orders,
-                                'sro_status_sap' => "CRTD"
-                            );
+                            $data['result'] = $service_orders;
                             $data['message'] = 'Successfully processed!';
                         }else{
                             $data['result'] = $message;
