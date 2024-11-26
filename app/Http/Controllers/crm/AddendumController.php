@@ -1817,4 +1817,20 @@ class AddendumController extends Controller
             ]);
         }
     }
+
+    public function checkStatusAddendum(Request $request, $id) {
+        $addendum = Addendum::where("purchase_agreement_id",$id)->first();
+        if ($addendum) {
+            return response()->json([
+                "message" => "PJB ID already have addendum",
+                "addendum_id" => $addendum->id
+            ]);
+        } else {
+            return response()->json([
+                "message" => "PJB ID not have addendum yet",
+                "addendum_id" => null
+            ]);
+        }
+
+    }
 }

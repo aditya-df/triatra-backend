@@ -1146,18 +1146,18 @@ class PurchaseAgreementController extends Controller
 
     function getAttachment(Request  $request, $id)
     {
-        $bearerToken = $request->bearerToken();
-        if (!$bearerToken) {
-            return response()->json([
-                'message' => 'Authentication required!'
-            ], 401);
-        }
-        $auth = (object) $this->globalController->auth($bearerToken);
-        if (isset($auth->original['error'])) {
-            return response()->json([
-                "message" => 'Token Verification failed!'
-            ], 401);
-        }
+        // $bearerToken = $request->bearerToken();
+        // if (!$bearerToken) {
+        //     return response()->json([
+        //         'message' => 'Authentication required!'
+        //     ], 401);
+        // }
+        // $auth = (object) $this->globalController->auth($bearerToken);
+        // if (isset($auth->original['error'])) {
+        //     return response()->json([
+        //         "message" => 'Token Verification failed!'
+        //     ], 401);
+        // }
 
         $purchaseAgreement = PurchaseAgreement::where('id', $id)->first();
         if (!$purchaseAgreement) {
