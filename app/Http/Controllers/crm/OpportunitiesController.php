@@ -92,7 +92,7 @@ class OpportunitiesController extends BaseController
                                 foreach ($decode->value as $value) {
                                     $get_data_emp = $this->get_fullname($data_owner, $value->_ownerid_value);
 
-                                    $result[$queue]['oppty_id'] = $value->opportunityid;
+                                    $result[$queue]['device_data'] = $value->opportunityid;
                                     $result[$queue]['oppty_no'] = $value->kre_opportunityid;
                                     $result[$queue]['topic'] = $value->name;
                                     $result[$queue]['created_on'] = $value->createdon;
