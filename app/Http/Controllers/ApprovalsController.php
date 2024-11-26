@@ -3684,7 +3684,7 @@ class ApprovalsController extends BaseController
         $payload = array(
             'kre_validity_to' => null,
             'kre_pricing_date' => null,
-            'kre_pcr_status' => 2,
+            'kre_pcr_status' => 2, // Confirmed
             'kre_lead_time' => null,
             'kre_delivery_term' => null,
             'kre_waranty' => null,
@@ -4252,12 +4252,12 @@ class ApprovalsController extends BaseController
                 $pmactivityType = "912";
                 break;
             case 'General Overhaul':
-                $orderType = "ZS05";
-                $pmactivityType = "916";
-                break;
-            case 'Ordinary':
                 $orderType = "ZS06";
                 $pmactivityType = "917";
+                break;
+            case 'Ordinary':
+                $orderType = "ZS05";
+                $pmactivityType = "916";
                 break;
 
             default:
@@ -4266,6 +4266,13 @@ class ApprovalsController extends BaseController
         }
 
         if (!$existingDataSPK->quote->quoteProduct[0]->serial_number_product) {
+            $existingData->processed = 'waiting';
+            $existingData->save();
+
+            $existingDataSPK->integration_status = "fail to sap";
+            $existingDataSPK->updated_by = $userId;
+            $existingDataSPK->save();
+
             $data['status'] = 500;
             $data['result'] = $resultError;
             $data['message'] = $errorMessage . 'cURL Create SRO error: No data serial number product!';
