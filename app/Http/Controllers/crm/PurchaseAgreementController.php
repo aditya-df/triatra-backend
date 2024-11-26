@@ -668,7 +668,7 @@ class PurchaseAgreementController extends Controller
 
                 // Email req Approval awal manager
                 $number_pjb = $purchaseAgreement->agreement_number;
-                $pjb_id = $purchaseAgreement;
+                $pjb_id = $purchaseAgreement->id;
                 $transaction_type = "pjb";
 
                 $get_user = User::where('id', $userId)->first();
@@ -1250,7 +1250,7 @@ class PurchaseAgreementController extends Controller
                                 <p><strong>Dear Name ".$bc_name.",</strong></p>
                                             <p>The PJB has been fully approved, please complete it by obtaining the customer's signature as soon as possible. </p>
                                                 <div style='text-align: center; background-color: #FFFFFF; border-radius: 10px; padding: 20px; border: 1px solid #e0e0e0; display: flex; flex-direction: column; align-items: center;'>
-                                           <img src='https://ik.imagekit.io/5axns476ml/WORK/PJB/signing%20full%20approved.svg?updatedAt=1730878970720' alt='Dikantor' width='50' style='display: block;'>
+                                           <img src='https://ik.imagekit.io/5axns476ml/WORK/PJB/PNG/signing.png?updatedAt=1732509011819' alt='Dikantor' width='50' style='display: block;'>
                                             <h3 style='margin-top: 0; font-size: 18px; padding: 10px;'>". $number_pjb ."</h3>
                                             <p>
                                                 Has Been Approved - by <strong>Nama Approver</strong>
@@ -1314,7 +1314,7 @@ class PurchaseAgreementController extends Controller
                                         <p>The PJB has been completed, you can review the document below. </p>
 
                                           <div style='text-align: center; background-color: #FFFFFF; border-radius: 10px; padding: 20px; border: 1px solid #e0e0e0; display: flex; flex-direction: column; align-items: center;'>
-                                                    <img src='https://ik.imagekit.io/5axns476ml/WORK/PJB/signing%20Completed.svg?updatedAt=1730878969935' alt='Dikantor' width='50' style='display: block;'>
+                                                    <img src='https://ik.imagekit.io/5axns476ml/WORK/PJB/PNG/signed.png?updatedAt=1732509011572' alt='Dikantor' width='50' style='display: block;'>
                                                     <h3 style='margin-top: 0; font-size: 18px; padding-top: 10px;'>".$number_pjb."</h3>
                                                     <p>Has Been Completed!</p>
 
@@ -1370,7 +1370,7 @@ class PurchaseAgreementController extends Controller
                                         <p>The PJB has been completed, you can review the document below. </p>
 
                                           <div style='text-align: center; background-color: #FFFFFF; border-radius: 10px; padding: 20px; border: 1px solid #e0e0e0; display: flex; flex-direction: column; align-items: center;'>
-                                                    <img src='https://ik.imagekit.io/5axns476ml/WORK/PJB/signing%20Completed.svg?updatedAt=1730878969935' alt='Dikantor' width='50' style='display: block;'>
+                                                    <img src='https://ik.imagekit.io/5axns476ml/WORK/PJB/PNG/signed.png?updatedAt=1732509011572' alt='Dikantor' width='50' style='display: block;'>
                                                     <h3 style='margin-top: 0; font-size: 18px; padding-top: 10px;'>".$number_pjb."</h3>
                                                     <p>Has Been Completed!</p>
 
@@ -1520,7 +1520,7 @@ class PurchaseAgreementController extends Controller
                 }
             }
 
-            if (Str::contains($purchaseAgreement->latest_status, "rejected") || Str::contains($purchaseAgreement->latest_status, "Rejected")) {
+               if (Str::contains($purchaseAgreement->latest_status, "rejected") || Str::contains($purchaseAgreement->latest_status, "Rejected")) {
                 $approval = $this->addNewApproval("PJB", $get_emp->user_id, $data_user['findOra']->id, $get_emp->id, 25, date("Y-m-d"), $id, 1, "");
 
                 if (!$approval['status']) {
@@ -1533,6 +1533,69 @@ class PurchaseAgreementController extends Controller
                 $purchaseAgreement->approval_id = $approval['values']->id;
                 $purchaseAgreement->latest_status = "Pending approval by Sales Manager";
                 $purchaseAgreement->reject_reason = "";
+
+                // Email Req Approval for reject
+                $number_pjb = $purchaseAgreement->agreement_number;
+                $pjb_id = $purchaseAgreement->id;
+                $transaction_type = "pjb";
+
+                $get_user = User::where('id', $userId)->first();
+
+                $bodyMail = "
+
+                <div style='margin: 20px; font-family: Arial, sans-serif; color: #333; max-width: 600px;'>
+                        <strong><p>Dear Name ".$purchaseAgreement->approval->employee->full_name.",</p></strong>
+                        <p>Please review and approve the PJB. Please ensure all data is accurate and correct.</p>
+
+                           <div style='display: flex; align-items: center; margin-bottom: 20px;'>
+                              <img src='https://ui-avatars.com/api/?name=" . $get_user->sname . "&background=A0A2CE&color=fff'
+                                alt='" . $get_user->sname . "'
+                                style='border-radius: 50%; width: 48px; height: 48px; margin-right: 10px;'>
+                                <div>
+                                <strong style='display: block;'>" . $get_user->sname . "</strong>
+                                <span style='color: #888;'>Requester</span>
+                            </div>
+                        </div>
+
+                        <div style='text-align: center; background-color: #FFFFFF; border-radius: 10px; padding: 20px; border: 1px solid #e0e0e0;'>
+                          <p>Is sending you a request to approve this PJB</p>
+                            <h3 style='margin-top: 0; font-size: 18px; padding-bottom: 10px;'>".$number_pjb."</h3>
+                        <!-- Approval Button -->
+                        <div style=' margin-top: 20px; align-item: center;'>
+                           <a href='" . env('URL_DESKTOP') . " /#/hc/employee-management/approval-monitoring/203?id=".$pjb_id."&type=".$transaction_type."' target='_blank'
+                                style='display: inline-block; padding: 12px 24px; font-size: 16px; color: white; background-color: #FB7B70; border-radius: 5px; text-decoration: none;'>
+                                Review & Approve
+                            </a>
+                        </div>
+
+                        </div>
+
+                        <p style='margin-top: 20px;'>Approval is required before proceeding. Thank you for your prompt attention to this matter. Thank you!</p>
+                            <p>Best regards,
+                        <strong>
+                            <br>Sales Division<br>PT Triatra Sinergia Pratama</p>
+                        </strong>
+                    </div>
+                </div>
+            ";
+
+                $currentDateTime = date('Y-m-d H:i:s');
+
+                // send mail
+                $newMail = new EmailQueue;
+                $newMail->recipient_email = $purchaseAgreement->approval->employee->office_email;
+                $newMail->user_id_target = $purchaseAgreement->approval->employee->user_id;
+                $newMail->subject = 'Request Approval '. $number_pjb ;
+                $newMail->email_type = 'dikantor';
+                $newMail->email_body_custom = $bodyMail;
+                $newMail->action_from = 'Request Approval PJB';
+                $newMail->status_send = false;
+                $newMail->created_by = $userId;
+                $newMail->created_at = $currentDateTime;
+                $newMail->updated_at = $currentDateTime;
+
+                $newMail->save();
+
             }
 
             $purchaseAgreement->save();
@@ -4448,7 +4511,7 @@ class PurchaseAgreementController extends Controller
                                 <p>Dear " . $bc_name . ",</p>
                                 <p>The PJB has been approved by ". $name_approver ." </p>
                                 <div style='text-align: center; background-color: #FFFFFF; border-radius: 10px; padding: 20px; border: 1px solid #e0e0e0;'>
-                                    <img src='https://ik.imagekit.io/5axns476ml/WORK/PJB/Approved.svg?updatedAt=1730878970332' alt='Dikantor' width='50'>
+                                    <img src='https://ik.imagekit.io/5axns476ml/WORK/PJB/PNG/Approved.png?updatedAt=1732509011955' alt='Dikantor' width='50'>
                                     <h3 style='margin-top: 0; font-size: 18px; padding: 10px;'>". $number_pjb ."</h3>
                                     <p> Has Been Approved - by <strong>".$name_approver."</strong></p>
                                     <p>Next Approver</p>
@@ -4507,7 +4570,7 @@ class PurchaseAgreementController extends Controller
                                 <p>Dear " . $bc_name . ",</p>
                                 <p>The PJB has been approved by ". $name_approver ." </p>
                                 <div style='text-align: center; background-color: #FFFFFF; border-radius: 10px; padding: 20px; border: 1px solid #e0e0e0;'>
-                                    <img src='https://ik.imagekit.io/5axns476ml/WORK/PJB/Approved.svg?updatedAt=1730878970332' alt='Dikantor' width='50'>
+                                    <img src='https://ik.imagekit.io/5axns476ml/WORK/PJB/PNG/Approved.png?updatedAt=1732509011955' alt='Dikantor' width='50'>
                                     <h3 style='margin-top: 0; font-size: 18px; padding: 10px;'>". $number_pjb ."</h3>
                                     <p> Has Been Approved - by <strong>".$name_approver."</strong></p>
                                     <p>Next Approver</p>
@@ -4655,7 +4718,7 @@ class PurchaseAgreementController extends Controller
                                 <p>Dear ".$bc_name.",</p>
                                 <p>The PJB has been rejected. Please review the remarks below for necessary revisions.</p>
                                 <div style='text-align: center; background-color: #FFFFFF; border-radius: 10px; padding: 20px; border: 1px solid #e0e0e0;'>
-                                    <img src='https://ik.imagekit.io/5axns476ml/WORK/PJB/Rejected.svg?updatedAt=1730878969876' alt='Dikantor' width='50''>
+                                    <img src='https://ik.imagekit.io/5axns476ml/WORK/PJB/PNG/Rejected.png?updatedAt=1732509012043' alt='Dikantor' width='50''>
                                     <h3 style='margin-top: 0; font-size: 18px; padding: 10px;'>". $number_pjb ."</h3>
                                        <p> Has Been Rejected - by <strong>".$name_reject."</strong></p>
                                     <p>Remark:</p>
@@ -4692,7 +4755,7 @@ class PurchaseAgreementController extends Controller
                                 <p>Dear Name ".$bc_name.",</p>
                                 <p>The PJB has been rejected. Please review the remarks below for necessary revisions.</p>
                                 <div style='text-align: center; background-color: #FFFFFF; border-radius: 10px; padding: 20px; border: 1px solid #e0e0e0;'>
-                                    <img src='https://ik.imagekit.io/5axns476ml/WORK/PJB/Rejected.svg?updatedAt=1730878969876' alt='Dikantor' width='50''>
+                                    <img src='https://ik.imagekit.io/5axns476ml/WORK/PJB/PNG/Rejected.png?updatedAt=1732509012043' alt='cancel' width='50''>
                                     <h3 style='margin-top: 0; font-size: 18px; padding: 10px;'>". $number_pjb ."</h3>
                                     <p> Has Been Rejected - by <strong>".$name_reject."</strong></p>
                                     <p>Remark:</p>
