@@ -68,7 +68,7 @@
                 $finish_date = $parameter['finish_date'];
                 $equipment = $parameter['equipment'];
                 $serial_no = $parameter['serial_no'];
-                $device_data = $parameter['device_data'];
+                $device_data = $parameter['oppty_id'];
                 
                 //IT-OPERATION
                 $activity = "10";
