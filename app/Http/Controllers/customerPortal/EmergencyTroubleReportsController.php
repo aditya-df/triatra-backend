@@ -2267,58 +2267,60 @@ class EmergencyTroubleReportsController extends BaseController
                 $url = env('API1') . '/system-monitoring/add-mail-queue-outside';
 
                 $bodyMail = "
-                    <div style='margin: 20px; font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #ddd; border-radius: 8px; background-color: #fff;'>
+                     <div style='margin: 20px; font-family: Arial, sans-serif; color: #333; max-width: 600px;'>
+                            <p style='font-size: 16px; line-height: 1.5;'>Salam Hangat Customer,</p>
 
-                        <p>Salam Hangat Customer,</p>
+                            <p style='font-size: 16px; line-height: 1.5;'>Berikut keputusan Triatra terkait Trouble Report dengan No <strong> \"$ETRData->etr_no\"</strong> berikut:</p>
 
-                        <p>Berikut keputusan Triatra terkait Trouble Report dengan No  \"$ETRData->etr_no\" berikut</p>
+                        <div style='margin: 20px; font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #ddd; border-radius: 8px; background-color: #fff;'>
+                            <table style='width: 100%; border-collapse: collapse; margin-bottom: 20px;'>
+                                <tr>
+                                    <th style='background-color: #f9f9f9; padding: 12px; text-align: left; width: 200px; font-size: 14px;'>Technical Decision</th>
+                                    <td style='background-color: #f9f9f9; padding: 12px; text-align: left; font-size: 14px;'>$existingData->technical_decision</td>
+                                </tr>
+                                <tr>
+                                    <th style='padding: 12px; text-align: left; width: 200px; font-size: 14px;'>Due Date for Next Process</th>
+                                    <td style='padding: 12px; text-align: left; font-size: 14px;'>".date('d M Y H:i', strtotime($existingData->due_date))."</td>
+                                </tr>
+                                <tr>
+                                    <th style='background-color: #f9f9f9; padding: 12px; text-align: left; width: 200px; font-size: 14px;'>Remark</th>
+                                    <td style='background-color: #f9f9f9; padding: 12px; text-align: left; font-size: 14px;'>$newData->remark</td>
+                                </tr>
+                            </table>
 
-                        <table style='width: 100%; border-collapse: collapse; margin-bottom: 20px;'>
-                            <tr>
-                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left; width: 150px;'>Technical Decision</th>
-                                <td style='padding: 10px; text-align: left;'>$existingData->technical_decision</td>
-                            </tr>
-                            <tr>
-                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left; width: 150px;'>Due Date for Next Process </th>
-                                <td style='padding: 10px; text-align: left;'>'".date('d M Y H:i', strtotime($existingData->due_date))."'</td>
-                            </tr>
-                            <tr>
-                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left; width: 150px;'>Remark </th>
-                                <td style='padding: 10px; text-align: left;'>$newData->remark</td>
-                            </tr>
-                        </table>
+                            <p style='font-size: 16px; line-height: 1.5;'>Informasi Produk</p>
 
-                        <p><u>Informasi Produk</u></p>
+                            <table style='width: 100%; border-collapse: collapse; margin-bottom: 20px;'>
+                                <tr>
+                                    <th style='background-color: #f9f9f9; padding: 12px; text-align: left; width: 200px; font-size: 14px;'>SN</th>
+                                    <td style='background-color: #f9f9f9; padding: 12px; text-align: left; font-size: 14px;'>$deliveryGoods->serial_numbers</td>
+                                </tr>
+                                <tr>
+                                    <th style='padding: 12px; text-align: left; width: 200px; font-size: 14px;'>Material No</th>
+                                    <td style='padding: 12px; text-align: left; font-size: 14px;'>$deliveryGoods->material_number</td>
+                                </tr>
+                                <tr>
+                                    <th style='background-color: #f9f9f9; padding: 12px; text-align: left; width: 200px; font-size: 14px;'>Material Desc</th>
+                                    <td style='background-color: #f9f9f9; padding: 12px; text-align: left; font-size: 14px;'>$deliveryGoods->material_desc</td>
+                                </tr>
+                                <tr>
+                                    <th style='padding: 12px; text-align: left; width: 200px; font-size: 14px;'>PO Customer</th>
+                                    <td style='padding: 12px; text-align: left; font-size: 14px;'>$deliveryGoods->po_customer</td>
+                                </tr>
+                                <tr>
+                                    <th style='background-color: #f9f9f9; padding: 12px; text-align: left; width: 200px; font-size: 14px;'>PO Date</th>
+                                    <td style='background-color: #f9f9f9; padding: 12px; text-align: left; font-size: 14px;'>$POCustDate</td>
+                                </tr>
+                            </table>
+                            </div>
 
-                        <table style='width: 100%; border-collapse: collapse; margin-bottom: 20px;'>
-                            <tr>
-                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left; width: 150px;'>SN</th>
-                                <td style='padding: 10px; text-align: left;'>$deliveryGoods->serial_numbers</td>
-                            </tr>
-                            <tr>
-                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left; width: 150px;'>Material No</th>
-                                <td style='padding: 10px; text-align: left;'>$deliveryGoods->material_number</td>
-                            </tr>
-                            <tr>
-                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left; width: 150px;'>Material Desc</th>
-                                <td style='padding: 10px; text-align: left;'>$deliveryGoods->material_desc</td>
-                            </tr>
-                            <tr>
-                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left; width: 150px;'>PO Customer</th>
-                                <td style='padding: 10px; text-align: left;'>$deliveryGoods->po_customer</td>
-                            </tr>
-                            <tr>
-                                <th style='background-color: #f2f2f2; padding: 10px; text-align: left; width: 150px;'>PO Date</th>
-                                <td style='padding: 10px; text-align: left;'>$POCustDate</td>
-                            </tr>
-                        </table>
+                            <p style='font-size: 16px; line-height: 1.5;'>Trouble Report bisa dimonitoring pada Halaman <b>Customer Portal - Trouble Report</b></p>
 
-                        <p>Trouble Report bisa dimonitoring pada Halaman <b>Customer Portal - Trouble Report</b></p>
+                            <p style='font-size: 16px; line-height: 1.5;'>Terima kasih dan Salam Hormat,</p>
 
-                        <p>Terima kasih dan Salam Hormat,</p>
+                            <p style='font-size: 16px; line-height: 1.5;'><strong>Product Support Team<br>PT. Triatra Sinergia Pratama</strong></p>
 
-                        <p><strong>Product Support Team<br>PT. Triatra Sinergia Pratama</strong></p>
-                    </div>
+                        </div>
                 ";
                 
                 $mailList = '';
@@ -2338,6 +2340,7 @@ class EmergencyTroubleReportsController extends BaseController
                     'subject' => 'TRIATRA Technical Decision for Trouble ID: ' . $ETRData->etr_no,
                     'email_body' => $bodyMail,
                     'source' => 'Customer Portal MSN',
+                    'email_type' => 'core',
                     'file_name' => 'TRIATRA Technical Desicion '.$ETRData->etr_no.'.pdf',
                     'file' => new \CURLFile($pdfPath), // Provide the full path to the file
                 ];
@@ -2569,36 +2572,37 @@ class EmergencyTroubleReportsController extends BaseController
             $url = env('API1') . '/system-monitoring/add-mail-queue-outside';
 
             $bodyMail = "
-                <div style='margin: 20px; font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #ddd; border-radius: 8px; background-color: #fff;'>
+               <div style='margin: 20px; font-family: Arial, sans-serif; color: #333; max-width: 600px;'>
 
                     <p>Salam Hangat Customer,</p>
 
-                    <p>Penanganan atas Trouble Report dengan No \"$ETRData->etr_no\" berikut sudah selesai.</p>
-
-                    <p><u>Informasi Produk</u></p>
-
+                    <p>Penanganan atas Trouble Report dengan No <strong>\"$ETRData->etr_no\"</strong> berikut sudah selesai.</p>
+                    
+                    <div style='background-color: #FFFFFF; border-radius: 10px; padding: 20px; border: 1px solid #e0e0e0;'>
+                     <p><strong>Informasi Produk</strong></p>
                     <table style='width: 100%; border-collapse: collapse; margin-bottom: 20px;'>
                         <tr>
                             <th style='background-color: #f2f2f2; padding: 10px; text-align: left; width: 150px;'>SN</th>
-                            <td style='padding: 10px; text-align: left;'>$deliveryGoods->serial_numbers</td>
+                            <td style='background-color: #f2f2f2; padding: 10px; text-align: left;'>$deliveryGoods->serial_numbers</td>
                         </tr>
                         <tr>
-                            <th style='background-color: #f2f2f2; padding: 10px; text-align: left; width: 150px;'>Material No</th>
+                            <th style='padding: 10px; text-align: left; width: 150px;'>Material No</th>
                             <td style='padding: 10px; text-align: left;'>$deliveryGoods->material_number</td>
                         </tr>
                         <tr>
                             <th style='background-color: #f2f2f2; padding: 10px; text-align: left; width: 150px;'>Material Desc</th>
-                            <td style='padding: 10px; text-align: left;'>$deliveryGoods->material_desc</td>
+                            <td style='background-color: #f2f2f2; padding: 10px; text-align: left;'>$deliveryGoods->material_desc</td>
                         </tr>
                         <tr>
-                            <th style='background-color: #f2f2f2; padding: 10px; text-align: left; width: 150px;'>PO Customer</th>
+                            <th style='padding: 10px; text-align: left; width: 150px;'>PO Customer</th>
                             <td style='padding: 10px; text-align: left;'>$deliveryGoods->po_customer</td>
                         </tr>
                         <tr>
                             <th style='background-color: #f2f2f2; padding: 10px; text-align: left; width: 150px;'>PO Date</th>
-                            <td style='padding: 10px; text-align: left;'>$POCustDate</td>
+                            <td style='background-color: #f2f2f2; padding: 10px; text-align: left;'>$POCustDate</td>
                         </tr>
                     </table>
+                    </div>
 
                     <p>Terima kasih dan Salam Hormat,</p>
 
@@ -2622,6 +2626,7 @@ class EmergencyTroubleReportsController extends BaseController
                 'email_target' => $mailList,
                 'subject' => 'Close for Trouble ID: ' . $ETRData->etr_no,
                 'email_body' => $bodyMail,
+                'email_type' => 'core',
                 'source' => 'Customer Portal MSN',
             ];
         

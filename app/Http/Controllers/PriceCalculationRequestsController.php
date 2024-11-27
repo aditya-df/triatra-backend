@@ -760,7 +760,15 @@ class PriceCalculationRequestsController extends Controller
                 $transactionType = ucwords(strtolower($parameter['transactionType'] ?? "Job Order")); // JobOrder/General Overhaul/Ordinary
                 $isApproval = $parameter['isApproval'] ?? true;
 
-                if ($transactionType != "Job Order" && $transactionType != "General Overhaul" && $transactionType != "Ordinary") {
+                $transaction_types = Flow::where('flow_name', 'LIKE', 'Price Calculation Request%')
+                    ->pluck('flow_name')
+                    ->map(function ($flowName) {
+                        // Hapus bagian "Price Calculation Request" dari awal string
+                        return trim(str_replace('Price Calculation Request', '', $flowName));
+                    })
+                    ->toArray();
+
+                if (!in_array($transactionType, $transaction_types)) {
                     $data['result'] = NULL;
                     $data['message'] = 'Invalid transaction type!';
                     return response()->json(['data' => $data], 400);
@@ -1796,7 +1804,7 @@ class PriceCalculationRequestsController extends Controller
                     }
 
                     $token = $get_token_crm;
-                    
+
                     $payload = array(
                         'kre_cogs' => floatval($product->cogs),
                         'kre_standard_price' => floatval($product->standard_price),
