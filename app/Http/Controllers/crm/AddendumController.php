@@ -673,18 +673,7 @@ class AddendumController extends Controller
             ],401);
         }
 
-        $addendum = Addendum::where("id",$id)->first();
-        if (!$addendum) {
-            return response()->json([
-                'message' => 'Purchase Agreement not found'
-            ], 404);
-        }
-
-        if ($addendum->rev_addm_id === null) {
-            $addendumData = Addendum::with("purchaseAgreement.quote.employee.organizationAssignments.position",'addendumProduct.quoteProduct','revAddm','purchaseAgreement.products.quoteProduct','customer','purchaseAgreement.customer')->where("id",$id)->first();
-        } else {
-            $addendumData = Addendum::with("revAddm.purchaseAgreement.quote.employee.organizationAssignments.position",'addendumProduct.quoteProduct','revAddm.purchaseAgreement.products.quoteProduct','customer','revAddm.purchaseAgreement.customer','revAddm.addendumProduct.quoteProduct')->where("id",$id)->first();
-        }
+        $addendumData = Addendum::with("revAddm.purchaseAgreement.quote.employee.organizationAssignments.position","purchaseAgreement.quote.employee.organizationAssignments.position",'addendumProduct.quoteProduct','purchaseAgreement.products.quoteProduct','customer','revAddm.customer','purchaseAgreement.customer','revAddm.addendumProduct.quoteProduct')->where("id",$id)->first();
 
         return response()->json([
             'message' => 'Purchase Agreement Detail',
@@ -977,6 +966,7 @@ class AddendumController extends Controller
 
                 $addendum->approval_id = $approval['values']->id;
                 $addendum->latest_status = "Pending approval by Sales Manager";
+                $addendum->reject_reason = "";
 
                 // Email Req Approval for reject addendum
                 $number_pjb = $addendum->agreement_number;
@@ -1096,6 +1086,30 @@ class AddendumController extends Controller
                 return response($file)->header('Content-Type', $type);
             }
         }
+    }
+
+    function previewAttachment(Request $request, $id) {
+        $addendum = Addendum::where('id', $id)->first();
+        $filename = $request->filename;
+        $type = $request->type;
+
+        if ($type === "pjb_addendum"){
+            $path = app()->basePath("public/uploads/purchase_agreement/pjb_addendum/".str_replace("/", "_", $addendum->agreement_number).".pdf");
+            $file = file_get_contents($path);
+            $type = mime_content_type($path);
+            return response($file)->header('Content-Type', $type);
+        }
+
+        if ($filename) {
+            $path = app()->basePath("public/uploads/addendum/".$filename);
+            $file = file_get_contents($path);
+            $type = mime_content_type($path);
+            return response($file)->header('Content-Type', $type);
+        }
+
+        return response()->json([
+            "message" => "no file preview!"
+        ]);
     }
 
     function uploadAttachment(Request $request, $id) {

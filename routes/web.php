@@ -28,6 +28,7 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     $router->put("/purchase-agreement/edit/{id}",'crm\PurchaseAgreementController@editPurchaseAgreement');
     $router->get('/purchase-agreement/attachment/download/{id}', 'crm\PurchaseAgreementController@getAttachment');
     $router->post("/purchase-agreement/attachment/upload/{id}",'crm\PurchaseAgreementController@uploadAttachment');
+    $router->get("purchase-agreement/attachment/preview/{id}",'crm\PurchaseAgreementController@previewAttachment');
     $router->get('/purchase-agreement/system-config/seller','crm\PurchaseAgreementController@getSeller');
     $router->post('/purchase-agreement/approve','crm\PurchaseAgreementController@AcceptApproval');
     $router->post('/purchase-agreement/reject', 'crm\PurchaseAgreementController@RejectApproval');
@@ -43,9 +44,11 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     $router->get("/purchase-agreement/system-config/terms-conditions", 'crm\PurchaseAgreementController@getTermsConditions');
     $router->get("purchase-agreement/system-config/get-file-size/{id}",'crm\PurchaseAgreementController@getFileSize');
     $router->get("purchase-agreement/system-config/get-holiday",'crm\PurchaseAgreementController@getHoliday');
+    $router->get("purchase-agreement/system-config/get-warranty",'crm\PurchaseAgreementController@getWarranty');
     $router->get("purchase-agreement/count/bc/all",'crm\PurchaseAgreementController@countPurchaseAgreementAndAddendumList');
     $router->get("purchase-agreement/count/approval-monitoring/all", 'crm\PurchaseAgreementController@countAllApprovalMonitoring');
     $router->get("purchase-agreement/count/list-need-approval/all", 'crm\PurchaseAgreementController@countListNeedApproval');
+
 
     //PJB Addendum
     $router->get('/addendum','crm\AddendumController@addendumList');
@@ -58,6 +61,7 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     $router->get('/addendum/approval/list-need-approval','crm\AddendumController@listNeedApproval');
     $router->get('/addendum/attachment/download/{id}', 'crm\AddendumController@getAttachment');
     $router->post("/addendum/attachment/upload/{id}",'crm\AddendumController@uploadAttachment');
+    $router->get("/addendum/attachment/preview/{id}",'crm\AddendumController@previewAttachment');
     $router->put("/addendum/status/update/{id}",'crm\AddendumController@updateStatus');
     $router->get("/addendum/check/status/{id}", 'crm\AddendumController@checkStatusAddendum');
 

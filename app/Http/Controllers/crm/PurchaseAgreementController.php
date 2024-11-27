@@ -1173,6 +1173,11 @@ class PurchaseAgreementController extends Controller
             $file = file_get_contents($path);
             $type = mime_content_type($path);
             return response($file)->header('Content-Type', $type);
+        } else if ($file_type === "pjb_customer") {
+            $path = app()->basePath("public/uploads/purchase_agreement/" . $purchaseAgreement->pjb_customer);
+            $file = file_get_contents($path);
+            $type = mime_content_type($path);
+            return response($file)->header('Content-Type', $type);
         } else {
             if ($purchaseAgreement->latest_status === "Fully Approved" || $purchaseAgreement->latest_status === "Waiting to upload") {
                 $path = app()->basePath("public/uploads/purchase_agreement/" . $purchaseAgreement->file_pjb_sign_bod);
@@ -1422,6 +1427,31 @@ class PurchaseAgreementController extends Controller
         return response()->json([
             "message" => "Successfully upload attachment",
             "data" => $filename,
+        ]);
+    }
+
+    function previewAttachment(Request $request, $id)
+    {
+        $purchaseAgreement = PurchaseAgreement::find($id);
+        $filename = $request->filename;
+        $type = $request->type;
+
+        if ($type === "pjb_generated") {
+            $path = app()->basePath("public/uploads/purchase_agreement/pjb_customer/" . str_replace("/","_",$purchaseAgreement->agreement_number) . ".pdf");
+            $file = file_get_contents($path);
+            $type = mime_content_type($path);
+            return response($file)->header('Content-Type', $type);
+        }
+
+        if ($filename) {
+            $path = app()->basePath("public/uploads/purchase_agreement/" . $filename);
+            $file = file_get_contents($path);
+            $type = mime_content_type($path);
+            return response($file)->header('Content-Type', $type);
+        }
+
+        return response()->json([
+            "message" => "no file preview!"
         ]);
     }
 
@@ -4744,7 +4774,7 @@ class PurchaseAgreementController extends Controller
                         $existingResult = Addendum::findOrFail($approvalData->trx_id);
                         $remark = $trxData->remark_delivery;
                         $staging = $trxData->latest_status;
-                        $bc_name = $trxData->purchase_agreement->quote->employee->full_name;
+                        $bc_name = $trxData->purchaseAgreement->quote->employee->full_name;
                         $number_pjb = $trxData->agreement_number;
                         $nameApproverData = Employee::where('user_id', $userId)->first();
                         $name_reject = $nameApproverData->full_name;
@@ -4774,7 +4804,7 @@ class PurchaseAgreementController extends Controller
                             </div>
                         ";
 
-                        $recepient = $trxData->purchaseAgreement->quote->employee->email;
+                        $recepient = $trxData->purchaseAgreement->quote->employee->office_email;
                     }
 
                     $currentDateTime = date('Y-m-d H:i:s');
@@ -7009,5 +7039,10 @@ class PurchaseAgreementController extends Controller
                 "data" => $purchaseAgreement
             ]);
         }
+    }
+
+    public function getWarranty(Request $request) {
+        $warranty = SystemConfig::where("id",89)->first();
+        return response()->json($warranty);
     }
 }
