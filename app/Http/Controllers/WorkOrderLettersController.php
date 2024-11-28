@@ -857,7 +857,9 @@ class WorkOrderLettersController extends Controller
                 $transactionType = ucwords(strtolower($parameter['transactionType'] ?? "Job Order")); // JobOrder/General Overhaul/Ordinary
                 $isApproval = $parameter['isApproval'] ?? true;
 
-                if ($transactionType != "Job Order" && $transactionType != "General Overhaul" && $transactionType != "Ordinary") {
+                $transaction_types = TransactionType::pluck('description')->toArray();
+
+                if (!in_array($transactionType, $transaction_types)) {
                     $data['result'] = NULL;
                     $data['message'] = 'Invalid transaction type!';
                     return response()->json(['data' => $data], 400);
