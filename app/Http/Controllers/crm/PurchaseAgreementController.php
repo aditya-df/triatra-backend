@@ -1138,6 +1138,10 @@ class PurchaseAgreementController extends Controller
             ], 404);
         }
 
+        // $term_condition = SystemConfig::where("id", 85)->first();
+        // $warranty = SystemConfig::where("id",89)->first();
+        // $purchaseAgreement->term_condition = $this->convertWeeksToWorkdays($purchaseAgreement->leadtime_production)." ".$term_condition->value;
+        // $purchaseAgreement->warranty = $warranty->value;
         return response()->json([
             'message' => 'Purchase Agreement Detail',
             'data' => $purchaseAgreement
@@ -1170,6 +1174,11 @@ class PurchaseAgreementController extends Controller
 
         if ($file_type === "pjb_generated") {
             $path = app()->basePath("public/uploads/purchase_agreement/pjb_customer/" . str_replace("/","_",$purchaseAgreement->agreement_number) . ".pdf");
+            $file = file_get_contents($path);
+            $type = mime_content_type($path);
+            return response($file)->header('Content-Type', $type);
+        } else if ($file_type === "pjb_customer") {
+            $path = app()->basePath("public/uploads/purchase_agreement/" . $purchaseAgreement->pjb_customer);
             $file = file_get_contents($path);
             $type = mime_content_type($path);
             return response($file)->header('Content-Type', $type);
@@ -1422,6 +1431,31 @@ class PurchaseAgreementController extends Controller
         return response()->json([
             "message" => "Successfully upload attachment",
             "data" => $filename,
+        ]);
+    }
+
+    function previewAttachment(Request $request, $id)
+    {
+        $purchaseAgreement = PurchaseAgreement::find($id);
+        $filename = $request->filename;
+        $type = $request->type;
+
+        if ($type === "pjb_generated") {
+            $path = app()->basePath("public/uploads/purchase_agreement/pjb_customer/" . str_replace("/","_",$purchaseAgreement->agreement_number) . ".pdf");
+            $file = file_get_contents($path);
+            $type = mime_content_type($path);
+            return response($file)->header('Content-Type', $type);
+        }
+
+        if ($filename) {
+            $path = app()->basePath("public/uploads/purchase_agreement/" . $filename);
+            $file = file_get_contents($path);
+            $type = mime_content_type($path);
+            return response($file)->header('Content-Type', $type);
+        }
+
+        return response()->json([
+            "message" => "no file preview!"
         ]);
     }
 
@@ -2376,13 +2410,13 @@ class PurchaseAgreementController extends Controller
                                                                 <td><strong>A. DENDA</strong></td>
                                                             </tr>
                                                             <tr>
-                                                                <td>'. $this->formatRupiah($trxData->penalty) .'</td>
+                                                                <td>'. $trxData->penalty .'</td>
                                                             </tr>
                                                             <tr>
                                                                 <td><strong>B. VOUCHER</strong></td>
                                                             </tr>
                                                             <tr>
-                                                                <td>'. $this->formatRupiah($trxData->voucher) .'</td>
+                                                                <td>'. $trxData->voucher .'</td>
                                                             </tr>
                                                         </table>
                                                     </td>
@@ -3176,6 +3210,7 @@ class PurchaseAgreementController extends Controller
                             }
                             $path = $folder_path."/".$filename;
                             $responseUrl = "uploads/purchase_agreement/pjb_customer/".$filename;
+                            $type_value = "pjb";
                         } else {
                             $sign_1_bod = $requestData['sign_1_bod'];
                             $sign2_bod = $requestData['sign_2_bod'];
@@ -3661,13 +3696,13 @@ class PurchaseAgreementController extends Controller
                                                                 <td><strong>A. DENDA</strong></td>
                                                             </tr>
                                                             <tr>
-                                                                <td>'. $this->formatRupiah($trxData->penalty) .'</td>
+                                                                <td>'. $trxData->penalty .'</td>
                                                             </tr>
                                                             <tr>
                                                                 <td><strong>B. VOUCHER</strong></td>
                                                             </tr>
                                                             <tr>
-                                                                <td>'. $this->formatRupiah($trxData->voucher) .'</td>
+                                                                <td>'. $trxData->voucher .'</td>
                                                             </tr>
                                                         </table>
                                                     </td>
@@ -4459,6 +4494,7 @@ class PurchaseAgreementController extends Controller
                             }
                             $path = $folder_path."/".$filename;
                             $responseUrl = "uploads/purchase_agreement/pjb_addendum/$filename";
+                            $type_value = "addendum";
                         }
 
                         $options = new Options();
@@ -4486,6 +4522,7 @@ class PurchaseAgreementController extends Controller
                             "message" => "approval successfully",
                             "pdf_link" => app("url")->to($responseUrl),
                             "file_size" => number_format($filesize / 1024, 2),
+                            "type_value" => $type_value
                         ]);
                     }
 
@@ -4744,7 +4781,7 @@ class PurchaseAgreementController extends Controller
                         $existingResult = Addendum::findOrFail($approvalData->trx_id);
                         $remark = $trxData->remark_delivery;
                         $staging = $trxData->latest_status;
-                        $bc_name = $trxData->purchase_agreement->quote->employee->full_name;
+                        $bc_name = $trxData->purchaseAgreement->quote->employee->full_name;
                         $number_pjb = $trxData->agreement_number;
                         $nameApproverData = Employee::where('user_id', $userId)->first();
                         $name_reject = $nameApproverData->full_name;
@@ -4774,7 +4811,7 @@ class PurchaseAgreementController extends Controller
                             </div>
                         ";
 
-                        $recepient = $trxData->purchaseAgreement->quote->employee->email;
+                        $recepient = $trxData->purchaseAgreement->quote->employee->office_email;
                     }
 
                     $currentDateTime = date('Y-m-d H:i:s');
@@ -6971,12 +7008,12 @@ class PurchaseAgreementController extends Controller
             }
 
             if($file_type === "file_pjb_sign_bod") {
-                $file_pjb_sign_bod = app()->basePath("public/uploads/purchase_agreement/" . $addendum->file_pjb_sign_bod ?? "") ?? "";
+                $file_pjb_sign_bod = app()->basePath("public/uploads/addendum/" . $addendum->file_pjb_sign_bod ?? "") ?? "";
                 return response()->json([
                     "file_size" => number_format(filesize($file_pjb_sign_bod)/1024),
                 ]);
             } else if ($file_type === "file_pjb_sign_customer") {
-                $file_pjb_sign_customer = app()->basePath("public/uploads/purchase_agreement/" . $addendum->file_pjb_sign_customer ?? "") ?? "";
+                $file_pjb_sign_customer = app()->basePath("public/uploads/addendum/" . $addendum->file_pjb_sign_customer ?? "") ?? "";
                 return response()->json([
                     "file_size" => number_Format(filesize($file_pjb_sign_customer)/1024),
                 ]);
@@ -7009,5 +7046,10 @@ class PurchaseAgreementController extends Controller
                 "data" => $purchaseAgreement
             ]);
         }
+    }
+
+    public function getWarranty(Request $request) {
+        $warranty = SystemConfig::where("id",89)->first();
+        return response()->json($warranty);
     }
 }

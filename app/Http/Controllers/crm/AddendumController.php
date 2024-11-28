@@ -21,6 +21,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use App\Http\Models\EmailQueue;
 use App\Http\Models\User;
+use App\Models\SystemConfig;
+use DateTime;
 
 class AddendumController extends Controller
 {
@@ -148,6 +150,25 @@ class AddendumController extends Controller
         return array_filter($data, function($item) use ($parameter, $value) {
             return $item[$parameter] == $value;
         });
+    }
+
+    function convertWeeksToWorkdays($weeks)
+    {
+        // Calculate total days (7 days per week)
+        $totalDays = $weeks * 7;
+        $workdays = 0;
+        $currentDate = new DateTime();
+
+        for ($i = 0; $i < $totalDays; $i++) {
+            // Check if the current day is a weekday (Mon-Fri)
+            if ($currentDate->format('N') < 6) { // Mon-Fri are 1-5 in ISO-8601
+                $workdays++;
+            }
+            // Move to the next day
+            $currentDate->modify('+1 day');
+        }
+
+        return $workdays;
     }
 
     public function addnewApproval($type, $userId, $oraId, $employeeId, $locationId, $dateProcess, $trxId, $levelProcess, $bodyMail) {
@@ -673,19 +694,11 @@ class AddendumController extends Controller
             ],401);
         }
 
-        $addendum = Addendum::where("id",$id)->first();
-        if (!$addendum) {
-            return response()->json([
-                'message' => 'Purchase Agreement not found'
-            ], 404);
-        }
-
-        if ($addendum->rev_addm_id === null) {
-            $addendumData = Addendum::with("purchaseAgreement.quote.employee.organizationAssignments.position",'addendumProduct.quoteProduct','revAddm','purchaseAgreement.products.quoteProduct','customer','purchaseAgreement.customer')->where("id",$id)->first();
-        } else {
-            $addendumData = Addendum::with("revAddm.purchaseAgreement.quote.employee.organizationAssignments.position",'addendumProduct.quoteProduct','revAddm.purchaseAgreement.products.quoteProduct','customer','revAddm.purchaseAgreement.customer','revAddm.addendumProduct.quoteProduct')->where("id",$id)->first();
-        }
-
+        $addendumData = Addendum::with("revAddm.purchaseAgreement.quote.employee.organizationAssignments.position","purchaseAgreement.quote.employee.organizationAssignments.position",'addendumProduct.quoteProduct','purchaseAgreement.products.quoteProduct','customer','revAddm.customer','purchaseAgreement.customer','revAddm.addendumProduct.quoteProduct')->where("id",$id)->first();
+        $term_condition = SystemConfig::where("id", 85)->first();
+        $warranty = SystemConfig::where("id",89)->first();
+        $addendumData->term_condition = $this->convertWeeksToWorkdays($addendumData->leadtime_production)." ".$term_condition->value;
+        $addendumData->warranty = $warranty->value;
         return response()->json([
             'message' => 'Purchase Agreement Detail',
             'data' => $addendumData
@@ -977,6 +990,7 @@ class AddendumController extends Controller
 
                 $addendum->approval_id = $approval['values']->id;
                 $addendum->latest_status = "Pending approval by Sales Manager";
+                $addendum->reject_reason = "";
 
                 // Email Req Approval for reject addendum
                 $number_pjb = $addendum->agreement_number;
@@ -1096,6 +1110,30 @@ class AddendumController extends Controller
                 return response($file)->header('Content-Type', $type);
             }
         }
+    }
+
+    function previewAttachment(Request $request, $id) {
+        $addendum = Addendum::where('id', $id)->first();
+        $filename = $request->filename;
+        $type = $request->type;
+
+        if ($type === "pjb_addendum"){
+            $path = app()->basePath("public/uploads/purchase_agreement/pjb_addendum/".str_replace("/", "_", $addendum->agreement_number).".pdf");
+            $file = file_get_contents($path);
+            $type = mime_content_type($path);
+            return response($file)->header('Content-Type', $type);
+        }
+
+        if ($filename) {
+            $path = app()->basePath("public/uploads/addendum/".$filename);
+            $file = file_get_contents($path);
+            $type = mime_content_type($path);
+            return response($file)->header('Content-Type', $type);
+        }
+
+        return response()->json([
+            "message" => "no file preview!"
+        ]);
     }
 
     function uploadAttachment(Request $request, $id) {
@@ -1819,16 +1857,18 @@ class AddendumController extends Controller
     }
 
     public function checkStatusAddendum(Request $request, $id) {
-        $addendum = Addendum::where("purchase_agreement_id",$id)->first();
+        $addendum = Addendum::where("purchase_agreement_id",$id)->latest()->first();
         if ($addendum) {
             return response()->json([
                 "message" => "PJB ID already have addendum",
-                "addendum_id" => $addendum->id
+                "data" => [
+                    "addendum_id" => $addendum->id
+                ]
             ]);
         } else {
             return response()->json([
                 "message" => "PJB ID not have addendum yet",
-                "addendum_id" => null
+                "data" => null,
             ]);
         }
 
