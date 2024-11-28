@@ -1138,6 +1138,10 @@ class PurchaseAgreementController extends Controller
             ], 404);
         }
 
+        // $term_condition = SystemConfig::where("id", 85)->first();
+        // $warranty = SystemConfig::where("id",89)->first();
+        // $purchaseAgreement->term_condition = $this->convertWeeksToWorkdays($purchaseAgreement->leadtime_production)." ".$term_condition->value;
+        // $purchaseAgreement->warranty = $warranty->value;
         return response()->json([
             'message' => 'Purchase Agreement Detail',
             'data' => $purchaseAgreement
@@ -2406,13 +2410,13 @@ class PurchaseAgreementController extends Controller
                                                                 <td><strong>A. DENDA</strong></td>
                                                             </tr>
                                                             <tr>
-                                                                <td>'. $this->formatRupiah($trxData->penalty) .'</td>
+                                                                <td>'. $trxData->penalty .'</td>
                                                             </tr>
                                                             <tr>
                                                                 <td><strong>B. VOUCHER</strong></td>
                                                             </tr>
                                                             <tr>
-                                                                <td>'. $this->formatRupiah($trxData->voucher) .'</td>
+                                                                <td>'. $trxData->voucher .'</td>
                                                             </tr>
                                                         </table>
                                                     </td>
@@ -3206,6 +3210,7 @@ class PurchaseAgreementController extends Controller
                             }
                             $path = $folder_path."/".$filename;
                             $responseUrl = "uploads/purchase_agreement/pjb_customer/".$filename;
+                            $type_value = "pjb";
                         } else {
                             $sign_1_bod = $requestData['sign_1_bod'];
                             $sign2_bod = $requestData['sign_2_bod'];
@@ -3691,13 +3696,13 @@ class PurchaseAgreementController extends Controller
                                                                 <td><strong>A. DENDA</strong></td>
                                                             </tr>
                                                             <tr>
-                                                                <td>'. $this->formatRupiah($trxData->penalty) .'</td>
+                                                                <td>'. $trxData->penalty .'</td>
                                                             </tr>
                                                             <tr>
                                                                 <td><strong>B. VOUCHER</strong></td>
                                                             </tr>
                                                             <tr>
-                                                                <td>'. $this->formatRupiah($trxData->voucher) .'</td>
+                                                                <td>'. $trxData->voucher .'</td>
                                                             </tr>
                                                         </table>
                                                     </td>
@@ -4489,6 +4494,7 @@ class PurchaseAgreementController extends Controller
                             }
                             $path = $folder_path."/".$filename;
                             $responseUrl = "uploads/purchase_agreement/pjb_addendum/$filename";
+                            $type_value = "addendum";
                         }
 
                         $options = new Options();
@@ -4516,6 +4522,7 @@ class PurchaseAgreementController extends Controller
                             "message" => "approval successfully",
                             "pdf_link" => app("url")->to($responseUrl),
                             "file_size" => number_format($filesize / 1024, 2),
+                            "type_value" => $type_value
                         ]);
                     }
 

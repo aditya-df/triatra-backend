@@ -4,6 +4,8 @@ namespace App\Http\Models\Crm;
 
 use App\Http\Models\Approval;
 use App\Http\Models\Customer;
+use App\Models\SystemConfig;
+use DateTime;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -11,6 +13,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class Addendum extends Model {
     protected $table = 'trx_addendums';
     protected $connection = 'crm';
+
+    protected $appends = ['term_condition','warranty'];
 
     protected $fillable = [
         "id",
@@ -86,5 +90,27 @@ class Addendum extends Model {
     public function addendumProduct() : HasMany
     {
         return $this->hasMany(AddendumProduct::class,'addendum_id','id');
+    }
+
+    public function getTermConditionAttribute() {
+        $totalDays = $this->leadtime_production * 7;
+        $workdays = 0;
+        $currentDate = new DateTime();
+
+        for ($i = 0; $i < $totalDays; $i++) {
+            // Check if the current day is a weekday (Mon-Fri)
+            if ($currentDate->format('N') < 6) { // Mon-Fri are 1-5 in ISO-8601
+                $workdays++;
+            }
+            // Move to the next day
+            $currentDate->modify('+1 day');
+        }
+        $term_condition = SystemConfig::where("id", 85)->first();
+        return $workdays . " " . $term_condition->value;
+    }
+
+    public function getWarrantyAttribute() {
+        $warranty = SystemConfig::where("id",89)->first();
+        return $warranty->value;
     }
 }

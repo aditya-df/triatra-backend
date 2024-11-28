@@ -21,6 +21,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use App\Http\Models\EmailQueue;
 use App\Http\Models\User;
+use App\Models\SystemConfig;
+use DateTime;
 
 class AddendumController extends Controller
 {
@@ -148,6 +150,25 @@ class AddendumController extends Controller
         return array_filter($data, function($item) use ($parameter, $value) {
             return $item[$parameter] == $value;
         });
+    }
+
+    function convertWeeksToWorkdays($weeks)
+    {
+        // Calculate total days (7 days per week)
+        $totalDays = $weeks * 7;
+        $workdays = 0;
+        $currentDate = new DateTime();
+
+        for ($i = 0; $i < $totalDays; $i++) {
+            // Check if the current day is a weekday (Mon-Fri)
+            if ($currentDate->format('N') < 6) { // Mon-Fri are 1-5 in ISO-8601
+                $workdays++;
+            }
+            // Move to the next day
+            $currentDate->modify('+1 day');
+        }
+
+        return $workdays;
     }
 
     public function addnewApproval($type, $userId, $oraId, $employeeId, $locationId, $dateProcess, $trxId, $levelProcess, $bodyMail) {
@@ -674,7 +695,10 @@ class AddendumController extends Controller
         }
 
         $addendumData = Addendum::with("revAddm.purchaseAgreement.quote.employee.organizationAssignments.position","purchaseAgreement.quote.employee.organizationAssignments.position",'addendumProduct.quoteProduct','purchaseAgreement.products.quoteProduct','customer','revAddm.customer','purchaseAgreement.customer','revAddm.addendumProduct.quoteProduct')->where("id",$id)->first();
-
+        $term_condition = SystemConfig::where("id", 85)->first();
+        $warranty = SystemConfig::where("id",89)->first();
+        $addendumData->term_condition = $this->convertWeeksToWorkdays($addendumData->leadtime_production)." ".$term_condition->value;
+        $addendumData->warranty = $warranty->value;
         return response()->json([
             'message' => 'Purchase Agreement Detail',
             'data' => $addendumData
@@ -1833,7 +1857,7 @@ class AddendumController extends Controller
     }
 
     public function checkStatusAddendum(Request $request, $id) {
-        $addendum = Addendum::where("purchase_agreement_id",$id)->first();
+        $addendum = Addendum::where("purchase_agreement_id",$id)->latest()->first();
         if ($addendum) {
             return response()->json([
                 "message" => "PJB ID already have addendum",
