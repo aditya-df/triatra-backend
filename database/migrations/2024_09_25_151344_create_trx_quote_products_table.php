@@ -46,6 +46,7 @@ return new class extends Migration
             $table->float('gp_margin_sales_price')->nullable();
             $table->float('discount')->nullable();
             $table->date('pricing_date')->nullable();
+            $table->string('uom')->nullable();
         });
     }
 
