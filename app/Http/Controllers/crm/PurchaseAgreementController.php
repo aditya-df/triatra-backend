@@ -210,6 +210,28 @@ class PurchaseAgreementController extends Controller
         return "{$day} {$month} {$year}";
     }
 
+    public function generatePJBNumberFormat($id) {
+        $romanMonths = [
+            1 => 'I',
+            2 => 'II',
+            3 => 'III',
+            4 => 'IV',
+            5 => 'V',
+            6 => 'VI',
+            7 => 'VII',
+            8 => 'VIII',
+            9 => 'IX',
+            10 => 'X',
+            11 => 'XI',
+            12 => 'XII'
+        ];
+        $currentMonth = (int)date('m');
+        $currentMonthRoman = $romanMonths[$currentMonth];
+        $currentYearShort = date('y');
+
+        return "LGL/PJB/TRIATRA/".$id."/".$currentMonthRoman."/".$currentYearShort;
+    }
+
     public function addnewApproval($type, $userId, $oraId, $employeeId, $locationId, $dateProcess, $trxId, $levelProcess, $bodyMail)
     {
         // Find approval hierarchy
@@ -627,6 +649,7 @@ class PurchaseAgreementController extends Controller
             $purchaseAgreement->voucher = $request->voucher;
             $purchaseAgreement->penalty = $request->penalty;
             $purchaseAgreement->term_of_payment = $request->term_of_payment;
+            $purchaseAgreement->spesification = $request->spesification;
             $purchaseAgreement->created_by = $userId;
             $purchaseAgreement->updated_by = $userId;
 
@@ -1529,6 +1552,7 @@ class PurchaseAgreementController extends Controller
             $purchaseAgreement->type_payment = $request->type_payment;
             $purchaseAgreement->down_payment = $request->down_payment;
             $purchaseAgreement->term_of_payment = $request->term_of_payment;
+            $purchaseAgreement->spesification = $request->spesification;
             $purchaseAgreement->note = $request->note;
             $purchaseAgreement->voucher = $request->voucher;
             $purchaseAgreement->penalty = $request->penalty;
@@ -1865,8 +1889,12 @@ class PurchaseAgreementController extends Controller
 
                     } elseif ($san["finish"]) {
                         $status = "Pending approval by BOD";
-
-                        $number_pjb = $trxData->agreement_number;
+                        $new_pjb_number = $trxData->agreement_number;
+                        if ($trxData->pjb_type === "Triatra") {
+                            $new_pjb_number = $this->generatePJBNumberFormat($trxData->id);
+                            $existingResult->agreement_number = $new_pjb_number;
+                        }
+                        $number_pjb = $new_pjb_number;
                         $pjb_id = $trxData->id;
                         $transaction_type = "pjb";
 
@@ -2360,7 +2388,7 @@ class PurchaseAgreementController extends Controller
                                             <tr>
                                                 <td class="review-label">NOMOR DOKUMEN</td>
                                                 <td class="review-separator">:</td>
-                                                <td colspan="4">'.$trxData->agreement_number.'</td>
+                                                <td colspan="4">'.$new_pjb_number.'</td>
                                             </tr>
                                             <tr>
                                                 <td class="review-label">NAMA PRODUK</td>
@@ -2516,7 +2544,7 @@ class PurchaseAgreementController extends Controller
                                             <tr>
                                                 <td>1</td>
                                                 <td>Nomor Perjanjian</td>
-                                                <td>: ' . $trxData->agreement_number . '</td>
+                                                <td>: ' . $new_pjb_number . '</td>
                                             </tr>
                                             <tr>
                                                 <td>2</td>
@@ -3203,7 +3231,7 @@ class PurchaseAgreementController extends Controller
                             $html .= "
                                 </body>
                             ";
-                            $filename = str_replace("/","_",$trxData->agreement_number) . ".pdf";
+                            $filename = str_replace("/","_",$new_pjb_number) . ".pdf";
                             $folder_path = app()->basePath("public/uploads/purchase_agreement/pjb_customer");
                             if (!is_dir($folder_path)) {
                                 mkdir($folder_path, 0777, true);
