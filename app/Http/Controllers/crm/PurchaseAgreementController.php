@@ -4954,15 +4954,17 @@ class PurchaseAgreementController extends Controller
                     trx_purchase_agreements.pjb_type,
                     trx_purchase_agreements.file_pjb_sign_customer,
                     trx_purchase_agreements.reject_reason,
-                    ms_employees.full_name AS pic,
-                    ms_employees.full_name AS request_by,
+                    employee_approvals.full_name AS pic,
+                    employee_requestor.full_name AS request_by,
                     GROUP_CONCAT(trx_quote_products.product_name SEPARATOR ', ') AS product_name
                 FROM
                     trx_purchase_agreements
                 LEFT JOIN trx_quotes ON trx_purchase_agreements.quote_id = trx_quotes.id
                 LEFT JOIN trx_purchase_agreement_products ON trx_purchase_agreements.id = trx_purchase_agreement_products.purchase_agreement_id
                 LEFT JOIN trx_quote_products ON trx_purchase_agreement_products.quote_product_id = trx_quote_products.id
-                LEFT JOIN `main-db`.ms_employees ON  trx_quotes.employee_id = `main-db`.ms_employees.id
+                LEFT JOIN `main-db`.trx_approvals ON trx_purchase_agreements.approval_id = `main-db`.trx_approvals.id
+                LEFT JOIN `main-db`.ms_employees employee_approvals ON  `main-db`.trx_approvals.employee_id = employee_approvals.id
+                LEFT JOIN `main-db`.ms_employees employee_requestor ON trx_quotes.employee_id = employee_requestor.id
             ";
 
         if ($status == 'outstanding') {

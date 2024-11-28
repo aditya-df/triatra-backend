@@ -1497,6 +1497,8 @@ class AddendumController extends Controller
                     trx_addendums.request_date,
                     trx_addendums.latest_status,
                     trx_purchase_agreements.pjb_type,
+                    employee_approvals.full_name AS pic,
+                    employee_requestor.full_name AS request_by,
                     GROUP_CONCAT(trx_quote_products.product_name SEPARATOR ', ') AS product_name
                 FROM
                     trx_addendums
@@ -1504,8 +1506,10 @@ class AddendumController extends Controller
                 LEFT JOIN trx_quotes ON trx_purchase_agreements.quote_id = trx_quotes.id
                 LEFT JOIN trx_addendum_products ON trx_addendums.id = trx_addendum_products.addendum_id
                 LEFT JOIN trx_quote_products ON trx_addendum_products.quote_product_id = trx_quote_products.id
+                LEFT JOIN `main-db`.trx_approvals ON trx_purchase_agreements.approval_id = `main-db`.trx_approvals.id
+                LEFT JOIN `main-db`.ms_employees employee_approvals ON  `main-db`.trx_approvals.employee_id = employee_approvals.id
+                LEFT JOIN `main-db`.ms_employees employee_requestor ON trx_quotes.employee_id = employee_requestor.id
             ";
-
         if ($status == 'active') {
             $specialWhere = "(trx_addendums.latest_status = 'Fully Approved' OR trx_addendums.latest_status = 'Completed' OR trx_addendums.latest_status = 'Waiting to upload')";
             if ($whereCondition || $specialWhere) {
@@ -1615,6 +1619,8 @@ class AddendumController extends Controller
                                  trx_addendums.request_date,
                                  trx_addendums.latest_status,
                                  trx_purchase_agreements.pjb_type,
+                                 employee_approvals.full_name AS pic,
+                                employee_requestor.full_name AS request_by,
                                  GROUP_CONCAT(trx_quote_products.product_name SEPARATOR ', ') AS product_name
                 FROM trx_addendums
                     LEFT JOIN trx_purchase_agreements ON trx_addendums.purchase_agreement_id = trx_purchase_agreements.id
@@ -1622,6 +1628,8 @@ class AddendumController extends Controller
                     LEFT JOIN trx_addendum_products ON trx_addendums.id = trx_addendum_products.addendum_id
                     LEFT JOIN trx_quote_products ON trx_quotes.id = trx_quote_products.quote_id
                     LEFT JOIN `main-db`.trx_approvals ON  trx_addendums.approval_id = `main-db`.trx_approvals.id
+                    LEFT JOIN `main-db`.ms_employees employee_approvals ON  `main-db`.trx_approvals.employee_id = employee_approvals.id
+                    LEFT JOIN `main-db`.ms_employees employee_requestor ON trx_quotes.employee_id = employee_requestor.id
                 ";
 
             if ($whereCondition || $specialWhere) {
