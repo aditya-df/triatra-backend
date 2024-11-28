@@ -2903,7 +2903,7 @@ class ApprovalsController extends BaseController
                                                     <p>Please review and approve the sales price for the following quote, as the sales price is below the standard:</p>
 
                                                     <div style='display: flex; align-items: center; margin-bottom: 20px;'>
-                                                        <img src='https://ui-avatars.com/api/?name=" . $data_sales_price->employee->full_name . "' 
+                                                        <img src='https://ui-avatars.com/api/?name=" . $data_sales_price->employee->full_name . "&background=A0A2CE&color=fff' 
                                                             alt='" . $data_sales_price->employee->full_name . "' 
                                                             style='border-radius: 50%; width: 48px; height: 48px; margin-right: 10px;'>
                                                         <div>
