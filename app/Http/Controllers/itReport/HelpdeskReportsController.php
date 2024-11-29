@@ -55,7 +55,64 @@ class HelpdeskReportsController extends BaseController
         // return $start_date.$end_date.$dept_id;
 
         try {
-            $iserves = DB::connection('iserve')->select("SELECT
+
+            if ($dept_id == 5) {
+                $query = "SELECT
+                            ost_ticket.number AS 'ticket_no',
+                            ost_ticket_priority.priority_desc AS 'priority',
+                            IF (ost_ticket.status_id = '1', 'Open', 'Closed') AS 'current_status',
+                            ost_department.name AS 'dept',
+                            ost_ticket.source AS 'source',
+                            ost_user.NAME AS 'user',
+                            ost_staff.firstname AS 'assignee',
+                            ost_help_topic.topic AS 'help_topic',
+                            ost_ticket__cdata.classification AS 'classification',
+                            -- ost_ticket__cdata.subclass_it AS 'subclass_it',
+                            ost_ticket__cdata.company AS 'company',
+                            ost_ticket__cdata.SUBJECT AS 'subject',
+                            ost_sla.grace_period AS 'sla_plan',
+                            ost_ticket.created as 'created_at',
+                            ost_ticket.est_duedate as 'due_date', 
+                            -- DATE_ADD(ost_ticket.created, INTERVAL ost_sla.grace_period HOUR) AS 'due_date',
+                            ost_ticket.closed as 'closed_at',
+                            ost_ticket.ticket_id as 'object_id'
+                            FROM
+                                `ost_ticket`
+                            INNER JOIN ost_user ON ost_user.id = ost_ticket.user_id
+                            INNER JOIN ost_department ON ost_department.id = ost_ticket.dept_id
+                            INNER JOIN ost_ticket__cdata ON ost_ticket__cdata.ticket_id = ost_ticket.ticket_id
+                            INNER JOIN ost_ticket_priority ON ost_ticket_priority.priority_id = ost_ticket__cdata.priority
+                            INNER JOIN ost_staff ON ost_staff.staff_id = ost_ticket.staff_id
+                            INNER JOIN ost_help_topic ON ost_help_topic.topic_id = ost_ticket.topic_id
+                            INNER JOIN ost_sla ON ost_sla.id = ost_ticket.sla_id
+                            
+                            WHERE
+                            ost_ticket.created BETWEEN ? AND ?
+                            AND
+                            ost_department.id = $dept_id
+                            ORDER BY
+                                ost_ticket.number desc";
+                
+                $columns = array(
+                    "ticket_no",
+                    "department",
+                    "source",
+                    "user",
+                    "assignee",
+                    "help_topic",
+                    "classification",
+                    "company",
+                    "subject",
+                    "sla_plan",
+                    "current_status",
+                    "created_at",
+                    "due_date",
+                    "closed_at",
+                    "status_due", // closed_at - created_at 
+                    "product_group"
+                );
+            } else {
+                $query = "SELECT
                             ost_ticket.number AS 'ticket_no',
                             ost_ticket_priority.priority_desc AS 'priority',
                             IF (ost_ticket.status_id = '1', 'Open', 'Closed') AS 'current_status',
@@ -87,25 +144,31 @@ class HelpdeskReportsController extends BaseController
                             AND
                             ost_department.id = $dept_id
                             ORDER BY
-                                ost_ticket.created ASC", array($start_date, $end_date));
+                                ost_ticket.created ASC";
+
+                $columns = array(
+                    "ticket_no",
+                    "department",
+                    "source",
+                    "user",
+                    "assignee",
+                    "help_topic",
+                    "classification",
+                    "company",
+                    "subject",
+                    "sla_plan",
+                    "current_status",
+                    "created_at",
+                    "due_date",
+                    "closed_at",
+                    "status_due" // closed_at - created_at 
+                );
+            }
+
             
-            $columns = array(
-                "ticket_no",
-                "department",
-                "source",
-                "user",
-                "assignee",
-                "help_topic",
-                "classification",
-                "company",
-                "subject",
-                "sla_plan",
-                "current_status",
-                "created_at",
-                "due_date",
-                "closed_at",
-                "status_due" // closed_at - created_at 
-            );
+            $iserves = DB::connection('iserve')->select($query, array($start_date, $end_date));
+            
+            
 
             $workbook = new Spreadsheet();
             $worksheet = $workbook->getActiveSheet();
@@ -149,6 +212,25 @@ class HelpdeskReportsController extends BaseController
                 $temp_data[] = $iserve->due_date;
                 $temp_data[] = $iserve->closed_at;
                 $temp_data[] = $status_due;
+
+                if ($dept_id == 5) {
+                    $query2 = "SELECT
+                                ost_form_entry_values.value
+                                FROM
+                                ost_form_entry_values
+                                inner join ost_form_entry on ost_form_entry_values.entry_id = ost_form_entry.id
+                                where
+                                ost_form_entry.object_id = $iserve->object_id
+                                and ost_form_entry_values.field_id = 141";
+                    
+                    $product_groups = DB::connection('iserve')->select($query2);
+
+                    $product_group = json_decode($product_groups[0]->value,true);
+                    $product_group_value = array_values($product_group);
+
+                    $temp_data[] = $product_group_value[0];
+                    
+                }
                 
                 $dataRows[] = $temp_data;
             }

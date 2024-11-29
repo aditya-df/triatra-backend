@@ -31,6 +31,7 @@ return new class extends Migration {
             $table->decimal('amount_bottom_price',15,2)->nullable();
             $table->decimal('amount_standard_price',15,2)->nullable();
             $table->string('integration_status')->nullable();
+            $table->string('uom')->nullable();
         });
     }
 
