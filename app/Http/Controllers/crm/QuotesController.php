@@ -163,7 +163,7 @@ class QuotesController extends BaseController
                                                     <p>Please review and approve the sales price for the following quote, as the sales price is below the standard:</p>
 
                                                     <div style='display: flex; align-items: center; margin-bottom: 20px;'>
-                                                        <img src='https://ui-avatars.com/api/?name=".$save_quote->employee->full_name."' 
+                                                          <img src='https://ui-avatars.com/api/?name=" . $save_quote->employee->full_name . "&background=A0A2CE&color=fff' 
                                                             alt='".$save_quote->employee->full_name."' 
                                                             style='border-radius: 50%; width: 48px; height: 48px; margin-right: 10px;'>
                                                         <div>
@@ -227,7 +227,7 @@ class QuotesController extends BaseController
                                                     </div>
 
                                                     <!-- Approval Button -->
-                                                    <div style=' margin-top: 20px; align-item: center;'>
+                                                    <div style=' margin-top: 20px; text-align: center;'>
                                                         <a href='". env('URL_MOBILE') ."/approval-sales-price/' target='_blank'
                                                             style='display: inline-block; padding: 12px 24px; font-size: 16px; color: white; background-color: #FB7B70; border-radius: 5px; text-decoration: none;'>
                                                             Click here to access
@@ -245,11 +245,11 @@ class QuotesController extends BaseController
                                             </div>
                                 ";
 
-                                $san = $this->addnewApproval('Sales Price '.$transaction_type, $get_emp->user_id, $get_emp->user_id,  $get_emp->id, $get_work_loc->id, date('Y-m-d'), $save_quote->id, 1, $bodyMail);
+                                $san = $this->addnewApproval('Sales Price Direct Component '.$transaction_type, $get_emp->user_id, $get_emp->user_id,  $get_emp->id, $get_work_loc->id, date('Y-m-d'), $save_quote->id, 1, $bodyMail);
                                 
                                 if (!$san['status']) {
                                     Quote::find($save_quote->id)->delete();
-                                    // return response()->json(['status' => 500, 'values' => $san]);
+                                    // return response()->json(['status' => 500, 'values' => $san]);    
                                     
                                     $data['result'] = 'error';
                                     $data['message'] = $san['values'];

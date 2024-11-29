@@ -850,6 +850,7 @@ class WorkOrderLettersController extends Controller
 
                 // Check organization assignments
                 $workLocation = $data_user['findOra']->work_location_id;
+                $position = $data_user['findOra']->position_id;
 
                 $perPage = $parameter['perPage'] ?? 5;
                 $page = $parameter['page'] ?? 1;
@@ -947,6 +948,8 @@ class WorkOrderLettersController extends Controller
                     LEFT JOIN
                         `main-db`.trx_approvals AS approvals ON spks.approval_id = approvals.id
                     LEFT JOIN
+                        `main-db`.ms_workflow_details AS workflow_details ON approvals.workflow_detail_id = workflow_details.id
+                    LEFT JOIN
                         `main-db`.ms_work_locations AS work_locations ON quotes.work_location_id = work_locations.id
                     LEFT JOIN
                         `main-db`.ms_employees AS employees ON quotes.employee_id = employees.id";
@@ -959,6 +962,7 @@ class WorkOrderLettersController extends Controller
                 if ($isApproval === true) {
                     $conditions[] = "spks.latest_status = 'Submitted by Sales'";
                 }
+                $conditions[] = "workflow_details.position_id_included = $position";
                 $conditions[] = "quotes.work_location_id = $workLocation";
                 $conditions[] = "quotes.transaction_type = '$transactionType'";
 
@@ -983,6 +987,8 @@ class WorkOrderLettersController extends Controller
                     LEFT JOIN
                         `main-db`.trx_approvals AS approvals ON spks.approval_id = approvals.id
                     LEFT JOIN
+                        `main-db`.ms_workflow_details AS workflow_details ON approvals.workflow_detail_id = workflow_details.id
+                    LEFT JOIN
                         `main-db`.ms_work_locations AS work_locations ON quotes.work_location_id = work_locations.id
                     LEFT JOIN
                         `main-db`.ms_employees AS employees ON quotes.employee_id = employees.id";
@@ -995,6 +1001,7 @@ class WorkOrderLettersController extends Controller
                 if ($isApproval === true) {
                     $conditions[] = "spks.latest_status = 'Submitted by Sales'";
                 }
+                $conditions[] = "workflow_details.position_id_included = $position";
                 $conditions[] = "quotes.work_location_id = $workLocation";
                 $conditions[] = "quotes.transaction_type = '$transactionType'";
 

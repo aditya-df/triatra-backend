@@ -27,7 +27,8 @@ class PriceCalculationRequestProduct extends Model
         'gp_margin_standard_price',
         'amount_bottom_price',
         'amount_standard_price',
-        'integration_status'
+        'integration_status',
+        'uom'
     ];
 
     protected $connection = 'crm';
