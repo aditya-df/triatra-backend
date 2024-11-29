@@ -215,25 +215,45 @@ class HelpdeskReportsController extends BaseController
 
                 if ($dept_id == 5) {
                     $query2 = "SELECT
-                                ost_form_entry_values.value
-                                FROM
-                                ost_form_entry_values
-                                inner join ost_form_entry on ost_form_entry_values.entry_id = ost_form_entry.id
-                                where
-                                ost_form_entry.object_id = $iserve->object_id
-                                and ost_form_entry_values.field_id = 141";
-                    
+                            ost_form_entry_values.value
+                        FROM
+                            ost_form_entry_values
+                        INNER JOIN ost_form_entry ON ost_form_entry_values.entry_id = ost_form_entry.id
+                        WHERE
+                            ost_form_entry.object_id = $iserve->object_id
+                        AND ost_form_entry_values.field_id = 141";
+
                     $product_groups = DB::connection('iserve')->select($query2);
 
-                    $product_group = json_decode($product_groups[0]->value,true);
-                    $product_group_value = array_values($product_group);
+                    // Cek apakah query mengembalikan hasil dan apakah value terisi
+                    if (!empty($product_groups) && isset($product_groups[0]->value)) {
+                        $product_group = json_decode($product_groups[0]->value, true);
+                        
+                        // Cek apakah hasil decoding JSON tidak null dan merupakan array
+                        if (is_array($product_group)) {
+                            $product_group_value = array_values($product_group);
 
-                    $temp_data[] = $product_group_value[0];
-                    
+                            // Pastikan array tidak kosong sebelum mengakses indeks 0
+                            if (!empty($product_group_value)) {
+                                $temp_data[] = $product_group_value[0];
+                            } else {
+                                // Jika array kosong, beri handling sesuai kebutuhan
+                                $temp_data[] = '';
+                            }
+                        } else {
+                            // Handling jika JSON tidak valid atau bukan array
+                            $temp_data[] = '';
+                        }
+                    } else {
+                        // Handling jika hasil query kosong
+                        $temp_data[] = '';
+                    } 
                 }
                 
                 $dataRows[] = $temp_data;
             }
+
+            return $dataRows;
 
             $worksheet->fromArray($dataRows);
 
