@@ -253,8 +253,6 @@ class HelpdeskReportsController extends BaseController
                 $dataRows[] = $temp_data;
             }
 
-            return $dataRows;
-
             $worksheet->fromArray($dataRows);
 
             $headerStyle = [
