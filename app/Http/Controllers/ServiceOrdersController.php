@@ -68,7 +68,7 @@
                 $finish_date = $parameter['finish_date'];
                 $equipment = $parameter['equipment'];
                 $serial_no = $parameter['serial_no'];
-                $device_data = $parameter['device_data'];
+                $oppty_id = $parameter['oppty_id'];
                 
                 //IT-OPERATION
                 $activity = "10";
@@ -150,7 +150,7 @@
                                                     "FINISH_DATE" => date("Ymd", strtotime($finish_date)),
                                                     "EQUIPMENT" => $equipment,
                                                     "SERIALNO" => $serial_no,
-                                                    "DEVICEDATA" => $device_data,
+                                                    "DEVICEDATA" => $oppty_id,
                                                 ]
                                             ],
                         'IT_HEADER_UP' =>   [
