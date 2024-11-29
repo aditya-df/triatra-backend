@@ -40,7 +40,8 @@ class QuoteProduct extends Model
         'gp_margin_bottom_price',
         'material_group_product',
         'currency_product',
-        'serial_number_product'
+        'serial_number_product',
+        'uom'
     ];
 
     protected $connection = 'crm';
