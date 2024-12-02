@@ -25,6 +25,7 @@ return new class extends Migration
             $table->date('estimate_delivery')->nullable();
             $table->integer("quantity");
             $table->text("location_delivery")->nullable();
+            $table->integer("address_postal_code");
             $table->string("incoterm")->nullable();
         });
     }

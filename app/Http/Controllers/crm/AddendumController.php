@@ -769,6 +769,7 @@ class AddendumController extends Controller
             $newAddendum->term_of_payment = $request->term_of_payment;
             $newAddendum->total_quantity = $request->total_quantity;
             $newAddendum->latest_status = "In Progress";
+            $newAddendum->spesification = $request->spesification;
 
             if ($request->addm_type === "from_pjb") {
                 $purchaseAgreement = PurchaseAgreement::where("id",$id)->first();
@@ -958,6 +959,7 @@ class AddendumController extends Controller
             $addendum->voucher = $request->voucher;
             $addendum->penalty = $request->penalty;
             $addendum->updated_by = $userId;
+            $addendum->spesification = $request->spesification;
 
             foreach ($request->addendum_product as $product) {
                 try {
