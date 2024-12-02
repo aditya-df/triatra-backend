@@ -232,6 +232,37 @@ class PurchaseAgreementController extends Controller
         return "LGL/PJB/TRIATRA/".$id."/".$currentMonthRoman."/".$currentYearShort;
     }
 
+    function integerToRoman($num) {
+        // Define the mapping of Roman numerals
+        $map = [
+            'M'  => 1000,
+            'CM' => 900,
+            'D'  => 500,
+            'CD' => 400,
+            'C'  => 100,
+            'XC' => 90,
+            'L'  => 50,
+            'XL' => 40,
+            'X'  => 10,
+            'IX' => 9,
+            'V'  => 5,
+            'IV' => 4,
+            'I'  => 1,
+        ];
+
+        $result = '';
+
+        // Loop through the map and construct the Roman numeral
+        foreach ($map as $roman => $value) {
+            while ($num >= $value) {
+                $result .= $roman;
+                $num -= $value;
+            }
+        }
+
+        return $result;
+    }
+
     public function addnewApproval($type, $userId, $oraId, $employeeId, $locationId, $dateProcess, $trxId, $levelProcess, $bodyMail)
     {
         // Find approval hierarchy
@@ -2006,7 +2037,7 @@ class PurchaseAgreementController extends Controller
                                 $groupingString = $trxData->products->first()->estimate_delivery;
                             }
                             $employee = Employee::with("organizationAssignments.position")->where('id', $trxData->quote->employee_id)->first();
-                            $date = new \DateTime($trxData->request_date);
+                            $date = new \DateTime($trxData->created_at);
                             $currentDate = new \DateTime();
                             $html = '
                                 <head>
@@ -2349,9 +2380,6 @@ class PurchaseAgreementController extends Controller
                                                 <td>
                                                     <img alt="logo triatra" class="img-style" src="'.$logo_sysconf->value.'"/>
                                                 </td>
-                                                <td>
-                                                    <div class="version-title">Version 1.2</div>
-                                                </td>
                                             </tr>
                                         </table>
 
@@ -2365,7 +2393,7 @@ class PurchaseAgreementController extends Controller
                                             <tr>
                                                 <td class="review-label">TANGGAL DOKUMEN</td>
                                                 <td class="review-separator">:</td>
-                                                <td colspan="4">'.$date->format('d F Y').'</td>
+                                                <td colspan="4" style="text-transform: uppercase;">'.$date->format('d F Y').'</td>
                                             </tr>
                                             <tr>
                                                 <td class="review-label">PIC DOKUMEN</td>
@@ -2383,7 +2411,7 @@ class PurchaseAgreementController extends Controller
                                             <tr>
                                                 <td class="review-label">PERJANJIAN</td>
                                                 <td class="review-separator">:</td>
-                                                <td colspan="4">Perjanjian Jual Beli</td>
+                                                <td colspan="4" style="text-transform: uppercase;">Perjanjian Jual Beli</td>
                                             </tr>
                                             <tr>
                                                 <td class="review-label">NOMOR DOKUMEN</td>
@@ -2393,7 +2421,7 @@ class PurchaseAgreementController extends Controller
                                             <tr>
                                                 <td class="review-label">NAMA PRODUK</td>
                                                 <td class="review-separator">:</td>
-                                                <td colspan="4">'.$trxData->products[0]->quoteProduct->product_name.'</td>
+                                                <td colspan="4" style="text-transform: uppercase;">'.$trxData->products[0]->quoteProduct->product_name.'</td>
                                             </tr>
                                             <tr>
                                                 <td class="review-label">STATUS PRODUK</td>
@@ -2403,17 +2431,17 @@ class PurchaseAgreementController extends Controller
                                             <tr>
                                                 <td class="review-label">TANGGAL DELIVERY</td>
                                                 <td class="review-separator">:</td>
-                                                <td colspan="4">'.$this->convertWeeksToWorkdays($trxData->leadtime_production).' Hari Kerja terhitung sejak tanggal terakhir diterimanya dan ditandatanganinya Dokumen Perjanjian, Purchase Order, Drawing dan/atau Down Payment oleh Penjual. <br> ('.$groupingString.')</td>
+                                                <td colspan="4" style="text-transform: uppercase;">'.$this->convertWeeksToWorkdays($trxData->leadtime_production).' Hari Kerja terhitung sejak tanggal terakhir diterimanya dan ditandatanganinya Dokumen Perjanjian, Purchase Order, Drawing dan/atau Down Payment oleh Penjual. <br> ('.$groupingString.')</td>
                                             </tr>
                                             <tr>
                                                 <td class="review-label">INCOTERMS</td>
                                                 <td class="review-separator">:</td>
-                                                <td colspan="4">'.$trxData->products[0]->incoterm.'</td>
+                                                <td colspan="4" style="text-transform: uppercase;">'.$trxData->products[0]->incoterm.'</td>
                                             </tr>
                                             <tr>
                                                 <td class="review-label">TERM OF PAYMENT</td>
                                                 <td class="review-separator">:</td>
-                                                <td colspan="4">'.$trxData->term_of_payment.'</td>
+                                                <td colspan="4" style="text-transform: uppercase;">'.$trxData->term_of_payment.'</td>
                                             </tr>
                                         </table>
 
@@ -2432,7 +2460,7 @@ class PurchaseAgreementController extends Controller
                                                 </tr>
                                                 <tr>
                                                     <td style="text-align: center;">1</td>
-                                                    <td>
+                                                    <td style="text-transform: uppercase;">
                                                         <table class="table-legal-detail">
                                                             <tr>
                                                                 <td><strong>A. DENDA</strong></td>
@@ -2448,14 +2476,14 @@ class PurchaseAgreementController extends Controller
                                                             </tr>
                                                         </table>
                                                     </td>
-                                                    <td style="vertical-align: top;">
+                                                    <td style="vertical-align: top; text-transform: uppercase;">
                                                         <table class="table-legal-detail">
                                                             <tr>
                                                                 <td rowspan="2" style="vertical-align: top;">'. $trxData->note .'</td>
                                                             </tr>
                                                         </table>
                                                     </td>
-                                                    <td style="vertical-align: top;">SLS - MKT - FIN - GL</td>
+                                                    <td style="vertical-align: top;">SLS - MKT - FIN - LGL</td>
                                                 </tr>
                                             </table>
                                         </div>
@@ -2549,7 +2577,7 @@ class PurchaseAgreementController extends Controller
                                             <tr>
                                                 <td>2</td>
                                                 <td>Hari, Tanggal</td>
-                                                <td>: ' . $date->format('l, d F Y') . '</td>
+                                                <td style="text-transform: uppercase;">: ' . $date->format('l, d F Y') . '</td>
                                             </tr>
                                             <tr>
                                                 <td>3</td>
@@ -2596,13 +2624,13 @@ class PurchaseAgreementController extends Controller
                                                             <td class="colon-column">a.</td>
                                                             <td class="label-column">Nama</td>
                                                             <td class="colon-column">:</td>
-                                                            <td>' . $trxData->products[0]->quoteProduct->product_name . '</td>
+                                                            <td style="text-transform: uppercase;">' . $trxData->products[0]->quoteProduct->product_name . '</td>
                                                         </tr>
                                                         <tr>
                                                             <td class="colon-column">b.</td>
                                                             <td class="label-column">Spesifikasi</td>
                                                             <td class="colon-column">:</td>
-                                                            <td>TERLAMPIR</td>
+                                                            <td style="text-transform: uppercase;">'.$trxData->spesification.'</td>
                                                         </tr>
                                                         <tr>
                                                             <td class="colon-column">c.</td>
@@ -2616,12 +2644,12 @@ class PurchaseAgreementController extends Controller
                                             <tr>
                                                 <td>5</td>
                                                 <td>Waktu Penyerahan</td>
-                                                <td>:'.$this->convertWeeksToWorkdays($trxData->leadtime_production).' Hari Kerja terhitung sejak tanggal terakhir diterimanya dan ditandatanganinya Dokumen Perjanjian, Purchase Order, Drawing dan/atau Down Payment oleh Penjual. <br> ('.$groupingString.')</td>
+                                                <td style="text-transform: uppercase;">:'.$this->convertWeeksToWorkdays($trxData->leadtime_production).' Hari Kerja terhitung sejak tanggal terakhir diterimanya dan ditandatanganinya Dokumen Perjanjian, Purchase Order, Drawing dan/atau Down Payment oleh Penjual. <br> ('.$groupingString.')</td>
                                             </tr>
                                             <tr>
                                                 <td>6</td>
                                                 <td>Tempat Penyerahan</td>
-                                                <td>: ' . $trxData->products[0]->incoterm . ', ' . $trxData->products[0]->location_delivery . '</td>
+                                                <td style="text-transform: uppercase;">: ' . $trxData->products[0]->incoterm . ', ' . $trxData->products[0]->location_delivery . '</td>
                                             </tr>
                                             <tr>
                                                 <td>7</td>
@@ -2667,7 +2695,7 @@ class PurchaseAgreementController extends Controller
                                                         <tr>
                                                             <td class="colon-column">b.</td>
                                                             <td class="label-column">Metode Pembayaran</td>
-                                                            <td colspan="2">' . $trxData->type_payment . '</td>
+                                                            <td colspan="2" style="text-transform: uppercase;">' . $trxData->type_payment . '</td>
                                                         </tr>
                                                         <tr>
                                                             <td class="colon-column">c.</td>
@@ -2682,23 +2710,23 @@ class PurchaseAgreementController extends Controller
                                                         <tr>
                                                             <td colspan="4">
                                                                 Keterangan : <br>
-                                                                - Sejak Perjanjian Jual Beli (Perjanjian) ini ditandatangani Oleh Penjual dan/atau
-                                                                Pembeli, maka Pembeli tidak dapat mengakhiri Perjanjian ini secara sepihak tanpa
-                                                                persetujuan tertulis
-                                                                terlebih dahulu dari Penjual.<br>
-
-                                                                - Setelah tandatangan Berita Acara Serah Terima (BAST), maka seluruh resiko dan status
-                                                                kepemilikan Produk menjadi beban dan tanggung jawab Pembeli dimana Pembeli tetap wajib
-                                                                melaksanakan kewajiban kepada Penjual (bila ada). <br>
-
-                                                                - Tidak diperkenankan adanya pembatalan dan/atau perubahan baik sebagian atau
-                                                                seluruhnya atas Perjanjian ini. <br>
-
-                                                                - Setiap keterlambatan atas Ketentuan Pembayaran dan/atau Waktu Penyerahan Produk
-                                                                secara langsung akan Penjual dan/atau Pembeli dikenakan denda minimal 1360 (satu per
-                                                                mill)
-                                                                per hari hingga maksimal 3% (tiga persen) atas Total Harga dalam Perjanjian ini.
-
+                                                                <ul style="padding-left: 9px; text-align: justify; list-style-position: outside;">
+                                                                    <li style="text-align: justify;">
+                                                                        Sejak Perjanjian Jual Beli (Perjanjian) ini ditandatangani Oleh Penjual dan/atau
+                                                                        Pembeli, maka Pembeli tidak dapat mengakhiri Perjanjian ini secara sepihak tanpa
+                                                                        persetujuan tertulis
+                                                                        terlebih dahulu dari Penjual.
+                                                                    </li>
+                                                                    <li style="text-align: justify;">
+                                                                        Setelah tandatangan Berita Acara Serah Terima (BAST), maka seluruh resiko dan status
+                                                                        kepemilikan Produk menjadi beban dan tanggung jawab Pembeli dimana Pembeli tetap wajib
+                                                                        melaksanakan kewajiban kepada Penjual (bila ada).
+                                                                    </li>
+                                                                    <li style="text-align: justify;">
+                                                                        Tidak diperkenankan adanya pembatalan dan/atau perubahan baik sebagian atau
+                                                                        seluruhnya atas Perjanjian ini.
+                                                                    </li>
+                                                                <ul>
                                                             </td>
                                                         </tr>
                                                     </table>
@@ -2708,8 +2736,10 @@ class PurchaseAgreementController extends Controller
                                                 <td>9</td>
                                                 <td>Masa Garansi</td>
                                                 <td>
-                                                    - 1 (Satu) tahun masa garansi untuk struktur; dan <br>
-                                                    - 6 (Enam) bulan masa garansi untuk komponen;
+                                                    <ul style="padding-left: 9px; text-transform: uppercase;">
+                                                        <li>1 (Satu) tahun masa garansi untuk struktur; dan</li>
+                                                        <li>6 (Enam) bulan masa garansi untuk komponen;</li>
+                                                    </ul>
                                                 </td>
                                             </tr>
                                         </table>
@@ -2730,9 +2760,9 @@ class PurchaseAgreementController extends Controller
                                         </table>
 
                                         <p class="content-description">
-                                            Demikianlah Perjarjian ini dibuat dan ditandatargani Oleh Para Pihak dalam 2 (dua) rekap asli, yang
+                                            Demikianlah Perjanjian ini dibuat dan ditandatargani Oleh Para Pihak dalam 2 (dua) rekap asli, yang
                                             masing-masing
-                                            dibubuhi meterai cukup
+                                            dibubuhi materai cukup
                                             dan mempunyai kekuatan hukum yang sama untuk dilaksanakan dengan itikad baik dan sesuai dengan
                                             perundang-undangan yang
                                             berlaku.
@@ -2742,26 +2772,28 @@ class PurchaseAgreementController extends Controller
                                             <tr class="sign-title">
                                                 <td colspan="2">
                                                     Penjual, <br>
-                                                    ' . $trxData->seller_name . '
+                                                    <span style="font-weight: bold">' . $trxData->seller_name . '</span>
                                                 </td>
                                                 <td colspan="2">
                                                     Pembeli, <br>
-                                                    ' . $trxData->customer->company_name . '
+                                                    <span style="font-weight: bold">' . $trxData->customer->company_name . '</span>
                                                 </td>
                                             </tr>
                                             <tr>
-                                                <td colspan="2" class="sign-content"></td>
-                                                <td colspan="2" class="sign-content"></td>
+                                                <td class="sign-content" style="border-right: none; border-left: 1px solid black"></td>
+                                                <td class="sign-content" style="border-left: none; border-right: 1px solid black"></td>
+                                                <td class="sign-content" style="border: none;"></td>
+                                                <td class="sign-content" style="border-left: none; border-right: 1px solid black"></td>
                                             </tr>
                                             <tr>
                                                 <td>' . $sign_1_bod . '</td>
                                                 <td>' . $sign2_bod . '</td>
-                                                <th colspan="2" style="text-align: left">' . $sign_customer . '</th>
+                                                <td style="text-align: left" colspan="2">' . $sign_customer . '</td>
                                             </tr>
                                             <tr>
                                                 <th style="text-align: left">DIREKTUR</th>
                                                 <th style="text-align: left">DIREKTUR</th>
-                                                <th colspan="2" style="text-align: left">' . $position_customer . '</th>
+                                                <th style="text-align: left" colspan="2">' . $position_customer . '</th>
                                             </tr>
                                         </table>
                                     </div>
@@ -3210,14 +3242,14 @@ class PurchaseAgreementController extends Controller
 
                                 foreach ($groupingProduct as $productName => $productGroup) {
                                     $html .= '<tr>
-                                                <td rowspan="' . count($productGroup) . '">' . htmlspecialchars($productName) . '</td>';
+                                                <td rowspan="' . count($productGroup) . '" style="text-transform: uppercase">' . htmlspecialchars($productName) . '</td>';
 
                                     foreach ($productGroup as $index => $product) {
                                         if ($index > 0) {
                                             $html .= '<tr>'; // Start new row for additional items in the group
                                         }
                                         $html .= '<td>' . htmlspecialchars($product->quantity) . '</td>
-                                                <td>' . \Carbon\Carbon::parse($product->estimate_delivery)->format('d F Y') . '</td>
+                                                <td style="text-transform: uppercase">' . \Carbon\Carbon::parse($product->estimate_delivery)->format('d F Y') . '</td>
                                                 </tr>';
                                     }
                                 }
@@ -3635,9 +3667,6 @@ class PurchaseAgreementController extends Controller
                                                 <td>
                                                     <img alt="logo triatra" class="img-style" src="'.$logo_sysconf->value.'"/>
                                                 </td>
-                                                <td>
-                                                    <div class="version-title">Version 1.2</div>
-                                                </td>
                                             </tr>
                                         </table>
 
@@ -3651,7 +3680,7 @@ class PurchaseAgreementController extends Controller
                                             <tr>
                                                 <td class="review-label">TANGGAL DOKUMEN</td>
                                                 <td class="review-separator">:</td>
-                                                <td colspan="4">'.$date->format('d F Y').'</td>
+                                                <td colspan="4" style="text-transform: uppercase">'.$date->format('d F Y').'</td>
                                             </tr>
                                             <tr>
                                                 <td class="review-label">PIC DOKUMEN</td>
@@ -3669,7 +3698,7 @@ class PurchaseAgreementController extends Controller
                                             <tr>
                                                 <td class="review-label">PERJANJIAN</td>
                                                 <td class="review-separator">:</td>
-                                                <td colspan="4">Perjanjian Jual Beli</td>
+                                                <td colspan="4" style="text-transform: uppercase">Perjanjian Jual Beli</td>
                                             </tr>
                                             <tr>
                                                 <td class="review-label">NOMOR DOKUMEN</td>
@@ -3679,7 +3708,7 @@ class PurchaseAgreementController extends Controller
                                             <tr>
                                                 <td class="review-label">NAMA PRODUK</td>
                                                 <td class="review-separator">:</td>
-                                                <td colspan="4">'.$trxData->addendumProduct[0]->quoteProduct->product_name.'</td>
+                                                <td colspan="4" style="text-transform: uppercase">'.$trxData->addendumProduct[0]->quoteProduct->product_name.'</td>
                                             </tr>
                                             <tr>
                                                 <td class="review-label">STATUS PRODUK</td>
@@ -3689,17 +3718,17 @@ class PurchaseAgreementController extends Controller
                                             <tr>
                                                 <td class="review-label">TANGGAL DELIVERY</td>
                                                 <td class="review-separator">:</td>
-                                                <td colspan="4">'.$this->convertWeeksToWorkdays($trxData->leadtime_production).' Hari Kerja terhitung sejak tanggal terakhir diterimanya dan ditandatanganinya Dokumen Perjanjian, Purchase Order, Drawing dan/atau Down Payment oleh Penjual. <br> ('.$groupingString.')</td>
+                                                <td colspan="4" style="text-transform: uppercase">'.$this->convertWeeksToWorkdays($trxData->leadtime_production).' Hari Kerja terhitung sejak tanggal terakhir diterimanya dan ditandatanganinya Dokumen Perjanjian, Purchase Order, Drawing dan/atau Down Payment oleh Penjual. <br> ('.$groupingString.')</td>
                                             </tr>
                                             <tr>
                                                 <td class="review-label">INCOTERMS</td>
                                                 <td class="review-separator">:</td>
-                                                <td colspan="4">'.$trxData->addendumProduct[0]->incoterm.'</td>
+                                                <td colspan="4" style="text-transform: uppercase">'.$trxData->addendumProduct[0]->incoterm.'</td>
                                             </tr>
                                             <tr>
                                                 <td class="review-label">TERM OF PAYMENT</td>
                                                 <td class="review-separator">:</td>
-                                                <td colspan="4">'.$trxData->term_of_payment.'</td>
+                                                <td colspan="4" style="text-transform: uppercase">'.$trxData->term_of_payment.'</td>
                                             </tr>
                                         </table>
 
@@ -3718,7 +3747,7 @@ class PurchaseAgreementController extends Controller
                                                 </tr>
                                                 <tr>
                                                     <td style="text-align: center;">1</td>
-                                                    <td>
+                                                    <td style="text-transform: uppercase">
                                                         <table class="table-legal-detail">
                                                             <tr>
                                                                 <td><strong>A. DENDA</strong></td>
@@ -3734,14 +3763,14 @@ class PurchaseAgreementController extends Controller
                                                             </tr>
                                                         </table>
                                                     </td>
-                                                    <td style="vertical-align: top;">
+                                                    <td style="vertical-align: top;text-transform: uppercase">
                                                         <table class="table-legal-detail">
                                                             <tr>
                                                                 <td rowspan="2" style="vertical-align: top;">'. $trxData->note .'</td>
                                                             </tr>
                                                         </table>
                                                     </td>
-                                                    <td style="vertical-align: top;">SLS - MKT - FIN - GL</td>
+                                                    <td style="vertical-align: top;">SLS - MKT - FIN - LGL</td>
                                                 </tr>
                                             </table>
                                         </div>
@@ -3822,7 +3851,7 @@ class PurchaseAgreementController extends Controller
                                         </table>
 
                                         <div class="title">
-                                            <h1>PERJANJIAN JUAL BELI</h1>
+                                            <h1>AMANDEMEN '. $this->integerToRoman($trxData->queue) .'</h1>
                                             <h1>BAGIAN I</h1>
                                         </div>
 
@@ -3835,7 +3864,7 @@ class PurchaseAgreementController extends Controller
                                             <tr>
                                                 <td>2</td>
                                                 <td>Hari, Tanggal</td>
-                                                <td>: ' . $date->format('l, d F Y') . '</td>
+                                                <td style="text-transform: uppercase">: ' . $date->format('l, d F Y') . '</td>
                                             </tr>
                                             <tr>
                                                 <td>3</td>
@@ -3882,13 +3911,13 @@ class PurchaseAgreementController extends Controller
                                                             <td class="colon-column">a.</td>
                                                             <td class="label-column">Nama</td>
                                                             <td class="colon-column">:</td>
-                                                            <td>' . $trxData->addendumProduct[0]->quoteProduct->product_name . '</td>
+                                                            <td style="text-transform: uppercase">' . $trxData->addendumProduct[0]->quoteProduct->product_name . '</td>
                                                         </tr>
                                                         <tr>
                                                             <td class="colon-column">b.</td>
                                                             <td class="label-column">Spesifikasi</td>
                                                             <td class="colon-column">:</td>
-                                                            <td>TERLAMPIR</td>
+                                                            <td style="text-transform: uppercase">'.$trxData->spesification.'</td>
                                                         </tr>
                                                         <tr>
                                                             <td class="colon-column">c.</td>
@@ -3902,12 +3931,12 @@ class PurchaseAgreementController extends Controller
                                             <tr>
                                                 <td>5</td>
                                                 <td>Waktu Penyerahan</td>
-                                                <td>:'.$this->convertWeeksToWorkdays($trxData->leadtime_production).' Hari Kerja terhitung sejak tanggal terakhir diterimanya dan ditandatanganinya Dokumen Perjanjian, Purchase Order, Drawing dan/atau Down Payment oleh Penjual. <br> ('.$groupingString.')</td>
+                                                <td style="text-transform: uppercase">:'.$this->convertWeeksToWorkdays($trxData->leadtime_production).' Hari Kerja terhitung sejak tanggal terakhir diterimanya dan ditandatanganinya Dokumen Perjanjian, Purchase Order, Drawing dan/atau Down Payment oleh Penjual. <br> ('.$groupingString.')</td>
                                             </tr>
                                             <tr>
                                                 <td>6</td>
                                                 <td>Tempat Penyerahan</td>
-                                                <td>: ' . $trxData->addendumProduct[0]->incoterm . ', ' . $trxData->addendumProduct[0]->location_delivery . '</td>
+                                                <td style="text-transform: uppercase">: ' . $trxData->addendumProduct[0]->incoterm . ', ' . $trxData->addendumProduct[0]->location_delivery . '</td>
                                             </tr>
                                             <tr>
                                                 <td>7</td>
@@ -3968,23 +3997,23 @@ class PurchaseAgreementController extends Controller
                                                         <tr>
                                                             <td colspan="4">
                                                                 Keterangan : <br>
-                                                                - Sejak Perjanjian Jual Beli (Perjanjian) ini ditandatangani Oleh Penjual dan/atau
-                                                                Pembeli, maka Pembeli tidak dapat mengakhiri Perjanjian ini secara sepihak tanpa
-                                                                persetujuan tertulis
-                                                                terlebih dahulu dari Penjual.<br>
-
-                                                                - Setelah tandatangan Berita Acara Serah Terima (BAST), maka seluruh resiko dan status
-                                                                kepemilikan Produk menjadi beban dan tanggung jawab Pembeli dimana Pembeli tetap wajib
-                                                                melaksanakan kewajiban kepada Penjual (bila ada). <br>
-
-                                                                - Tidak diperkenankan adanya pembatalan dan/atau perubahan baik sebagian atau
-                                                                seluruhnya atas Perjanjian ini. <br>
-
-                                                                - Setiap keterlambatan atas Ketentuan Pembayaran dan/atau Waktu Penyerahan Produk
-                                                                secara langsung akan Penjual dan/atau Pembeli dikenakan denda minimal 1360 (satu per
-                                                                mill)
-                                                                per hari hingga maksimal 3% (tiga persen) atas Total Harga dalam Perjanjian ini.
-
+                                                                <ul style="padding-left: 9px">
+                                                                    <li>
+                                                                        Sejak Perjanjian Jual Beli (Perjanjian) ini ditandatangani Oleh Penjual dan/atau
+                                                                        Pembeli, maka Pembeli tidak dapat mengakhiri Perjanjian ini secara sepihak tanpa
+                                                                        persetujuan tertulis
+                                                                        terlebih dahulu dari Penjual.
+                                                                    </li>
+                                                                    <li>
+                                                                        Setelah tandatangan Berita Acara Serah Terima (BAST), maka seluruh resiko dan status
+                                                                        kepemilikan Produk menjadi beban dan tanggung jawab Pembeli dimana Pembeli tetap wajib
+                                                                        melaksanakan kewajiban kepada Penjual (bila ada).
+                                                                    </li>
+                                                                    <li>
+                                                                        Tidak diperkenankan adanya pembatalan dan/atau perubahan baik sebagian atau
+                                                                        seluruhnya atas Perjanjian ini.
+                                                                    </li>
+                                                                <ul>
                                                             </td>
                                                         </tr>
                                                     </table>
@@ -3994,8 +4023,10 @@ class PurchaseAgreementController extends Controller
                                                 <td>9</td>
                                                 <td>Masa Garansi</td>
                                                 <td>
-                                                    - 1 (Satu) tahun masa garansi untuk struktur; dan <br>
-                                                    - 6 (Enam) bulan masa garansi untuk komponen;
+                                                    <ul style="padding-left: 9px; text-transform: uppercase; list-style-position: outside; text-align: justify;">
+                                                        <li style="text-align: justify;">1 (Satu) tahun masa garansi untuk struktur; dan</li>
+                                                        <li style="text-align: justify;">6 (Enam) bulan masa garansi untuk komponen;</li>
+                                                    </ul>
                                                 </td>
                                             </tr>
                                         </table>
@@ -4016,9 +4047,9 @@ class PurchaseAgreementController extends Controller
                                         </table>
 
                                         <p class="content-description">
-                                            Demikianlah Perjarjian ini dibuat dan ditandatargani Oleh Para Pihak dalam 2 (dua) rekap asli, yang
+                                            Demikianlah Perjanjian ini dibuat dan ditandatargani Oleh Para Pihak dalam 2 (dua) rekap asli, yang
                                             masing-masing
-                                            dibubuhi meterai cukup
+                                            dibubuhi materai cukup
                                             dan mempunyai kekuatan hukum yang sama untuk dilaksanakan dengan itikad baik dan sesuai dengan
                                             perundang-undangan yang
                                             berlaku.
@@ -4028,11 +4059,11 @@ class PurchaseAgreementController extends Controller
                                             <tr class="sign-title">
                                                 <td colspan="2">
                                                     Penjual, <br>
-                                                    ' . $trxData->seller_name . '
+                                                    <span style="font-weight: bold;">' . $trxData->seller_name . '</span>
                                                 </td>
                                                 <td colspan="2">
                                                     Pembeli, <br>
-                                                    ' . $trxData->customer->company_name . '
+                                                    <span style="font-weight: bold;">' . $trxData->customer->company_name . '</span>
                                                 </td>
                                             </tr>
                                             <tr>
@@ -4495,13 +4526,13 @@ class PurchaseAgreementController extends Controller
 
                                 foreach ($groupingProduct as $productName => $productGroup) {
                                     $html .= '<tr>
-                                                <td rowspan="' . count($productGroup) . '">' . htmlspecialchars($productName) . '</td>';
+                                                <td rowspan="' . count($productGroup) . '" style="text-transform: uppercase">' . htmlspecialchars($productName) . '</td>';
 
                                     foreach ($productGroup as $index => $product) {
                                         if ($index > 0) {
                                             $html .= '<tr>'; // Start new row for additional items in the group
                                         }
-                                        $html .= '<td>' . htmlspecialchars($product->quantity) . '</td>
+                                        $html .= '<td style="text-transform: uppercase">' . htmlspecialchars($product->quantity) . '</td>
                                                 <td>' . \Carbon\Carbon::parse($product->estimate_delivery)->format('d F Y') . '</td>
                                                 </tr>';
                                     }
@@ -4543,8 +4574,8 @@ class PurchaseAgreementController extends Controller
                         $filesize = filesize($path);
 
                         $existingResult->latest_status = $status;
-                        $existingResult->save();
-                        DB::commit();
+                        // $existingResult->save();
+                        // DB::commit();
 
                         return response()->json([
                             "message" => "approval successfully",
@@ -4684,7 +4715,7 @@ class PurchaseAgreementController extends Controller
                 }
             }
         }
-        DB::commit();
+        // DB::commit();
         return response()->json(['status' => 200, 'values' => 'Success Approved!']);
     }
 
