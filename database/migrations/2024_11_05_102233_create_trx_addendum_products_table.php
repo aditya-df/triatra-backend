@@ -24,6 +24,7 @@ return new class extends Migration
             $table->date("start_production");
             $table->integer("quantity");
             $table->text("location_delivery");
+            $table->integer("address_postal_code");
             $table->string("incoterm");
             $table->timestamps();
         });
