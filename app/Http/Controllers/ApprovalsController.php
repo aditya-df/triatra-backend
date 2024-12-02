@@ -793,6 +793,26 @@ class ApprovalsController extends BaseController
             }
         }
 
+        if (count($result) > 0) {
+            // Filter elemen dengan status != 200
+            $errors = collect($result)->filter(function ($item) {
+                return isset($item['status']) && $item['status'] != 200;
+            });
+
+            // Hitung jumlah elemen dengan status != 200
+            $errorCount = $errors->count();
+            $totalCount = count($result);
+
+            // Jika terdapat elemen dengan status != 200, kembalikan response dengan status 500
+            if ($errorCount > 0) {
+                return response()->json([
+                    'status' => 500,
+                    'values' => 'Oops! There is an Error.',
+                    'message' => "Error approve $errorCount of $totalCount",
+                    'result' => $result,
+                ]);
+            }
+        }
         return response()->json(['status' => 200, 'values' => 'Success Approved!', 'result' => $result]);
     }
 
@@ -900,7 +920,7 @@ class ApprovalsController extends BaseController
         $requestData = $request->all();
         $approvalIdList = $requestData['id'];
         $statusNew = 'rejected';
-
+        $result = [];
         for ($s = 0; $s < count($approvalIdList); $s++) {
             $approvalId = $approvalIdList[$s];
 
@@ -916,49 +936,47 @@ class ApprovalsController extends BaseController
 
             $levelProcess = $approvalData->level + 1;
 
-            switch ($approvalData->flow_name) {
-                case 'Presences':
-                    # code...
-                    $trxData = Presence::where('id', $approvalData->trx_id)->first();
+            if (strpos($approvalData->flow_name, 'Price Calculation Request') !== false) {
+                $trxData = PriceCalculationRequest::where('id', $approvalData->trx_id)->first();
 
-                    if (!$trxData) {
-                        return response()->json(['status' => 500, 'values' => 'No transaction found!']);
-                    }
+                if (!$trxData) {
+                    return response()->json(['status' => 500, 'values' => 'No transaction found!']);
+                }
+            } else {
+                switch ($approvalData->flow_name) {
+                    case 'Presences':
+                        # code...
+                        $trxData = Presence::where('id', $approvalData->trx_id)->first();
 
-                    $oraData = OrganizationAssignment::where('id', $trxData->ora_id)->first();
+                        if (!$trxData) {
+                            return response()->json(['status' => 500, 'values' => 'No transaction found!']);
+                        }
 
-                    if (!$oraData) {
-                        return response()->json(['status' => 500, 'values' => 'No ORA data found!']);
-                    }
-                    break;
-                case 'E-SPB':
-                    $trxData = SpbHeader::where('id', $approvalData->trx_id)->first();
+                        $oraData = OrganizationAssignment::where('id', $trxData->ora_id)->first();
 
-                    if (!$trxData) {
-                        return response()->json(['status' => 500, 'values' => 'No transaction found!']);
-                    }
-                    break;
-                case 'Price Calculation Request Job Order':
-                case 'Price Calculation Request General Overhaul':
-                case 'Price Calculation Request Ordinary':
-                    $trxData = PriceCalculationRequest::where('id', $approvalData->trx_id)->first();
+                        if (!$oraData) {
+                            return response()->json(['status' => 500, 'values' => 'No ORA data found!']);
+                        }
+                        break;
+                    case 'E-SPB':
+                        $trxData = SpbHeader::where('id', $approvalData->trx_id)->first();
 
-                    if (!$trxData) {
-                        return response()->json(['status' => 500, 'values' => 'No transaction found!']);
-                    }
-                    break;
-                case 'Surat Perintah Kerja':
-                    $trxData = WorkOrderLetter::where('id', $approvalData->trx_id)->first();
+                        if (!$trxData) {
+                            return response()->json(['status' => 500, 'values' => 'No transaction found!']);
+                        }
+                        break;
+                    case 'Surat Perintah Kerja':
+                        $trxData = WorkOrderLetter::where('id', $approvalData->trx_id)->first();
 
-                    if (!$trxData) {
-                        return response()->json(['status' => 500, 'values' => 'No transaction found!']);
-                    }
-                    break;
-                default:
-                    # code...
-                    break;
+                        if (!$trxData) {
+                            return response()->json(['status' => 500, 'values' => 'No transaction found!']);
+                        }
+                        break;
+                    default:
+                        # code...
+                        break;
+                }
             }
-
 
             // update aproval_id
             $existingData = Approval::findOrFail($approvalId);
@@ -968,16 +986,21 @@ class ApprovalsController extends BaseController
             $existingData->save();
             DB::commit();
 
+            if (strpos($approvalData->flow_name, 'Price Calculation Request') !== false) {
+                $resultPCR = $this->rejectPCR($existingData, $userId, $approvalData);
+                if ($resultPCR) {
+                    $result[] = $resultPCR;
+                }
+            } else {
+                switch ($approvalData->flow_name) {
+                    case 'Presences':
+                        $findEmployee = Employee::where('id', $trxData->employee_id)->first();
+                        if (!$findEmployee) {
+                            return response()->json(['status' => 500, 'values' => 'No employee found!']);
+                        }
 
-            switch ($approvalData->flow_name) {
-                case 'Presences':
-                    $findEmployee = Employee::where('id', $trxData->employee_id)->first();
-                    if (!$findEmployee) {
-                        return response()->json(['status' => 500, 'values' => 'No employee found!']);
-                    }
-
-                    $formattedDate = Carbon::parse($trxData->check_date)->isoFormat('D MMMM YYYY');
-                    $bodyMail = "
+                        $formattedDate = Carbon::parse($trxData->check_date)->isoFormat('D MMMM YYYY');
+                        $bodyMail = "
                         <div " . 'style="margin: 20px"' . ">
                         Dengan hormat,
                         <br>
@@ -990,57 +1013,57 @@ class ApprovalsController extends BaseController
                         </div>
                     ";
 
-                    $currentDateTime = date('Y-m-d H:i:s');
+                        $currentDateTime = date('Y-m-d H:i:s');
 
-                    $newMail = new EmailQueue;
-                    $newMail->recipient_email = $findEmployee->office_email;
-                    $newMail->subject = 'Rejected Presence Backdate';
-                    $newMail->user_id_target = $findEmployee->user_id;
-                    $newMail->email_body_custom = $bodyMail;
-                    $newMail->action_from = 'approval';
-                    $newMail->status_send = false;
-                    $newMail->created_by = $userId;
-                    $newMail->created_at = $currentDateTime;
-                    $newMail->updated_at = $currentDateTime;
+                        $newMail = new EmailQueue;
+                        $newMail->recipient_email = $findEmployee->office_email;
+                        $newMail->subject = 'Rejected Presence Backdate';
+                        $newMail->user_id_target = $findEmployee->user_id;
+                        $newMail->email_body_custom = $bodyMail;
+                        $newMail->action_from = 'approval';
+                        $newMail->status_send = false;
+                        $newMail->created_by = $userId;
+                        $newMail->created_at = $currentDateTime;
+                        $newMail->updated_at = $currentDateTime;
 
-                    $newMail->save();
-                    // update aproval_id
-                    $existingDataPresence = Presence::findOrFail($approvalData->trx_id);
-                    $existingDataPresence->status = $statusNew;
+                        $newMail->save();
+                        // update aproval_id
+                        $existingDataPresence = Presence::findOrFail($approvalData->trx_id);
+                        $existingDataPresence->status = $statusNew;
 
-                    $existingDataPresence->save();
-                    DB::commit();
+                        $existingDataPresence->save();
+                        DB::commit();
 
-                    break;
-                case 'E-SPB':
-                    $existingDataSpb = SpbHeader::findOrFail($approvalData->trx_id);
+                        break;
+                    case 'E-SPB':
+                        $existingDataSpb = SpbHeader::findOrFail($approvalData->trx_id);
 
-                    $getSpbDetail = SpbDetail::select('ref_gr_id', 'qty_delivery')
-                        ->where('spb_header_id', '=', $existingDataSpb->id)
-                        ->get();
+                        $getSpbDetail = SpbDetail::select('ref_gr_id', 'qty_delivery')
+                            ->where('spb_header_id', '=', $existingDataSpb->id)
+                            ->get();
 
-                    foreach ($getSpbDetail as $dataSpbDetail) {
-                        $updatePoHistory = PoGrHistory::find($dataSpbDetail->ref_gr_id);
-                        $updatePoHistory->qty_delivery = intval($updatePoHistory->qty_delivery) - intval($dataSpbDetail->qty_delivery);
-                        $updatePoHistory->save();
-                    }
+                        foreach ($getSpbDetail as $dataSpbDetail) {
+                            $updatePoHistory = PoGrHistory::find($dataSpbDetail->ref_gr_id);
+                            $updatePoHistory->qty_delivery = intval($updatePoHistory->qty_delivery) - intval($dataSpbDetail->qty_delivery);
+                            $updatePoHistory->save();
+                        }
 
-                    $existingDataSpb->latest_status = "Rejected";
-                    $existingDataSpb->save();
-                    DB::commit();
+                        $existingDataSpb->latest_status = "Rejected";
+                        $existingDataSpb->save();
+                        DB::commit();
 
-                    $addSpbLog = new SpbLog;
-                    $addSpbLog->created_by = $existingDataSpb->created_by;
-                    $addSpbLog->spb_header_id = $existingDataSpb->id;
-                    $addSpbLog->status = $existingDataSpb->latest_status;
-                    $addSpbLog->save();
+                        $addSpbLog = new SpbLog;
+                        $addSpbLog->created_by = $existingDataSpb->created_by;
+                        $addSpbLog->spb_header_id = $existingDataSpb->id;
+                        $addSpbLog->status = $existingDataSpb->latest_status;
+                        $addSpbLog->save();
 
-                    $findEmployee = Employee::where('user_id', $existingDataSpb->created_by)->first();
-                    if (!$findEmployee) {
-                        return response()->json(['status' => 500, 'values' => 'No employee found!']);
-                    }
+                        $findEmployee = Employee::where('user_id', $existingDataSpb->created_by)->first();
+                        if (!$findEmployee) {
+                            return response()->json(['status' => 500, 'values' => 'No employee found!']);
+                        }
 
-                    $bodyMail = "
+                        $bodyMail = "
                         <div " . 'style="margin: 20px"' . ">
                         Dengan hormat,
                         <br>
@@ -1053,44 +1076,57 @@ class ApprovalsController extends BaseController
                         </div>
                     ";
 
-                    $currentDateTime = date('Y-m-d H:i:s');
-                    $newMail = new EmailQueue;
-                    $newMail->recipient_email = $findEmployee->office_email;
-                    $newMail->subject = 'Form E-SPB (Rejected)';
-                    $newMail->user_id_target = $findEmployee->user_id;
-                    $newMail->email_body_custom = $bodyMail;
-                    $newMail->action_from = 'approval';
-                    $newMail->status_send = false;
-                    $newMail->created_by = $userId;
-                    $newMail->created_at = $currentDateTime;
-                    $newMail->updated_at = $currentDateTime;
+                        $currentDateTime = date('Y-m-d H:i:s');
+                        $newMail = new EmailQueue;
+                        $newMail->recipient_email = $findEmployee->office_email;
+                        $newMail->subject = 'Form E-SPB (Rejected)';
+                        $newMail->user_id_target = $findEmployee->user_id;
+                        $newMail->email_body_custom = $bodyMail;
+                        $newMail->action_from = 'approval';
+                        $newMail->status_send = false;
+                        $newMail->created_by = $userId;
+                        $newMail->created_at = $currentDateTime;
+                        $newMail->updated_at = $currentDateTime;
 
-                    $newMail->save();
+                        $newMail->save();
 
                     break;
-                case 'Price Calculation Request Job Order':
-                case 'Price Calculation Request General Overhaul':
-                case 'Price Calculation Request Ordinary':
-                    $result = $this->rejectPCR($existingData, $userId, $approvalData);
-                    if ($result) {
-                        return $result;
-                    }
-                    break;
+                    case 'Surat Perintah Kerja':
+                        $resultSPK = $this->rejectSPK($existingData, $userId, $approvalData);
+                        if ($resultSPK) {
+                            $result[] = $resultSPK;
+                        }
+                        break;
+                    case 'Overtimes':
+                        // Code for type B
+                        return response()->json(['status' => 500, 'values' => 'Not maintain yet!']);
+                        break;
+                }
+            }
+        }
+        
+        if (count($result) > 0) {
+            // Filter elemen dengan status != 200
+            $errors = collect($result)->filter(function ($item) {
+                return isset($item['status']) && $item['status'] != 200;
+            });
 
-                case 'Surat Perintah Kerja':
-                    $result = $this->rejectSPK($existingData, $userId, $approvalData);
-                    if ($result) {
-                        return $result;
-                    }
-                    break;
-                case 'Overtimes':
-                    // Code for type B
-                    return response()->json(['status' => 500, 'values' => 'Not maintain yet!']);
-                    break;
+            // Hitung jumlah elemen dengan status != 200
+            $errorCount = $errors->count();
+            $totalCount = count($result);
+
+            // Jika terdapat elemen dengan status != 200, kembalikan response dengan status 500
+            if ($errorCount > 0) {
+                return response()->json([
+                    'status' => 500,
+                    'values' => 'Oops! There is an Error.',
+                    'message' => "Error reject $errorCount of $totalCount",
+                    'result' => $result,
+                ]);
             }
         }
 
-        return response()->json(['status' => 200, 'values' => 'Rejected Successfully!']);
+        return response()->json(['status' => 200, 'values' => 'Rejected Successfully!', 'result' => $result]);
     }
 
     public function showAllTableESpb(Request $request)
@@ -3986,7 +4022,7 @@ class ApprovalsController extends BaseController
         $systemConfigPosition = SystemConfig::where('id', '87')->first()->value;
         $position = $existingDataPCR->approval->organization->position->sname;
 
-        $latest_status = "Approved by ";
+        $latest_status = "Rejected by ";
 
         $positionMappings = [];
         foreach (explode('|', $systemConfigPosition) as $mapping) {
