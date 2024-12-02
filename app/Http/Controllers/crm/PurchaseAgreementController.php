@@ -1312,8 +1312,8 @@ class PurchaseAgreementController extends Controller
                 <div style='margin: 20px; font-family: Arial, sans-serif; color: #333; max-width: 600px;'>
                                 <p><strong>Dear Name ".$bc_name.",</strong></p>
                                             <p>The PJB has been fully approved, please complete it by obtaining the customer's signature as soon as possible. </p>
-                                                <div style='text-align: center; background-color: #FFFFFF; border-radius: 10px; padding: 20px; border: 1px solid #e0e0e0; display: flex; flex-direction: column; align-items: center;'>
-                                           <img src='https://ik.imagekit.io/5axns476ml/WORK/PJB/PNG/signing.png?updatedAt=1732509011819' alt='Dikantor' width='50' style='display: block;'>
+                                            <div style='text-align: center; background-color: #FFFFFF; border-radius: 10px; padding: 20px; border: 1px solid #e0e0e0;'>
+                                           <img src='https://ik.imagekit.io/5axns476ml/WORK/PJB/PNG/signing.png?updatedAt=1732509011819' alt='Dikantor' width='50'>
                                             <h3 style='margin-top: 0; font-size: 18px; padding: 10px;'>". $number_pjb ."</h3>
                                             <p>
                                                 Has Been Approved - by <strong>Nama Approver</strong>
@@ -1376,8 +1376,8 @@ class PurchaseAgreementController extends Controller
                                       <p><strong>Dear Name ".$bc_name.",</strong></p>
                                         <p>The PJB has been completed, you can review the document below. </p>
 
-                                          <div style='text-align: center; background-color: #FFFFFF; border-radius: 10px; padding: 20px; border: 1px solid #e0e0e0; display: flex; flex-direction: column; align-items: center;'>
-                                                    <img src='https://ik.imagekit.io/5axns476ml/WORK/PJB/PNG/signed.png?updatedAt=1732509011572' alt='Dikantor' width='50' style='display: block;'>
+                                                <div style='text-align: center; background-color: #FFFFFF; border-radius: 10px; padding: 20px; border: 1px solid #e0e0e0;'>
+                                                    <img src='https://ik.imagekit.io/5axns476ml/WORK/PJB/PNG/signed.png?updatedAt=1732509011572' alt='Dikantor' width='50'>
                                                     <h3 style='margin-top: 0; font-size: 18px; padding-top: 10px;'>".$number_pjb."</h3>
                                                     <p>Has Been Completed!</p>
 
@@ -1432,8 +1432,8 @@ class PurchaseAgreementController extends Controller
                                       <p><strong>Dear Name ".$bc_name.",</strong></p>
                                         <p>The PJB has been completed, you can review the document below. </p>
 
-                                          <div style='text-align: center; background-color: #FFFFFF; border-radius: 10px; padding: 20px; border: 1px solid #e0e0e0; display: flex; flex-direction: column; align-items: center;'>
-                                                    <img src='https://ik.imagekit.io/5axns476ml/WORK/PJB/PNG/signed.png?updatedAt=1732509011572' alt='Dikantor' width='50' style='display: block;'>
+                                          <div style='text-align: center; background-color: #FFFFFF; border-radius: 10px; padding: 20px; border: 1px solid #e0e0e0;'>
+                                                    <img src='https://ik.imagekit.io/5axns476ml/WORK/PJB/PNG/signed.png?updatedAt=1732509011572' alt='Dikantor' width='50'>
                                                     <h3 style='margin-top: 0; font-size: 18px; padding-top: 10px;'>".$number_pjb."</h3>
                                                     <p>Has Been Completed!</p>
 

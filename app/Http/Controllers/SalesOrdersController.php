@@ -131,6 +131,7 @@
                                     $order_items_in[] = array(
                                         "ITM_NUMBER" => $item_no_pad, // "000010",
                                         "PO_ITM_NO" => strval($item_no),
+                                        "HG_LV_ITEM" => $list_item[$i]['hg_lv_item'],
                                         "MATERIAL" => $list_item[$i]['material'], // "RC1790625", // isian
                                         "PLANT" => $list_item[$i]['plant'], // "1005", // isian
                                         "STORE_LOC" => $list_item[$i]['store_loc'], // "BL01", // isian
@@ -142,6 +143,7 @@
                                     $order_items_inx[] = array(
                                         "ITM_NUMBER" => $item_no_pad,
                                         "PO_ITM_NO" => "X",
+                                        "HG_LV_ITEM" => "X",
                                         "MATERIAL" => "X",
                                         "CUST_MAT22" => "X",
                                         "PLANT" => "X",
@@ -228,6 +230,7 @@
                                     $order_items_in[] = array(
                                         "ITM_NUMBER" => $item_no_pad, // "000010",
                                         "PO_ITM_NO" => strval($item_no),
+                                        "HG_LV_ITEM" => $list_item[$i]['hg_lv_item'],
                                         "MATERIAL" => $list_item[$i]['material'], // "RC1790625", // isian
                                         "PLANT" => $list_item[$i]['plant'], // "1005", // isian
                                         "STORE_LOC" => $list_item[$i]['store_loc'], // "BL01", // isian
@@ -239,6 +242,7 @@
                                     $order_items_inx[] = array(
                                         "ITM_NUMBER" => $item_no_pad,
                                         "PO_ITM_NO" => "X",
+                                        "HG_LV_ITEM" => "X",
                                         "MATERIAL" => "X",
                                         "CUST_MAT22" => "X",
                                         "PLANT" => "X",

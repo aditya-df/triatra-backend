@@ -198,6 +198,7 @@ class PriceCalculationRequestsController extends Controller
                                     $currency_product = $item_product[$i]["currency_product"];
                                     $pcr_product_id_crm = $item_product[$i]["pcr_product_id_crm"];
                                     $serial_number_product = $item_product[$i]["serial_number_product"];
+                                    $uom = $item_product[$i]["uom"];
 
                                     $existingQuoteProduct = QuoteProduct::where('quote_product_id_crm', $quote_product_id_crm)->first();
                                     $save_quote_product = $existingQuoteProduct ?: new QuoteProduct;
@@ -215,6 +216,7 @@ class PriceCalculationRequestsController extends Controller
                                         $save_quote_product->material_group_product = $material_group_product;
                                         $save_quote_product->currency_product = $currency_product;
                                         $save_quote_product->serial_number_product = $serial_number_product;
+                                        $save_quote_product->uom = $uom;
                                         $save_quote_product->created_by = $existingData->created_by;
                                         $save_quote_product->save();
                                     }
@@ -225,6 +227,7 @@ class PriceCalculationRequestsController extends Controller
                                     $save_pcr_product->created_by = $existingData->created_by;
                                     $save_pcr_product->pcr_product_id_crm = $pcr_product_id_crm;
                                     $save_pcr_product->quantity = $quantity;
+                                    $save_pcr_product->uom = $uom;
                                     $save_pcr_product->save();
                                 }
                                 $data['result'] = $save_pcr->id;
