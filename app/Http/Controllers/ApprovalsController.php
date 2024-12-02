@@ -2943,7 +2943,7 @@ class ApprovalsController extends BaseController
                                                                 <th style='text-align: left; padding: 10px; font-weight: normal;'>Site Triatra</th>
                                                                 <td style='padding: 10px;'>" . $data_sales_price->workLocation->sname . "</td>
                                                             </tr>
-                                                            <tr>
+                                                        <tr>
                                                             <th style='text-align: left; padding: 10px; font-weight: normal;'>Total Standard Price</th>
                                                             <td style='padding: 10px;'> " . $data_sales_price->currency . " " . number_format($data_sales_price->total_standard_price, 2) . " </td>
                                                         </tr>
@@ -3063,11 +3063,11 @@ class ApprovalsController extends BaseController
                                 </tr>
                                 <tr style='background-color: #f0f0f0;'>
                                  <th style='text-align: left; padding: 10px; font-weight: normal;'>Total Sales Price</th>
-                                <td style='padding: 10px;'>" . $data_sales_price->total_sales_price . "</td>
+                                <td style='padding: 10px;'> " . $data_sales_price->currency . " " . number_format($data_sales_price->total_sales_price, 2) . " </td>
                                 </tr>
                                 <tr>
                                      <th style='text-align: left; padding: 10px; font-weight: normal;'>Total Standard Price</th>
-                                    <td style='padding: 10px;'>" . number_format($data_sales_price->total_standard_price, 2) . "</td>
+                                    <td style='padding: 10px;'> " . $data_sales_price->currency . " " . number_format($data_sales_price->total_standard_price, 2) . "</td>
                                </tr>
                             </table>
                             </div>
