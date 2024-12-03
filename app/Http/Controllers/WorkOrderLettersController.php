@@ -1092,8 +1092,8 @@ class WorkOrderLettersController extends Controller
                 }
 
                 $spkProduct = WorkOrderLetterProduct::with(['quoteProduct'])
-                    ->where('spk_id', $id)
-                    ->get();
+                    ->where('id', $id)
+                    ->first();
 
                 if (!$spkProduct) {
                     $data['result'] = NULL;
