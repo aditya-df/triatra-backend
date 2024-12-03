@@ -3151,9 +3151,6 @@ class ApprovalsController extends BaseController
                             $limit_loop++;
                         }
 
-                        // return $get_token_crm;
-                        // exit();
-
                         if ($status_token == 'finish') {
                             // Do something with the response (e.g., display or process it)
                             $token = $get_token_crm;
@@ -3187,14 +3184,9 @@ class ApprovalsController extends BaseController
                             $decode3 = json_decode($response3);
 
                             if (isset($decode3->error)) {
-                                // Handle the case where the cURL request failed
-                                // echo "Failed to send the request (Update SRO Status - Oppty)".$decode2->value[$i]->kre_sronosap.").\r\n";
-                                // print_r($decode3->error);
                                 $data_result['error_process'][] = array('message' => "error quote crm : " . $decode3->error);
                                 $count_error++;
                             } else {
-                                // return response()->json(['status' => 200, 'values' => "Success Update Data $data_sales_price->quote_no_crm on CRM"]);
-                                // $data['success_process'][] = array('message' => "Success Update Data $data_sales_price->quote_no_crm on CRM");
                             }
                         }
                     }
@@ -3209,9 +3201,6 @@ class ApprovalsController extends BaseController
                         }
                         $limit_loop++;
                     }
-
-                    // return $get_token_crm;
-                    // exit();
 
                     if ($status_token == 'finish') {
                         // Do something with the response (e.g., display or process it)
@@ -3245,16 +3234,7 @@ class ApprovalsController extends BaseController
                         }
 
                         curl_close($ch);
-                        // $decode3 = json_decode($response3);
-
-                        // if (isset($decode3->error)) {
-                        //     // Handle the case where the cURL request failed
-                        //     // echo "Failed to send the request (Update SRO Status - Oppty)".$decode2->value[$i]->kre_sronosap.").\r\n";
-                        //     // print_r($decode3->error);
-                        //     $data_result['error_process'][] = array('message' => "error log crm : " . $decode3->error);
-                        //     $count_error++;
-                        // } else {
-                        // }
+                        
                         $data_result['success_process'][] = array('message' => "Success Update Data $data_sales_price->quote_no_crm on CRM");
                     }
                 } else {
