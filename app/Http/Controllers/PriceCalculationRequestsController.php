@@ -1083,8 +1083,8 @@ class PriceCalculationRequestsController extends Controller
                 }
 
                 $pcrProduct = PriceCalculationRequestProduct::with(['quoteProduct'])
-                    ->where('pcr_id', $id)
-                    ->get();
+                    ->where('id', $id)
+                    ->first();
 
                 if (!$pcrProduct) {
                     $data['result'] = NULL;

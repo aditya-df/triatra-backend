@@ -2979,7 +2979,7 @@ class ApprovalsController extends BaseController
                                                                 <th style='text-align: left; padding: 10px; font-weight: normal;'>Site Triatra</th>
                                                                 <td style='padding: 10px;'>" . $data_sales_price->workLocation->sname . "</td>
                                                             </tr>
-                                                            <tr>
+                                                        <tr>
                                                             <th style='text-align: left; padding: 10px; font-weight: normal;'>Total Standard Price</th>
                                                             <td style='padding: 10px;'> " . $data_sales_price->currency . " " . number_format($data_sales_price->total_standard_price, 2) . " </td>
                                                         </tr>
@@ -3099,11 +3099,11 @@ class ApprovalsController extends BaseController
                                 </tr>
                                 <tr style='background-color: #f0f0f0;'>
                                  <th style='text-align: left; padding: 10px; font-weight: normal;'>Total Sales Price</th>
-                                <td style='padding: 10px;'>" . $data_sales_price->total_sales_price . "</td>
+                                <td style='padding: 10px;'> " . $data_sales_price->currency . " " . number_format($data_sales_price->total_sales_price, 2) . " </td>
                                 </tr>
                                 <tr>
                                      <th style='text-align: left; padding: 10px; font-weight: normal;'>Total Standard Price</th>
-                                    <td style='padding: 10px;'>" . number_format($data_sales_price->total_standard_price, 2) . "</td>
+                                    <td style='padding: 10px;'> " . $data_sales_price->currency . " " . number_format($data_sales_price->total_standard_price, 2) . "</td>
                                </tr>
                             </table>
                             </div>
@@ -4118,7 +4118,7 @@ class ApprovalsController extends BaseController
                             </tr>
                             <tr>
                                 <th style=' text-align: left; padding: 8px;'>Status</th>
-                                <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->quote->approval_process_sales_price . "</td>
+                                <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->latest_status . "</td>
                             </tr>
                         </table>
                         <br><br>
@@ -4301,7 +4301,7 @@ class ApprovalsController extends BaseController
                 break;
         }
 
-        if (!$existingDataSPK->quote->quoteProduct[0]->serial_number_product) {
+        if ($existingDataSPK->quote->transaction_type == "Ordinary" && !$existingDataSPK->quote->quoteProduct[0]->serial_number_product) {
             $existingData->processed = 'waiting';
             $existingData->save();
 
@@ -4322,10 +4322,10 @@ class ApprovalsController extends BaseController
             "plant" => explode(" - ", $workLocation->sname)[0],
             "pm_activity_type" => $pmactivityType,
             "plan_group" => "906",
-            "start_date" => date("Y-m-d"),
-            "finish_date" => date("Y-m-d"),
-            "equipment" => $existingDataSPK->quote->transaction_type == "Ordinary" ? $existingDataSPK->quote->quoteProduct[0]->serial_number_product : "",
-            "serial_no" => $existingDataSPK->quote->transaction_type == "Ordinary" ? $existingDataSPK->quote->quoteProduct[0]->serial_number_product : "",
+            "start_date" => date("Ymd"),
+            "finish_date" => date("Ymd"),
+            "equipment" => $existingDataSPK->quote->quoteProduct[0]->serial_number_product,
+            "serial_no" => $existingDataSPK->quote->quoteProduct[0]->serial_number_product,
             "device_data" => $existingDataSPK->spk_header_id_crm
         );
         $payload = json_encode($payload);
