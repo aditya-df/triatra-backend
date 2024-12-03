@@ -1090,7 +1090,7 @@ class ApprovalsController extends BaseController
 
                         $newMail->save();
 
-                    break;
+                        break;
                     case 'Surat Perintah Kerja':
                         $resultSPK = $this->rejectSPK($existingData, $userId, $approvalData);
                         if ($resultSPK) {
@@ -1104,7 +1104,7 @@ class ApprovalsController extends BaseController
                 }
             }
         }
-        
+
         if (count($result) > 0) {
             // Filter elemen dengan status != 200
             $errors = collect($result)->filter(function ($item) {
@@ -3245,17 +3245,17 @@ class ApprovalsController extends BaseController
                         }
 
                         curl_close($ch);
-                        $decode3 = json_decode($response3);
+                        // $decode3 = json_decode($response3);
 
-                        if (isset($decode3->error)) {
-                            // Handle the case where the cURL request failed
-                            // echo "Failed to send the request (Update SRO Status - Oppty)".$decode2->value[$i]->kre_sronosap.").\r\n";
-                            // print_r($decode3->error);
-                            $data_result['error_process'][] = array('message' => "error log crm : " . $decode3->error);
-                            $count_error++;
-                        } else {
-                            $data_result['success_process'][] = array('message' => "Success Update Data $data_sales_price->quote_no_crm on CRM");
-                        }
+                        // if (isset($decode3->error)) {
+                        //     // Handle the case where the cURL request failed
+                        //     // echo "Failed to send the request (Update SRO Status - Oppty)".$decode2->value[$i]->kre_sronosap.").\r\n";
+                        //     // print_r($decode3->error);
+                        //     $data_result['error_process'][] = array('message' => "error log crm : " . $decode3->error);
+                        //     $count_error++;
+                        // } else {
+                        // }
+                        $data_result['success_process'][] = array('message' => "Success Update Data $data_sales_price->quote_no_crm on CRM");
                     }
                 } else {
                     $data_result['error_process'][] = array('message' => "Error to Update Quote");
@@ -3876,12 +3876,16 @@ class ApprovalsController extends BaseController
                             <h3>Request Detail:</h3>
                             <table style='width: 100%; border-collapse: collapse;'>
                                 <tr>
-                                    <th style='text-align: left; padding: 8px;'>PCR ID</th>
-                                    <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->pcr_header_id_crm . "</td>
+                                    <th style='text-align: left; padding: 8px;'>Quote ID</th>
+                                    <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->quote->quote_id_crm . "</td>
                                 </tr>
                                 <tr>
-                                    <th style='text-align: left; padding: 8px;'>Quote</th>
+                                    <th style='text-align: left; padding: 8px;'>Quote No</th>
                                     <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->quote->quote_no_crm . "</td>
+                                </tr>
+                                <tr>
+                                    <th style='text-align: left; padding: 8px;'>PCR ID</th>
+                                    <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->pcr_header_id_crm . "</td>
                                 </tr>
                                 <tr>
                                     <th style='text-align: left; padding: 8px;'>Requester</th>
@@ -3919,7 +3923,7 @@ class ApprovalsController extends BaseController
         $currentDateTime = date('Y-m-d H:i:s');
         $newMail = new EmailQueue;
         $newMail->recipient_email = $findEmployee->office_email;
-        $newMail->subject = "Confirmed - Price Calculation Request_" . $existingDataPCR->pcr_header_id_crm . "_" . $existingDataPCR->quote->employee->full_name . "_" . $existingDataPCR->quote->transaction_type;
+        $newMail->subject = "Confirmed-Price Calculation Request-" . $existingDataPCR->quote->transaction_type . "-" . $existingDataPCR->pcr_header_id_crm . "-" . $existingDataPCR->quote->employee->full_name;
         $newMail->user_id_target = $findEmployee->user_id;
         $newMail->email_body_custom = $bodyMail;
         $newMail->action_from = 'approval';
@@ -4125,37 +4129,41 @@ class ApprovalsController extends BaseController
                         <h3>Request Detail:</h3>
                         <table style='width: 100%; border-collapse: collapse;'>
                             <tr>
-                                    <th style='text-align: left; padding: 8px;'>PCR ID</th>
-                                    <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->pcr_header_id_crm . "</td>
-                                </tr>
-                                <tr>
-                                    <th style='text-align: left; padding: 8px;'>Quote</th>
-                                    <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->quote->quote_no_crm . "</td>
-                                </tr>
-                                <tr>
-                                    <th style='text-align: left; padding: 8px;'>Requester</th>
-                                    <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->quote->employee->full_name . "</td>
-                                </tr>
-                                <tr>
+                                <th style='text-align: left; padding: 8px;'>Quote ID</th>
+                                <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->quote->quote_id_crm . "</td>
+                            </tr>
+                            <tr>
+                                <th style='text-align: left; padding: 8px;'>Quote No</th>
+                                <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->quote->quote_no_crm . "</td>
+                            </tr>
+                            <tr>
+                                <th style='text-align: left; padding: 8px;'>PCR ID</th>
+                                <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->pcr_header_id_crm . "</td>
+                            </tr>
+                            <tr>
+                                <th style='text-align: left; padding: 8px;'>Requester</th>
+                                <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->quote->employee->full_name . "</td>
+                            </tr>
+                            <tr>
                                 <th style='text-align: left; padding: 8px;'>Datetime</th>
                                 <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->quote->created_at . "</td>
-                                </tr>
-                                <tr>
+                            </tr>
+                            <tr>
                                 <th style='text-align: left; padding: 8px;'>Business Type</th>
                                 <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->quote->business_type . "</td>
-                                </tr>
-                                <tr>
+                            </tr>
+                            <tr>
                                 <th style='text-align: left; padding: 8px;'>Transaction Type</th>
                                 <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->quote->transaction_type . "</td>
-                                </tr>
-                                <tr>
-                                    <th style='text-align: left; padding: 8px;'>Opportunity Topic</th>
-                                    <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->quote->topic . "</td>
-                                </tr>
-                                <tr>
+                            </tr>
+                            <tr>
+                                <th style='text-align: left; padding: 8px;'>Opportunity Topic</th>
+                                <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->quote->topic . "</td>
+                            </tr>
+                            <tr>
                                 <th style='text-align: left; padding: 8px;'>Site Triatra</th>
                                 <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->quote->workLocation->sname . "</td>
-                                </tr>
+                            </tr>
                         </table>
                         <br>
                         <p>Please provide the necessary information and submit a new request for price calculation.</p>
@@ -4172,7 +4180,7 @@ class ApprovalsController extends BaseController
 
         $newMail = new EmailQueue;
         $newMail->recipient_email = $findEmployee->office_email;
-        $newMail->subject = 'Rejected - Price Calculation Request_' . $existingDataPCR->pcr_header_id_crm . "_" . $existingDataPCR->quote->employee->full_name . "_" . $existingDataPCR->quote->transaction_type;
+        $newMail->subject = 'Rejected-Price Calculation Request-' . $existingDataPCR->quote->transaction_type . "-" . $existingDataPCR->pcr_header_id_crm . "-" . $existingDataPCR->quote->employee->full_name;
         $newMail->user_id_target = $findEmployee->user_id;
         $newMail->email_body_custom = $bodyMail;
         $newMail->action_from = 'approval';
@@ -4282,26 +4290,35 @@ class ApprovalsController extends BaseController
         $workLocation = WorkLocation::where('id', $existingDataSPK->quote->work_location_id)->first();
         $orderType = "";
         $pmactivityType = "";
-        switch ($existingDataSPK->quote->transaction_type) {
-            case 'Job Order':
-                $orderType = "ZS01";
-                $pmactivityType = "912";
-                break;
-            case 'General Overhaul':
-                $orderType = "ZS06";
-                $pmactivityType = "917";
-                break;
-            case 'Ordinary':
-                $orderType = "ZS05";
-                $pmactivityType = "916";
-                break;
 
-            default:
-                # code...
-                break;
+        $createSROConfig = SystemConfig::where('id', 91)->first();
+        $planGroup = SystemConfig::where('id', 92)->first();
+        $requiredSerialNumberTransactionType = SystemConfig::where('id', 90)->first();
+
+        // Parsing $createSROConfig ke dalam array
+        $configArray = [];
+        $configItems = explode('|', $createSROConfig->value);
+        foreach ($configItems as $item) {
+            list($type, $values) = explode(':', $item);
+            list($orderTypeValue, $pmActivityTypeValue) = explode(',', $values);
+            $configArray[$type] = [
+                'orderType' => $orderTypeValue,
+                'pmActivityType' => $pmActivityTypeValue,
+            ];
         }
 
-        if ($existingDataSPK->quote->transaction_type == "Ordinary" && !$existingDataSPK->quote->quoteProduct[0]->serial_number_product) {
+        $transactionType = $existingDataSPK->quote->transaction_type ?? null;
+
+        if (array_key_exists($transactionType, $configArray)) {
+            $orderType = $configArray[$transactionType]['orderType'];
+            $pmactivityType = $configArray[$transactionType]['pmActivityType'];
+        } else {
+            $data['status'] = 500;
+            $data['result'] = $resultError;
+            $data['message'] = $errorMessage . 'SRO system config for the current transaction type is not found!';
+        }
+
+        if ($transactionType == $requiredSerialNumberTransactionType->value && !$existingDataSPK->quote->quoteProduct[0]->serial_number_product) {
             $existingData->processed = 'waiting';
             $existingData->save();
 
@@ -4321,7 +4338,7 @@ class ApprovalsController extends BaseController
             "main_work_center" => "SERVICE",
             "plant" => explode(" - ", $workLocation->sname)[0],
             "pm_activity_type" => $pmactivityType,
-            "plan_group" => "906",
+            "plan_group" => $planGroup->value,
             "start_date" => date("Ymd"),
             "finish_date" => date("Ymd"),
             "equipment" => $existingDataSPK->quote->quoteProduct[0]->serial_number_product,
