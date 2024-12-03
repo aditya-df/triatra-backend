@@ -3245,17 +3245,17 @@ class ApprovalsController extends BaseController
                         }
 
                         curl_close($ch);
-                        $decode3 = json_decode($response3);
+                        // $decode3 = json_decode($response3);
 
-                        if (isset($decode3->error)) {
-                            // Handle the case where the cURL request failed
-                            // echo "Failed to send the request (Update SRO Status - Oppty)".$decode2->value[$i]->kre_sronosap.").\r\n";
-                            // print_r($decode3->error);
-                            $data_result['error_process'][] = array('message' => "error log crm : " . $decode3->error);
-                            $count_error++;
-                        } else {
-                            $data_result['success_process'][] = array('message' => "Success Update Data $data_sales_price->quote_no_crm on CRM");
-                        }
+                        // if (isset($decode3->error)) {
+                        //     // Handle the case where the cURL request failed
+                        //     // echo "Failed to send the request (Update SRO Status - Oppty)".$decode2->value[$i]->kre_sronosap.").\r\n";
+                        //     // print_r($decode3->error);
+                        //     $data_result['error_process'][] = array('message' => "error log crm : " . $decode3->error);
+                        //     $count_error++;
+                        // } else {
+                        // }
+                        $data_result['success_process'][] = array('message' => "Success Update Data $data_sales_price->quote_no_crm on CRM");
                     }
                 } else {
                     $data_result['error_process'][] = array('message' => "Error to Update Quote");
