@@ -31,6 +31,10 @@ return new class extends Migration
             $table->string('seller_district');
             $table->string('seller_postal_code');
             $table->string("spesification");
+            $table->string("sign_customer_1");
+            $table->string("sign_customer_2")->nullable();
+            $table->string("customer_position_1");
+            $table->string("customer_position_2")->nullable();
             $table->text('type_payment');
             $table->decimal('down_payment',15,2);
             $table->text('remark_delivery')->nullable();
@@ -45,6 +49,9 @@ return new class extends Migration
             $table->string('pjb_customer')->nullable();
             $table->string('file_pjb_sign_bod')->nullable();
             $table->string('file_pjb_sign_customer')->nullable();
+            $table->string("file_purchase_order")->nullable();
+            $table->string("file_prelim")->nullable();
+            $table->string("file_quotation")->nullable();
         });
     }
 
