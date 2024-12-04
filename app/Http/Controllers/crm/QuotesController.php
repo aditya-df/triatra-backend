@@ -245,7 +245,7 @@ class QuotesController extends BaseController
                                             </div>
                                 ";
 
-                                $san = $this->addnewApproval('Sales Price Direct Component'.$transaction_type, $get_emp->user_id, $get_emp->user_id,  $get_emp->id, $get_work_loc->id, date('Y-m-d'), $save_quote->id, 1, $bodyMail);
+                                $san = $this->addnewApproval('Sales Price '.$transaction_type, $get_emp->user_id, $get_emp->user_id,  $get_emp->id, $get_work_loc->id, date('Y-m-d'), $save_quote->id, 1, $bodyMail);
                                 
                                 if (!$san['status']) {
                                     Quote::find($save_quote->id)->delete();
