@@ -3160,7 +3160,7 @@ class ApprovalsController extends BaseController
                             );
 
                             $url_update_sales_price_before = SystemConfig::where('id', '72')->first()->value; //dev&prod
-                            $url_update_sales_price = str_replace("<quote_crm_id>", $data_sales_price->quote_no_crm_id_crm, $url_update_sales_price_before);
+                            $url_update_sales_price = str_replace("<quote_crm_id>", $data_sales_price->quote_number_id_crm, $url_update_sales_price_before);
                             $ch = curl_init();
                             $payload = json_encode($data);
 
@@ -3175,6 +3175,7 @@ class ApprovalsController extends BaseController
                             ));
 
                             $response3 = curl_exec($ch);
+                            return $data_sales_price->quote_number_id_crm;exit();
                             if (curl_errno($ch)) {
                                 return response()->json(['status' => 200, 'values' => 'cURL error: ' . curl_error($ch)]);
 
@@ -3203,7 +3204,7 @@ class ApprovalsController extends BaseController
                             "subject" => $next_status_for_crm,
                             "isdocument" => false,
                             "notetext" => "Quote Approval Process for " . $data_sales_price->quote_no_crm . " has been " . $next_status_for_crm,
-                            "objectid_quote@odata.bind" => "/quotes(kre_quote_id='" . $data_sales_price->quote_no_crm_id_crm . "')",
+                            "objectid_quote@odata.bind" => "/quotes(kre_quote_id='" . $data_sales_price->quote_number_id_crm . "')",
                             "objecttypecode" => "quote"
                         );
 
@@ -3548,7 +3549,7 @@ class ApprovalsController extends BaseController
                         );
 
                         $url_update_sales_price_before = SystemConfig::where('id', '72')->first()->value; //dev&prod
-                        $url_update_sales_price = str_replace("<quote_crm_id>", $data_sales_price->quote_no_crm_id_crm, $url_update_sales_price_before);
+                        $url_update_sales_price = str_replace("<quote_crm_id>", $data_sales_price->quote_number_id_crm, $url_update_sales_price_before);
                         $ch = curl_init();
                         $payload = json_encode($data);
 
@@ -3600,7 +3601,7 @@ class ApprovalsController extends BaseController
                                 "subject" => $next_status,
                                 "isdocument" => false,
                                 "notetext" => "Quote Approval Process for " . $data_sales_price->quote_no_crm . " has been " . $next_status,
-                                "objectid_quote@odata.bind" => "/quotes(kre_quote_id='" . $data_sales_price->quote_no_crm_id_crm . "')",
+                                "objectid_quote@odata.bind" => "/quotes(kre_quote_id='" . $data_sales_price->quote_number_id_crm . "')",
                                 "objecttypecode" => "quote"
                             );
 
