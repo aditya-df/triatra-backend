@@ -3175,7 +3175,7 @@ class ApprovalsController extends BaseController
                             ));
 
                             $response3 = curl_exec($ch);
-                            return $data_sales_price->quote_number_id_crm;exit();
+                            
                             if (curl_errno($ch)) {
                                 return response()->json(['status' => 200, 'values' => 'cURL error: ' . curl_error($ch)]);
 
