@@ -110,7 +110,7 @@ class GoodReceiptsController extends BaseController
         }
         /*------------------------------------------------------------------*/
 
-        if($requestData['headers'] != []){
+        if ($requestData['headers'] != []) {
             foreach ($requestData['headers'] as $requestHeaderData) {
                 $header_id = $requestHeaderData['id'];
                 $no_po = $requestHeaderData['no_po'];
@@ -124,7 +124,7 @@ class GoodReceiptsController extends BaseController
                     if (empty($result_get_po_sap['PO_ITEMS'])) {
                         return response()->json(['status' => 400, 'values' => 'PO invalid!', 'message' => 'PO invalid!']);
                     }
-    
+
                     $headerData->update(['no_po' => $no_po, 'status' => Status::open]);
                     $lines_data_old = Lines::where('trx_po_headers_id', $header_id)->get();
                     foreach ($lines_data_old as $line) {
@@ -254,11 +254,6 @@ class GoodReceiptsController extends BaseController
                     ];
                 }
             }
-            if($headerData->status == Status::invalid){
-                $isValid = false;
-            }else{ 
-                $isValid = true;
-            }
             $all_datas[] = [
                 'id' => $header_id,
                 'no_po' => $headerData->no_po,
@@ -269,6 +264,15 @@ class GoodReceiptsController extends BaseController
                 'status_gr' => $headerData->status,
                 'lines' => $lines
             ];
+        }
+        $statusCheck = collect($all_datas)->pluck('status_gr')->unique();
+        $isValid = 'open';
+        if ($statusCheck->contains('invalid')) {
+            $isValid = 'invalid';
+        } elseif ($statusCheck->every(function ($status) {
+            return $status === Status::submit;
+        })) {
+            $isValid = 'submit';
         }
 
         return response()->json([

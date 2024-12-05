@@ -21,7 +21,6 @@ use App\Http\Models\Flow;
 use App\Http\Models\Workflow;
 use App\Http\Models\WorkflowDetail;
 use App\Http\Models\EmailQueue;
-use App\Http\Models\PriceCalculationRequest;
 use App\Http\Models\WorkOrderLetter;
 use App\Http\Models\WorkOrderLetterProduct;
 use Illuminate\Http\Request;
@@ -498,6 +497,9 @@ class WorkOrderLettersController extends Controller
 
         DB::beginTransaction();
 
+        $urlMobile = SystemConfig::where('id', 8)->first();
+        $urlDesktop = env("URL_DIKANTOR_DESKTOP");
+
         try {
             $newApproval->save();
 
@@ -512,12 +514,16 @@ class WorkOrderLettersController extends Controller
                     <h3>Request Detail:</h3>
                     <table style='width: 100%; border-collapse: collapse;'>
                         <tr>
-                            <th style='text-align: left; padding: 8px;'>SPK</th>
-                            <td style='border: 1px solid #ddd; padding: 8px;'>" . $savedSPK->spk_header_id_crm . "</td>
+                            <th style='text-align: left; padding: 8px;'>Quote ID</th>
+                            <td style='border: 1px solid #ddd; padding: 8px;'>" . $savedQuote->quote_id_crm . "</td>
                         </tr>
                         <tr>
-                            <th style='text-align: left; padding: 8px;'>Quote</th>
+                            <th style='text-align: left; padding: 8px;'>Quote No</th>
                             <td style='border: 1px solid #ddd; padding: 8px;'>" . $savedQuote->quote_no_crm . "</td>
+                        </tr>
+                        <tr>
+                            <th style='text-align: left; padding: 8px;'>SPK</th>
+                            <td style='border: 1px solid #ddd; padding: 8px;'>" . $savedSPK->spk_header_id_crm . "</td>
                         </tr>
                         <tr>
                             <th style='text-align: left; padding: 8px;'>Requester</th>
@@ -542,6 +548,10 @@ class WorkOrderLettersController extends Controller
                         <tr>
                             <th style='text-align: left; padding: 8px;'>Site Triatra</th>
                             <td style='border: 1px solid #ddd; padding: 8px;'>" . $savedQuote->workLocation->sname . "</td>
+                        </tr>
+                        <tr>
+                            <th style='text-align: left; padding: 8px;'>SPK Description</th>
+                            <td style='border: 1px solid #ddd; padding: 8px;'>" . $savedSPK->spk_description . "</td>
                         </tr>
                     </table>
                     <br>
@@ -562,12 +572,16 @@ class WorkOrderLettersController extends Controller
                     <h3>Request Detail:</h3>
                     <table style='width: 100%; border-collapse: collapse;'>
                         <tr>
-                            <th style='text-align: left; padding: 8px;'>SPK</th>
-                            <td style='border: 1px solid #ddd; padding: 8px;'>" . $savedSPK->spk_header_id_crm . "</td>
+                            <th style='text-align: left; padding: 8px;'>Quote ID</th>
+                            <td style='border: 1px solid #ddd; padding: 8px;'>" . $savedQuote->quote_id_crm . "</td>
                         </tr>
                         <tr>
-                            <th style='text-align: left; padding: 8px;'>Quote</th>
+                            <th style='text-align: left; padding: 8px;'>Quote No</th>
                             <td style='border: 1px solid #ddd; padding: 8px;'>" . $savedQuote->quote_no_crm . "</td>
+                        </tr>
+                        <tr>
+                            <th style='text-align: left; padding: 8px;'>SPK</th>
+                            <td style='border: 1px solid #ddd; padding: 8px;'>" . $savedSPK->spk_header_id_crm . "</td>
                         </tr>
                         <tr>
                             <th style='text-align: left; padding: 8px;'>Requester</th>
@@ -597,9 +611,7 @@ class WorkOrderLettersController extends Controller
                     <br>
                     <p>We appreciate your prompt approval to ensure the smooth continuation of the service order process.</p>
                     <br>
-                    <p>You can view the detailed request in the Dikantor Apps.</p>
-                    <br>
-                    <a href='https://dikantor-desktop.triatra.co.id'></a>
+                    <p>You can view the detailed request in the <a href='" . $urlMobile->value . "'>Dikantor Mobile</a> & <a href='$urlDesktop'>Dikantor Desktop</a>.</p>
                     <br>
                     <p>Thank you!</p>
                     <strong><p>Best regards,<br>Sales Division<br>PT Triatra Sinergia Pratama</p></strong>
@@ -626,7 +638,7 @@ class WorkOrderLettersController extends Controller
                 // send mail
                 $newMail = new EmailQueue;
                 $newMail->recipient_email = $approver->office_email;
-                $newMail->subject = 'Request Confirm SPK -' . $savedSPK->spk_number_crm . '-' . $SalesName . '-' . $Type;
+                $newMail->subject = 'Request Confirm SPK-' . $Type . '-' . $savedSPK->spk_number_crm . '-' . $SalesName;
                 $newMail->user_id_target = $approver->user_id;
                 $newMail->email_body_custom = $bodyMail;
                 $newMail->action_from = 'approval';
@@ -682,7 +694,7 @@ class WorkOrderLettersController extends Controller
         }
     }
 
-    public function listTypeSPK(Request $request)
+    public function listTypeSPK(Request $request, $month = null, $year = null)
     {
         date_default_timezone_set('Asia/Jakarta');
         $bearerToken = $request->bearerToken();
@@ -710,6 +722,7 @@ class WorkOrderLettersController extends Controller
                 }
 
                 $return_values = array();
+                $total_count = 0;
                 foreach ($transaction_types as $transaction_type) {
                     $url = $exp_data_map[$transaction_type] ?? '';
 
@@ -721,7 +734,10 @@ class WorkOrderLettersController extends Controller
                               WHERE spks.latest_status = 'Submitted by Sales' 
                               AND workflow_details.position_id_included = :position 
                               AND quotes.transaction_type = :transaction_type 
-                              AND quotes.work_location_id = :workLocation";
+                              AND quotes.work_location_id = :workLocation" . 
+                                (($month && $year) ?
+                              "AND MONTH(approvals.created_at) = " . $month . " AND YEAR(approvals.created_at) = " . $year :
+                                "");
 
                     $count_data = DB::connection('main')->select($query, [
                         'position' => $position,
@@ -729,14 +745,18 @@ class WorkOrderLettersController extends Controller
                         'workLocation' => $workLocation
                     ]);
 
+                    $current_count = $count_data[0]->total ?? 0;
+                    $total_count += $current_count;
+
                     $return_values[] = [
                         'label' => $transaction_type,
                         'url' => $url,
-                        'count' => $count_data[0]->total ?? 0,
+                        'count' => $current_count
                     ];
                 }
 
                 $data['result'] = $return_values;
+                $data['total_count'] = $total_count;
                 $data['message'] = 'Success';
             } else {
                 $data['result'] = NULL;
@@ -752,6 +772,7 @@ class WorkOrderLettersController extends Controller
 
     private function buildCustomWhereClause($filterObj, $related)
     {
+        $filterObj = is_string($filterObj) ? json_decode($filterObj, true) : $filterObj;
         $rules = $filterObj['rules'];
         $combinator = $filterObj['combinator'];
 
@@ -851,6 +872,7 @@ class WorkOrderLettersController extends Controller
                 // Check organization assignments
                 $workLocation = $data_user['findOra']->work_location_id;
                 $position = $data_user['findOra']->position_id;
+                $seeAllDataLocation = SystemConfig::where('id', 26)->first();
 
                 $perPage = $parameter['perPage'] ?? 5;
                 $page = $parameter['page'] ?? 1;
@@ -879,17 +901,33 @@ class WorkOrderLettersController extends Controller
 
                 $dataNull = [
                     'id' => null,
-                    'latest_status' => null,
-                    'spk_header_id_crm' => null,
                     'created_at' => null,
+                    'updated_at' => null,
+                    'created_by' => null,
+                    'updated_by' => null,
+                    'quote_id' => null,
+                    'spk_header_id_crm' => null,
+                    'spk_number_crm' => null,
+                    'work_reference' => null,
+                    'attachment_spk' => null,
+                    'total_cogs' => null,
+                    'total_standard_price' => null,
+                    'total_sales_price' => null,
+                    'total_tax' => null,
+                    'total_extended_amount' => null,
+                    'gp_margin_standard_price' => null,
+                    'gp_margin_sales_price' => null,
+                    'spk_description' => null,
+                    'sro_number_sap' => null,
+                    'sro_status_sap' => null,
+                    'latest_status' => null,
+                    'integration_status' => null,
+                    'approval_id' => null,
                     'transaction_type' => null,
                     'flow_name' => null,
                     'processed' => null,
                     'sname' => null,
                     'full_name' => null,
-                    'spk_description' => null,
-                    'approval_id' => null,
-                    'sro_number_crm' => null
                 ];
 
                 $related = [
@@ -908,7 +946,14 @@ class WorkOrderLettersController extends Controller
                     [
                         'model' => 'quotes',
                         'fields' => [
-                            'opportunity_id',
+                            'created_by',
+                            'updated_by',
+                            'created_at',
+                            'updated_at',
+                            'employee_id',
+                            'customer_id',
+                            'work_location_id',
+                            'opportunity_id_crm',
                             'quote_number_id_crm',
                             'quote_id_crm',
                             'quote_no_crm',
@@ -921,9 +966,22 @@ class WorkOrderLettersController extends Controller
                             'job_type',
                             'topic',
                             'material_group',
+                            'serial_number',
+                            'total_cogs',
+                            'total_bottom_price',
+                            'total_standard_price',
+                            'total_sales_price',
+                            'total_tax',
+                            'total_extended_amount',
+                            'total_discount',
+                            'total_gp_margin_sales_price',
+                            'total_gp_margin_standard_price',
+                            'total_gp_margin_bottom_price',
+                            'approval_process_sales_price',
                             'currency',
                             'quote_status_crm',
-                            'quote_status_reason_crm'
+                            'quote_status_reason_crm',
+                            'approval_id'
                         ],
                     ]
                 ];
@@ -962,8 +1020,10 @@ class WorkOrderLettersController extends Controller
                 if ($isApproval === true) {
                     $conditions[] = "spks.latest_status = 'Submitted by Sales'";
                 }
-                $conditions[] = "workflow_details.position_id_included = $position";
-                $conditions[] = "quotes.work_location_id = $workLocation";
+                if ($workLocation != $seeAllDataLocation->value) {
+                    $conditions[] = "workflow_details.position_id_included = $position";
+                    $conditions[] = "quotes.work_location_id = $workLocation";
+                }
                 $conditions[] = "quotes.transaction_type = '$transactionType'";
 
                 if (count($conditions) > 0) {
@@ -975,8 +1035,15 @@ class WorkOrderLettersController extends Controller
 
                 $dataQuery = "
                     SELECT
-                        spks.id, spks.latest_status, spks.spk_header_id_crm, spks.created_at, spks.spk_description, spks.approval_id, spks.sro_number_sap,
-                        quotes.opportunity_id_crm, quotes.quote_number_id_crm, quotes.quote_id_crm, quotes.quote_no_crm, quotes.quote_name_crm, quotes.quote_description, quotes.business_type, quotes.transaction_type, quotes.transaction_sub_type, quotes.service_category, quotes.job_type, quotes.topic, quotes.material_group, quotes.currency, quotes.quote_status_crm, quotes.quote_status_reason_crm,
+                        spks.*,
+                        quotes.created_by, quotes.updated_by, quotes.created_at, quotes.updated_at,
+                        quotes.employee_id, quotes.customer_id, quotes.work_location_id, quotes.opportunity_id_crm,
+                        quotes.quote_number_id_crm, quotes.quote_id_crm, quotes.quote_no_crm, quotes.quote_name_crm,
+                        quotes.quote_description, quotes.business_type, quotes.transaction_type, quotes.transaction_sub_type,
+                        quotes.service_category, quotes.job_type, quotes.topic, quotes.material_group, quotes.serial_number,
+                        quotes.total_bottom_price, quotes.total_discount, quotes.total_gp_margin_sales_price,
+                        quotes.total_gp_margin_standard_price, quotes.total_gp_margin_bottom_price, quotes.approval_process_sales_price,
+                        quotes.currency, quotes.quote_status_crm, quotes.quote_status_reason_crm, quotes.approval_id,
                         approvals.flow_name, approvals.processed,
                         work_locations.sname,
                         employees.full_name
@@ -1001,8 +1068,10 @@ class WorkOrderLettersController extends Controller
                 if ($isApproval === true) {
                     $conditions[] = "spks.latest_status = 'Submitted by Sales'";
                 }
-                $conditions[] = "workflow_details.position_id_included = $position";
-                $conditions[] = "quotes.work_location_id = $workLocation";
+                if ($workLocation != $seeAllDataLocation->value) {
+                    $conditions[] = "workflow_details.position_id_included = $position";
+                    $conditions[] = "quotes.work_location_id = $workLocation";
+                }
                 $conditions[] = "quotes.transaction_type = '$transactionType'";
 
                 if (count($conditions) > 0) {
@@ -1053,7 +1122,7 @@ class WorkOrderLettersController extends Controller
                     return response()->json(['status' => 500, 'values' => $data_user['values']]);
                 }
 
-                $spk = WorkOrderLetter::with(['quote.employee', 'quote.customer', 'products.quoteProduct'])
+                $spk = WorkOrderLetter::with(['quote.employee', 'quote.customer', 'quote.workLocation', 'products.quoteProduct'])
                     ->where('id', $id)
                     ->first();
 

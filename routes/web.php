@@ -213,6 +213,15 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
         // 'middleware' => 'access:GP MARGINS - DELETE',
         'uses' => 'GrossProfitStandardPricesController@delete',
     ]);
+    $router->post('/gp-margin/export-data', [
+        // 'middleware' => 'access:GP MARGINS - INDEX',
+        'uses' => 'GrossProfitStandardPricesController@exportData',
+    ]);
+    $router->get('/gp-margin/download-template', 'GrossProfitStandardPricesController@downloadTemplate', );
+    $router->post('/gp-margin/import-data', [
+        // 'middleware' => 'access:GP MARGINS - UPLOAD',
+        'uses' => 'GrossProfitStandardPricesController@uploadFile',
+    ]);
 
     // PCR
     $router->get('/pcr/list-type-pcr', [
