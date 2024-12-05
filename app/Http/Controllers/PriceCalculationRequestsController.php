@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Http\Models\PriceCalculationRequest;
+use DateTime;
+use DateTimeZone;
 
 set_time_limit(0);
 ini_set('memory_limit', '2G');
@@ -24,7 +26,6 @@ use App\Http\Models\Workflow;
 use App\Http\Models\WorkflowDetail;
 use App\Http\Models\EmailQueue;
 use App\Http\Models\PriceCalculationRequestProduct;
-use App\Http\Controllers\TransactionApprovalTrait;
 use App\Http\Models\WorkOrderLetter;
 use Illuminate\Http\Request;
 // use Illuminate\Support\Facades\Validator;
@@ -2059,15 +2060,21 @@ class PriceCalculationRequestsController extends Controller
                 if ($status_token == 'finish') {
                     $token = $get_token_crm;
 
+                    $dateTimeNow = new DateTime();
+                    $dateTimeNow->setTimezone(new DateTimeZone('UTC'));
+                    $formattedDateTime = $dateTimeNow->format('Y-m-d\TH:i:s\Z');
+
                     // Update PCR
                     $payload = array(
                         'kre_validity_to' => $valid_through,
-                        'kre_pricing_date' => date('Y-m-d'),
+                        'kre_pricing_date' => $formattedDateTime,
                         'kre_pcr_status' => 3, // Approved
                         'kre_lead_time' => $leadtime,
                         'kre_delivery_term' => $delivery_term,
                         'kre_waranty' => $warranty,
                         'kre_url_attachment' => $pcr->attachment_quote_lembar_2,
+                        'kre_detail_component_data' => $detail_component_data,
+                        'kre_spesification' => $specification,
                     );
                     $payload = json_encode($payload);
 
