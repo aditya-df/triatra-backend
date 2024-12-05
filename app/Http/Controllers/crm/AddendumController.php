@@ -447,6 +447,7 @@ class AddendumController extends Controller
                     trx_purchase_agreements.agreement_number,
                     trx_addendums.request_date,
                     trx_addendums.latest_status,
+                    trx_addendums.created_at,
                     trx_purchase_agreements.pjb_type,
                     GROUP_CONCAT(trx_quote_products.product_name SEPARATOR ', ') AS product_name,
                     trx_addendums.file_pjb_sign_customer,
@@ -562,7 +563,14 @@ class AddendumController extends Controller
                         trx_purchase_agreements.pjb_type,
                         trx_addendums.file_pjb_sign_customer,
                         trx_addendums.reject_reason
-                    ORDER BY $sort_by $sort_type LIMIT $per_page OFFSET $offset;
+                    ORDER BY
+                        CASE
+                            WHEN trx_addendums.latest_status LIKE 'rejected%' THEN 1
+                            WHEN trx_addendums.latest_status = 'In Progress' THEN 2
+                            ELSE 3
+                        END,
+                        $sort_by $sort_type
+                    LIMIT $per_page OFFSET $offset;
                 ";
                 $purchaseAgreement = DB::connection('crm')->select($dataQuery);
 
@@ -770,6 +778,10 @@ class AddendumController extends Controller
             $newAddendum->total_quantity = $request->total_quantity;
             $newAddendum->latest_status = "In Progress";
             $newAddendum->spesification = $request->spesification;
+            $newAddendum->sign_customer_1 = $request->sign_customer_1;
+            $newAddendum->sign_customer_2 = $request->sign_customer_2;
+            $newAddendum->customer_position_1 = $request->customer_position_1;
+            $newAddendum->customer_position_2 = $request->customer_position_2;
 
             if ($request->addm_type === "from_pjb") {
                 $purchaseAgreement = PurchaseAgreement::where("id",$id)->first();
@@ -793,6 +805,7 @@ class AddendumController extends Controller
                     $newAddendumProduct->location_delivery = $product["location_delivery"];
                     $newAddendumProduct->estimate_delivery = $product["estimate_delivery"];
                     $newAddendumProduct->start_production = $product["start_production"];
+                    $newAddendumProduct->address_postal_code = $product["address_postal_code"];
                     $newAddendumProduct->created_by = $userId;
                     $newAddendumProduct->save();
                 } catch (\Exception $e) {
@@ -960,6 +973,10 @@ class AddendumController extends Controller
             $addendum->penalty = $request->penalty;
             $addendum->updated_by = $userId;
             $addendum->spesification = $request->spesification;
+            $addendum->sign_customer_1 = $request->sign_customer_1;
+            $addendum->sign_customer_2 = $request->sign_customer_2;
+            $addendum->customer_position_1 = $request->customer_position_1;
+            $addendum->customer_position_2 = $request->customer_position_2;
 
             foreach ($request->addendum_product as $product) {
                 try {
@@ -969,6 +986,7 @@ class AddendumController extends Controller
                         "location_delivery" => $product['location_delivery'],
                         "estimate_delivery" => $product['estimate_delivery'],
                         "incoterm" => $product['incoterm'],
+                        "address_postal_code" => $product['address_postal_code'],
                         "updated_by" => $userId,
                         "created_by" => $userId,
                     ]);
@@ -1373,7 +1391,7 @@ class AddendumController extends Controller
         }
 
         $whereOutstanding = $query." (latest_status != 'Fully Approved' AND latest_status != 'Completed' AND latest_status != 'Waiting to upload')";
-        $whereCompleted = $query." (latest_status = 'Fully Approved' OR latest_status = 'Completed')";
+        $whereCompleted = $query." (latest_status = 'Fully Approved' OR latest_status = 'Completed' OR latest_status = 'Waiting to upload')";
         $whereBySales = $query." latest_status REGEXP '(^|[^a-zA-Z])sales([^a-zA-Z]|$)'";
         $whereByFinance = $query." latest_status REGEXP '(^|[^a-zA-Z])finance([^a-zA-Z]|$)'";
         $whereByLegal = $query." latest_status REGEXP '(^|[^a-zA-Z])legal([^a-zA-Z]|$)'";
@@ -1499,6 +1517,7 @@ class AddendumController extends Controller
                     trx_addendums.request_date,
                     trx_addendums.latest_status,
                     trx_purchase_agreements.pjb_type,
+                    trx_addendums.created_at,
                     employee_approvals.full_name AS pic,
                     employee_requestor.full_name AS request_by,
                     GROUP_CONCAT(trx_quote_products.product_name SEPARATOR ', ') AS product_name
@@ -1793,6 +1812,7 @@ class AddendumController extends Controller
                                  trx_addendums.latest_status,
                                  trx_purchase_agreements.pjb_type,
                                  trx_addendums.approval_id,
+                                 trx_addendums.created_at,
                                  GROUP_CONCAT(trx_quote_products.product_name SEPARATOR ', ') AS product_name
                 FROM trx_addendums
                     LEFT JOIN trx_purchase_agreements ON trx_addendums.purchase_agreement_id = trx_purchase_agreements.id

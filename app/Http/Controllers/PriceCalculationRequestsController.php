@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Http\Models\PriceCalculationRequest;
+use DateTime;
+use DateTimeZone;
 
 set_time_limit(0);
 ini_set('memory_limit', '2G');
@@ -24,7 +26,6 @@ use App\Http\Models\Workflow;
 use App\Http\Models\WorkflowDetail;
 use App\Http\Models\EmailQueue;
 use App\Http\Models\PriceCalculationRequestProduct;
-use App\Http\Controllers\TransactionApprovalTrait;
 use App\Http\Models\WorkOrderLetter;
 use Illuminate\Http\Request;
 // use Illuminate\Support\Facades\Validator;
@@ -508,6 +509,10 @@ class PriceCalculationRequestsController extends Controller
                                 <th style='text-align: left; padding: 8px;'>Attachment PCR</th>
                                 <td style='border: 1px solid #ddd; padding: 8px;'><a href='" . $savedPCR->attachment_pcr . "'>Link Attachment PCR</a></td>
                             </tr>
+                            <tr>
+                                <th style='text-align: left; padding: 8px;'>PCR Description</th>
+                                <td style='border: 1px solid #ddd; padding: 8px;'>" . $savedPCR->pcr_description . "</td>
+                            </tr>
                         </table>
                         <br>
                         <p>We appreciate your prompt response to ensure that we can continue with the necessary calculations and quotations.</p>
@@ -593,7 +598,7 @@ class PriceCalculationRequestsController extends Controller
         }
     }
 
-    public function listTypePCR(Request $request)
+    public function listTypePCR(Request $request, $month = null, $year = null)
     {
         date_default_timezone_set('Asia/Jakarta');
         $bearerToken = $request->bearerToken();
@@ -640,7 +645,10 @@ class PriceCalculationRequestsController extends Controller
                         ($workLocation != $seeAllDataLocation->value ?
                             "AND pcrs.need_support_ho = 'No' 
                         AND quotes.work_location_id = $workLocation" :
-                            "AND pcrs.need_support_ho = 'Yes'");
+                            "AND pcrs.need_support_ho = 'Yes'") . 
+                        (($month && $year) ?
+                            "AND MONTH(approvals.created_at) = " . $month . " AND YEAR(approvals.created_at) = " . $year :
+                            "");
 
                     $count_data = DB::connection('main')->select($query);
 
@@ -667,6 +675,7 @@ class PriceCalculationRequestsController extends Controller
 
     private function buildCustomWhereClause($filterObj, $related)
     {
+        $filterObj = is_string($filterObj) ? json_decode($filterObj, true) : $filterObj;
         $rules = $filterObj['rules'];
         $combinator = $filterObj['combinator'];
 
@@ -801,17 +810,43 @@ class PriceCalculationRequestsController extends Controller
 
                 $dataNull = [
                     'id' => null,
-                    'latest_status' => null,
-                    'pcr_header_id_crm' => null,
                     'created_at' => null,
+                    'updated_at' => null,
+                    'created_by' => null,
+                    'updated_by' => null,
+                    'quote_id' => null,
+                    'pcr_header_id_crm' => null,
+                    'need_support_ho' => null,
+                    'pcr_description' => null,
+                    'total_cogs' => null,
+                    'total_bottom_price' => null,
+                    'total_standard_price' => null,
+                    'total_gp_margin_bottom_price' => null,
+                    'total_gp_margin_standard_price' => null,
+                    'valid_through' => null,
+                    'leadtime' => null,
+                    'leadtime_detail' => null,
+                    'delivery_term' => null,
+                    'delivery_term_detail' => null,
+                    'warranty' => null,
+                    'specification' => null,
+                    'specification_detail' => null,
+                    'detail_component_data' => null,
+                    'scope_reps_company' => null,
+                    'scope_reps_customer' => null,
+                    'illustration' => null,
+                    'calculation_price_file' => null,
+                    'stripe_down_report_file' => null,
+                    'integration_status' => null,
+                    'latest_status' => null,
+                    'approval_id' => null,
+                    'attachment_pcr' => null,
+                    'attachment_quote_lembar_2' => null,
                     'transaction_type' => null,
                     'flow_name' => null,
                     'processed' => null,
                     'sname' => null,
-                    'full_name' => null,
-                    'pcr_description' => null,
-                    'approval_id' => null,
-                    'integration_status' => null
+                    'full_name' => null
                 ];
 
                 $related = [
@@ -830,7 +865,14 @@ class PriceCalculationRequestsController extends Controller
                     [
                         'model' => 'quotes',
                         'fields' => [
-                            'opportunity_id',
+                            'created_by',
+                            'updated_by',
+                            'created_at',
+                            'updated_at',
+                            'employee_id',
+                            'customer_id',
+                            'work_location_id',
+                            'opportunity_id_crm',
                             'quote_number_id_crm',
                             'quote_id_crm',
                             'quote_no_crm',
@@ -843,12 +885,24 @@ class PriceCalculationRequestsController extends Controller
                             'job_type',
                             'topic',
                             'material_group',
+                            'serial_number',
+                            'total_cogs',
+                            'total_bottom_price',
+                            'total_standard_price',
+                            'total_sales_price',
+                            'total_tax',
+                            'total_extended_amount',
+                            'total_discount',
+                            'total_gp_margin_sales_price',
+                            'total_gp_margin_standard_price',
+                            'total_gp_margin_bottom_price',
+                            'approval_process_sales_price',
                             'currency',
                             'quote_status_crm',
-                            'quote_status_reason_crm'
+                            'quote_status_reason_crm',
+                            'approval_id'
                         ],
                     ]
-                    // Add more related models and fields as needed
                 ];
 
                 $sortBy = $parameter['sortBy'] ?? 'pcrs.id';
@@ -887,10 +941,8 @@ class PriceCalculationRequestsController extends Controller
                 }
                 if ($workLocation != $seeAllDataLocation->value) {
                     $conditions[] = "pcrs.need_support_ho = 'No' AND quotes.work_location_id = $workLocation";
-                } else {
-                    $conditions[] = "pcrs.need_support_ho = 'Yes'";
+                    $conditions[] = "workflow_details.position_id_included = $position";
                 }
-                $conditions[] = "workflow_details.position_id_included = $position";
                 $conditions[] = "quotes.transaction_type = '$transactionType'";
 
                 if (count($conditions) > 0) {
@@ -901,24 +953,31 @@ class PriceCalculationRequestsController extends Controller
                 $totalCount = DB::connection('crm')->select($countQuery)[0]->total;
 
                 $dataQuery = "
-                    SELECT
-                        pcrs.id, pcrs.latest_status, pcrs.pcr_header_id_crm, pcrs.created_at, pcrs.pcr_description, pcrs.need_support_ho, pcrs.approval_id, pcrs.integration_status,
-                        quotes.opportunity_id_crm, quotes.quote_number_id_crm, quotes.quote_id_crm, quotes.quote_no_crm, quotes.quote_name_crm, quotes.quote_description, quotes.business_type, quotes.transaction_type, quotes.transaction_sub_type, quotes.service_category, quotes.job_type, quotes.topic, quotes.material_group, quotes.currency, quotes.quote_status_crm, quotes.quote_status_reason_crm,
-                        approvals.flow_name, approvals.processed,
-                        work_locations.sname,
-                        employees.full_name
-                    FROM
-                        trx_pcrs AS pcrs
-                    LEFT JOIN
-                        trx_quotes AS quotes ON pcrs.quote_id = quotes.id
-                    LEFT JOIN
-                        `main-db`.trx_approvals AS approvals ON pcrs.approval_id = approvals.id
-                    LEFT JOIN
-                        `main-db`.ms_workflow_details AS workflow_details ON approvals.workflow_detail_id = workflow_details.id
-                    LEFT JOIN
-                        `main-db`.ms_work_locations AS work_locations ON quotes.work_location_id = work_locations.id
-                    LEFT JOIN
-                        `main-db`.ms_employees AS employees ON quotes.employee_id = employees.id";
+                SELECT
+                    pcrs.*,
+                    quotes.created_by, quotes.updated_by, quotes.created_at, quotes.updated_at,
+                    quotes.employee_id, quotes.customer_id, quotes.work_location_id, quotes.opportunity_id_crm,
+                    quotes.quote_number_id_crm, quotes.quote_id_crm, quotes.quote_no_crm, quotes.quote_name_crm,
+                    quotes.quote_description, quotes.business_type, quotes.transaction_type, quotes.transaction_sub_type,
+                    quotes.service_category, quotes.job_type, quotes.topic, quotes.material_group, quotes.serial_number,
+                    quotes.total_sales_price, quotes.total_tax, quotes.total_extended_amount, quotes.total_discount,
+                    quotes.total_gp_margin_sales_price, quotes.approval_process_sales_price, quotes.currency,
+                    quotes.quote_status_crm, quotes.quote_status_reason_crm, quotes.approval_id,
+                    approvals.flow_name, approvals.processed,
+                    work_locations.sname,
+                    employees.full_name
+                FROM
+                    trx_pcrs AS pcrs
+                LEFT JOIN
+                    trx_quotes AS quotes ON pcrs.quote_id = quotes.id
+                LEFT JOIN
+                    `main-db`.trx_approvals AS approvals ON pcrs.approval_id = approvals.id
+                LEFT JOIN
+                    `main-db`.ms_workflow_details AS workflow_details ON approvals.workflow_detail_id = workflow_details.id
+                LEFT JOIN
+                    `main-db`.ms_work_locations AS work_locations ON quotes.work_location_id = work_locations.id
+                LEFT JOIN
+                    `main-db`.ms_employees AS employees ON quotes.employee_id = employees.id";
 
                 $conditions = [];
                 if ($whereCondition)
@@ -930,10 +989,8 @@ class PriceCalculationRequestsController extends Controller
                 }
                 if ($workLocation != $seeAllDataLocation->value) {
                     $conditions[] = "pcrs.need_support_ho = 'No' AND quotes.work_location_id = $workLocation";
-                } else {
-                    $conditions[] = "pcrs.need_support_ho = 'Yes'";
+                    $conditions[] = "workflow_details.position_id_included = $position";
                 }
-                $conditions[] = "workflow_details.position_id_included = $position";
                 $conditions[] = "quotes.transaction_type = '$transactionType'";
 
                 if (count($conditions) > 0) {
@@ -985,7 +1042,7 @@ class PriceCalculationRequestsController extends Controller
                     return response()->json(['status' => 500, 'values' => $data_user['values']]);
                 }
 
-                $pcr = PriceCalculationRequest::with(['quote.employee', 'quote.customer', 'products.quoteProduct'])
+                $pcr = PriceCalculationRequest::with(['quote.employee', 'quote.customer', 'quote.workLocation', 'products.quoteProduct'])
                     ->where('id', $id)
                     ->first();
 
@@ -1026,7 +1083,7 @@ class PriceCalculationRequestsController extends Controller
                 $workLocation = $data_user['findOra']->work_location_id;
                 $seeAllDataLocation = SystemConfig::where('id', 26)->first();
 
-                $pcr = PriceCalculationRequest::with(['quote.employee', 'quote.customer', 'products.quoteProduct'])
+                $pcr = PriceCalculationRequest::with(['quote.employee', 'quote.customer', 'quote.workLocation', 'products.quoteProduct'])
                     ->where('id', $id)
                     ->first();
 
@@ -1679,7 +1736,6 @@ class PriceCalculationRequestsController extends Controller
 
         file_put_contents($filePath, $dompdf->output());
 
-        // $appUrl = env("APP_URL");
         $requestHost = $_SERVER['HTTP_HOST'] ?? 'Unknown Host';
         $requestScheme = $_SERVER['REQUEST_SCHEME'] ?? 'http';
         $requestUrl = $requestScheme . '://' . $requestHost;
@@ -2004,15 +2060,21 @@ class PriceCalculationRequestsController extends Controller
                 if ($status_token == 'finish') {
                     $token = $get_token_crm;
 
+                    $dateTimeNow = new DateTime();
+                    $dateTimeNow->setTimezone(new DateTimeZone('UTC'));
+                    $formattedDateTime = $dateTimeNow->format('Y-m-d\TH:i:s\Z');
+
                     // Update PCR
                     $payload = array(
                         'kre_validity_to' => $valid_through,
-                        'kre_pricing_date' => date('Y-m-d'),
+                        'kre_pricing_date' => $formattedDateTime,
                         'kre_pcr_status' => 3, // Approved
                         'kre_lead_time' => $leadtime,
                         'kre_delivery_term' => $delivery_term,
                         'kre_waranty' => $warranty,
                         'kre_url_attachment' => $pcr->attachment_quote_lembar_2,
+                        'kre_detail_component_data' => $detail_component_data,
+                        'kre_spesification' => $specification,
                     );
                     $payload = json_encode($payload);
 
@@ -2023,50 +2085,6 @@ class PriceCalculationRequestsController extends Controller
                     curl_setopt($ch, CURLOPT_URL, $url);
                     curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
                     curl_setopt($ch, CURLOPT_CUSTOMREQUEST, 'PATCH');
-                    curl_setopt($ch, CURLOPT_POSTFIELDS, $payload);
-                    curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
-                    curl_setopt($ch, CURLOPT_HTTPHEADER, array(
-                        'Content-type: application/json',
-                        'Authorization: Bearer ' . $token
-                    ));
-
-                    $response3 = curl_exec($ch);
-                    if (curl_errno($ch)) {
-                        return response()->json(['status' => 200, 'values' => 'cURL error: ' . curl_error($ch)]);
-
-                    }
-
-                    curl_close($ch);
-                    $decode3 = json_decode($response3);
-
-                    if (isset($decode3->error)) {
-                        $pcr->update([
-                            'updated_at' => Carbon::now(),
-                            'updated_by' => $userId,
-                            'integration_status' => 'fail to crm',
-                        ]);
-
-                        $data['result'] = "error crm : " . $decode3->error->message;
-                        $data['message'] = 'Failed to update PCR!';
-                        return response()->json(['data' => $data], 500);
-                    }
-
-                    // Create Annotation
-                    $payload = array(
-                        'subject' => $valid_through,
-                        'isdocument' => false,
-                        'notetext' => "PCR Approval Process for " . $pcr->pcr_header_id_crm . " has been approved by " . $pcr->quote->approval->organization->position->sname,
-                        'objectid_kre_price_calculation_request_header@odata.bind' => "/kre_price_calculation_request_headers(kre_pcr_header_id='" . $pcr->pcr_header_id_crm . "')",
-                        'objecttypecode' => "kre_price_calculation_request_header"
-                    );
-                    $payload = json_encode($payload);
-
-                    $url = SystemConfig::where('id', '73')->first()->value; //dev&prod
-                    $ch = curl_init();
-
-                    curl_setopt($ch, CURLOPT_URL, $url);
-                    curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-                    curl_setopt($ch, CURLOPT_CUSTOMREQUEST, 'POST');
                     curl_setopt($ch, CURLOPT_POSTFIELDS, $payload);
                     curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
                     curl_setopt($ch, CURLOPT_HTTPHEADER, array(
@@ -2108,6 +2126,50 @@ class PriceCalculationRequestsController extends Controller
 
                     if (isset($positionMappings[$position])) {
                         $latest_status .= $positionMappings[$position];
+                    }
+
+                    // Create Annotation
+                    $payload = array(
+                        'subject' => $latest_status,
+                        'isdocument' => false,
+                        'notetext' => "Standard Price for " . $pcr->pcr_header_id_crm . " has been calculated and submitted to CRM Dynamics365 by " . $pcr->quote->approval->organization->position->sname,
+                        'objectid_kre_price_calculation_request_header@odata.bind' => "/kre_price_calculation_request_headers(kre_pcr_header_id='" . $pcr->pcr_header_id_crm . "')",
+                        'objecttypecode' => "kre_price_calculation_request_header"
+                    );
+                    $payload = json_encode($payload);
+
+                    $url = SystemConfig::where('id', '73')->first()->value; //dev&prod
+                    $ch = curl_init();
+
+                    curl_setopt($ch, CURLOPT_URL, $url);
+                    curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+                    curl_setopt($ch, CURLOPT_CUSTOMREQUEST, 'POST');
+                    curl_setopt($ch, CURLOPT_POSTFIELDS, $payload);
+                    curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+                    curl_setopt($ch, CURLOPT_HTTPHEADER, array(
+                        'Content-type: application/json',
+                        'Authorization: Bearer ' . $token
+                    ));
+
+                    $response3 = curl_exec($ch);
+                    if (curl_errno($ch)) {
+                        return response()->json(['status' => 200, 'values' => 'cURL error: ' . curl_error($ch)]);
+
+                    }
+
+                    curl_close($ch);
+                    $decode3 = json_decode($response3);
+
+                    if (isset($decode3->error)) {
+                        $pcr->update([
+                            'updated_at' => Carbon::now(),
+                            'updated_by' => $userId,
+                            'integration_status' => 'fail to crm',
+                        ]);
+
+                        $data['result'] = "error crm : " . $decode3->error->message;
+                        $data['message'] = 'Failed to update PCR!';
+                        return response()->json(['data' => $data], 500);
                     }
 
                     $pcr->update([

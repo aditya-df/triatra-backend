@@ -15,6 +15,9 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Validator;
 use Illuminate\Support\Facades\Log;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
+use PhpOffice\PhpSpreadsheet\IOFactory;
 
 class GrossProfitStandardPricesController extends Controller
 {
@@ -64,7 +67,7 @@ class GrossProfitStandardPricesController extends Controller
                         break;
                     case 'contains':
                         $operatorValue = 'LIKE';
-                        if ($field == 'transaction_type') {
+                        if ($field == 'description') {
                             $condition = "transaction_types.description LIKE '%$value%'";
                         }
                         if ($field == 'sname') {
@@ -73,7 +76,7 @@ class GrossProfitStandardPricesController extends Controller
                         break;
                     case 'beginsWith':
                         $operatorValue = 'LIKE';
-                        if ($field == 'transaction_type') {
+                        if ($field == 'description') {
                             $condition = "transaction_types.description LIKE '$value%'";
                         }
                         if ($field == 'sname') {
@@ -82,7 +85,7 @@ class GrossProfitStandardPricesController extends Controller
                         break;
                     case 'endsWith':
                         $operatorValue = 'LIKE';
-                        if ($field == 'transaction_type') {
+                        if ($field == 'description') {
                             $condition = "transaction_types.description LIKE '%$value'";
                         }
                         if ($field == 'sname') {
@@ -91,7 +94,7 @@ class GrossProfitStandardPricesController extends Controller
                         break;
                     case 'null':
                         $operatorValue = 'IS';
-                        if ($field == 'transaction_type') {
+                        if ($field == 'description') {
                             $condition = "transaction_types.description IS NULL";
                         }
                         if ($field == 'sname') {
@@ -100,7 +103,7 @@ class GrossProfitStandardPricesController extends Controller
                         break;
                     case 'notNull':
                         $operatorValue = 'IS NOT';
-                        if ($field == 'transaction_type') {
+                        if ($field == 'description') {
                             $condition = "transaction_types.description IS NOT NULL";
                         }
                         if ($field == 'sname') {
@@ -113,7 +116,7 @@ class GrossProfitStandardPricesController extends Controller
                 if ($condition) {
                     return $condition;
                 } else {
-                    if ($field == 'transaction_type') {
+                    if ($field == 'description') {
                         return "transaction_types.description $operatorValue '$value'";
                     } elseif ($field == 'sname') {
                         return "work_locations.sname $operatorValue '$value'";
@@ -168,7 +171,7 @@ class GrossProfitStandardPricesController extends Controller
                     ],
                     [
                         'model' => 'work_locations',
-                        'fields' => ['sname', 'description'],
+                        'fields' => ['sname'],
                     ],
                     // Add more related models and fields as needed
                 ];
@@ -182,9 +185,8 @@ class GrossProfitStandardPricesController extends Controller
 
                 $whereCondition = '';
                 if ($filters) {
-                    // $filterObj = json_decode($filters, true);
-                    // $whereCondition = $this->buildCustomWhereClause($filterObj);
-                    $whereCondition = $this->buildCustomWhereClause($filters);
+                    $filterObj = json_decode($filters, true);
+                    $whereCondition = $this->buildCustomWhereClause($filterObj, $related);
                 }
 
                 // Build the custom SQL query for count
@@ -218,9 +220,8 @@ class GrossProfitStandardPricesController extends Controller
                 $dataQuery = "
                     SELECT
                         ms_gp_margins.*,
-                        transaction_types.description AS transaction_type_description,
-                        work_locations.sname,
-                        work_locations.description AS work_location_description
+                        transaction_types.description,
+                        work_locations.sname
                     FROM
                         ms_gp_margins
                     LEFT JOIN
@@ -319,7 +320,7 @@ class GrossProfitStandardPricesController extends Controller
 
                 if ($name) {
                     $query->whereRaw('LOWER(sname) LIKE ?', ["%$name%"])
-                    ->select("id", "code", "sname", "description");
+                        ->select("id", "code", "sname", "description");
                 }
 
                 $data = $query->get();
@@ -519,5 +520,242 @@ class GrossProfitStandardPricesController extends Controller
         }
 
         return response()->json(['data' => $data], 200);
+    }
+
+    public function downloadTemplate(Request $request)
+    {
+        // Create a new Spreadsheet instance
+        $workbook = new Spreadsheet();
+        $worksheet = $workbook->getActiveSheet();
+
+        // Add data to the worksheet
+        $worksheet->fromArray([
+            ['Transaction Type Id', 'Work Location Id', 'GP Margin Standard Price', 'Valid From', 'Valid To', 'Status'],
+            ['1', '1', 18, '2024-10-01', '2024-10-31', 'Active'],
+        ]);
+
+        // Apply styles to the first row (header row)
+        $headerStyle = [
+            'font' => ['bold' => true],
+            'fill' => [
+                'fillType' => 'solid',
+                'startColor' => ['argb' => '87CEEB'], // Sky background color
+            ],
+        ];
+        $worksheet->getStyle('A1:F1')->applyFromArray($headerStyle);
+
+        // Set format for 'Valid From' and 'Valid To' columns to text
+        $worksheet->getStyle('D2:D100')->getNumberFormat()->setFormatCode(\PhpOffice\PhpSpreadsheet\Style\NumberFormat::FORMAT_TEXT);
+        $worksheet->getStyle('E2:E100')->getNumberFormat()->setFormatCode(\PhpOffice\PhpSpreadsheet\Style\NumberFormat::FORMAT_TEXT);
+
+        // Create another worksheet for explanation
+        $worksheetX = $workbook->createSheet();
+        $worksheetX->setTitle('Explanation');
+        $worksheetX->fromArray([
+            ['Transaction Type Id', 'Isikan dengan id transaction type'],
+            ['Work Location Id', 'Isikan dengan id work location'],
+            ['GP Margin Standard Price', 'Isikan dengan gp margin standard price'],
+            ['Valid From', 'Isikan dengan valid from'],
+            ['Valid To', 'Isikan dengan valid to'],
+            ['Status', 'Isikan dengan status'],
+        ]);
+
+        try {
+            $writer = new Xlsx($workbook);
+
+            // Set headers to force download the Excel file
+            header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+            header('Content-Disposition: attachment;filename=GP Margin Template.xlsx');
+            header('Cache-Control: max-age=0');
+
+            $writer->save('php://output');
+            exit;
+        } catch (\Exception $e) {
+            return response()->json(['status' => 500, 'values' => 'there is error, please contact IT!', 'error' => $e]);
+        }
+        return response()->json(['status' => 200, 'values' => 'Excel file generated successfully']);
+    }
+
+    public function exportData(Request $request)
+    {
+        try {
+            $userId = $request->attributes->get('userAuth');
+            $ids = $request->input('ids');
+            $pagination = $request->input('pagination');
+            $columns = $pagination['columns'];
+            $sortCol = $pagination['sortCol'] ?? 'id';
+            $sortVal = $pagination['sortVal'] ?? 'asc';
+            $filters = $pagination['filters'] ?? null;
+
+            $specialWhere = null;
+
+            if (!empty($ids)) {
+                $specialWhere = "ms_gp_margins.id IN (" . implode(',', array_map('intval', $ids)) . ")";
+            }
+
+            // Build your where condition based on filters
+            $whereCondition = '';
+            if ($filters) {
+                $filterObj = json_decode($filters, true);
+                $whereCondition = $this->buildCustomWhereClause($filterObj);
+            }
+
+            // Build your select statement dynamically based on fieldValues
+            $fieldValues = array_column($columns, 'field');
+
+            $select = '';
+            foreach ($fieldValues as $key => $fieldValue) {
+                if ($fieldValue === 'description') {
+                    $select .= 'transaction_types.description as description';
+                } else if ($fieldValue === 'sname') {
+                    $select .= 'work_locations.sname as sname';
+                } else {
+                    $select .= 'ms_gp_margins.' . $fieldValue;
+                }
+
+                if ($key < count($fieldValues) - 1) {
+                    $select .= ', '; // Add comma unless it's the last element
+                }
+            }
+
+            // Construct your query
+            $dataQuery = "
+                SELECT
+                    $select
+                FROM
+                        ms_gp_margins
+                    LEFT JOIN
+                        ms_transaction_types AS transaction_types ON ms_gp_margins.transaction_type_id = transaction_types.id
+                    LEFT JOIN
+                        `main-db`.ms_work_locations AS work_locations ON ms_gp_margins.work_location_id = work_locations.id
+                    " . ($whereCondition ? 'WHERE ' . $whereCondition . ($specialWhere ? " AND " . $specialWhere : '') : ($specialWhere ? 'WHERE ' . $specialWhere : '')) . "
+                ORDER BY
+                    $sortCol $sortVal
+            ";
+
+            // Execute your query
+            $BackdatesData = DB::connection('crm')->select($dataQuery);
+
+            // Create a new Excel workbook and worksheet
+            $workbook = new Spreadsheet();
+            $worksheet = $workbook->getActiveSheet();
+
+            // Set headers and populate the Excel file with data similar to your logic
+            $headerRow = []; // Array to hold headers
+
+            foreach ($fieldValues as $column) {
+                $headerRow[] = $column; // Assuming 'label' represents column headers
+            }
+
+            $dataRows = [];
+            $dataRows[] = $headerRow;
+            // Add data rows to the worksheet
+            foreach ($BackdatesData as $data) {
+                $rowData = []; // Array to hold row data
+                foreach ($fieldValues as $column) {
+                    $rowData[] = $data->{$column}; // Assuming 'field' represents column data
+                }
+                $dataRows[] = $rowData;
+            }
+
+            $worksheet->fromArray($dataRows);
+
+            // Apply styles to the first row (header row)
+            $headerStyle = [
+                'font' => ['bold' => true],
+                'fill' => [
+                    'fillType' => 'solid',
+                    'startColor' => ['argb' => '87CEEB'], // Sky background color
+                ],
+            ];
+            $worksheet->getStyle('A1:' . $worksheet->getHighestColumn() . '1')->applyFromArray($headerStyle);
+
+            // Generate the Excel file buffer
+            ob_start(); // Start output buffering
+            $writer = IOFactory::createWriter($workbook, 'Xlsx');
+            $writer->save('php://output');
+            $excelData = ob_get_clean(); // Get the buffered output and clean the buffer
+
+            // Set the response headers for file download
+            header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+            header('Content-Disposition: attachment; filename=GP Margins Data.xlsx');
+            header('Cache-Control: max-age=0');
+
+            // Send the Excel file buffer in the response
+            return response($excelData);
+        } catch (\Exception $error) {
+            // Handle any errors that might occur during export
+            return response()->json(['status' => 500, 'error' => "Failed to generate Excel file: " . $error->getMessage()]);
+        }
+    }
+
+    public function uploadFile(Request $request)
+    {
+        try {
+            $bearerToken = $request->bearerToken();
+            $auth = (object) $this->globalController->auth($bearerToken);
+            $userId = $auth->userId;
+            $filePath = $request->file('file')->getRealPath();
+
+            $spreadsheet = IOFactory::load($filePath);
+            $worksheet = $spreadsheet->getActiveSheet();
+            $values = [];
+
+            foreach ($worksheet->getRowIterator() as $row) {
+                $rowValues = [];
+
+                foreach ($row->getCellIterator() as $cell) {
+                    // Use getFormattedValue() for better compatibility
+                    $rowValues[] = $cell->getFormattedValue();
+                }
+
+                // Periksa apakah semua nilai dalam baris kosong
+                if (empty(array_filter($rowValues))) {
+                    break;
+                }
+
+                $values[] = $rowValues;
+            }
+
+            $successCount = 0;
+            $errorCount = 0;
+            $errMsg = '';
+
+            $currentDateTime = date('Y-m-d H:i:s');
+
+            foreach (array_slice($values, 1) as $row) {
+                try {
+                    $newData = new GrossProfitMargin();
+                    $newData->transaction_type_id = $row[0];
+                    $newData->work_location_id = $row[1];
+                    $newData->gp_margin_standard_price = $row[2];
+                    $newData->valid_from = $row[3];
+                    $newData->valid_to = $row[4];
+                    $newData->status = $row[5];
+                    $newData->created_at = $currentDateTime;
+                    $newData->updated_at = $currentDateTime;
+                    $newData->created_by = $userId;
+                    $newData->updated_by = $userId;
+                    $newData->save();
+
+                    $successCount++;
+                } catch (\Exception $err) {
+                    $errorCount++;
+                    $errMsg = $err->getMessage();
+                }
+            }
+
+            // Delete the uploaded file
+            unlink($filePath);
+
+            if ($errorCount === 0) {
+                return response()->json(['status' => 200, 'values' => "{$successCount} GP Margins created successfully."]);
+            } else {
+                return response()->json(['status' => 500, 'values' => "{$successCount} GP Margins created. {$errorCount} data failed.", 'msg' => $errMsg]);
+            }
+        } catch (\Exception $error) {
+            // Handle any errors that might occur during processing
+            return response()->json(['status' => 500, 'values' => 'Failed to process Excel file']);
+        }
     }
 }
