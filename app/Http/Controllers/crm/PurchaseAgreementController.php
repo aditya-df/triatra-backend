@@ -681,6 +681,10 @@ class PurchaseAgreementController extends Controller
             $purchaseAgreement->penalty = $request->penalty;
             $purchaseAgreement->term_of_payment = $request->term_of_payment;
             $purchaseAgreement->spesification = $request->spesification;
+            $purchaseAgreement->sign_customer_1 = $request->sign_customer_1;
+            $purchaseAgreement->sign_customer_2 = $request->sign_customer_2;
+            $purchaseAgreement->customer_position_1 = $request->customer_position_1;
+            $purchaseAgreement->customer_position_2 = $request->customer_position_2;
             $purchaseAgreement->created_by = $userId;
             $purchaseAgreement->updated_by = $userId;
 
@@ -693,6 +697,7 @@ class PurchaseAgreementController extends Controller
                         "estimate_delivery" => $product['estimate_delivery'] == "" ? null : $product['estimate_delivery'],
                         "start_production" => $product['start_production'] == "" ? null : $product['start_production'],
                         "incoterm" => $product['incoterm'],
+                        "address_postal_code" => $product['address_postal_code'],
                         "updated_by" => $userId,
                         "created_by" => $userId,
                     ]);
@@ -884,6 +889,7 @@ class PurchaseAgreementController extends Controller
                     trx_purchase_agreements.pjb_type,
                     trx_purchase_agreements.file_pjb_sign_customer,
                     trx_purchase_agreements.reject_reason,
+                    trx_purchase_agreements.created_at,
                     GROUP_CONCAT(trx_quote_products.product_name SEPARATOR ', ') AS product_name
                 FROM
                     trx_purchase_agreements
@@ -955,7 +961,7 @@ class PurchaseAgreementController extends Controller
                 ]);
             }
         } else {
-             if ($position_name === "BUSINESS CONSULTANT") {
+            if ($position_name === "BUSINESS CONSULTANT") {
                 $specialWhere = "(trx_purchase_agreements.latest_status != 'Fully Approved' AND trx_purchase_agreements.latest_status != 'Completed' AND trx_purchase_agreements.latest_status != 'Waiting to upload') AND (trx_quotes.employee_id = $get_emp->id)";
                 if ($whereCondition || $specialWhere) {
                     $countQuery .= " WHERE ";
@@ -991,7 +997,14 @@ class PurchaseAgreementController extends Controller
                         trx_purchase_agreements.request_date,
                         trx_purchase_agreements.latest_status,
                         trx_purchase_agreements.pjb_type
-                    ORDER BY $sort_by $sort_type LIMIT $per_page OFFSET $offset;
+                    ORDER BY
+                        CASE
+                            WHEN trx_purchase_agreements.latest_status LIKE 'rejected%' THEN 1
+                            WHEN trx_purchase_agreements.latest_status = 'In Progress' THEN 2
+                            ELSE 3
+                        END,
+                        $sort_by $sort_type
+                    LIMIT $per_page OFFSET $offset;
                 ";
 
                 $purchaseAgreement = DB::connection('crm')->select($dataQuery);
@@ -1236,6 +1249,21 @@ class PurchaseAgreementController extends Controller
             $file = file_get_contents($path);
             $type = mime_content_type($path);
             return response($file)->header('Content-Type', $type);
+        } else if ($file_type === "purchase_order") {
+            $path = app()->basePath("public/uploads/purchase_agreement/" . $purchaseAgreement->file_purchase_order);
+            $file = file_get_contents($path);
+            $type = mime_content_type($path);
+            return response($file)->header('Content-Type', $type);
+        } else if ($file_type === "prelim") {
+            $path = app()->basePath("public/uploads/purchase_agreement/" . $purchaseAgreement->file_prelim);
+            $file = file_get_contents($path);
+            $type = mime_content_type($path);
+            return response($file)->header('Content-Type', $type);
+        } else if ($file_type === "quotation") {
+            $path = app()->basePath("public/uploads/purchase_agreement/" . $purchaseAgreement->file_quotation);
+            $file = file_get_contents($path);
+            $type = mime_content_type($path);
+            return response($file)->header('Content-Type', $type);
         } else {
             if ($purchaseAgreement->latest_status === "Fully Approved" || $purchaseAgreement->latest_status === "Waiting to upload") {
                 $path = app()->basePath("public/uploads/purchase_agreement/" . $purchaseAgreement->file_pjb_sign_bod);
@@ -1283,6 +1311,7 @@ class PurchaseAgreementController extends Controller
         }
 
         $isReupload = $request->is_reupload;
+        $type = $request->type;
 
         $filename = "";
         if ($request->hasFile("attachment")) {
@@ -1292,192 +1321,220 @@ class PurchaseAgreementController extends Controller
             $request['attachment_pjb_by_customer'] = $filename;
         }
 
-        if ($isReupload) {
-            $currentFile = app()->basePath("public/uploads/purchase_agreement/" . $purchaseAgreement->file_pjb_sign_customer);
-            unlink($currentFile);
-            $purchaseAgreement->file_pjb_sign_customer = $filename;
-        } else {
-            if ($purchaseAgreement->latest_status === "Pending approval by BOD") {
-                $purchaseAgreement->file_pjb_sign_bod = $filename;
-                $purchaseAgreement->latest_status = "Fully Approved";
-                // Email File ketika sudah di ttd bod & addendum di controller addendum
-
-                $pjb_id = $purchaseAgreement->id;
-                $transaction_type = "pjb";
-                $bc_name = $purchaseAgreement->quote->employee->full_name;
-                $number_pjb = $purchaseAgreement->agreement_number;
-
-                $bodyMail = "
-
-                <div style='margin: 20px; font-family: Arial, sans-serif; color: #333; max-width: 600px;'>
-                                <p><strong>Dear Name ".$bc_name.",</strong></p>
-                                            <p>The PJB has been fully approved, please complete it by obtaining the customer's signature as soon as possible. </p>
-                                            <div style='text-align: center; background-color: #FFFFFF; border-radius: 10px; padding: 20px; border: 1px solid #e0e0e0;'>
-                                           <img src='https://ik.imagekit.io/5axns476ml/WORK/PJB/PNG/signing.png?updatedAt=1732509011819' alt='Dikantor' width='50'>
-                                            <h3 style='margin-top: 0; font-size: 18px; padding: 10px;'>". $number_pjb ."</h3>
-                                            <p>
-                                                Has Been Approved - by <strong>Nama Approver</strong>
-                                            </p>
-
-
-                                        <!-- Approval Button -->
-                                      <div style=' margin-top: 20px; align-item: center;'>
-                                          <a href='" . env('URL_DESKTOP') . "/#/sales/business-consultant/pjb/259?id=".$pjb_id."&status=active&type=".$transaction_type."' target='_blank'
-                                           style='display: inline-block; padding: 12px 24px; font-size: 16px; color: white; background-color: #FB7B70; border-radius: 5px; text-decoration: none;'>
-                                      View Document & Upload
-                                      </a>
-                                   </div>
-
-                                   </div>
-
-                                  <!-- Footer -->
-                                   <p style='margin-top: 20px;'>After the customer signs, please upload the document to proceed with the PJB process. Thank you!</p>
-                                   <p>Best regards,
-                                   <strong>
-                                        <br>Legal<br>PT Triatra Sinergia Pratama</p>
-                               </strong>
-                                 </div>
-                  </div>
-                  ";
-                  $currentDateTime = date('Y-m-d H:i:s');
-
-                  $findEmployee = Employee::where('id', $purchaseAgreement->quote->employee_id)->first();
-                  // send mail
-                  $newMail = new EmailQueue;
-                  $newMail->recipient_email = $findEmployee->office_email;
-                  $newMail->user_id_target = $findEmployee->user_id;
-                  $newMail->subject = 'Good News! Your ' . $number_pjb . ' has been fully approved!';
-                  $newMail->email_type = 'dikantor';
-                  $newMail->email_body_custom = $bodyMail;
-                  $newMail->action_from = 'approval';
-                  $newMail->status_send = false;
-                  $newMail->created_by = $userId;
-                  $newMail->created_at = $currentDateTime;
-                  $newMail->updated_at = $currentDateTime;
-
-                  $newMail->save();
-
-
-            } else if ($purchaseAgreement->latest_status === "Waiting to upload") {
+        if (!$type) {
+            if ($isReupload) {
+                $currentFile = app()->basePath("public/uploads/purchase_agreement/" . $purchaseAgreement->file_pjb_sign_customer);
+                unlink($currentFile);
                 $purchaseAgreement->file_pjb_sign_customer = $filename;
-                $purchaseAgreement->latest_status = "Completed";
-                // Email File complated
-                // untuk legal pakai aproval->employee_id
-
-                $pjb_id = $purchaseAgreement->id;
-                $transaction_type = "pjb";
-                $file_pjb = $purchaseAgreement->file_pjb_sign_customer;
-                $number_pjb = $purchaseAgreement->agreement_number;
-                $bc_name = $purchaseAgreement->quote->employee->full_name;
-
-                $bodyMail = "
-
-                <div style='margin: 20px; font-family: Arial, sans-serif; color: #333; max-width: 600px;'>
-                                      <p><strong>Dear Name ".$bc_name.",</strong></p>
-                                        <p>The PJB has been completed, you can review the document below. </p>
-
-                                                <div style='text-align: center; background-color: #FFFFFF; border-radius: 10px; padding: 20px; border: 1px solid #e0e0e0;'>
-                                                    <img src='https://ik.imagekit.io/5axns476ml/WORK/PJB/PNG/signed.png?updatedAt=1732509011572' alt='Dikantor' width='50'>
-                                                    <h3 style='margin-top: 0; font-size: 18px; padding-top: 10px;'>".$number_pjb."</h3>
-                                                    <p>Has Been Completed!</p>
-
-                                                <!-- Approval Button -->
-                                                       <div style=' margin-top: 20px; align-item: center;'>
-                                                       <a href='". env('URL_DESKTOP') ."/#/sales/business-consultant/pjb/259?id=".$pjb_id."&status=active&type=".$transaction_type."' target='_blank'
-                                                    style='display: inline-block; padding: 12px 24px; font-size: 16px; color: white; background-color: #FB7B70; border-radius: 5px; text-decoration: none;'>
-                                                    View Document
-                                                               </a>
-                                                           </div>
-
-                                                       </div>
-
-                                                 <!-- Footer -->
-                                             <p style='margin-top: 20px;'>The PJB process has reached this point. Thank you!</p>
-                                              <p>Best regards,
-                                       <strong>
-                                      <br>Sales  Division<br>PT Triatra Sinergia Pratama</p>
-                                 </strong>
-                              </div>
-                      </div>
-                  ";
-
-                  $currentDateTime = date('Y-m-d H:i:s');
-
-                  $findEmployee = Employee::where('id', $purchaseAgreement->quote->employee_id)->first();
-                  // send mail
-                  $newMail = new EmailQueue;
-                  $newMail->recipient_email = $findEmployee->office_email;
-                  $newMail->user_id_target = $findEmployee->user_id;
-                  $newMail->subject = 'Awesome! Your PJB ' . $number_pjb . ' has been Completed!';
-                  $newMail->email_type = 'dikantor';
-                  $newMail->email_body_custom = $bodyMail;
-                  $newMail->action_from = 'Complated PJB';
-                  $newMail->status_send = false;
-                  $newMail->created_by = $userId;
-                  $newMail->created_at = $currentDateTime;
-                  $newMail->updated_at = $currentDateTime;
-
-                  $newMail->save();
-
-                //    Email TO Legal
-                $pjb_id = $purchaseAgreement->id;
-                $transaction_type = "pjb";
-                $file_pjb = $purchaseAgreement->file_pjb_sign_customer;
-                $number_pjb = $purchaseAgreement->agreement_number;
-                $bc_name = $purchaseAgreement->quote->employee->full_name;
-
-                $bodyMail = "
-
-                <div style='margin: 20px; font-family: Arial, sans-serif; color: #333; max-width: 600px;'>
-                                      <p><strong>Dear Name ".$bc_name.",</strong></p>
-                                        <p>The PJB has been completed, you can review the document below. </p>
-
-                                          <div style='text-align: center; background-color: #FFFFFF; border-radius: 10px; padding: 20px; border: 1px solid #e0e0e0;'>
-                                                    <img src='https://ik.imagekit.io/5axns476ml/WORK/PJB/PNG/signed.png?updatedAt=1732509011572' alt='Dikantor' width='50'>
-                                                    <h3 style='margin-top: 0; font-size: 18px; padding-top: 10px;'>".$number_pjb."</h3>
-                                                    <p>Has Been Completed!</p>
-
-                                                <!-- Approval Button -->
-                                                       <div style=' margin-top: 20px; align-item: center;'>
-                                                               <a href='". env('URL_DESKTOP') ."/#/sales/business-consultant/pjb/259?id=".$pjb_id."&status=active&type=".$transaction_type."' target='_blank'
-                                                    style='display: inline-block; padding: 12px 24px; font-size: 16px; color: white; background-color: #FB7B70; border-radius: 5px; text-decoration: none;'>
-                                                    View Document
-                                                               </a>
-                                                           </div>
-
-                                                       </div>
-
-                                                 <!-- Footer -->
-                                             <p style='margin-top: 20px;'>The PJB process has reached this point. Thank you!</p>
-                                              <p>Best regards,
-                                       <strong>
-                                      <br>Sales  Division<br>PT Triatra Sinergia Pratama</p>
-                                 </strong>
-                              </div>
-                      </div>
-                  ";
-
-                  $currentDateTime = date('Y-m-d H:i:s');
-
-                  $findEmployee = Employee::where('id', $purchaseAgreement->approval->employee_id)->first();
-                  // send mail
-                  $newMail = new EmailQueue;
-                  $newMail->recipient_email = $findEmployee->office_email;
-                  $newMail->user_id_target = $findEmployee->user_id;
-                  $newMail->subject = 'Awesome! Your PJB ' . $number_pjb . ' has been Completed!';
-                  $newMail->email_type = 'dikantor';
-                  $newMail->email_body_custom = $bodyMail;
-                  $newMail->action_from = 'Complated PJB';
-                  $newMail->status_send = false;
-                  $newMail->created_by = $userId;
-                  $newMail->created_at = $currentDateTime;
-                  $newMail->updated_at = $currentDateTime;
-
-                  $newMail->save();
-
-
             } else {
-                $purchaseAgreement->pjb_customer = $filename;
+                if ($purchaseAgreement->latest_status === "Pending approval by BOD") {
+                    $purchaseAgreement->file_pjb_sign_bod = $filename;
+                    $purchaseAgreement->latest_status = "Fully Approved";
+                    // Email File ketika sudah di ttd bod & addendum di controller addendum
+
+                    $pjb_id = $purchaseAgreement->id;
+                    $transaction_type = "pjb";
+                    $bc_name = $purchaseAgreement->quote->employee->full_name;
+                    $number_pjb = $purchaseAgreement->agreement_number;
+
+                    $bodyMail = "
+
+                    <div style='margin: 20px; font-family: Arial, sans-serif; color: #333; max-width: 600px;'>
+                                    <p><strong>Dear Name ".$bc_name.",</strong></p>
+                                                <p>The PJB has been fully approved, please complete it by obtaining the customer's signature as soon as possible. </p>
+                                                <div style='text-align: center; background-color: #FFFFFF; border-radius: 10px; padding: 20px; border: 1px solid #e0e0e0;'>
+                                            <img src='https://ik.imagekit.io/5axns476ml/WORK/PJB/PNG/signing.png?updatedAt=1732509011819' alt='Dikantor' width='50'>
+                                                <h3 style='margin-top: 0; font-size: 18px; padding: 10px;'>". $number_pjb ."</h3>
+                                                <p>
+                                                    Has Been Approved - by <strong>Nama Approver</strong>
+                                                </p>
+
+
+                                            <!-- Approval Button -->
+                                        <div style=' margin-top: 20px; align-item: center;'>
+                                            <a href='" . env('URL_DESKTOP') . "/#/sales/business-consultant/pjb/259?id=".$pjb_id."&status=active&type=".$transaction_type."' target='_blank'
+                                            style='display: inline-block; padding: 12px 24px; font-size: 16px; color: white; background-color: #FB7B70; border-radius: 5px; text-decoration: none;'>
+                                        View Document & Upload
+                                        </a>
+                                    </div>
+
+                                    </div>
+
+                                    <!-- Footer -->
+                                    <p style='margin-top: 20px;'>After the customer signs, please upload the document to proceed with the PJB process. Thank you!</p>
+                                    <p>Best regards,
+                                    <strong>
+                                            <br>Legal<br>PT Triatra Sinergia Pratama</p>
+                                </strong>
+                                    </div>
+                    </div>
+                    ";
+                    $currentDateTime = date('Y-m-d H:i:s');
+
+                    $findEmployee = Employee::where('id', $purchaseAgreement->quote->employee_id)->first();
+                    // send mail
+                    $newMail = new EmailQueue;
+                    $newMail->recipient_email = $findEmployee->office_email;
+                    $newMail->user_id_target = $findEmployee->user_id;
+                    $newMail->subject = 'Good News! Your ' . $number_pjb . ' has been fully approved!';
+                    $newMail->email_type = 'dikantor';
+                    $newMail->email_body_custom = $bodyMail;
+                    $newMail->action_from = 'approval';
+                    $newMail->status_send = false;
+                    $newMail->created_by = $userId;
+                    $newMail->created_at = $currentDateTime;
+                    $newMail->updated_at = $currentDateTime;
+
+                    $newMail->save();
+
+
+                } else if ($purchaseAgreement->latest_status === "Waiting to upload") {
+                    $purchaseAgreement->file_pjb_sign_customer = $filename;
+                    $purchaseAgreement->latest_status = "Completed";
+                    // Email File complated
+                    // untuk legal pakai aproval->employee_id
+
+                    $pjb_id = $purchaseAgreement->id;
+                    $transaction_type = "pjb";
+                    $file_pjb = $purchaseAgreement->file_pjb_sign_customer;
+                    $number_pjb = $purchaseAgreement->agreement_number;
+                    $bc_name = $purchaseAgreement->quote->employee->full_name;
+
+                    $bodyMail = "
+
+                    <div style='margin: 20px; font-family: Arial, sans-serif; color: #333; max-width: 600px;'>
+                                        <p><strong>Dear Name ".$bc_name.",</strong></p>
+                                            <p>The PJB has been completed, you can review the document below. </p>
+
+                                                    <div style='text-align: center; background-color: #FFFFFF; border-radius: 10px; padding: 20px; border: 1px solid #e0e0e0;'>
+                                                        <img src='https://ik.imagekit.io/5axns476ml/WORK/PJB/PNG/signed.png?updatedAt=1732509011572' alt='Dikantor' width='50'>
+                                                        <h3 style='margin-top: 0; font-size: 18px; padding-top: 10px;'>".$number_pjb."</h3>
+                                                        <p>Has Been Completed!</p>
+
+                                                    <!-- Approval Button -->
+                                                        <div style=' margin-top: 20px; align-item: center;'>
+                                                        <a href='". env('URL_DESKTOP') ."/#/sales/business-consultant/pjb/259?id=".$pjb_id."&status=active&type=".$transaction_type."' target='_blank'
+                                                        style='display: inline-block; padding: 12px 24px; font-size: 16px; color: white; background-color: #FB7B70; border-radius: 5px; text-decoration: none;'>
+                                                        View Document
+                                                                </a>
+                                                            </div>
+
+                                                        </div>
+
+                                                    <!-- Footer -->
+                                                <p style='margin-top: 20px;'>The PJB process has reached this point. Thank you!</p>
+                                                <p>Best regards,
+                                        <strong>
+                                        <br>Sales  Division<br>PT Triatra Sinergia Pratama</p>
+                                    </strong>
+                                </div>
+                        </div>
+                    ";
+
+                    $currentDateTime = date('Y-m-d H:i:s');
+
+                    $findEmployee = Employee::where('id', $purchaseAgreement->quote->employee_id)->first();
+                    // send mail
+                    $newMail = new EmailQueue;
+                    $newMail->recipient_email = $findEmployee->office_email;
+                    $newMail->user_id_target = $findEmployee->user_id;
+                    $newMail->subject = 'Awesome! Your PJB ' . $number_pjb . ' has been Completed!';
+                    $newMail->email_type = 'dikantor';
+                    $newMail->email_body_custom = $bodyMail;
+                    $newMail->action_from = 'Complated PJB';
+                    $newMail->status_send = false;
+                    $newMail->created_by = $userId;
+                    $newMail->created_at = $currentDateTime;
+                    $newMail->updated_at = $currentDateTime;
+
+                    $newMail->save();
+
+                    //    Email TO Legal
+                    $pjb_id = $purchaseAgreement->id;
+                    $transaction_type = "pjb";
+                    $file_pjb = $purchaseAgreement->file_pjb_sign_customer;
+                    $number_pjb = $purchaseAgreement->agreement_number;
+                    $bc_name = $purchaseAgreement->quote->employee->full_name;
+
+                    $bodyMail = "
+
+                    <div style='margin: 20px; font-family: Arial, sans-serif; color: #333; max-width: 600px;'>
+                                        <p><strong>Dear Name ".$bc_name.",</strong></p>
+                                            <p>The PJB has been completed, you can review the document below. </p>
+
+                                            <div style='text-align: center; background-color: #FFFFFF; border-radius: 10px; padding: 20px; border: 1px solid #e0e0e0;'>
+                                                        <img src='https://ik.imagekit.io/5axns476ml/WORK/PJB/PNG/signed.png?updatedAt=1732509011572' alt='Dikantor' width='50'>
+                                                        <h3 style='margin-top: 0; font-size: 18px; padding-top: 10px;'>".$number_pjb."</h3>
+                                                        <p>Has Been Completed!</p>
+
+                                                    <!-- Approval Button -->
+                                                        <div style=' margin-top: 20px; align-item: center;'>
+                                                                <a href='". env('URL_DESKTOP') ."/#/sales/business-consultant/pjb/259?id=".$pjb_id."&status=active&type=".$transaction_type."' target='_blank'
+                                                        style='display: inline-block; padding: 12px 24px; font-size: 16px; color: white; background-color: #FB7B70; border-radius: 5px; text-decoration: none;'>
+                                                        View Document
+                                                                </a>
+                                                            </div>
+
+                                                        </div>
+
+                                                    <!-- Footer -->
+                                                <p style='margin-top: 20px;'>The PJB process has reached this point. Thank you!</p>
+                                                <p>Best regards,
+                                        <strong>
+                                        <br>Sales  Division<br>PT Triatra Sinergia Pratama</p>
+                                    </strong>
+                                </div>
+                        </div>
+                    ";
+
+                    $currentDateTime = date('Y-m-d H:i:s');
+
+                    $findEmployee = Employee::where('id', $purchaseAgreement->approval->employee_id)->first();
+                    // send mail
+                    $newMail = new EmailQueue;
+                    $newMail->recipient_email = $findEmployee->office_email;
+                    $newMail->user_id_target = $findEmployee->user_id;
+                    $newMail->subject = 'Awesome! Your PJB ' . $number_pjb . ' has been Completed!';
+                    $newMail->email_type = 'dikantor';
+                    $newMail->email_body_custom = $bodyMail;
+                    $newMail->action_from = 'Complated PJB';
+                    $newMail->status_send = false;
+                    $newMail->created_by = $userId;
+                    $newMail->created_at = $currentDateTime;
+                    $newMail->updated_at = $currentDateTime;
+
+                    $newMail->save();
+
+
+                } else {
+                    $purchaseAgreement->pjb_customer = $filename;
+                }
+            }
+        } else {
+            if ($type === "purchase_order") {
+                if ($isReupload) {
+                    $currentFile = app()->basePath("public/uploads/purchase_agreement/" . $purchaseAgreement->file_purchase_order);
+                    if (file_exists($currentFile)) {
+                        unlink($currentFile);
+                    }
+                }
+                $purchaseAgreement->file_purchase_order = $filename;
+            } else if($type === "prelim") {
+                if ($isReupload) {
+                    $currentFile = app()->basePath("public/uploads/purchase_agreement/" . $purchaseAgreement->file_prelim);
+                    if (file_exists($currentFile)) {
+                        unlink($currentFile);
+                    }
+                }
+                $purchaseAgreement->file_prelim = $filename;
+            } else if ($type === "quotation") {
+                if ($isReupload) {
+                    $currentFile = app()->basePath("public/uploads/purchase_agreement/" . $purchaseAgreement->file_quotation);
+                    if (file_exists($currentFile)) {
+                        unlink($currentFile);
+                    }
+                }
+                $purchaseAgreement->file_quotation = $filename;
             }
         }
 
@@ -1588,6 +1645,10 @@ class PurchaseAgreementController extends Controller
             $purchaseAgreement->voucher = $request->voucher;
             $purchaseAgreement->penalty = $request->penalty;
             $purchaseAgreement->pjb_customer = $filename;
+            $purchaseAgreement->sign_customer_1 = $request->sign_customer_1;
+            $purchaseAgreement->sign_customer_2 = $request->sign_customer_2;
+            $purchaseAgreement->customer_position_1 = $request->customer_position_1;
+            $purchaseAgreement->customer_position_2 = $request->customer_position_2;
             $purchaseAgreement->updated_by = $userId;
 
             foreach ($request->products as $product) {
@@ -1598,6 +1659,7 @@ class PurchaseAgreementController extends Controller
                         "location_delivery" => $product['location_delivery'],
                         "estimate_delivery" => $product['estimate_delivery'],
                         "incoterm" => $product['incoterm'],
+                        "address_postal_code" => $product['address_postal_code'],
                         "updated_by" => $userId,
                         "created_by" => $userId,
                     ]);
@@ -4073,7 +4135,7 @@ class PurchaseAgreementController extends Controller
                                             <tr>
                                                 <td>' . $sign_1_bod . '</td>
                                                 <td>' . $sign2_bod . '</td>
-                                                <th colspan="2" style="text-align: left">' . $sign_customer . '</th>
+                                                <td colspan="2" style="text-align: left">' . $sign_customer . '</td>
                                             </tr>
                                             <tr>
                                                 <th style="text-align: left">DIREKTUR</th>
@@ -4574,8 +4636,8 @@ class PurchaseAgreementController extends Controller
                         $filesize = filesize($path);
 
                         $existingResult->latest_status = $status;
-                        // $existingResult->save();
-                        // DB::commit();
+                        $existingResult->save();
+                        DB::commit();
 
                         return response()->json([
                             "message" => "approval successfully",
@@ -4715,7 +4777,7 @@ class PurchaseAgreementController extends Controller
                 }
             }
         }
-        // DB::commit();
+        DB::commit();
         return response()->json(['status' => 200, 'values' => 'Success Approved!']);
     }
 
@@ -4916,7 +4978,7 @@ class PurchaseAgreementController extends Controller
         ";
 
         $whereOutstanding = $query . " AND (latest_status != 'Fully Approved' AND latest_status != 'Completed' AND latest_status != 'Waiting to upload' AND latest_status != 'In Progress')";
-        $whereCompleted = $query . " AND latest_status = 'Completed'";
+        $whereCompleted = $query . " AND (latest_status = 'Completed' OR latest_status = 'Fully Approved' OR latest_status = 'Waiting to upload')";
         $whereBySales = $query . " AND latest_status REGEXP '(^|[^a-zA-Z])sales([^a-zA-Z]|$)'";
         $whereByFinance = $query . " AND latest_status REGEXP '(^|[^a-zA-Z])finance([^a-zA-Z]|$)'";
         $whereByLegal = $query . " AND latest_status REGEXP '(^|[^a-zA-Z])legal([^a-zA-Z]|$)'";
@@ -5013,6 +5075,7 @@ class PurchaseAgreementController extends Controller
                     trx_purchase_agreements.pjb_type,
                     trx_purchase_agreements.file_pjb_sign_customer,
                     trx_purchase_agreements.reject_reason,
+                    trx_purchase_agreements.created_at,
                     employee_approvals.full_name AS pic,
                     employee_requestor.full_name AS request_by,
                     GROUP_CONCAT(trx_quote_products.product_name SEPARATOR ', ') AS product_name
@@ -5099,7 +5162,7 @@ class PurchaseAgreementController extends Controller
                 ]);
             }
         } else {
-            $specialWhere = "(trx_purchase_agreements.latest_status = 'Completed')";
+            $specialWhere = "(trx_purchase_agreements.latest_status = 'Completed' OR trx_purchase_agreements.latest_status = 'Fully Approved' OR trx_purchase_agreements.latest_status = 'Waiting to upload')";
             if ($whereCondition || $specialWhere) {
                 $countQuery .= " WHERE ";
                 $conditions = [];
@@ -5174,10 +5237,19 @@ class PurchaseAgreementController extends Controller
 
     public function countAllApprovalMonitoring(Request $request) {
         $status = $request->status;
+        $year = $request->year;
+        $month = $request->month;
+
+        $queryPurchaseAgreement = "
+            SELECT COUNT(*) as total FROM trx_purchase_agreements WHERE YEAR(created_at) = $year AND MONTH(created_at) = $month
+        ";
+        $queryAddendum = "
+            SELECT COUNT(*) as total FROM trx_addendums WHERE YEAR(created_at) = $year AND MONTH(created_at) = $month
+        ";
 
         if ($status === "outstanding") {
-            $countOtsPurchaseAgreement = "SELECT COUNT(*) as total FROM trx_purchase_agreements WHERE latest_status != 'Fully Approved' AND latest_status != 'Completed' AND latest_status != 'Waiting to upload' AND latest_status != 'In Progress'";
-            $countOtsAddendum = "SELECT COUNT(*) as total FROM trx_addendums WHERE latest_status != 'Fully Approved' AND latest_status != 'Completed' AND latest_status != 'Waiting to upload'";
+            $countOtsPurchaseAgreement = $queryPurchaseAgreement. " AND (latest_status != 'Fully Approved' AND latest_status != 'Completed' AND latest_status != 'Waiting to upload' AND latest_status != 'In Progress') ";
+            $countOtsAddendum = $queryAddendum." AND (latest_status != 'Fully Approved' AND latest_status != 'Completed' AND latest_status != 'Waiting to upload')";
 
             $countOtsPurchaseAgreementQuery = DB::connection('crm')->select($countOtsPurchaseAgreement)[0]->total;
             $countOtsAddendumQuery = DB::connection('crm')->select($countOtsAddendum)[0]->total;
@@ -5189,8 +5261,8 @@ class PurchaseAgreementController extends Controller
                 ]
             ]);
         } else {
-            $countActivePurchaseAgreement = "SELECT COUNT(*) as total FROM trx_purchase_agreements WHERE latest_status = 'Completed'";
-            $countActiveAddendum = "SELECT COUNT(*) as total FROM trx_addendums WHERE latest_status = 'Completed'";
+            $countActivePurchaseAgreement = $queryPurchaseAgreement." AND (latest_status = 'Completed' OR latest_status = 'Fully Approved' OR latest_status = 'Waiting to upload')";
+            $countActiveAddendum = $queryAddendum." AND (latest_status = 'Completed' OR latest_status = 'Fully Approved' OR latest_status = 'Waiting to upload')";
 
             $countActivePurchaseAgreementQuery = DB::connection('crm')->select($countActivePurchaseAgreement)[0]->total;
             $countActiveAddendumQuery = DB::connection('crm')->select($countActiveAddendum)[0]->total;
@@ -5330,6 +5402,7 @@ class PurchaseAgreementController extends Controller
                                  trx_purchase_agreements.latest_status,
                                  trx_purchase_agreements.pjb_type,
                                  trx_purchase_agreements.approval_id,
+                                 trx_purchase_agreements.created_at,
                                  GROUP_CONCAT(trx_quote_products.product_name SEPARATOR ', ') AS product_name
                 FROM trx_purchase_agreements
                     LEFT JOIN trx_quotes ON trx_purchase_agreements.quote_id = trx_quotes.id
@@ -5527,6 +5600,7 @@ class PurchaseAgreementController extends Controller
         //     $q->where('processed', 'approved')
         //         ->orWhere('processed', 'waiting');
         // })->get();
+        $purchaseAgreement = PurchaseAgreement::where("id", $id)->first();
         $approverList = DB::select(
             "
                 SELECT DISTINCT
@@ -5571,6 +5645,14 @@ class PurchaseAgreementController extends Controller
                 "employee_position" => $mktHead->sname
             ];
         }
+        $customer_sign = $purchaseAgreement->sign_customer_1;
+        $customer_position = $purchaseAgreement->customer_position_1;
+        $customer_sign .= $purchaseAgreement->sign_customer_2 ? " DAN ". $purchaseAgreement->sign_customer_2 : "";
+        $customer_position .= $purchaseAgreement->customer_position_2 ? " DAN ". $purchaseAgreement->customer_position_2 : "";
+        $data[] = [
+            "sign_customer" => $customer_sign,
+            "position_customer" => $customer_position
+        ];
         return response()->json([
             "approver_list" => $data
         ]);
@@ -7053,6 +7135,21 @@ class PurchaseAgreementController extends Controller
                 $file_generated = app()->basePath("public/uploads/purchase_agreement/pjb_customer/".str_replace("/","_",$purchaseAgreement->agreement_number) . ".pdf") ?? "";
                 return response()->json([
                     "file_size" => number_format(filesize($file_generated)/1024),
+                ]);
+            } else if ($file_type === "file_purchase_order") {
+                $file_purchase_order = app()->basePath("public/uploads/purchase_agreement/" . $purchaseAgreement->file_purchase_order ?? "") ?? "";
+                return response()->json([
+                    "file_size" => number_format(filesize($file_purchase_order)/1024),
+                ]);
+            } else if ($file_type === "file_prelim") {
+                $file_prelim = app()->basePath("public/uploads/purchase_agreement/" . $purchaseAgreement->file_prelim ?? "") ?? "";
+                return response()->json([
+                    "file_size" => number_format(filesize($file_prelim)/1024),
+                ]);
+            } else if ($file_type === "file_quotation") {
+                $file_quotation = app()->basePath("public/uploads/purchase_agreement/" . $purchaseAgreement->file_quotation ?? "") ?? "";
+                return response()->json([
+                    "file_size" => number_format(filesize($file_quotation)/1024),
                 ]);
             }
 
