@@ -830,7 +830,7 @@ class AddendumController extends Controller
 
             <div style='margin: 20px; font-family: Arial, sans-serif; color: #333; max-width: 600px;'>
                     <strong><p>Dear Name ".$newAddendum->approval->employee->full_name.",</p></strong>
-                    <p>Please review and approve the PJB. Please ensure all data is accurate and correct.</p>
+                    <p>Please review and approve the Perjanjian Jual Beli Addendum. Please ensure all data is accurate and correct.</p>
 
                        <div style='display: flex; align-items: center; margin-bottom: 20px;'>
                           <img src='https://ui-avatars.com/api/?name=" . $get_user->sname . "&background=A0A2CE&color=fff'
@@ -843,7 +843,7 @@ class AddendumController extends Controller
                     </div>
 
                     <div style='text-align: center; background-color: #FFFFFF; border-radius: 10px; padding: 20px; border: 1px solid #e0e0e0;'>
-                      <p>Is sending you a request to approve this PJB</p>
+                      <p>Is sending you a request to approve this PJB Addendum</p>
                         <h3 style='margin-top: 0; font-size: 18px; padding-bottom: 10px;'>".$number_pjb."</h3>
                     <!-- Approval Button -->
                     <div style=' margin-top: 20px; align-item: center;'>
@@ -1005,7 +1005,7 @@ class AddendumController extends Controller
 
                 <div style='margin: 20px; font-family: Arial, sans-serif; color: #333; max-width: 600px;'>
                         <strong><p>Dear Name ".$addendum->approval->employee->full_name.",</p></strong>
-                        <p>Please review and approve the PJB. Please ensure all data is accurate and correct.</p>
+                        <p>Please review and approve the Perjanjian Jual Beli Addendum. Please ensure all data is accurate and correct.</p>
 
                            <div style='display: flex; align-items: center; margin-bottom: 20px;'>
                               <img src='https://ui-avatars.com/api/?name=" . $get_user->sname . "&background=A0A2CE&color=fff'
@@ -1018,7 +1018,7 @@ class AddendumController extends Controller
                         </div>
 
                         <div style='text-align: center; background-color: #FFFFFF; border-radius: 10px; padding: 20px; border: 1px solid #e0e0e0;'>
-                          <p>Is sending you a request to approve this PJB</p>
+                          <p>Is sending you a request to approve this PJB Addendum</p>
                             <h3 style='margin-top: 0; font-size: 18px; padding-bottom: 10px;'>".$number_pjb."</h3>
                         <!-- Approval Button -->
                         <div style=' margin-top: 20px; align-item: center;'>
@@ -1045,10 +1045,10 @@ class AddendumController extends Controller
                 $newMail = new EmailQueue;
                 $newMail->recipient_email = $addendum->approval->employee->office_email;
                 $newMail->user_id_target = $addendum->approval->employee->user_id;
-                $newMail->subject = 'Request Approval '. $number_pjb ;
+                $newMail->subject = 'Request Approval PJB Addendum '. $number_pjb;
                 $newMail->email_type = 'dikantor';
                 $newMail->email_body_custom = $bodyMail;
-                $newMail->action_from = 'Request Approval PJB';
+                $newMail->action_from = 'Request Approval PJB Addendum';
                 $newMail->status_send = false;
                 $newMail->created_by = $userId;
                 $newMail->created_at = $currentDateTime;
@@ -1189,12 +1189,12 @@ class AddendumController extends Controller
 
                 <div style='margin: 20px; font-family: Arial, sans-serif; color: #333; max-width: 600px;'>
                                 <p><strong>Dear Name ".$bc_name.",</strong></p>
-                                            <p>The PJB has been fully approved, please complete it by obtaining the customer's signature as soon as possible. </p>
+                                            <p>The PJB Addendum has been fully approved, please complete it by obtaining the customer's signature as soon as possible.</p>
                                                   <div style='text-align: center; background-color: #FFFFFF; border-radius: 10px; padding: 20px; border: 1px solid #e0e0e0;'>
                                         <img src='https://ik.imagekit.io/5axns476ml/WORK/PJB/PNG/signing.png?updatedAt=1732509011819' alt='Dikantor' width='50'>
                                             <h3 style='margin-top: 0; font-size: 18px; padding: 10px;'>". $number_pjb ."</h3>
                                             <p>
-                                                Has Been Approved - by <strong>Nama Approver</strong>
+                                              Has Been Fully Approved!
                                             </p>
 
 
@@ -1209,7 +1209,7 @@ class AddendumController extends Controller
                                 </div>
 
                                 <!-- Footer -->
-                                <p style='margin-top: 20px;'>After the customer signs, please upload the document to proceed with the PJB process. Thank you!</p>
+                                <p style='margin-top: 20px;'>After the customer signs, please upload the document to proceed with the PJB Addendum process. Thank you!</p>
                                 <p>Best regards,
                                 <strong>
                                         <br>Legal<br>PT Triatra Sinergia Pratama</p>
@@ -1224,7 +1224,7 @@ class AddendumController extends Controller
                 $newMail = new EmailQueue;
                 $newMail->recipient_email = $findEmployee->office_email;
                 $newMail->user_id_target = $findEmployee->user_id;
-                $newMail->subject = 'Good News! Your ' . $number_pjb . ' has been fully approved!';
+                $newMail->subject = 'Good News! Your PJB Addendum ' . $number_pjb . ' has been fully approved!';
                 $newMail->email_type = 'dikantor';
                 $newMail->email_body_custom = $bodyMail;
                 $newMail->action_from = 'full approved pjb (addendum)';
@@ -1251,7 +1251,7 @@ class AddendumController extends Controller
 
                     <div style='margin: 20px; font-family: Arial, sans-serif; color: #333; max-width: 600px;'>
                                         <p><strong>Dear Name ".$bc_name.",</strong></p>
-                                            <p>The PJB has been completed, you can review the document below. </p>
+                                            <p>The PJB Addendum has been completed, you can review the document below.</p>
 
                                              <div style='text-align: center; background-color: #FFFFFF; border-radius: 10px; padding: 20px; border: 1px solid #e0e0e0;'>
                                                         <img src='https://ik.imagekit.io/5axns476ml/WORK/PJB/PNG/signed.png?updatedAt=1732509011572' alt='Dikantor' width='50'>
@@ -1269,7 +1269,7 @@ class AddendumController extends Controller
                                                         </div>
 
                                                     <!-- Footer -->
-                                                <p style='margin-top: 20px;'>The PJB process has reached this point. Thank you!</p>
+                                                <p style='margin-top: 20px;'>The PJB Addendum process has reached this point. Thank you!</p>
                                                 <p>Best regards,
                                         <strong>
                                         <br>Sales  Division<br>PT Triatra Sinergia Pratama</p>
@@ -1307,7 +1307,7 @@ class AddendumController extends Controller
 
                       <div style='margin: 20px; font-family: Arial, sans-serif; color: #333; max-width: 600px;'>
                                       <p><strong>Dear Name ".$bc_name.",</strong></p>
-                                        <p>The PJB has been completed, you can review the document below. </p>
+                                        <p>The PJB Addendum has been completed, you can review the document below.</p>
 
                                             <div style='text-align: center; background-color: #FFFFFF; border-radius: 10px; padding: 20px; border: 1px solid #e0e0e0;'>
                                                     <img src='https://ik.imagekit.io/5axns476ml/WORK/PJB/PNG/signed.png?updatedAt=1732509011572' alt='Dikantor' width='50'>
@@ -1325,7 +1325,7 @@ class AddendumController extends Controller
                                                        </div>
 
                                                  <!-- Footer -->
-                                             <p style='margin-top: 20px;'>The PJB process has reached this point. Thank you!</p>
+                                             <p style='margin-top: 20px;'>The PJB Addendum process has reached this point. Thank you!</p>
                                               <p>Best regards,
                                        <strong>
                                       <br>Sales  Division<br>PT Triatra Sinergia Pratama</p>
