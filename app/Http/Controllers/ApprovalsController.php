@@ -591,7 +591,7 @@ class ApprovalsController extends BaseController
                             untuk tanggal $formattedDate pada jenjang ke $levelProcess,
                             Mohon segera melakukan proses pengecekkan.
                             <br>
-                            <br> 
+                            <br>
                             Terima kasih dan Salam Hormat,
                             <br>
                             </div>
@@ -654,9 +654,9 @@ class ApprovalsController extends BaseController
                                 Dengan hormat,
                                 <br>
                                 <br>
-                                Pengajuan presnsi backdate tipe $trxData->check_type anda pada tanggal $formattedDate telah di setujui 
+                                Pengajuan presnsi backdate tipe $trxData->check_type anda pada tanggal $formattedDate telah di setujui
                                 <br>
-                                <br> 
+                                <br>
                                 Terima kasih dan Salam Hormat,
                                 <br>
                                 </div>
@@ -713,9 +713,9 @@ class ApprovalsController extends BaseController
                         Dengan hormat,
                         <br>
                         <br>
-                        Pengajuan Form SPB dengan nomor $existingDataSpb->spb_no telah di setujui 
+                        Pengajuan Form SPB dengan nomor $existingDataSpb->spb_no telah di setujui
                         <br>
-                        <br> 
+                        <br>
                         Terima kasih dan Salam Hormat,
                         <br>
                         </div>
@@ -775,9 +775,9 @@ class ApprovalsController extends BaseController
                             Dengan hormat,
                             <br>
                             <br>
-                            Pengajuan $status_approve MTC Technical anda $get_order_no->order_number : $existingDataMtcTech->activity telah di setujui 
+                            Pengajuan $status_approve MTC Technical anda $get_order_no->order_number : $existingDataMtcTech->activity telah di setujui
                             <br>
-                            <br> 
+                            <br>
                             Terima kasih dan Salam Hormat,
                             <br>
                             </div>
@@ -1025,9 +1025,9 @@ class ApprovalsController extends BaseController
                         Dengan hormat,
                         <br>
                         <br>
-                        Pengajuan presnsi backdate tipe $trxData->check_type anda pada tanggal $formattedDate telah di tolak, silahkan hubungi pihak terkait. 
+                        Pengajuan presnsi backdate tipe $trxData->check_type anda pada tanggal $formattedDate telah di tolak, silahkan hubungi pihak terkait.
                         <br>
-                        <br> 
+                        <br>
                         Terima kasih dan Salam Hormat,
                         <br>
                         </div>
@@ -1088,9 +1088,9 @@ class ApprovalsController extends BaseController
                         Dengan hormat,
                         <br>
                         <br>
-                        Pengajuan Form SPB dengan nomor $existingDataSpb->spb_no telah di tolak 
+                        Pengajuan Form SPB dengan nomor $existingDataSpb->spb_no telah di tolak
                         <br>
-                        <br> 
+                        <br>
                         Terima kasih dan Salam Hormat,
                         <br>
                         </div>
@@ -1225,7 +1225,7 @@ class ApprovalsController extends BaseController
                     ms_workflow_details AS statusApproval ON trx_approvals.workflow_detail_id = statusApproval.id
                 LEFT JOIN
                     `vicon-db`.trx_spb_headers AS eSpbApproval ON trx_approvals.trx_id = eSpbApproval.id
-                WHERE 
+                WHERE
                     trx_approvals.flow_name = 'E-SPB' AND trx_approvals.processed = 'waiting' AND statusApproval.position_id_included = " . $findOra->position_id . " " . ($whereCondition ? 'AND ' . $whereCondition : '') . ";
             ";
 
@@ -1239,7 +1239,7 @@ class ApprovalsController extends BaseController
                     ms_workflow_details AS statusApproval ON trx_approvals.workflow_detail_id = statusApproval.id
                 LEFT JOIN
                     `vicon-db`.trx_spb_headers AS eSpbApproval ON trx_approvals.trx_id = eSpbApproval.id
-                WHERE 
+                WHERE
                     trx_approvals.flow_name = 'E-SPB' AND trx_approvals.processed = 'waiting' AND trx_approvals.ora_id = " . $findOra->id . " " . ($whereCondition ? 'AND ' . $whereCondition : '') . "
                 ORDER BY
                     $sortCol $sortVal
@@ -1260,7 +1260,7 @@ class ApprovalsController extends BaseController
                     ms_workflow_details AS statusApproval ON trx_approvals.workflow_detail_id = statusApproval.id
                 LEFT JOIN
                     `vicon-db`.trx_spb_headers AS eSpbApproval ON trx_approvals.trx_id = eSpbApproval.id
-                WHERE 
+                WHERE
                     trx_approvals.flow_name = 'E-SPB' AND trx_approvals.processed = 'waiting' AND statusApproval.position_id_included = " . $findOra->position_id . " AND MONTH(trx_approvals.created_at) = " . $month . " AND YEAR(trx_approvals.created_at) = " . $year . "  " . ($whereCondition ? 'AND ' . $whereCondition : '') . ";
             ";
 
@@ -1274,7 +1274,7 @@ class ApprovalsController extends BaseController
                     ms_workflow_details AS statusApproval ON trx_approvals.workflow_detail_id = statusApproval.id
                 LEFT JOIN
                     `vicon-db`.trx_spb_headers AS eSpbApproval ON trx_approvals.trx_id = eSpbApproval.id
-                WHERE 
+                WHERE
                     trx_approvals.flow_name = 'E-SPB' AND trx_approvals.processed = 'waiting' AND trx_approvals.ora_id = " . $findOra->id . " AND MONTH(trx_approvals.created_at) = " . $month . " AND YEAR(trx_approvals.created_at) = " . $year . "  " . ($whereCondition ? 'AND ' . $whereCondition : '') . "
                 ORDER BY
                     $sortCol $sortVal
@@ -1515,7 +1515,7 @@ class ApprovalsController extends BaseController
         // $userId = 2965;
 
         /*------------------------------------------------------------------*/
-        /* get info user login in Global 
+        /* get info user login in Global
             findNrp -> data from table user
             findEmp -> data from table Employee
             findOra -> data from table OrganizationAssignment
@@ -1586,7 +1586,7 @@ class ApprovalsController extends BaseController
                 `mtc-db`.trx_mtc_technicals AS mtc_tech ON mtc_det.mtc_technical_id = mtc_tech.id
             JOIN
                 `mtc-db`.trx_order_numbers AS ord_no ON mtc_tech.order_number_id = ord_no.id
-            WHERE 
+            WHERE
                 mtc_det.status = '" . $status_data . "' AND trx_approvals.flow_name = 'MTC TECHNICAL' AND trx_approvals.processed = 'waiting' AND trx_approvals.ora_id = " . $ora_id . ($whereCondition ? ' AND ' . $whereCondition : '') . "
             ORDER BY
                 $sortCol $sortVal
@@ -1708,7 +1708,7 @@ class ApprovalsController extends BaseController
         // $userId = 2965;
 
         /*------------------------------------------------------------------*/
-        /* get info user login in Global 
+        /* get info user login in Global
             findNrp -> data from table user
             findEmp -> data from table Employee
             findOra -> data from table OrganizationAssignment
@@ -1785,7 +1785,7 @@ class ApprovalsController extends BaseController
                 `main-db`.ms_employees as emp on mtc_tech.employee_id = emp.id
             JOIN
                 `mtc-db`.trx_mtc_technical_work_hours as mtc_tech_hour on mtc_det.id = mtc_tech_hour.mtc_technical_detail_id
-            WHERE 
+            WHERE
                 mtc_det.status = '" . $status_data . "' AND mtc_tech.id IN (" . $requestData['mtc_technical_id'] . ") AND apv.flow_name = 'MTC TECHNICAL' AND apv.processed = 'waiting' AND apv.ora_id = " . $ora_id . ($whereCondition ? ' AND ' . $whereCondition : '') . "
             ORDER BY
                 $sortCol $sortVal;
@@ -1854,7 +1854,7 @@ class ApprovalsController extends BaseController
         // $data = $request->all();
 
         /*------------------------------------------------------------------*/
-        /* get info user login in Global 
+        /* get info user login in Global
             findNrp -> data from table user
             findEmp -> data from table Employee
             findOra -> data from table OrganizationAssignment
@@ -1907,7 +1907,7 @@ class ApprovalsController extends BaseController
         // $userId = 2965;
 
         /*------------------------------------------------------------------*/
-        /* get info user login in Global 
+        /* get info user login in Global
             findNrp -> data from table user
             findEmp -> data from table Employee
             findOra -> data from table OrganizationAssignment
@@ -1953,7 +1953,7 @@ class ApprovalsController extends BaseController
         // $userId = 2965;
 
         /*------------------------------------------------------------------*/
-        /* get info user login in Global 
+        /* get info user login in Global
             findNrp -> data from table user
             findEmp -> data from table Employee
             findOra -> data from table OrganizationAssignment
@@ -2030,7 +2030,7 @@ class ApprovalsController extends BaseController
 
     function getSummaryMtc($array_approval_id)
     {
-        $query = "SELECT 
+        $query = "SELECT
                         ord_no.description,
                         apv.id as approval_id,
                         apv.created_at,
@@ -2039,7 +2039,7 @@ class ApprovalsController extends BaseController
                         work_hour_det.time_stop,
                         mtc_work_hour.actual_date,
                         emp.full_name,
-                        mtc_det.activity, 
+                        mtc_det.activity,
                         mtc_det.final_confirmation,
                         mtc_tech.order_number_id,
                         mtc_det.id as mtc_det_id,
@@ -2195,7 +2195,7 @@ class ApprovalsController extends BaseController
         // $userId = 2965;
 
         /*------------------------------------------------------------------*/
-        /* get info user login in Global 
+        /* get info user login in Global
             findNrp -> data from table user
             findEmp -> data from table Employee
             findOra -> data from table OrganizationAssignment
@@ -2227,7 +2227,7 @@ class ApprovalsController extends BaseController
         // $userId = 2965;
 
         /*------------------------------------------------------------------*/
-        /* get info user login in Global 
+        /* get info user login in Global
             findNrp -> data from table user
             findEmp -> data from table Employee
             findOra -> data from table OrganizationAssignment
@@ -2284,7 +2284,7 @@ class ApprovalsController extends BaseController
         // $userId = 2965;
 
         /*------------------------------------------------------------------*/
-        /* get info user login in Global 
+        /* get info user login in Global
             findNrp -> data from table user
             findEmp -> data from table Employee
             findOra -> data from table OrganizationAssignment
@@ -2565,7 +2565,7 @@ class ApprovalsController extends BaseController
         // $userId = 2965;
 
         /*------------------------------------------------------------------*/
-        /* get info user login in Global 
+        /* get info user login in Global
             findNrp -> data from table user
             findEmp -> data from table Employee
             findOra -> data from table OrganizationAssignment
@@ -2622,7 +2622,7 @@ class ApprovalsController extends BaseController
         // $userId = 2965;
 
         /*------------------------------------------------------------------*/
-        /* get info user login in Global 
+        /* get info user login in Global
             findNrp -> data from table user
             findEmp -> data from table Employee
             findOra -> data from table OrganizationAssignment
@@ -2730,7 +2730,7 @@ class ApprovalsController extends BaseController
         // $userId = 2965;
 
         /*------------------------------------------------------------------*/
-        /* get info user login in Global 
+        /* get info user login in Global
             findNrp -> data from table user
             findEmp -> data from table Employee
             findOra -> data from table OrganizationAssignment
@@ -2828,7 +2828,7 @@ class ApprovalsController extends BaseController
         // $userId = 2965;
 
         /*------------------------------------------------------------------*/
-        /* get info user login in Global 
+        /* get info user login in Global
             findNrp -> data from table user
             findEmp -> data from table Employee
             findOra -> data from table OrganizationAssignment
@@ -2946,7 +2946,7 @@ class ApprovalsController extends BaseController
                 try {
                     $this->sendFCMNotification($fcm_token, $message);
                 } catch (\Exception $e) {
-                    //   
+                    //
                 }
             }
 
@@ -2959,8 +2959,8 @@ class ApprovalsController extends BaseController
                                                     <p>Please review and approve the sales price for the following quote, as the sales price is below the standard:</p>
 
                                                     <div style='display: flex; align-items: center; margin-bottom: 20px;'>
-                                                        <img src='https://ui-avatars.com/api/?name=" . $data_sales_price->employee->full_name . "&background=A0A2CE&color=fff' 
-                                                            alt='" . $data_sales_price->employee->full_name . "' 
+                                                        <img src='https://ui-avatars.com/api/?name=" . $data_sales_price->employee->full_name . "&background=A0A2CE&color=fff'
+                                                            alt='" . $data_sales_price->employee->full_name . "'
                                                             style='border-radius: 50%; width: 48px; height: 48px; margin-right: 10px;'>
                                                         <div>
                                                             <strong style='display: block;'>" . $data_sales_price->employee->full_name . "</strong>
@@ -3087,9 +3087,9 @@ class ApprovalsController extends BaseController
                             </tr>
                             </table>
                         </div>
-                        
+
                         <br>
-                        
+
                      <div style='background-color: #FFFFFF; border-radius: 10px; padding: 20px; border: 1px solid #e0e0e0;'>
                               <h3 style='margin-top: 0; font-size: 18px; padding-bottom: 10px;'>Request Detail:</h3>
                         <table style='width: 100%; border-collapse: collapse; background-color: #FFFFFF; border-radius: 8px; overflow: hidden;'>
@@ -3306,7 +3306,7 @@ class ApprovalsController extends BaseController
         // $userId = 2965;
 
         /*------------------------------------------------------------------*/
-        /* get info user login in Global 
+        /* get info user login in Global
             findNrp -> data from table user
             findEmp -> data from table Employee
             findOra -> data from table OrganizationAssignment
@@ -3366,7 +3366,7 @@ class ApprovalsController extends BaseController
         // $userId = 2965;
 
         /*------------------------------------------------------------------*/
-        /* get info user login in Global 
+        /* get info user login in Global
             findNrp -> data from table user
             findEmp -> data from table Employee
             findOra -> data from table OrganizationAssignment
@@ -3417,7 +3417,7 @@ class ApprovalsController extends BaseController
                 try {
                     $this->sendFCMNotification($fcm_token, $message);
                 } catch (\Exception $e) {
-                    //   
+                    //
                 }
             }
 
@@ -3428,10 +3428,10 @@ class ApprovalsController extends BaseController
                         <div style='margin: 20px; font-family: Arial, sans-serif; color: #333; max-width: 600px;'>
                         <p>Dear " . $data_sales_price->employee->full_name . "</p>
                         <p>We regret to inform you that the sales price for the following quote has been rejected:</p>
-                        
+
                         <div style='display: flex; align-items: center; margin-bottom: 20px;'>
-                                <img src='https://ui-avatars.com/api/?name=" . $data_sales_price->approval->employee->full_name . "' 
-                                    alt='" . $data_sales_price->approval->employee->full_name . "' 
+                                <img src='https://ui-avatars.com/api/?name=" . $data_sales_price->approval->employee->full_name . "'
+                                    alt='" . $data_sales_price->approval->employee->full_name . "'
                                     style='border-radius: 50%; width: 48px; height: 48px; margin-right: 10px;'>
                                 <div>
                                 <strong style='display: block;'>" . $data_sales_price->approval->employee->full_name . "</strong>
@@ -3439,7 +3439,7 @@ class ApprovalsController extends BaseController
                             </div>
                         </div>
 
-                        
+
                         <div style='background-color: #FFFFFF; border-radius: 10px; padding: 20px; border: 1px solid #e0e0e0;'>
                         <h3 style='margin-top: 0; font-size: 18px; padding-bottom: 10px;'>Approval Detail:</h3>
                          <table style='width: 100%; border-collapse: collapse; background-color: #FFFFFF; border-radius: 8px; overflow: hidden;'>
@@ -3460,15 +3460,15 @@ class ApprovalsController extends BaseController
 
                         <br>
                           <div style='display: flex; align-items: center; margin-bottom: 20px;'>
-                                <img src='https://ui-avatars.com/api/?name=" . $data_sales_price->employee->full_name . "' 
-                                    alt='" . $data_sales_price->employee->full_name . "' 
+                                <img src='https://ui-avatars.com/api/?name=" . $data_sales_price->employee->full_name . "'
+                                    alt='" . $data_sales_price->employee->full_name . "'
                                     style='border-radius: 50%; width: 48px; height: 48px; margin-right: 10px;'>
                                 <div>
                                 <strong style='display: block;'>" . $data_sales_price->employee->full_name . "</strong>
                                 <span style='color: #888;'>Requester</span>
                             </div>
                         </div>
-                        
+
 
                          <div style='background-color: #FFFFFF; border-radius: 10px; padding: 20px; border: 1px solid #e0e0e0;'>
                             <h3 style='margin-top: 0; font-size: 18px; padding-bottom: 10px;'>Request Detail:</h3>
@@ -3865,10 +3865,10 @@ class ApprovalsController extends BaseController
                                     <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->latest_status . "</td>
                                 </tr>
                             </table>
-                            
+
                             <br>
                             <br>
-                            
+
                             <h3>Request Detail:</h3>
                             <table style='width: 100%; border-collapse: collapse;'>
                                 <tr>
@@ -4105,7 +4105,7 @@ class ApprovalsController extends BaseController
                         <div style='margin: 20px; font-family: Arial, sans-serif;'>
                         <p>Dear " . $existingDataPCR->quote->employee->full_name . "</p>
                         <p>We regret to inform you that your price calculation request for the following product/service has been rejected due to incomplete information in your submission.</p>
-                        
+
                         <h3>Approval Detail:</h3>
                         <table style='width: 100%; border-collapse: collapse;'>
                             <tr>
@@ -4503,10 +4503,10 @@ class ApprovalsController extends BaseController
                             <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataSPK->sro_number_sap . "</td>
                         </tr>
                     </table>
-                    
+
                     <br>
                     <br>
-                    
+
                     <h3>Request Detail:</h3>
                     <table style='width: 100%; border-collapse: collapse;'>
                         <tr>
@@ -4572,10 +4572,10 @@ class ApprovalsController extends BaseController
                             <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataSPK->sro_number_sap . "</td>
                         </tr>
                     </table>
-                    
+
                     <br>
                     <br>
-                    
+
                     <h3>Request Detail:</h3>
                     <table style='width: 100%; border-collapse: collapse;'>
                         <tr>
@@ -4774,10 +4774,10 @@ class ApprovalsController extends BaseController
                                     <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataSPK->latest_status . "</td>
                                 </tr>
                             </table>
-                            
+
                             <br>
                             <br>
-                            
+
                             <h3>Request Detail:</h3>
                             <table style='width: 100%; border-collapse: collapse;'>
                                 <tr>

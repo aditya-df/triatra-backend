@@ -16,6 +16,7 @@ class AddendumProduct extends Model {
         "quantity",
         "incoterm",
         "location_delivery",
+        "address_postal_code",
         "start_production",
         "created_by",
         "updated_by",
