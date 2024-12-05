@@ -109,25 +109,6 @@ class PurchaseAgreementController extends Controller
                             $condition = "trx_purchase_agreements.request_date LIKE '$value%'";
                         }
                         break;
-                        //                    case 'endsWith':
-                        //                        $operatorValue = 'LIKE';
-                        //                        if ($field == 'quote_id') {
-                        //                            $condition = "trx_quotes.quote_number LIKE '%$value'";
-                        //                        }
-                        //                        break;
-                        //                    case 'null':
-                        //                        $operatorValue = 'IS';
-                        //                        if ($field == 'quote_id') {
-                        //                            $condition = "trx_quotes.quote_number IS NULL";
-                        //                        }
-                        //                        break;
-                        //                    case 'notNull':
-                        //                        $operatorValue = 'IS NOT';
-                        //                        if ($field == 'quote_id') {
-                        //                            $condition = "trx_quotes.quote_number IS NOT NULL";
-                        //                        }
-                        //                        break;
-                        //                    // Add more cases for other operators as needed
                 }
 
                 if ($condition) {
@@ -508,11 +489,6 @@ class PurchaseAgreementController extends Controller
 
                     DB::beginTransaction();
 
-                    //                    $amount_sales_price = $quote->total_sales_price ?? 0;
-                    //                    $salesPrice = $amount_sales_price / $totalQuantity ;
-                    //                    $tax = $amount_sales_price * 0.11;
-                    //                    $extended_amount = $amount_sales_price + $tax;
-
                     //bulk insert into purchase agreement
                     $purchase_agreement = new PurchaseAgreement();
                     $purchase_agreement->request_date = $value['date'];
@@ -531,10 +507,6 @@ class PurchaseAgreementController extends Controller
                     $purchase_agreement->seller_city = $seller["seller_city"];
                     $purchase_agreement->seller_postal_code = $seller["seller_postal_code"];
                     $purchase_agreement->total_quantity = $totalQuantity;
-                    //                    $purchase_agreement->sales_price = $salesPrice;
-                    //                    $purchase_agreement->amount_sales_price = $amount_sales_price;
-                    //                    $purchase_agreement->tax = $tax;
-                    //                    $purchase_agreement->extended_amount = $extended_amount;
                     $purchase_agreement->leadtime_production = $value["leadtime_production"];
 
                     if ($purchase_agreement->save()) {
@@ -648,7 +620,7 @@ class PurchaseAgreementController extends Controller
                 'seller_district' => 'required',
                 'seller_postal_code' => 'required',
                 'customer_id' => 'required',
-                'products' => 'required|array|min:1', // make sure products is an array and has at least 1 item,
+                'products' => 'required|array|min:1',
                 'products.*.id' => 'required',
                 'products.*.quote_product_id' => 'required',
                 'products.*.quantity' => 'required',
@@ -1205,10 +1177,6 @@ class PurchaseAgreementController extends Controller
             ], 404);
         }
 
-        // $term_condition = SystemConfig::where("id", 85)->first();
-        // $warranty = SystemConfig::where("id",89)->first();
-        // $purchaseAgreement->term_condition = $this->convertWeeksToWorkdays($purchaseAgreement->leadtime_production)." ".$term_condition->value;
-        // $purchaseAgreement->warranty = $warranty->value;
         return response()->json([
             'message' => 'Purchase Agreement Detail',
             'data' => $purchaseAgreement
@@ -1217,19 +1185,6 @@ class PurchaseAgreementController extends Controller
 
     function getAttachment(Request  $request, $id)
     {
-        // $bearerToken = $request->bearerToken();
-        // if (!$bearerToken) {
-        //     return response()->json([
-        //         'message' => 'Authentication required!'
-        //     ], 401);
-        // }
-        // $auth = (object) $this->globalController->auth($bearerToken);
-        // if (isset($auth->original['error'])) {
-        //     return response()->json([
-        //         "message" => 'Token Verification failed!'
-        //     ], 401);
-        // }
-
         $purchaseAgreement = PurchaseAgreement::where('id', $id)->first();
         if (!$purchaseAgreement) {
             return response()->json([
@@ -1298,9 +1253,7 @@ class PurchaseAgreementController extends Controller
                 "message" => 'Token Verification failed!'
             ], 401);
         }
-        // $this->validate($request, [
-        //     "attachment" => "required|mimetypes:application/pdf;application/msword;application/vnd.openxmlformats-officedocument.wordprocessingml.document|"
-        // ]);
+
         $userId = $auth->userId;
 
         $purchaseAgreement = PurchaseAgreement::findOrFail($id);
@@ -1685,7 +1638,6 @@ class PurchaseAgreementController extends Controller
                 $purchaseAgreement->latest_status = "Pending approval by Sales Manager";
                 $purchaseAgreement->reject_reason = "";
 
-                // Email Req Approval for reject
                 $number_pjb = $purchaseAgreement->agreement_number;
                 $pjb_id = $purchaseAgreement->id;
                 $transaction_type = "pjb";
@@ -1732,7 +1684,6 @@ class PurchaseAgreementController extends Controller
 
                 $currentDateTime = date('Y-m-d H:i:s');
 
-                // send mail
                 $newMail = new EmailQueue;
                 $newMail->recipient_email = $purchaseAgreement->approval->employee->office_email;
                 $newMail->user_id_target = $purchaseAgreement->approval->employee->user_id;
@@ -1837,7 +1788,6 @@ class PurchaseAgreementController extends Controller
             $approvalId = $approvalIdList[$s];
             $statusNew = null;
 
-            // approval data
             $approvalData = Approval::select('trx_approvals.*', 'detailData.level')
                 ->where('trx_approvals.id', $approvalId)
                 ->leftJoin('ms_workflow_details as detailData', 'trx_approvals.workflow_detail_id', '=', 'detailData.id')
@@ -1848,7 +1798,6 @@ class PurchaseAgreementController extends Controller
             }
 
             $levelProcess = $approvalData->level + 1;
-            /////////////////
 
             if ($approvalData->flow_name == 'PJB') {
                 try {
@@ -1885,8 +1834,6 @@ class PurchaseAgreementController extends Controller
                 }
             }
 
-
-            // update aproval_id
             $existingData = Approval::findOrFail($approvalId);
             $existingData->processed = 'approved';
 
@@ -1907,7 +1854,6 @@ class PurchaseAgreementController extends Controller
 
                     }
 
-                    // Email request approval manager
                     if (!$san['finish']) {
                         switch ($levelProcess) {
                             case 2:
@@ -2031,22 +1977,6 @@ class PurchaseAgreementController extends Controller
                         </div>
                         ";
 
-                        // $currentDateTime = date('Y-m-d H:i:s');
-
-                        // $newMail = new EmailQueue;
-                        // $newMail->recipient_email = $san["values"]->employee->office_email;
-                        // $newMail->user_id_target = $san["values"]->employee->user_id;
-                        // $newMail->subject = 'Request Approval ' . $number_pjb;
-                        // $newMail->email_type = 'dikantor';
-                        // $newMail->email_body_custom = $bodyMail;
-                        // $newMail->action_from = 'Request Approval PJB';
-                        // $newMail->status_send = false;
-                        // $newMail->created_by = $userId;
-                        // $newMail->created_at = $currentDateTime;
-                        // $newMail->updated_at = $currentDateTime;
-
-                        // $newMail->save();
-
                         if ($type == "approval-pjb") {
                             $sign_1_bod = $requestData['sign_1_bod'];
                             $sign2_bod = $requestData['sign_2_bod'];
@@ -2077,9 +2007,6 @@ class PurchaseAgreementController extends Controller
 
                             $sign_mkt_div_head_img = Employee::where("id",$sign_mkt_div_head_employee_id)->first();
                             $sign_mkt_div_head_url = $sign_mkt_div_head_img->signature ? config("envconfig.api1") . "/". $sign_mkt_div_head_img->signature : "";
-
-                            // $logoPath = app()->basePath("public\uploads\purchase_agreement\pdf\logo.png");
-                            // $logoBase64 = base64_encode(file_get_contents($logoPath));
 
                             $totalUnit = PurchaseAgreementProduct::where("purchase_agreement_id", $trxData->id)->sum("quantity");
                             $pjbProduct = PurchaseAgreementProduct::with("quoteProduct")->where("purchase_agreement_id", $trxData->id)->get();
@@ -3363,9 +3290,6 @@ class PurchaseAgreementController extends Controller
 
                             $sign_mkt_div_head_img = Employee::where("id",$sign_mkt_div_head_employee_id)->first();
                             $sign_mkt_div_head_url = $sign_mkt_div_head_img->signature ? config("envconfig.api1") . "/". $sign_mkt_div_head_img->signature : "";
-
-                            // $logoPath = app()->basePath("public\uploads\purchase_agreement\pdf\logo.png");
-                            // $logoBase64 = base64_encode(file_get_contents($logoPath));
 
                             $totalUnit = AddendumProduct::where("addendum_id", $trxData->id)->sum("quantity");
 
@@ -4653,7 +4577,6 @@ class PurchaseAgreementController extends Controller
                         $existingResult->latest_status = $status;
                         $existingResult->save();
 
-                        // Email Approve pjb
                         $pjb_id = $trxData->id;
                         $transaction_type = $type === "approval-pjb" ? "pjb" : "addendum";
 
@@ -4806,7 +4729,6 @@ class PurchaseAgreementController extends Controller
         for ($s = 0; $s < count($approvalIdList); $s++) {
             $approvalId = $approvalIdList[$s];
 
-            // approval data
             $approvalData = Approval::select('trx_approvals.*', 'detailData.level')
                 ->where('trx_approvals.id', $approvalId)
                 ->leftJoin('ms_workflow_details as detailData', 'trx_approvals.workflow_detail_id', '=', 'detailData.id')
@@ -4830,8 +4752,6 @@ class PurchaseAgreementController extends Controller
                 }
             }
 
-
-            // update aproval_id
             $existingData = Approval::findOrFail($approvalId);
             $existingData->processed = $statusNew;
             $existingData->save();
@@ -4842,7 +4762,6 @@ class PurchaseAgreementController extends Controller
                         $status = "Rejected by BOD";
                     } else {
                         switch ($approvalData->level) {
-                            // Email Reject
                             case 1 :
                                 $status = "Rejected by Sales Manager";
                                 break;
@@ -4860,7 +4779,6 @@ class PurchaseAgreementController extends Controller
 
                     $reason = $requestData["reject_reason"];
                     if ($type == "approval-pjb") {
-                        // Email reject pjb
                         $pjb_id = $trxData->id;
                         $existingResult = PurchaseAgreement::findOrFail($approvalData->trx_id);
                         $remark = $trxData->remark_delivery;
@@ -4898,7 +4816,6 @@ class PurchaseAgreementController extends Controller
                         $recepient = $trxData->quote->employee->office_email;
                     } else {
 
-                        // Email reject pjb addendum
                         $existingResult = Addendum::findOrFail($approvalData->trx_id);
                         $remark = $trxData->remark_delivery;
                         $staging = $trxData->latest_status;
@@ -5596,10 +5513,6 @@ class PurchaseAgreementController extends Controller
 
     public function getApproverList(Request $request, $id)
     {
-        // $approverList = Approval::where("trx_id", $id)->where("flow_name", "PJB")->where(function ($q) {
-        //     $q->where('processed', 'approved')
-        //         ->orWhere('processed', 'waiting');
-        // })->get();
         $purchaseAgreement = PurchaseAgreement::where("id", $id)->first();
         $approverList = DB::select(
             "
@@ -7096,12 +7009,6 @@ class PurchaseAgreementController extends Controller
         $domPdf->setPaper("a4", 'portrait');
         $domPdf->render();
         return $domPdf->stream("generate.pdf");
-        // $pdfOutput = $domPdf->output();
-        // file_put_contents($path,$pdfOutput);
-
-        // return response()->json([
-        //     "pdf_link" => app("url")->to("uploads/purchase_agreement/pjb_trial/$trxData->agreement_number.pdf")
-        // ]);
     }
 
     public function getFileSize(Request $request,$id) {
