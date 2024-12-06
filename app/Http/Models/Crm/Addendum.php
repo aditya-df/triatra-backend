@@ -9,6 +9,7 @@ use DateTime;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Str;
 
 class Addendum extends Model {
     protected $table = 'trx_addendums';
@@ -113,11 +114,11 @@ class Addendum extends Model {
             $currentDate->modify('+1 day');
         }
         $term_condition = SystemConfig::where("id", 85)->first();
-        return $workdays . " " . $term_condition->value;
+        return Str::upper($workdays . " " . $term_condition->value);
     }
 
     public function getWarrantyAttribute() {
         $warranty = SystemConfig::where("id",89)->first();
-        return $warranty->value;
+        return Str::upper($warranty->value);
     }
 }
