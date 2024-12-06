@@ -1953,6 +1953,14 @@ class AddendumController extends Controller
             }
         }
 
+        if (is_array($data)) {
+            $data[] = [
+                "employee_id" => $organizationAssignment->employee->id,
+                "employee_name" => $organizationAssignment->employee->full_name,
+                "employee_position" => $mktHead->sname
+            ];
+        }
+
         $customer_sign = $addendum->sign_customer_1;
         $customer_position = $addendum->customer_position_1;
         $customer_sign .= $addendum->sign_customer_2 ? " DAN ". $addendum->sign_customer_2 : "";
@@ -1961,14 +1969,6 @@ class AddendumController extends Controller
             "sign_customer" => $customer_sign,
             "position_customer" => $customer_position
         ];
-
-        if (is_array($data)) {
-            $data[] = [
-                "employee_id" => $organizationAssignment->employee->id,
-                "employee_name" => $organizationAssignment->employee->full_name,
-                "employee_position" => $mktHead->sname
-            ];
-        }
 
         return response()->json([
             "approver_list" => $data
