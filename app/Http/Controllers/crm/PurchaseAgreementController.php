@@ -4914,6 +4914,11 @@ class PurchaseAgreementController extends Controller
                     } else {
 
                         $existingResult = Addendum::findOrFail($approvalData->trx_id);
+
+                        $existingResult->latest_status = $status;
+                        $existingResult->reject_reason = $reason;
+                        $existingResult->save();
+
                         $remark = $trxData->remark_delivery;
                         $staging = $trxData->latest_status;
                         $bc_name = $trxData->purchaseAgreement->quote->employee->full_name;
