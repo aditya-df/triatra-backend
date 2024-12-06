@@ -1362,7 +1362,7 @@ class AddendumController extends Controller
                     $newMail->subject = 'Awesome! Your PJB ' . $number_pjb . ' has been Completed!';
                     $newMail->email_type = 'dikantor';
                     $newMail->email_body_custom = $bodyMail;
-                    $newMail->action_from = 'Complated PJB (Addendum)';
+                    $newMail->action_from = 'Complated PJB Legal (Addendum)';
                     $newMail->status_send = false;
                     $newMail->created_by = $userId;
                     $newMail->created_at = $currentDateTime;
