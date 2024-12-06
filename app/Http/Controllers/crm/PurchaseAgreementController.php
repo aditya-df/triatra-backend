@@ -567,7 +567,7 @@ class PurchaseAgreementController extends Controller
                     $newMail = new EmailQueue;
                     $newMail->recipient_email = $get_emp->office_email;
                     $newMail->user_id_target = $get_emp->user_id;
-                    $newMail->subject = 'Complete Your PJB Form' . $purchase_agreement->agreement_number;
+                    $newMail->subject = 'Complete Your PJB Form ' . $purchase_agreement->agreement_number;
                     $newMail->email_type = 'dikantor';
                     $newMail->email_body_custom = $bodyMail;
                     $newMail->action_from = 'approval';
@@ -1343,7 +1343,7 @@ class PurchaseAgreementController extends Controller
                     $newMail->subject = 'Good News! Your ' . $number_pjb . ' has been fully approved!';
                     $newMail->email_type = 'dikantor';
                     $newMail->email_body_custom = $bodyMail;
-                    $newMail->action_from = 'approval';
+                    $newMail->action_from = 'Full Approve PJB';
                     $newMail->status_send = false;
                     $newMail->created_by = $userId;
                     $newMail->created_at = $currentDateTime;
@@ -1461,7 +1461,7 @@ class PurchaseAgreementController extends Controller
                     $newMail->subject = 'Awesome! Your PJB ' . $number_pjb . ' has been Completed!';
                     $newMail->email_type = 'dikantor';
                     $newMail->email_body_custom = $bodyMail;
-                    $newMail->action_from = 'Complated PJB';
+                    $newMail->action_from = 'Complated PJB Legal';
                     $newMail->status_send = false;
                     $newMail->created_by = $userId;
                     $newMail->created_at = $currentDateTime;
@@ -4660,7 +4660,7 @@ class PurchaseAgreementController extends Controller
                         $bodyMail = "
                             <div style='margin: 20px; font-family: Arial, sans-serif; color: #333; max-width: 600px;'>
                                 <p>Dear " . $bc_name . ",</p>
-                                <p>The PJB has been approved by ". $name_approver ." </p>
+                                <p>The PJB Addendum has been approved by ". $name_approver ." </p>
                                 <div style='text-align: center; background-color: #FFFFFF; border-radius: 10px; padding: 20px; border: 1px solid #e0e0e0;'>
                                     <img src='https://ik.imagekit.io/5axns476ml/WORK/PJB/PNG/Approved.png?updatedAt=1732509011955' alt='Dikantor' width='50'>
                                     <h3 style='margin-top: 0; font-size: 18px; padding: 10px;'>". $number_pjb ."</h3>
@@ -4676,7 +4676,7 @@ class PurchaseAgreementController extends Controller
                                     </div>
                                 </div>
                                 <!-- Footer -->
-                                <p style='margin-top: 20px;'>The PJB will proceed to the next stage of the process. Thank you!</p>
+                                <p style='margin-top: 20px;'>The PJB Addendum will proceed to the next stage of the process. Thank you!</p>
                                 <p>Best regards,
                                     <strong>
                                     <br>Staging (".$trxData->latest_status.")<br>PT Triatra Sinergia Pratama
@@ -4692,7 +4692,7 @@ class PurchaseAgreementController extends Controller
                         $newMail = new EmailQueue;
                         $newMail->recipient_email = $findEmployee->office_email;
                         $newMail->user_id_target = $findEmployee->user_id;
-                        $newMail->subject = 'Yeay! Your ' . $trxData->agreement_number . ' has been Approved!';
+                        $newMail->subject = 'Yeay! Your PJB Addendum ' . $trxData->agreement_number . ' has been Approved!';
                         $newMail->email_type = 'dikantor';
                         $newMail->email_body_custom = $bodyMail;
                         $newMail->action_from = 'Approval PJB';
@@ -4790,8 +4790,13 @@ class PurchaseAgreementController extends Controller
 
                     $reason = $requestData["reject_reason"];
                     if ($type == "approval-pjb") {
-                        $pjb_id = $trxData->id;
                         $existingResult = PurchaseAgreement::findOrFail($approvalData->trx_id);
+                        
+                        $existingResult->latest_status = $status;
+                        $existingResult->reject_reason = $reason;
+                        $existingResult->save();
+                        
+                        $pjb_id = $trxData->id;
                         $remark = $trxData->remark_delivery;
                         $staging = $trxData->latest_status;
                         $bc_name = $trxData->quote->employee->full_name;
@@ -4825,6 +4830,26 @@ class PurchaseAgreementController extends Controller
                         ";
 
                         $recepient = $trxData->quote->employee->office_email;
+
+                        $currentDateTime = date('Y-m-d H:i:s');
+
+                        $findEmployee = Employee::where('id', $trxData->approval->employee_id)->first();
+    
+                        $newMail = new EmailQueue;
+                        $newMail->recipient_email = $recepient;
+                        $newMail->user_id_target = $findEmployee->user_id;
+                        $newMail->subject = 'Bad News! Your ' . $number_pjb . ' has been Rejected!';
+                        $newMail->email_type = 'dikantor';
+                        $newMail->email_body_custom = $bodyMail;
+                        $newMail->action_from = 'Rejected PJB';
+                        $newMail->status_send = false;
+                        $newMail->created_by = $userId;
+                        $newMail->created_at = $currentDateTime;
+                        $newMail->updated_at = $currentDateTime;
+    
+                        $newMail->save();
+
+                        
                     } else {
 
                         $existingResult = Addendum::findOrFail($approvalData->trx_id);
@@ -4839,12 +4864,12 @@ class PurchaseAgreementController extends Controller
                         $bodyMail = "
                             <div style='margin: 20px; font-family: Arial, sans-serif; color: #333; max-width: 600px;'>
                                 <p>Dear Name ".$bc_name.",</p>
-                                <p>The PJB has been rejected. Please review the remarks below for necessary revisions.</p>
+                                <p>The PJB Addendum has been rejected. Please review the remarks below for necessary revisions.</p>
                                 <div style='text-align: center; background-color: #FFFFFF; border-radius: 10px; padding: 20px; border: 1px solid #e0e0e0;'>
                                     <img src='https://ik.imagekit.io/5axns476ml/WORK/PJB/PNG/Rejected.png?updatedAt=1732509012043' alt='cancel' width='50''>
                                     <h3 style='margin-top: 0; font-size: 18px; padding: 10px;'>". $number_pjb ."</h3>
                                     <p> Has Been Rejected - by <strong>".$name_reject."</strong></p>
-                                    <p>Remark:</p>
+                                    <p>Remarks</p>
                                     <div style='background-color: #FFFFFF; border-radius: 10px; padding: 20px; border: 1px solid #e0e0e0;'>
                                         ".$reason."
                                     </div>
@@ -4855,35 +4880,32 @@ class PurchaseAgreementController extends Controller
                                         </a>
                                     </div>
                                 </div>
-                                <p style='margin-top: 20px;'>The PJB process cannot proceed until the issues are addressed. Thank you!</p>
+                                <p style='margin-top: 20px;'>The PJB Addendum process cannot proceed until the issues are addressed. Thank you!</p>
                                 <p>Best regards,<br><strong>". $staging ."<br>PT Triatra Sinergia Pratama</strong></p>
                             </div>
                         ";
 
                         $recepient = $trxData->purchaseAgreement->quote->employee->office_email;
+
+                        $currentDateTime = date('Y-m-d H:i:s');
+
+                        $findEmployee = Employee::where('id', $trxData->approval->employee_id)->first();
+    
+                        $newMail = new EmailQueue;
+                        $newMail->recipient_email = $recepient;
+                        $newMail->user_id_target = $findEmployee->user_id;
+                        $newMail->subject = 'Bad News! Your PJB Addendum ' . $number_pjb . ' has been Rejected!';
+                        $newMail->email_type = 'dikantor';
+                        $newMail->email_body_custom = $bodyMail;
+                        $newMail->action_from = 'Rejected PJB (Addendum)';
+                        $newMail->status_send = false;
+                        $newMail->created_by = $userId;
+                        $newMail->created_at = $currentDateTime;
+                        $newMail->updated_at = $currentDateTime;
+    
+                        $newMail->save();
                     }
 
-                    $currentDateTime = date('Y-m-d H:i:s');
-
-                    $findEmployee = Employee::where('id', $trxData->approval->employee_id)->first();
-
-                    $newMail = new EmailQueue;
-                    $newMail->recipient_email = $recepient;
-                    $newMail->user_id_target = $findEmployee->user_id;
-                    $newMail->subject = 'Bad News! Your ' . $number_pjb . ' has been Rejected!';
-                    $newMail->email_type = 'dikantor';
-                    $newMail->email_body_custom = $bodyMail;
-                    $newMail->action_from = 'approval';
-                    $newMail->status_send = false;
-                    $newMail->created_by = $userId;
-                    $newMail->created_at = $currentDateTime;
-                    $newMail->updated_at = $currentDateTime;
-
-                    $newMail->save();
-
-                    $existingResult->latest_status = $status;
-                    $existingResult->reject_reason = $reason;
-                    $existingResult->save();
                 } catch (\Exception $e) {
                     DB::rollBack();
                     dd($e->getMessage());
