@@ -46,7 +46,7 @@ return new class extends Migration {
             $table->integer('approval_id')->nullable();
             $table->string('attachment_pcr')->nullable();
             $table->string('attachment_quote_lembar_2')->nullable();
-            $table->string('remarks')->nullable();
+            $table->string('pcr_approval_remarks')->nullable();
         });
     }
 
