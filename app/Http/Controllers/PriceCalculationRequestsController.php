@@ -865,10 +865,6 @@ class PriceCalculationRequestsController extends Controller
                     [
                         'model' => 'quotes',
                         'fields' => [
-                            'created_by',
-                            'updated_by',
-                            'created_at',
-                            'updated_at',
                             'employee_id',
                             'customer_id',
                             'work_location_id',
@@ -899,8 +895,7 @@ class PriceCalculationRequestsController extends Controller
                             'approval_process_sales_price',
                             'currency',
                             'quote_status_crm',
-                            'quote_status_reason_crm',
-                            'approval_id'
+                            'quote_status_reason_crm'
                         ],
                     ]
                 ];
@@ -955,14 +950,13 @@ class PriceCalculationRequestsController extends Controller
                 $dataQuery = "
                 SELECT
                     pcrs.*,
-                    quotes.created_by, quotes.updated_by, quotes.created_at, quotes.updated_at,
                     quotes.employee_id, quotes.customer_id, quotes.work_location_id, quotes.opportunity_id_crm,
                     quotes.quote_number_id_crm, quotes.quote_id_crm, quotes.quote_no_crm, quotes.quote_name_crm,
                     quotes.quote_description, quotes.business_type, quotes.transaction_type, quotes.transaction_sub_type,
                     quotes.service_category, quotes.job_type, quotes.topic, quotes.material_group, quotes.serial_number,
                     quotes.total_sales_price, quotes.total_tax, quotes.total_extended_amount, quotes.total_discount,
                     quotes.total_gp_margin_sales_price, quotes.approval_process_sales_price, quotes.currency,
-                    quotes.quote_status_crm, quotes.quote_status_reason_crm, quotes.approval_id,
+                    quotes.quote_status_crm, quotes.quote_status_reason_crm,
                     approvals.flow_name, approvals.processed,
                     work_locations.sname,
                     employees.full_name
