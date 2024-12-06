@@ -72,7 +72,7 @@
                 $sales_price_from_crm = $parameter["sales_price_from_crm"];
                 $cogs_from_crm = $parameter["cogs_from_crm"];
                 $crm_order = $parameter["crm_order"];
-                $inquery_number = $parameter["inquery_number"];
+                $inquiry_number = $parameter["inquiry_number"];
                 $cust_ref = $parameter["cust_ref"];
                 
                 //IT-OPERATION
@@ -219,7 +219,7 @@
                                 'I_ZSM_SPRICES' => $sales_price_from_crm,
                                 'I_ZSM_COGS' => $cogs_from_crm,
                                 'I_ZSM_ORD' => $crm_order,
-                                'I_ZSM_INQ' => $inquery_number,
+                                'I_ZSM_INQ' => $inquiry_number,
                                 'I_BSTKD' => $cust_ref
                             );
 
