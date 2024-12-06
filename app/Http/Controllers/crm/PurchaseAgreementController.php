@@ -510,6 +510,10 @@ class PurchaseAgreementController extends Controller
                     $purchase_agreement->leadtime_production = $value["leadtime_production"];
 
                     if ($purchase_agreement->save()) {
+                        if ($purchase_agreement->pjb_type === "Triatra") {
+                            $purchase_agreement->agreement_number = $purchase_agreement->id;
+                        }
+                        $purchase_agreement->save();
                         foreach ($quoteProduct as $product) {
                             $purchase_agreement->products()->create([
                                 "quote_product_id" => $product->id,
@@ -907,7 +911,14 @@ class PurchaseAgreementController extends Controller
                     trx_purchase_agreements.request_date,
                     trx_purchase_agreements.latest_status,
                     trx_purchase_agreements.pjb_type
-                ORDER BY $sort_by $sort_type LIMIT $per_page OFFSET $offset;
+                ORDER BY
+                    CASE
+                        WHEN trx_purchase_agreements.latest_status = 'Fully Approved' THEN 1
+                        WHEN trx_purchase_agreements.latest_status = 'Waiting to upload' THEN 2
+                        ELSE 3
+                    END,
+                    $sort_by $sort_type
+                LIMIT $per_page OFFSET $offset;
             ";
 
             $purchaseAgreement = DB::connection('crm')->select($dataQuery);
@@ -1624,7 +1635,7 @@ class PurchaseAgreementController extends Controller
                 }
             }
 
-               if (Str::contains($purchaseAgreement->latest_status, "rejected") || Str::contains($purchaseAgreement->latest_status, "Rejected")) {
+               if ((Str::contains($purchaseAgreement->latest_status, "rejected") || Str::contains($purchaseAgreement->latest_status, "Rejected")) && !$request->latest_status) {
                 $approval = $this->addNewApproval("PJB", $get_emp->user_id, $data_user['findOra']->id, $get_emp->id, 25, date("Y-m-d"), $id, 1, "");
 
                 if (!$approval['status']) {
@@ -4891,7 +4902,7 @@ class PurchaseAgreementController extends Controller
         $month = $request->month;
 
         $query = "
-            SELECT COUNT(*) as total FROM trx_purchase_agreements WHERE YEAR(request_date) = $year AND MONTH(request_date) = $month
+            SELECT COUNT(*) as total FROM trx_purchase_agreements WHERE YEAR(created_at) = $year AND MONTH(created_at) = $month
         ";
 
         $whereOutstanding = $query . " AND (latest_status != 'Fully Approved' AND latest_status != 'Completed' AND latest_status != 'Waiting to upload' AND latest_status != 'In Progress')";
@@ -5022,7 +5033,7 @@ class PurchaseAgreementController extends Controller
                     $conditions[] = $specialWhere;
                 }
                 if ($year || $month) {
-                    $conditions[] = "(YEAR(request_date) = $year AND MONTH(request_date) = $month)";
+                    $conditions[] = "(YEAR(trx_purchase_agreements.created_at) = $year AND MONTH(trx_purchase_agreements.created_at) = $month)";
                 }
 
                 $countQuery .= implode(' AND ', $conditions);
@@ -5039,7 +5050,7 @@ class PurchaseAgreementController extends Controller
                     $conditions[] = $specialWhere;
                 }
                 if ($year || $month) {
-                    $conditions[] = "(YEAR(request_date) = $year AND MONTH(request_date) = $month)";
+                    $conditions[] = "(YEAR(trx_purchase_agreements.created_at) = $year AND MONTH(trx_purchase_agreements.created_at) = $month)";
                 }
                 $dataQuery .= implode(" AND ", $conditions);
             }
@@ -5091,7 +5102,7 @@ class PurchaseAgreementController extends Controller
                 }
 
                 if ($year || $month) {
-                    $conditions[] = "(YEAR(request_date) = $year AND MONTH(request_date) = $month)";
+                    $conditions[] = "(YEAR(trx_purchase_agreements.created_at) = $year AND MONTH(trx_purchase_agreements.created_at) = $month)";
                 }
 
                 $countQuery .= implode(' AND ', $conditions);
@@ -5110,7 +5121,7 @@ class PurchaseAgreementController extends Controller
                 }
 
                 if ($year || $month) {
-                    $conditions[] = "(YEAR(request_date) = $year AND MONTH(request_date) = $month)";
+                    $conditions[] = "(YEAR(trx_purchase_agreements.created_at) = $year AND MONTH(trx_purchase_agreements.created_at) = $month)";
                 }
 
                 $dataQuery .= implode(" AND ", $conditions);
@@ -5166,7 +5177,7 @@ class PurchaseAgreementController extends Controller
 
         if ($status === "outstanding") {
             $countOtsPurchaseAgreement = $queryPurchaseAgreement. " AND (latest_status != 'Fully Approved' AND latest_status != 'Completed' AND latest_status != 'Waiting to upload' AND latest_status != 'In Progress') ";
-            $countOtsAddendum = $queryAddendum." AND (latest_status != 'Fully Approved' AND latest_status != 'Completed' AND latest_status != 'Waiting to upload')";
+            $countOtsAddendum = $queryAddendum." AND (latest_status != 'Fully Approved' AND latest_status != 'Completed' AND latest_status != 'Waiting to upload' AND latest_status != 'In Progress')";
 
             $countOtsPurchaseAgreementQuery = DB::connection('crm')->select($countOtsPurchaseAgreement)[0]->total;
             $countOtsAddendumQuery = DB::connection('crm')->select($countOtsAddendum)[0]->total;
@@ -5520,7 +5531,7 @@ class PurchaseAgreementController extends Controller
                     ms_employees.full_name,
                     ms_employees.id
                 FROM trx_approvals JOIN `main-db`.ms_employees ON trx_approvals.employee_id = ms_employees.id
-                WHERE trx_id = 38 AND flow_name = 'PJB' AND (processed = 'approved' OR processed = 'waiting')
+                WHERE trx_id = ".$id." AND flow_name = 'PJB' AND (processed = 'approved' OR processed = 'waiting')
             "
         );
         $mktHead = Position::where("sname", "MARKETING DIVISION HEAD")->first();
