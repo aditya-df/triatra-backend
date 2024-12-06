@@ -1993,8 +1993,8 @@ class PurchaseAgreementController extends Controller
                         if ($type == "approval-pjb") {
                             $sign_1_bod = $requestData['sign_1_bod'];
                             $sign2_bod = $requestData['sign_2_bod'];
-                            $sign_customer = $requestData['sign_customer'];
-                            $position_customer = $requestData['position_customer'];
+                            $sign_customer = $requestData['sign_customer'] ? $requestData['sign_customer'] : "";
+                            $position_customer = $requestData['position_customer'] ? $requestData['position_customer'] : "";
                             $sign_legal_employee_id = $requestData['sign_legal']['employee_id'];
                             $sign_legal_name = $requestData['sign_legal']['employee_name'];
                             $sign_finance_employee_id = $requestData['sign_finance']['employee_id'];
@@ -3276,8 +3276,8 @@ class PurchaseAgreementController extends Controller
                         } else {
                             $sign_1_bod = $requestData['sign_1_bod'];
                             $sign2_bod = $requestData['sign_2_bod'];
-                            $sign_customer = $requestData['sign_customer'];
-                            $position_customer = $requestData['position_customer'];
+                            $sign_customer = $requestData['sign_customer'] ? $requestData['sign_customer'] : "";
+                            $position_customer = $requestData['position_customer'] ? $requestData['position_customer'] : "";
                             $sign_legal_employee_id = $requestData['sign_legal']['employee_id'];
                             $sign_legal_name = $requestData['sign_legal']['employee_name'];
                             $sign_finance_employee_id = $requestData['sign_finance']['employee_id'];
