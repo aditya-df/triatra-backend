@@ -36,6 +36,7 @@ return new class extends Migration {
             $table->string('latest_status');
             $table->string('integration_status')->nullable();
             $table->integer('approval_id');
+            $table->string('spk_approval_remarks')->nullable();
         });
     }
 
