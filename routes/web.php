@@ -276,6 +276,10 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
         // 'middleware' => 'access:PCR - INDEX',
         'uses' => 'PriceCalculationRequestsController@submitPCR',
     ]);
+    $router->post('/pcr/export-data', [
+        // 'middleware' => 'access:PCR - INDEX',
+        'uses' => 'PriceCalculationRequestsController@exportData',
+    ]);
 
     // SPK
     $router->get('/spk/list-type-spk', [
@@ -297,6 +301,10 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     $router->get('/spk/product/{id}', [
         // 'middleware' => 'access:SPK - INDEX',
         'uses' => 'WorkOrderLettersController@getProductById',
+    ]);
+    $router->post('/spk/export-data', [
+        // 'middleware' => 'access:SPK - INDEX',
+        'uses' => 'WorkOrderLettersController@exportData',
     ]);
 
     //not yet used
