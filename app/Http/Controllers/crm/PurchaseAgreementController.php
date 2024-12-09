@@ -5014,19 +5014,6 @@ class PurchaseAgreementController extends Controller
 
     public function listApprovalMonitoring(Request $request)
     {
-        $bearerToken = $request->bearerToken();
-        if (!$bearerToken) {
-            return response()->json([
-                'message' => 'Authentication required!'
-            ], 401);
-        }
-        $auth = (object) $this->globalController->auth($bearerToken);
-        if (isset($auth->original['error'])) {
-            return response()->json([
-                "message" => 'Token Verification failed!'
-            ], 401);
-        }
-        $userId = $auth->userId;
         $status = $request->status;
         $latest_status = $request->latest_status;
         $per_page = $request->per_page;

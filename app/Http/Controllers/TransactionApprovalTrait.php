@@ -215,6 +215,7 @@ trait TransactionApprovalTrait
 
         try {
             $newApproval->save();
+            $Quote = Quote::find($trxId);   
 
             switch ($type) {
                 case 'Presences':
@@ -226,8 +227,7 @@ trait TransactionApprovalTrait
                 case 'MTC TECHNICAL':
                     $subject = 'Approval Form MTC Technical';
                     break;
-                case 'Sales Price Direct Component':
-                    $Quote = Quote::find($trxId);   
+                case 'Sales Price ' .$Quote->transaction_type :
                     $QuoteNumber = $Quote->quote_number_id_crm;
                     $SalesName = $Quote->employee->full_name;
                     $nameExplode = explode(' ', $SalesName);
