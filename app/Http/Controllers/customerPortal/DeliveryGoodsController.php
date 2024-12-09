@@ -1520,6 +1520,7 @@ class DeliveryGoodsController extends BaseController
                 $whereCondition = $this->buildCustomWhereClause($filterObj);
             }
 
+            $userId = $request->attributes->get('userAuth');
 
             // find nrp
             $findNrp = user::where('id', $userId)->first();
@@ -1572,9 +1573,10 @@ class DeliveryGoodsController extends BaseController
             // Construct your query
             $dataQuery = "
             SELECT
-                trx_delivered_goods.*, 
+              trx_delivered_goods.*, 
+                deliveryLocation.sname, 
                 deliverySite.site_name,
-                deliveryLocation.sname as site_triatra, 
+                deliverySite.site_name as site_triatra, 
                 deliveryGr.received_date, 
                 deliveryGr.doc_gr_no, 
                 deliveryGr.condition, 
@@ -1612,7 +1614,7 @@ class DeliveryGoodsController extends BaseController
             LEFT JOIN
                 `core-db`.trx_goods_receipts AS deliveryGr ON trx_delivered_goods.id = deliveryGr.delivered_good_id
             LEFT JOIN
-                `core-db`.trx_installations AS install ON trx_delivered_goods.id = install.delivered_good_id
+                `core-db`.trx_installations AS install ON trx_delivered_goods.id = install.delivered_good_id 
             LEFT JOIN
                 `core-db`.ms_std_warranties AS warrant ON install.std_warranty_id = warrant.id
             LEFT JOIN
@@ -1620,14 +1622,14 @@ class DeliveryGoodsController extends BaseController
             LEFT JOIN
                 `core-db`.trx_dc_returns AS dc ON trx_delivered_goods.id = dc.delivered_good_id
             WHERE
-                business_type = '" . $type . "' " . $firstWhere . ($whereCondition ? ' AND (' . $whereCondition .')' : '') . "
+                business_type = '" . $type . "' ". $firstWhere . ($whereCondition ? ' AND (' . $whereCondition .')' : '') . "
             ORDER BY
                 $sortCol $sortVal
         ";
 
         // Execute your query
         $trxData = DB::connection('core-slave')->select($dataQuery);
-
+    
         // Create a new Excel workbook and worksheet
         $spreadsheet = new Spreadsheet();
         $sheet = $spreadsheet->getActiveSheet();
@@ -1647,69 +1649,67 @@ class DeliveryGoodsController extends BaseController
             'historical_data', 'dc_return_remark'
         ];
 
-        // Set header row with background color
-        $headerRow = 1;
-        $columnIndex = 1;
-        foreach ($headerColumns as $columnName => $value ) {
-            $cell = $sheet->getCellByColumnAndRow($columnIndex, $headerRow);
-            $cell->setValue($columnName);
+       // Set header row
+       $headerRow = 1;
+       $columnIndex = 1;
+       foreach ($headerColumns as $columnName) {
+           $cell = $sheet->getCellByColumnAndRow($columnIndex, $headerRow);
+           $cell->setValue($columnName);
 
-            // Set background color for the header row
-            $style = $cell->getStyle();
-            $style->getFill()->setFillType(Fill::FILL_SOLID);
-            $style->getFill()->getStartColor()->setARGB('FFA0A0A0');
+           // Set background color for the header row
+           $style = $cell->getStyle();
+           $style->getFill()->setFillType(Fill::FILL_SOLID);
+           $style->getFill()->getStartColor()->setARGB('FFA0A0A0');
 
-            $columnIndex++;
-        }
+           $columnIndex++;
+       }
         
         // Add data rows based on the defined header order
         $dataRow = $headerRow + 1;
         foreach ($trxData as $rowData) {
             $columnIndex = 1; // Reset column index for each row
-            foreach ($headerColumns as $columnName => $value) {
-                  $cell = $sheet->getCellByColumnAndRow($columnIndex, $dataRow);
-
-                  // Check if column name is one of the columns that should have date format
-                  // if (in_array($columnName, ['po_customer_date', 'gi_date', 'received_date', 'installation_date', 'sent_at'])) {
-                  //     $rawDate = Carbon::createFromFormat('Y-m-d', $value);
-                  //     $formattedDate = $rawDate->format('j F Y');
-                  //     $cell->setValue($formattedDate);
-                  // } else 
-                  $cell->setValue($rowData->{$columnName} ?? '');
-                  // Example for handling specific formatting
-                  if($columnName == 'for_stock') {
-                      if($value == 1) {
-                          $forStock = 'Yes';
-                      } else {
-                          $forStock = 'No';
-                      }
-                      $cell->setValue($forStock);
+            foreach ($headerColumns as $columnName) {
+                $cell = $sheet->getCellByColumnAndRow($columnIndex, $dataRow);
+                // Check if column name is one of the columns that should have date format
+                // if (in_array($columnName, ['po_customer_date', 'gi_date', 'received_date', 'installation_date', 'sent_at'])) {
+                //     $rawDate = Carbon::createFromFormat('Y-m-d', $value);
+                //     $formattedDate = $rawDate->format('j F Y');
+                //     $cell->setValue($formattedDate);
+                // } else 
+                $cell->setValue($rowData->{$columnName} ?? '');
+                // Example for handling specific formatting
+                if($columnName == 'for_stock') {
+                    if($value == 1) {
+                        $forStock = 'Yes';
                     } else {
-                      // Set normal value for other columns
-                      $cell->setValue($value);
+                        $forStock = 'No';
                     }
-                    $columnIndex++;
+                    $cell->setValue($forStock);
+                } else {
+                    // Set normal value for other columns
+                    $cell->setValue($value);
                 }
-                $dataRow++;
+                $columnIndex++;
             }
+            $dataRow++;
+        }
         
-        // Generate the Excel file buffer
-        ob_start(); 
-        $writer = IOFactory::createWriter($spreadsheet, 'Xlsx');
-        $writer->save('php://output');
-        $excelData = ob_get_clean(); 
+            ob_start();
+            $writer = IOFactory::createWriter($spreadsheet, 'Xlsx');
+            $writer->save('php://output');
+            $excelData = ob_get_clean();    
 
-        // Set the response headers for file download
-        header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-        header('Content-Disposition: attachment; filename=Monitoring Serial Number Data.xlsx');
-        header('Cache-Control: max-age=0');
+            // Set the response headers for file download
+            header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+            header('Content-Disposition: attachment; filename=Monitoring Serial Number Data.xlsx');
+            header('Cache-Control: max-age=0');
 
-        // Send the Excel file buffer in the response
-        return response($excelData);
-    } catch (\Exception $error) {
-        // Handle any errors that might occur during export
-        return response()->json(['status' => 500, 'error' => 'Failed to generate Excel file']);
-    }
+            // Send the Excel file buffer in the response
+            return response($excelData);
+        } catch (\Exception $error) {
+            // Handle any errors that might occur during export
+            return response()->json(['status' => 500, 'error' => 'Failed to generate Excel file']);
+        }
     }
     
     
