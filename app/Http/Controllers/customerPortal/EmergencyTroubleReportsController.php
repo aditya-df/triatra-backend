@@ -1848,7 +1848,7 @@ class EmergencyTroubleReportsController extends BaseController
                 'email_body' => $bodyMail,
                 'source' => 'Customer Portal MSN',
                 'user_id_target' => $employee->user->id,
-                'email_type' => 'core',
+                'email_type' => 'dikantor',
             ];
         
             $options = [
@@ -2039,7 +2039,7 @@ class EmergencyTroubleReportsController extends BaseController
                 'email_body' => $bodyMail,
                 'source' => 'Customer Portal MSN',
                 'user_id_target' => $employee->user->id,
-                'email_type' => 'core',
+                'email_type' => 'dikantor',
             ];
         
             $options = [
@@ -2209,7 +2209,7 @@ class EmergencyTroubleReportsController extends BaseController
                 'email_body' => $bodyMail,
                 'source' => 'Customer Portal MSN',
                 'user_id_target' => $employee->user->id,
-                'email_type' => 'core',
+                'email_type' => 'dikantor',
             ];
         
             $options = [
@@ -2381,7 +2381,7 @@ class EmergencyTroubleReportsController extends BaseController
                     'email_body' => $bodyMail,
                     'source' => 'Customer Portal MSN',
                     'user_id_target' => $employee->user->id,
-                    'email_type' => 'core',
+                    'email_type' => 'dikantor',
                     'file_name' => 'TRIATRA Technical Desicion '.$ETRData->etr_no.'.pdf',
                     'file' => new \CURLFile($pdfPath), // Provide the full path to the file
                 ];
@@ -2546,7 +2546,7 @@ class EmergencyTroubleReportsController extends BaseController
                 'email_body' => $bodyMail,
                 'source' => 'Customer Portal MSN',
                 'user_id_target' => $employee->user->id,
-                'email_type' => 'core',
+                'email_type' => 'dikantor',
                 
             ];
         
@@ -2687,10 +2687,9 @@ class EmergencyTroubleReportsController extends BaseController
                 'email_target' => $mailList,
                 'subject' => 'Close for Trouble ID: ' . $ETRData->etr_no,
                 'email_body' => $bodyMail,
-                'email_type' => 'core',
+                'email_type' => 'dikantor',
                 'source' => 'Customer Portal MSN',
                 'user_id_target' => $employee->user->id,
-                'email_type' => 'core',
             ];
         
             $options = [
