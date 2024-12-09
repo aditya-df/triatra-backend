@@ -69,6 +69,11 @@
                 $equipment = $parameter['equipment'];
                 $serial_no = $parameter['serial_no'];
                 $device_data = $parameter['device_data'];
+                $sales_price_from_crm = $parameter["sales_price_from_crm"];
+                $cogs_from_crm = $parameter["cogs_from_crm"];
+                $crm_order = $parameter["crm_order"];
+                $inquiry_number = $parameter["inquiry_number"];
+                $cust_ref = $parameter["cust_ref"];
                 
                 //IT-OPERATION
                 $activity = "10";
@@ -205,6 +210,20 @@
                             
                             $f_commit = $c->getFunction("BAPI_TRANSACTION_COMMIT");
                             $f_commit->invoke();
+
+                            sleep(1);
+
+                            $f_update = $c->getFunction("ZTSPFM_SM002");
+                            $query_update= array(
+                                'I_AUFNR' => str_pad($service_orders,12,"0",STR_PAD_LEFT), // nomor SRO
+                                'I_ZSM_SPRICES' => $sales_price_from_crm,
+                                'I_ZSM_COGS' => $cogs_from_crm,
+                                'I_ZSM_ORD' => $crm_order,
+                                'I_ZSM_INQ' => $inquiry_number,
+                                'I_BSTKD' => $cust_ref
+                            );
+
+                            $result_query_update = $f_update->invoke($query_update);
 
                             $data['result'] = array(
                                 'sro_number_sap' => $service_orders,
