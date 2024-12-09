@@ -1822,6 +1822,14 @@ class EmergencyTroubleReportsController extends BaseController
                 ";
             }            
             
+             // Find the first existing employee by ascending ID
+            $employee = Employee::orderBy('id', 'desc')->first();
+
+            if (!$employee) {
+                Log::error('Failed to find any employee in the database');
+                return response()->json(['error' => 'Employee not found'], 404);
+            }
+            
             $mailList = '';
             foreach ($findAllEmailTarget as $index => $mail) {
                 // Add a semicolon if this is not the first email
@@ -1839,13 +1847,17 @@ class EmergencyTroubleReportsController extends BaseController
                 'subject' => 'Feedback Trouble Report: ' . $ETRData->etr_no,
                 'email_body' => $bodyMail,
                 'source' => 'Customer Portal MSN',
+                'user_id_target' => $employee->user->id,
+                'email_type' => 'dikantor',
             ];
         
             $options = [
                 CURLOPT_URL => $url,
-                CURLOPT_RETURNTRANSFER => true,
                 CURLOPT_POST => true,
                 CURLOPT_POSTFIELDS => http_build_query($data),
+                CURLOPT_RETURNTRANSFER => true,
+                CURLOPT_SSL_VERIFYPEER => false,
+                CURLOPT_SSL_VERIFYHOST => false,
             ];
         
             $curl = curl_init();
@@ -2000,6 +2012,14 @@ class EmergencyTroubleReportsController extends BaseController
                     <p><strong>Product Support Team<br>PT. Triatra Sinergia Pratama</strong></p>
                 </div>
             ";
+
+             // Find the first existing employee by ascending ID
+             $employee = Employee::orderBy('id', 'desc')->first();
+
+             if (!$employee) {
+                 Log::error('Failed to find any employee in the database');
+                 return response()->json(['error' => 'Employee not found'], 404);
+             }
             
             $mailList = '';
             foreach ($findAllEmailTarget as $index => $mail) {
@@ -2018,6 +2038,8 @@ class EmergencyTroubleReportsController extends BaseController
                 'subject' => 'RESOLUTION for Trouble ID: ' . $ETRData->etr_no,
                 'email_body' => $bodyMail,
                 'source' => 'Customer Portal MSN',
+                'user_id_target' => $employee->user->id,
+                'email_type' => 'dikantor',
             ];
         
             $options = [
@@ -2160,6 +2182,14 @@ class EmergencyTroubleReportsController extends BaseController
                     <p><strong>Product Support Team<br>PT. Triatra Sinergia Pratama</strong></p>
                 </div>
             ";
+
+             // Find the first existing employee by ascending ID
+             $employee = Employee::orderBy('id', 'desc')->first();
+
+             if (!$employee) {
+                 Log::error('Failed to find any employee in the database');
+                 return response()->json(['error' => 'Employee not found'], 404);
+             }
             
             $mailList = '';
             foreach ($findAllEmailTarget as $index => $mail) {
@@ -2178,6 +2208,8 @@ class EmergencyTroubleReportsController extends BaseController
                 'subject' => $resulusinya . ' for Trouble ID: ' . $ETRData->etr_no,
                 'email_body' => $bodyMail,
                 'source' => 'Customer Portal MSN',
+                'user_id_target' => $employee->user->id,
+                'email_type' => 'dikantor',
             ];
         
             $options = [
@@ -2322,6 +2354,14 @@ class EmergencyTroubleReportsController extends BaseController
 
                         </div>
                 ";
+
+                // Find the first existing employee by ascending ID
+                $employee = Employee::orderBy('id', 'desc')->first();
+
+                if (!$employee) {
+                    Log::error('Failed to find any employee in the database');
+                    return response()->json(['error' => 'Employee not found'], 404);
+                }
                 
                 $mailList = '';
                 foreach ($findAllEmailTarget as $index => $mail) {
@@ -2340,7 +2380,8 @@ class EmergencyTroubleReportsController extends BaseController
                     'subject' => 'TRIATRA Technical Decision for Trouble ID: ' . $ETRData->etr_no,
                     'email_body' => $bodyMail,
                     'source' => 'Customer Portal MSN',
-                    'email_type' => 'core',
+                    'user_id_target' => $employee->user->id,
+                    'email_type' => 'dikantor',
                     'file_name' => 'TRIATRA Technical Desicion '.$ETRData->etr_no.'.pdf',
                     'file' => new \CURLFile($pdfPath), // Provide the full path to the file
                 ];
@@ -2477,7 +2518,16 @@ class EmergencyTroubleReportsController extends BaseController
                     <p><strong>Product Support Team<br>PT. Triatra Sinergia Pratama</strong></p>
                 </div>
             ";
-            
+
+             // Find the first existing employee by ascending ID
+             $employee = Employee::orderBy('id', 'desc')->first();
+
+             if (!$employee) {
+                 Log::error('Failed to find any employee in the database');
+                 return response()->json(['error' => 'Employee not found'], 404);
+             }
+             
+
             $mailList = '';
             foreach ($findAllEmailTarget as $index => $mail) {
                 // Add a semicolon if this is not the first email
@@ -2495,6 +2545,9 @@ class EmergencyTroubleReportsController extends BaseController
                 'subject' => 'TRIATRA Final Decision for Trouble ID: ' . $ETRData->etr_no,
                 'email_body' => $bodyMail,
                 'source' => 'Customer Portal MSN',
+                'user_id_target' => $employee->user->id,
+                'email_type' => 'dikantor',
+                
             ];
         
             $options = [
@@ -2609,6 +2662,14 @@ class EmergencyTroubleReportsController extends BaseController
                     <p><strong>Product Support Team<br>PT. Triatra Sinergia Pratama</strong></p>
                 </div>
             ";
+
+             // Find the first existing employee by ascending ID
+             $employee = Employee::orderBy('id', 'desc')->first();
+
+             if (!$employee) {
+                 Log::error('Failed to find any employee in the database');
+                 return response()->json(['error' => 'Employee not found'], 404);
+             }
             
             $mailList = '';
             foreach ($findAllEmailTarget as $index => $mail) {
@@ -2626,8 +2687,9 @@ class EmergencyTroubleReportsController extends BaseController
                 'email_target' => $mailList,
                 'subject' => 'Close for Trouble ID: ' . $ETRData->etr_no,
                 'email_body' => $bodyMail,
-                'email_type' => 'core',
+                'email_type' => 'dikantor',
                 'source' => 'Customer Portal MSN',
+                'user_id_target' => $employee->user->id,
             ];
         
             $options = [
