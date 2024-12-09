@@ -38,6 +38,8 @@ use Kreait\Firebase\Messaging\CloudMessage;
 use Carbon\Carbon;
 use Dompdf\Dompdf;
 use Dompdf\Options;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\IOFactory;
 
 class PriceCalculationRequestsController extends Controller
 {
@@ -1309,7 +1311,7 @@ class PriceCalculationRequestsController extends Controller
 
                             // Validasi file
                             $validator = app('validator')->make($request->all(), [
-                                'attachment' => 'mimes:pdf,doc,docx,xls,xlsx|max:51200', // Validasi hanya menerima file pdf, word, excel
+                                'attachment' => 'mimes:pdf,doc,docx,xls,xlsx|max:10240', // Validasi hanya menerima file pdf, word, excel
                             ]);
 
                             if ($validator->fails()) {
@@ -1338,7 +1340,7 @@ class PriceCalculationRequestsController extends Controller
 
                             // Validasi file
                             $validator = app('validator')->make($request->all(), [
-                                'attachment' => 'mimes:jpeg,png,jpg,gif|max:51200', // Validasi hanya menerima file image
+                                'attachment' => 'mimes:jpeg,png,jpg,gif|max:10240', // Validasi hanya menerima file image
                             ]);
 
                             if ($validator->fails()) {
@@ -1367,7 +1369,7 @@ class PriceCalculationRequestsController extends Controller
 
                             // Validasi file
                             $validator = app('validator')->make($request->all(), [
-                                'attachment' => 'mimes:pdf,doc,docx,xls,xlsx|max:51200', // Validasi hanya menerima file pdf, word, excel
+                                'attachment' => 'mimes:pdf,doc,docx,xls,xlsx|max:10240', // Validasi hanya menerima file pdf, word, excel
                             ]);
 
                             if ($validator->fails()) {
@@ -1387,6 +1389,38 @@ class PriceCalculationRequestsController extends Controller
 
                             $pcrData->update([
                                 'stripe_down_report_file' => $fileName,
+                                'updated_at' => Carbon::now(),
+                                'updated_by' => $auth->userId
+                            ]);
+                            break;
+                        case 'detail_component_data_attachment':
+                            $fileName = "Detail Component Data - " . $fileName;
+
+                            // Validasi file
+                            $validator = app('validator')->make($request->all(), [
+                                'attachment' => 'mimes:pdf,doc,docx,xls,xlsx|max:10240', // Validasi hanya menerima file pdf, word, excel
+                            ]);
+
+                            if ($validator->fails()) {
+                                $data['result'] = NULL;
+                                $data['message'] = $validator->errors()->first();
+                                return response()->json(['data' => $data], 400);
+                            }
+
+                            if ($pcrData->attachment_quote_lembar_2 != null) {
+                                $oldFilePath = app()->basePath('public/uploads/pcr/') . str_replace("%20", " ", basename($pcrData->attachment_quote_lembar_2));
+                                if (file_exists($oldFilePath)) {
+                                    unlink($oldFilePath);
+                                }
+                            }
+
+                            $file->move(app()->basePath('public/uploads/pcr'), $fileName);
+
+                            $appUrl = env('API2');
+                            $fileName = str_replace(' ', '%20', $fileName);
+
+                            $pcrData->update([
+                                'attachment_quote_lembar_2' => $appUrl . "/pcr/attachment-lembar-2/" . $fileName,
                                 'updated_at' => Carbon::now(),
                                 'updated_by' => $auth->userId
                             ]);
@@ -1511,6 +1545,33 @@ class PriceCalculationRequestsController extends Controller
                             'updated_by' => $auth->userId
                         ]);
                         break;
+                    case 'attachment_quote_lembar_2':
+                        if ($pcrData->attachment_quote_lembar_2 != null) {
+                            $oldFilePath = app()->basePath('public/uploads/pcr/') . str_replace("%20", " ", basename($pcrData->attachment_quote_lembar_2));
+
+                            if (file_exists($oldFilePath)) {
+                                if (unlink($oldFilePath)) {
+                                    $pcrData->update([
+                                        'attachment_quote_lembar_2' => null,
+                                        'updated_at' => Carbon::now(),
+                                        'updated_by' => $auth->userId
+                                    ]);
+                                } else {
+                                    $data['result'] = NULL;
+                                    $data['message'] = 'Failed to delete the file.';
+                                    return response()->json(['data' => $data], 400);
+                                }
+                            } else {
+                                $data['result'] = NULL;
+                                $data['message'] = 'File not found in the storage.';
+                                return response()->json(['data' => $data], 404);
+                            }
+                        } else {
+                            $data['result'] = NULL;
+                            $data['message'] = 'File is not uploaded yet.';
+                            return response()->json(['data' => $data], 400);
+                        }
+                        break;
 
                     default:
                         $data['result'] = NULL;
@@ -1554,7 +1615,6 @@ class PriceCalculationRequestsController extends Controller
 
                 $pcrData = PriceCalculationRequest::with('quote')
                     ->where('id', $id)
-                    ->where('latest_status', 'LIKE', 'Approved by%')
                     ->first();
 
                 if (!$pcrData) {
@@ -1730,13 +1790,11 @@ class PriceCalculationRequestsController extends Controller
 
         file_put_contents($filePath, $dompdf->output());
 
-        $requestHost = $_SERVER['HTTP_HOST'] ?? 'Unknown Host';
-        $requestScheme = $_SERVER['REQUEST_SCHEME'] ?? 'http';
-        $requestUrl = $requestScheme . '://' . $requestHost;
+        $appUrl = env('API2');
         $fileName = str_replace(' ', '%20', $fileName);
 
         $pcr->update([
-            'attachment_quote_lembar_2' => $requestUrl . "/api2/pcr/attachment-lembar-2/" . $fileName,
+            'attachment_quote_lembar_2' => $appUrl . "/pcr/attachment-lembar-2/" . $fileName,
             'updated_at' => Carbon::now(),
             'updated_by' => $userId
         ]);
@@ -2431,5 +2489,204 @@ class PriceCalculationRequestsController extends Controller
             $data['message'] = 'Authorization Required!';
             return response()->json(['data' => $data], 401);
         }
+    }
+
+    public function exportData(Request $request)
+    {
+        date_default_timezone_set('Asia/Jakarta');
+        $parameter = $request->all();
+        $bearerToken = $request->bearerToken();
+        if ($bearerToken != '' && $bearerToken != null) {
+            $auth = (object) $this->globalController->auth($bearerToken);
+            if (!isset($auth->original['error'])) {
+                $data_user = $this->globalController->get_info_user($auth->userId);
+
+                if ($data_user['status'] == 500) {
+                    return response()->json(['status' => 500, 'values' => $data_user['values']]);
+                }
+                try {
+                    $ids = $request->input('ids');
+                    $pagination = $request->input('pagination');
+                    $columns = $pagination['columns'];
+                    $sortCol = $pagination['sortCol'] ?? 'id';
+                    $sortVal = $pagination['sortVal'] ?? 'asc';
+                    $filters = $pagination['filters'] ?? null;
+                    $transactionType = ucwords(strtolower($pagination['transactionType'] ?? "Job Order")); // JobOrder/General Overhaul/Ordinary
+                    $isApproval = $pagination['isApproval'] ?? true;
+
+                    $specialWhere = null;
+
+                    $data_user = $this->globalController->get_info_user($auth->userId);
+
+                    // Check organization assignments
+                    $workLocation = $data_user['findOra']->work_location_id;
+                    $position = $data_user['findOra']->position_id;
+                    $seeAllDataLocation = SystemConfig::where('id', 26)->first();
+
+                    if (!empty($ids)) {
+                        $specialWhere = "pcrs.id IN (" . implode(',', array_map('intval', $ids)) . ")";
+                    }
+
+                    $related = [
+                        [
+                            'model' => 'approvals',
+                            'fields' => ['flow_name', 'processed'],
+                        ],
+                        [
+                            'model' => 'work_locations',
+                            'fields' => ['sname'],
+                        ],
+                        [
+                            'model' => 'employees',
+                            'fields' => ['full_name'],
+                        ],
+                        [
+                            'model' => 'quotes',
+                            'fields' => [
+                                'employee_id',
+                                'customer_id',
+                                'work_location_id',
+                                'opportunity_id_crm',
+                                'quote_number_id_crm',
+                                'quote_id_crm',
+                                'quote_no_crm',
+                                'quote_name_crm',
+                                'quote_description',
+                                'business_type',
+                                'transaction_type',
+                                'transaction_sub_type',
+                                'service_category',
+                                'job_type',
+                                'topic',
+                                'material_group',
+                                'serial_number',
+                                'total_cogs',
+                                'total_bottom_price',
+                                'total_standard_price',
+                                'total_sales_price',
+                                'total_tax',
+                                'total_extended_amount',
+                                'total_discount',
+                                'total_gp_margin_sales_price',
+                                'total_gp_margin_standard_price',
+                                'total_gp_margin_bottom_price',
+                                'approval_process_sales_price',
+                                'currency',
+                                'quote_status_crm',
+                                'quote_status_reason_crm'
+                            ],
+                        ]
+                    ];
+
+                    $whereCondition = '';
+                    if ($filters) {
+                        $filterObj = json_decode($filters, true);
+                        $whereCondition = $this->buildCustomWhereClause($filterObj, $related);
+                    }
+
+                    $fieldValues = array_column($columns, 'field');
+
+                    $dataQuery = "
+                    SELECT
+                        pcrs.*,
+                        quotes.employee_id, quotes.customer_id, quotes.work_location_id, quotes.opportunity_id_crm,
+                        quotes.quote_number_id_crm, quotes.quote_id_crm, quotes.quote_no_crm, quotes.quote_name_crm,
+                        quotes.quote_description, quotes.business_type, quotes.transaction_type, quotes.transaction_sub_type,
+                        quotes.service_category, quotes.job_type, quotes.topic, quotes.material_group, quotes.serial_number,
+                        quotes.total_sales_price, quotes.total_tax, quotes.total_extended_amount, quotes.total_discount,
+                        quotes.total_gp_margin_sales_price, quotes.approval_process_sales_price, quotes.currency,
+                        quotes.quote_status_crm, quotes.quote_status_reason_crm,
+                        approvals.flow_name, approvals.processed,
+                        work_locations.sname,
+                        employees.full_name
+                    FROM
+                        trx_pcrs AS pcrs
+                    LEFT JOIN
+                        trx_quotes AS quotes ON pcrs.quote_id = quotes.id
+                    LEFT JOIN
+                        `main-db`.trx_approvals AS approvals ON pcrs.approval_id = approvals.id
+                    LEFT JOIN
+                        `main-db`.ms_workflow_details AS workflow_details ON approvals.workflow_detail_id = workflow_details.id
+                    LEFT JOIN
+                        `main-db`.ms_work_locations AS work_locations ON quotes.work_location_id = work_locations.id
+                    LEFT JOIN
+                        `main-db`.ms_employees AS employees ON quotes.employee_id = employees.id";
+
+                    $conditions = [];
+                    if ($whereCondition)
+                        $conditions[] = $whereCondition;
+                    if ($specialWhere)
+                        $conditions[] = $specialWhere;
+                    if ($isApproval === true) {
+                        $conditions[] = "pcrs.latest_status = 'Submitted by Sales'";
+                    }
+                    if ($workLocation != $seeAllDataLocation->value) {
+                        $conditions[] = "pcrs.need_support_ho = 'No' AND quotes.work_location_id = $workLocation";
+                        $conditions[] = "workflow_details.position_id_included = $position";
+                    }
+                    $conditions[] = "quotes.transaction_type = '$transactionType'";
+
+                    if (count($conditions) > 0) {
+                        $dataQuery .= " WHERE " . implode(" AND ", $conditions);
+                    }
+
+                    $dataQuery .= " ORDER BY $sortCol $sortVal";
+
+                    $BackdatesData = DB::connection('crm')->select($dataQuery);
+
+                    $workbook = new Spreadsheet();
+                    $worksheet = $workbook->getActiveSheet();
+
+                    $headerRow = [];
+
+                    foreach ($fieldValues as $column) {
+                        $headerRow[] = $column;
+                    }
+
+                    $dataRows = [];
+                    $dataRows[] = $headerRow;
+
+                    foreach ($BackdatesData as $data) {
+                        $rowData = [];
+                        foreach ($fieldValues as $column) {
+                            $rowData[] = $data->{$column};
+                        }
+                        $dataRows[] = $rowData;
+                    }
+
+                    $worksheet->fromArray($dataRows);
+
+                    $headerStyle = [
+                        'font' => ['bold' => true],
+                        'fill' => [
+                            'fillType' => 'solid',
+                            'startColor' => ['argb' => '87CEEB'],
+                        ],
+                    ];
+                    $worksheet->getStyle('A1:' . $worksheet->getHighestColumn() . '1')->applyFromArray($headerStyle);
+
+                    ob_start();
+                    $writer = IOFactory::createWriter($workbook, 'Xlsx');
+                    $writer->save('php://output');
+                    $excelData = ob_get_clean();
+
+                    header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+                    header('Content-Disposition: attachment; filename=Price Calculation Request ' . $transactionType . ' Data.xlsx');
+                    header('Cache-Control: max-age=0');
+
+                    return response($excelData);
+                } catch (\Exception $error) {
+                    return response()->json(['status' => 500, 'error' => "Failed to generate Excel file: " . $error->getMessage()]);
+                }
+            } else {
+                $data['result'] = NULL;
+                $data['message'] = 'Token verification failed!';
+            }
+        } else {
+            $data['result'] = NULL;
+            $data['message'] = 'Authorization Required!';
+        }
+
+        return response()->json(['data' => $data], 200);
     }
 }
