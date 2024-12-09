@@ -849,7 +849,7 @@ class AddendumController extends Controller
             $bodyMail = "
 
             <div style='margin: 20px; font-family: Arial, sans-serif; color: #333; max-width: 600px;'>
-                    <strong><p>Dear Name ".$newAddendum->approval->employee->full_name.",</p></strong>
+                    <strong><p>Dear ".$newAddendum->approval->employee->full_name.",</p></strong>
                     <p>Please review and approve the Perjanjian Jual Beli Addendum. Please ensure all data is accurate and correct.</p>
 
                        <div style='display: flex; align-items: center; margin-bottom: 20px;'>
@@ -1029,7 +1029,7 @@ class AddendumController extends Controller
                 $bodyMail = "
 
                 <div style='margin: 20px; font-family: Arial, sans-serif; color: #333; max-width: 600px;'>
-                        <strong><p>Dear Name ".$addendum->approval->employee->full_name.",</p></strong>
+                        <strong><p>Dear ".$addendum->approval->employee->full_name.",</p></strong>
                         <p>Please review and approve the Perjanjian Jual Beli Addendum. Please ensure all data is accurate and correct.</p>
 
                            <div style='display: flex; align-items: center; margin-bottom: 20px;'>
@@ -1213,7 +1213,7 @@ class AddendumController extends Controller
                 $bodyMail = "
 
                 <div style='margin: 20px; font-family: Arial, sans-serif; color: #333; max-width: 600px;'>
-                                <p><strong>Dear Name ".$bc_name.",</strong></p>
+                                <p><strong>Dear ".$bc_name.",</strong></p>
                                             <p>The PJB Addendum has been fully approved, please complete it by obtaining the customer's signature as soon as possible.</p>
                                                   <div style='text-align: center; background-color: #FFFFFF; border-radius: 10px; padding: 20px; border: 1px solid #e0e0e0;'>
                                         <img src='https://ik.imagekit.io/5axns476ml/WORK/PJB/PNG/signing.png?updatedAt=1732509011819' alt='Dikantor' width='50'>
@@ -1275,7 +1275,7 @@ class AddendumController extends Controller
                     $bodyMail = "
 
                     <div style='margin: 20px; font-family: Arial, sans-serif; color: #333; max-width: 600px;'>
-                                        <p><strong>Dear Name ".$bc_name.",</strong></p>
+                                        <p><strong>Dear ".$bc_name.",</strong></p>
                                             <p>The PJB Addendum has been completed, you can review the document below.</p>
 
                                              <div style='text-align: center; background-color: #FFFFFF; border-radius: 10px; padding: 20px; border: 1px solid #e0e0e0;'>
@@ -1331,7 +1331,7 @@ class AddendumController extends Controller
                     $bodyMail = "
 
                       <div style='margin: 20px; font-family: Arial, sans-serif; color: #333; max-width: 600px;'>
-                                      <p><strong>Dear Name ".$bc_name.",</strong></p>
+                                      <p><strong>Dear ".$bc_name.",</strong></p>
                                         <p>The PJB Addendum has been completed, you can review the document below.</p>
 
                                             <div style='text-align: center; background-color: #FFFFFF; border-radius: 10px; padding: 20px; border: 1px solid #e0e0e0;'>
