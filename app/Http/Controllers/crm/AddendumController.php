@@ -1446,22 +1446,6 @@ class AddendumController extends Controller
     }
 
     function listApprovalMonitoring(Request $request) : JsonResponse {
-        $bearerToken = $request->bearerToken();
-        if (!$bearerToken) {
-            return response()->json([
-                'message' => 'Authentication required!'
-            ], 401);
-        }
-        $auth = (object) $this->globalController->auth($bearerToken);
-        if(isset($auth->original['error'])) {
-            return response()->json([
-                "message" => 'Token Verification failed!'
-            ],401);
-        }
-        $data_user = $this->globalController->get_info_user($auth->userId);
-        $userId = $auth->userId;
-        $get_emp = Employee::where('user_id', $userId)->first();
-
         $status = $request->status;
         $per_page = $request->per_page;
         $page = $request->page;
