@@ -202,8 +202,10 @@ class GoodReceiptsController extends BaseController
                     $query->where('trx_po_headers.status', Status::submit);
                 }
             })
+
             ->pluck('trx_po_headers_id')
             ->toArray();
+        $header_ids = array_unique($header_ids);
 
         $all_datas = [];
 
@@ -226,8 +228,11 @@ class GoodReceiptsController extends BaseController
 
                 foreach ($result_get_po_sap['PO_ITEMS'] as $po_item) {
                     foreach ($linesData as $line) {
+                        $sap_po_item_number = preg_replace('/^0+/', '', $po_item['PO_ITEM']);
                         if ($line->material_no == trim($po_item['MATERIAL'])) {
-                            $line->update(['qty_po' => intval($po_item['DISP_QUAN'])]);
+                            if($line->po_item == $sap_po_item_number){
+                                $line->update(['qty_po' => intval($po_item['DISP_QUAN'])]);
+                            }
                         }
                     }
                 }

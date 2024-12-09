@@ -499,7 +499,14 @@ class AddendumController extends Controller
                     trx_purchase_agreements.pjb_type,
                     trx_addendums.file_pjb_sign_customer,
                     trx_addendums.reject_reason
-                ORDER BY $sort_by $sort_type LIMIT $per_page OFFSET $offset;
+                ORDER BY
+                    CASE
+                        WHEN trx_addendums.latest_status = 'Fully Approved' THEN 1
+                        WHEN trx_addendums.latest_status = 'Waiting to upload' THEN 2
+                        ELSE 3
+                    END,
+                    $sort_by $sort_type
+                LIMIT $per_page OFFSET $offset;
             ";
             $purchaseAgreement = DB::connection('crm')->select($dataQuery);
 
@@ -1387,7 +1394,7 @@ class AddendumController extends Controller
         ";
 
         if ($year || $month) {
-            $query = $query ." (YEAR(request_date) = $year AND MONTH(request_date) = $month) AND";
+            $query = $query ." (YEAR(created_at) = $year AND MONTH(created_at) = $month) AND";
         }
 
         $whereOutstanding = $query." (latest_status != 'Fully Approved' AND latest_status != 'Completed' AND latest_status != 'Waiting to upload')";
@@ -1439,22 +1446,6 @@ class AddendumController extends Controller
     }
 
     function listApprovalMonitoring(Request $request) : JsonResponse {
-        $bearerToken = $request->bearerToken();
-        if (!$bearerToken) {
-            return response()->json([
-                'message' => 'Authentication required!'
-            ], 401);
-        }
-        $auth = (object) $this->globalController->auth($bearerToken);
-        if(isset($auth->original['error'])) {
-            return response()->json([
-                "message" => 'Token Verification failed!'
-            ],401);
-        }
-        $data_user = $this->globalController->get_info_user($auth->userId);
-        $userId = $auth->userId;
-        $get_emp = Employee::where('user_id', $userId)->first();
-
         $status = $request->status;
         $per_page = $request->per_page;
         $page = $request->page;
@@ -1543,7 +1534,7 @@ class AddendumController extends Controller
                     $conditions[] = $specialWhere;
                 }
                 if ($year || $month) {
-                    $conditions[] = "(YEAR(trx_addendums.request_date) = $year AND MONTH(trx_addendums.request_date) = $month)";
+                    $conditions[] = "(YEAR(trx_addendums.created_at) = $year AND MONTH(trx_addendums.created_at) = $month)";
                 }
 
                 $countQuery .= implode(' AND ', $conditions);
@@ -1561,7 +1552,7 @@ class AddendumController extends Controller
                     $conditions[] = $specialWhere;
                 }
                 if ($year || $month) {
-                    $conditions[] = "(YEAR(trx_addendums.request_date) = $year AND MONTH(trx_addendums.request_date) = $month)";
+                    $conditions[] = "(YEAR(trx_addendums.created_at) = $year AND MONTH(trx_addendums.created_at) = $month)";
                 }
                 $dataQuery .= implode(" AND ", $conditions);
             }
@@ -1606,6 +1597,7 @@ class AddendumController extends Controller
                                  trx_purchase_agreements.agreement_number,
                                  trx_addendums.request_date,
                                  trx_addendums.latest_status,
+                                 trx_addendums.created_at,
                                  trx_purchase_agreements.pjb_type) as total
                 FROM trx_addendums
                     LEFT JOIN trx_purchase_agreements ON trx_addendums.purchase_agreement_id = trx_purchase_agreements.id
@@ -1625,7 +1617,7 @@ class AddendumController extends Controller
                     $conditions[] = $specialWhere;
                 }
                 if ($year || $month) {
-                    $conditions[] = "(YEAR(trx_addendums.request_date) = $year AND MONTH(trx_addendums.request_date) = $month)";
+                    $conditions[] = "(YEAR(trx_addendums.created_at) = $year AND MONTH(trx_addendums.created_at) = $month)";
                 }
 
                 $countQuery .= implode(' AND ', $conditions);
@@ -1642,6 +1634,7 @@ class AddendumController extends Controller
                                  trx_purchase_agreements.pjb_type,
                                  employee_approvals.full_name AS pic,
                                 employee_requestor.full_name AS request_by,
+                                trx_addendums.created_at,
                                  GROUP_CONCAT(trx_quote_products.product_name SEPARATOR ', ') AS product_name
                 FROM trx_addendums
                     LEFT JOIN trx_purchase_agreements ON trx_addendums.purchase_agreement_id = trx_purchase_agreements.id
@@ -1663,7 +1656,7 @@ class AddendumController extends Controller
                     $conditions[] = $specialWhere;
                 }
                 if ($year || $month) {
-                    $conditions[] = "(YEAR(trx_addendums.request_date) = $year AND MONTH(trx_addendums.request_date) = $month)";
+                    $conditions[] = "(YEAR(trx_addendums.created_at) = $year AND MONTH(trx_addendums.created_at) = $month)";
                 }
                 $dataQuery .= implode(" AND ", $conditions);
             }
@@ -1778,7 +1771,7 @@ class AddendumController extends Controller
                 SELECT COUNT(DISTINCT  trx_addendums.id,
                                  trx_quotes.quote_number_id_crm,
                                  trx_purchase_agreements.agreement_number,
-                                 trx_addendums.request_date,
+                                 trx_addendums.created_at,
                                  trx_addendums.latest_status,
                                  trx_purchase_agreements.pjb_type) as total
                 FROM trx_addendums
@@ -1902,5 +1895,67 @@ class AddendumController extends Controller
             ]);
         }
 
+    }
+
+    public function getApproverList($id) {
+        $addendum = Addendum::find($id);
+
+        $approverList = DB::select(
+            "
+                SELECT DISTINCT
+                    ms_employees.full_name,
+                    ms_employees.id
+                FROM trx_approvals JOIN `main-db`.ms_employees ON trx_approvals.employee_id = ms_employees.id
+                WHERE trx_id = ".$addendum->purchase_agreement_id." AND flow_name = 'PJB' AND (processed = 'approved' OR processed = 'waiting')
+            "
+        );
+        $mktHead = Position::where("sname", "MARKETING DIVISION HEAD")->first();
+        $organizationAssignment = OrganizationAssignment::with("employee")->where("position_id", $mktHead->id)->where("work_location_id", 25)->first();
+        $data = [];
+        if (is_array($approverList)) {
+            foreach ($approverList as $index => $item) {
+                $position = "";
+                switch ($index) {
+                    case 0:
+                        $position = "SALES";
+                        break;
+                    case 1:
+                        $position = "MARKETING";
+                        break;
+                    case 2:
+                        $position = "FINANCE";
+                        break;
+                    case 3:
+                        $position = "LEGAL";
+                        break;
+                }
+                $data[] = [
+                    'employee_id' => $item->id,
+                    'employee_name' => $item->full_name,
+                    'employee_position' => $position,
+                ];
+            }
+        }
+
+        if (is_array($data)) {
+            $data[] = [
+                "employee_id" => $organizationAssignment->employee->id,
+                "employee_name" => $organizationAssignment->employee->full_name,
+                "employee_position" => $mktHead->sname
+            ];
+        }
+
+        $customer_sign = $addendum->sign_customer_1;
+        $customer_position = $addendum->customer_position_1;
+        $customer_sign .= $addendum->sign_customer_2 ? " DAN ". $addendum->sign_customer_2 : "";
+        $customer_position .= $addendum->customer_position_2 ? " DAN ". $addendum->customer_position_2 : "";
+        $data[] = [
+            "sign_customer" => $customer_sign,
+            "position_customer" => $customer_position
+        ];
+
+        return response()->json([
+            "approver_list" => $data
+        ]);
     }
 }
