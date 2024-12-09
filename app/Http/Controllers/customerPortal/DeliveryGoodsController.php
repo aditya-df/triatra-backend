@@ -1275,6 +1275,14 @@ class DeliveryGoodsController extends BaseController
                         <p><strong>Product Support Team<br>PT. Triatra Sinergia Pratama</strong></p>
                     </div>
                 ";
+
+                // Find the first existing employee by ascending ID
+                $employee = Employee::orderBy('id', 'desc')->first();
+
+                if (!$employee) {
+                    Log::error('Failed to find any employee in the database');
+                    return response()->json(['error' => 'Employee not found'], 404);
+                }
                 
                 $mailList = '';
                 foreach ($findAllEmailTarget as $index => $mail) {
@@ -1293,6 +1301,7 @@ class DeliveryGoodsController extends BaseController
                     'subject' => 'Periodical Check for Serial Number: ' . $deliveryGoods->serial_numbers,
                     'email_body' => $bodyMail,
                     'source' => 'Customer Portal MSN',
+                    'user_id_target' => $employee->user->id,
                     'file_name' => 'Periodical Check '.$deliveryGoods->serial_numbers.'.pdf',
                     'file' => new \CURLFile($pdfPath), // Provide the full path to the file
                 ];
@@ -1447,6 +1456,14 @@ class DeliveryGoodsController extends BaseController
                         <p><strong>Product Support Team<br>PT. Triatra Sinergia Pratama</strong></p>
                     </div>
                 ";
+
+                 // Find the first existing employee by ascending ID
+                $employee = Employee::orderBy('id', 'desc')->first();
+
+                if (!$employee) {
+                    Log::error('Failed to find any employee in the database');
+                    return response()->json(['error' => 'Employee not found'], 404);
+                }
                 
                 $mailList = '';
                 foreach ($findAllEmailTarget as $index => $mail) {
@@ -1463,6 +1480,7 @@ class DeliveryGoodsController extends BaseController
                     'email_target' => $mailList,
                     'subject' => 'Record HM for Serial Number: ' . $deliveryGoods->serial_numbers,
                     'email_body' => $bodyMail,
+                    'user_id_target' => $employee->user->id,
                     'source' => 'Customer Portal MSN'
                 ];
             
