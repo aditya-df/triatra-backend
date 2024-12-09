@@ -135,7 +135,7 @@ trait TransactionApprovalTrait
                             diperhatikan proses maintain workflow yang sesuai dengan lapangan
                             digunakan pada : Presence (setelah dari Superior), E-SPB
                         */
-                        $data_approver = OrganizationAssignment::select('empSpr.id as approver_employee_id', 'empSpr.office_email', 'empSpr.user_id', 'trx_organization_assignments.id as approver_ora_id', 'positionOra.sname as position_name', 'trx_organization_assignments.work_location_id as work_location')
+                        $data_approver = OrganizationAssignment::select('empSpr.id as approver_employee_id', 'empSpr.office_email', 'empSpr.user_id', 'trx_organization_assignments.id as approver_ora_id', 'positionOra.sname as position_name', 'trx_organization_assignments.work_location_id as work_location', 'trx_organization_assignments.department_id as department')
                             ->where('position_id', $approverList[0])
                             ->where('trx_organization_assignments.end_date', '=', null)
                             ->leftJoin('ms_employees as empSpr', 'trx_organization_assignments.employee_id', '=', 'empSpr.id')
@@ -148,6 +148,17 @@ trait TransactionApprovalTrait
                         }
 
                         $array_data_approver = $this->filterDataArray($data_approver, 'work_location', $locationId);
+                        if (strpos($type, 'Sales Price') !== false && $levelProcess = 1) {
+                            $dept_approver = OrganizationAssignment::select('department_id')
+                                                                   ->where('employee_id', $employeeId)
+                                                                   ->where('default_ora', '=', 1)
+                                                                   ->first();
+
+                            // echo $dept_approver->department_id;
+                            // dd($array_data_approver);
+
+                            $array_data_approver = $this->filterDataArray($array_data_approver, 'department', $dept_approver->department_id);
+                        }
 
                         if (count($array_data_approver) < 1) {
                             return ['status' => false, 'values' => 'Position is not maintenance in Work Location '.$locationId.' !'];
