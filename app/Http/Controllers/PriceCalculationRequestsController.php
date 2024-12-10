@@ -39,6 +39,7 @@ use Kreait\Firebase\Messaging\CloudMessage;
 use Carbon\Carbon;
 use Dompdf\Dompdf;
 use Dompdf\Options;
+use Exception;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 
@@ -1688,15 +1689,16 @@ class PriceCalculationRequestsController extends Controller
 
     private function createLembar2($pcr, $userId, $parameter)
     {
-        $dompdf = new Dompdf();
+        try {
+            $dompdf = new Dompdf();
 
-        $delivery_term_detail = $parameter['delivery_term_detail'] ?? null;
-        $leadtime_detail = $parameter['leadtime_detail'] ?? null;
-        $scope_resp_company = $parameter['scope_resp_company'] ?? null;
-        $scope_resp_customer = $parameter['scope_resp_customer'] ?? null;
-        $specification_detail = $parameter['specification_detail'] ?? null;
+            $delivery_term_detail = $parameter['delivery_term_detail'] ?? null;
+            $leadtime_detail = $parameter['leadtime_detail'] ?? null;
+            $scope_resp_company = $parameter['scope_resp_company'] ?? null;
+            $scope_resp_customer = $parameter['scope_resp_customer'] ?? null;
+            $specification_detail = $parameter['specification_detail'] ?? null;
 
-        $html = "
+            $html = "
                     <style>
                         * {
                             margin: 0;
@@ -1709,94 +1711,99 @@ class PriceCalculationRequestsController extends Controller
                         <h1 style='display: block; margin: 0'>Attachment</h1>
                 ";
 
-        if ($delivery_term_detail) {
-            $html .= "
+            if ($delivery_term_detail) {
+                $html .= "
                         <section style='display: grid; row-gap: 8px; margin: 16px 0'>
                             <h4 style='text-decoration: underline; margin: 0'>Delivery Term</h4>
                             $delivery_term_detail
                         </section>
                     ";
-        }
+            }
 
-        if ($leadtime_detail) {
-            $html .= "
+            if ($leadtime_detail) {
+                $html .= "
                         <section style='display: grid; row-gap: 8px; margin: 16px 0'>
                             <h4 style='text-decoration: underline; margin: 0'>Leadtime</h4>
                             $leadtime_detail
                         </section>
                     ";
-        }
-        if ($scope_resp_company) {
-            $html .= "
+            }
+            if ($scope_resp_company) {
+                $html .= "
                         <section style='display: grid; row-gap: 8px; margin: 16px 0'>
                             <h4 style='text-decoration: underline; margin: 0'>Scope of Responsibilities PT Triatra Sinergia Pratama</h4>
                             $scope_resp_company
                         </section>
                     ";
-        }
-        if ($scope_resp_customer) {
-            $html .= "
+            }
+            if ($scope_resp_customer) {
+                $html .= "
                         <section style='display: grid; row-gap: 8px; margin: 16px 0'>
                             <h4 style='text-decoration: underline; margin: 0'>Scope of Responsibilities " . $pcr->quote->customer->company_name . "</h4>
                             $scope_resp_customer
                         </section>
                     ";
-        }
-        if ($specification_detail) {
-            $html .= "
+            }
+            if ($specification_detail) {
+                $html .= "
                         <section style='display: grid; row-gap: 8px; margin: 16px 0'>
                             <h4 style='text-decoration: underline; margin: 0'>Specification</h4>
                             $specification_detail
                         </section>
                     ";
-        }
-        if ($pcr->illustration) {
-            $filePath = app()->basePath("public/uploads/pcr/$pcr->illustration");
+            }
+            if ($pcr->illustration) {
+                $filePath = app()->basePath("public/uploads/pcr/$pcr->illustration");
 
-            if (file_exists($filePath)) {
-                // Membaca file gambar dan mengonversi ke base64
-                $imageData = base64_encode(file_get_contents($filePath));
-                $mimeType = mime_content_type($filePath); // Mendapatkan tipe MIME gambar
+                if (file_exists($filePath)) {
+                    // Membaca file gambar dan mengonversi ke base64
+                    $imageData = base64_encode(file_get_contents($filePath));
+                    $mimeType = mime_content_type($filePath); // Mendapatkan tipe MIME gambar
 
-                $html .= "
+                    $html .= "
                             <section style='display: grid; row-gap: 8px; margin: 16px 0'>
                                 <h4 style='text-decoration: underline; margin: 0'>Illustration</h4>
                                 <img src='data:$mimeType;base64,$imageData' alt='Illustration' width='250'>
                             </section>
                         ";
-            } else {
-                $data['result'] = NULL;
-                $data['message'] = 'No attachment in storage found!';
-                return response()->json(['data' => $data], 500);
+                } else {
+                    throw new \Exception('No attachment in storage found!');
+                }
             }
-        }
 
-        $html .= "</div>";
+            $html .= "</div>";
 
-        $dompdf->loadHtml($html);
+            $dompdf->loadHtml($html);
 
-        $dompdf->render();
+            $dompdf->render();
 
-        $fileName = 'Attachment Quote Lembar 2 - ' . $pcr->pcr_header_id_crm . ' - ' . date('Ymd') . '_' . uniqid();
-        $filePath = app()->basePath('public/uploads/pcr/' . $fileName . '.pdf');
+            $fileName = 'Attachment Quote Lembar 2 - ' . $pcr->pcr_header_id_crm . ' - ' . date('Ymd') . '_' . uniqid();
+            $filePath = app()->basePath('public/uploads/pcr/' . $fileName . '.pdf');
 
-        if ($pcr->attachment_quote_lembar_2 != null) {
             $oldFilePath = app()->basePath('public/uploads/pcr/') . str_replace("%20", " ", basename($pcr->attachment_quote_lembar_2)) . '.pdf';
-            if (file_exists($oldFilePath)) {
+            if ($pcr->attachment_quote_lembar_2 != null && file_exists($oldFilePath)) {
                 unlink($oldFilePath);
             }
+
+            file_put_contents($filePath, $dompdf->output());
+
+            $appUrl = env('API2');
+            $fileName = str_replace(' ', '%20', $fileName);
+
+            $pcr->update([
+                'attachment_quote_lembar_2' => $appUrl . "/pcr/attachment-lembar-2/" . $fileName,
+                'updated_at' => Carbon::now(),
+                'updated_by' => $userId
+            ]);
+
+            $data['result'] = "success";
+            $data['message'] = null;
+            return $data;
+        } catch (Exception $e) {
+            $data['result'] = "error";
+            $data['message'] = $e->getMessage();
+            return $data;
         }
-
-        file_put_contents($filePath, $dompdf->output());
-
-        $appUrl = env('API2');
-        $fileName = str_replace(' ', '%20', $fileName);
-
-        $pcr->update([
-            'attachment_quote_lembar_2' => $appUrl . "/pcr/attachment-lembar-2/" . $fileName,
-            'updated_at' => Carbon::now(),
-            'updated_by' => $userId
-        ]);
     }
 
     public function submitPCR(Request $request, $id)
@@ -1956,18 +1963,13 @@ class PriceCalculationRequestsController extends Controller
                     return response()->json(['data' => $data], 400);
                 }
 
-                if (($pcr->quote->transaction_type == "Job Order" || $pcr->quote->transaction_type == "General Overhaul") && $detail_component_data != null) {
-                    $detail_component_data = null;
-                }
+                $createLembar2 = $this->createLembar2($pcr, $userId, $parameter);
 
-                if ($pcr->quote->transaction_type == "Ordinary" && ($delivery_term_detail != null || $leadtime_detail != null) || $scope_resp_company != null || $scope_resp_customer != null) {
-                    $delivery_term_detail = null;
-                    $leadtime_detail = null;
-                    $scope_resp_company = null;
-                    $scope_resp_customer = null;
+                if ($createLembar2['result'] == "error") {
+                    $data['result'] = NULL;
+                    $data['message'] = $createLembar2['message'];
+                    return response()->json(['data' => $data], 500);
                 }
-
-                $this->createLembar2($pcr, $userId, $parameter);
 
                 $pcr = PriceCalculationRequest::with(['quote.customer', 'quote.employee', 'quote.workLocation', 'quote.spk', 'products', 'approval.organization.position'])
                     ->where('id', $id)
@@ -2441,18 +2443,13 @@ class PriceCalculationRequestsController extends Controller
                     ]);
                 }
 
-                if (($pcr->quote->transaction_type == "Job Order" || $pcr->quote->transaction_type == "General Overhaul") && $detail_component_data != null) {
-                    $detail_component_data = null;
-                }
+                $createLembar2 = $this->createLembar2($pcr, $userId, $parameter);
 
-                if ($pcr->quote->transaction_type == "Ordinary" && ($delivery_term_detail != null || $leadtime_detail != null || $scope_resp_company != null || $scope_resp_customer != null)) {
-                    $delivery_term_detail = null;
-                    $leadtime_detail = null;
-                    $scope_resp_company = null;
-                    $scope_resp_customer = null;
+                if ($createLembar2['result'] == "error") {
+                    $data['result'] = NULL;
+                    $data['message'] = $createLembar2['message'];
+                    return response()->json(['data' => $data], 500);
                 }
-
-                $this->createLembar2($pcr, $userId, $parameter);
 
                 $pcr->update([
                     'total_cogs' => $total_cogs,
@@ -2618,10 +2615,11 @@ class PriceCalculationRequestsController extends Controller
                         $conditions[] = $specialWhere;
                     if ($isApproval === true) {
                         $conditions[] = "pcrs.latest_status = 'Submitted by Sales'";
-                    }
-                    if ($workLocation != $seeAllDataLocation->value) {
-                        $conditions[] = "pcrs.need_support_ho = 'No' AND quotes.work_location_id = $workLocation";
                         $conditions[] = "workflow_details.position_id_included = $position";
+                    } else {
+                        if ($workLocation != $seeAllDataLocation->value) {
+                            $conditions[] = "quotes.work_location_id = $workLocation";
+                        }
                     }
                     $conditions[] = "quotes.transaction_type = '$transactionType'";
 
@@ -2637,9 +2635,16 @@ class PriceCalculationRequestsController extends Controller
                     $worksheet = $workbook->getActiveSheet();
 
                     $headerRow = [];
+                    $maskedHeaders = [];
 
-                    foreach ($fieldValues as $column) {
-                        $headerRow[] = $column;
+                    // Ambil maskedHeader dari $columns
+                    foreach ($columns as $column) {
+                        $maskedHeaders[$column['field']] = $column['maskedHeader'];
+                    }
+
+                    // Buat headerRow berdasarkan maskedHeader
+                    foreach ($fieldValues as $field) {
+                        $headerRow[] = $maskedHeaders[$field] ?? $field; // Gunakan maskedHeader jika tersedia, jika tidak gunakan nama field
                     }
 
                     $dataRows = [];
