@@ -154,9 +154,6 @@ trait TransactionApprovalTrait
                                                                    ->where('default_ora', '=', 1)
                                                                    ->first();
 
-                            // echo $dept_approver->department_id;
-                            // dd($array_data_approver);
-
                             $array_data_approver = $this->filterDataArray($array_data_approver, 'department', $dept_approver->department_id);
                         }
 
@@ -174,17 +171,6 @@ trait TransactionApprovalTrait
 
                         // Mengubah JSON string menjadi stdClass object
                         $approver = json_decode($json);
-
-                        // print_r($approver); exit();
-                    // } else {
-                    //     $approver = OrganizationAssignment::select('empSpr.id as approver_employee_id', 'empSpr.office_email', 'empSpr.user_id', 'trx_organization_assignments.id as approver_ora_id', 'positionOra.sname as position_name')
-                    //         ->where('position_id', $approverList[0])
-                    //         ->where('work_location_id', $locationId)
-                    //         ->leftJoin('ms_employees as empSpr', 'trx_organization_assignments.employee_id', '=', 'empSpr.id')
-                    //         ->leftJoin('ms_positions as positionOra', 'trx_organization_assignments.position_id', '=', 'positionOra.id')
-                    //         ->first();
-                    // }
-                    
 
                     if (!$approver) {
                         $levelProcess++; // Move to the next level
