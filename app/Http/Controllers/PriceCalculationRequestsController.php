@@ -27,6 +27,7 @@ use App\Http\Models\WorkflowDetail;
 use App\Http\Models\EmailQueue;
 use App\Http\Models\PriceCalculationRequestProduct;
 use App\Http\Models\WorkOrderLetter;
+use App\Http\Models\Position;
 use Illuminate\Http\Request;
 // use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Facades\DB;
@@ -644,10 +645,6 @@ class PriceCalculationRequestsController extends Controller
                         WHERE pcrs.latest_status = 'Submitted by Sales' 
                         AND workflow_details.position_id_included = $position 
                         AND quotes.transaction_type = '$transaction_type' " .
-                        ($workLocation != $seeAllDataLocation->value ?
-                            "AND pcrs.need_support_ho = 'No' 
-                        AND quotes.work_location_id = $workLocation" :
-                            "AND pcrs.need_support_ho = 'Yes'") . 
                         (($month && $year) ?
                             "AND MONTH(approvals.created_at) = " . $month . " AND YEAR(approvals.created_at) = " . $year :
                             "");
@@ -935,10 +932,11 @@ class PriceCalculationRequestsController extends Controller
                     $conditions[] = $specialWhere;
                 if ($isApproval === true) {
                     $conditions[] = "pcrs.latest_status = 'Submitted by Sales'";
-                }
-                if ($workLocation != $seeAllDataLocation->value) {
-                    $conditions[] = "pcrs.need_support_ho = 'No' AND quotes.work_location_id = $workLocation";
                     $conditions[] = "workflow_details.position_id_included = $position";
+                } else {
+                    if ($workLocation != $seeAllDataLocation->value) {
+                        $conditions[] = "quotes.work_location_id = $workLocation";
+                    }
                 }
                 $conditions[] = "quotes.transaction_type = '$transactionType'";
 
@@ -982,10 +980,11 @@ class PriceCalculationRequestsController extends Controller
                     $conditions[] = $specialWhere;
                 if ($isApproval === true) {
                     $conditions[] = "pcrs.latest_status = 'Submitted by Sales'";
-                }
-                if ($workLocation != $seeAllDataLocation->value) {
-                    $conditions[] = "pcrs.need_support_ho = 'No' AND quotes.work_location_id = $workLocation";
                     $conditions[] = "workflow_details.position_id_included = $position";
+                } else {
+                    if ($workLocation != $seeAllDataLocation->value) {
+                        $conditions[] = "quotes.work_location_id = $workLocation";
+                    }
                 }
                 $conditions[] = "quotes.transaction_type = '$transactionType'";
 
