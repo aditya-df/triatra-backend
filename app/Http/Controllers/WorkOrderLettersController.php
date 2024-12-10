@@ -746,8 +746,7 @@ class WorkOrderLettersController extends Controller
 
                     $count_data = DB::connection('main')->select($query, [
                         'position' => $position,
-                        'transaction_type' => $transaction_type,
-                        'workLocation' => $workLocation
+                        'transaction_type' => $transaction_type
                     ]);
 
                     $current_count = $count_data[0]->total ?? 0;
@@ -1216,7 +1215,7 @@ class WorkOrderLettersController extends Controller
                     $seeAllDataLocation = SystemConfig::where('id', 26)->first();
 
                     if (!empty($ids)) {
-                        $specialWhere = "pcrs.id IN (" . implode(',', array_map('intval', $ids)) . ")";
+                        $specialWhere = "spks.id IN (" . implode(',', array_map('intval', $ids)) . ")";
                     }
 
                     $related = [
