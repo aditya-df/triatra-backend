@@ -265,7 +265,7 @@ class WorkOrderLettersController extends Controller
                                         ->first();
 
                                     $approval = new ApprovalsController($this->globalController);
-                                    $response = $approval->approveSPK($approvalData, $auth->userId, $approvalData);
+                                    $response = $approval->approveSPK($approvalData, $auth->userId, $approvalData, "");
 
                                     if ($response["status"] != 200) {
                                         WorkOrderLetterProduct::where('spk_id', $existingSPK->id)->delete();
@@ -572,7 +572,7 @@ class WorkOrderLettersController extends Controller
                 </div>
             " : "
                 <div style='margin: 20px; font-family: Arial, sans-serif;'>
-                    <p>Dear " . $position . ",</p>
+                    <p>Dear " . $position->sname . ",</p>
                     <p>Please review and kindly approve the Surat Perintah Kerja (SPK) below to initiate the service order process.</p>
 
                     <h3>Request Detail:</h3>
@@ -1309,10 +1309,11 @@ class WorkOrderLettersController extends Controller
                         $conditions[] = $specialWhere;
                     if ($isApproval === true) {
                         $conditions[] = "spks.latest_status = 'Submitted by Sales'";
-                    }
-                    if ($workLocation != $seeAllDataLocation->value) {
                         $conditions[] = "workflow_details.position_id_included = $position";
-                        $conditions[] = "quotes.work_location_id = $workLocation";
+                    } else {
+                        if ($workLocation != $seeAllDataLocation->value) {
+                            $conditions[] = "quotes.work_location_id = $workLocation";
+                        }
                     }
                     $conditions[] = "quotes.transaction_type = '$transactionType'";
 
@@ -1328,9 +1329,16 @@ class WorkOrderLettersController extends Controller
                     $worksheet = $workbook->getActiveSheet();
 
                     $headerRow = [];
+                    $maskedHeaders = [];
 
-                    foreach ($fieldValues as $column) {
-                        $headerRow[] = $column;
+                    // Ambil maskedHeader dari $columns
+                    foreach ($columns as $column) {
+                        $maskedHeaders[$column['field']] = $column['maskedHeader'];
+                    }
+
+                    // Buat headerRow berdasarkan maskedHeader
+                    foreach ($fieldValues as $field) {
+                        $headerRow[] = $maskedHeaders[$field] ?? $field; // Gunakan maskedHeader jika tersedia, jika tidak gunakan nama field
                     }
 
                     $dataRows = [];
