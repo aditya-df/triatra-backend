@@ -5462,7 +5462,7 @@ class PurchaseAgreementController extends Controller
     }
 
     public function countListNeedApproval(Request $request) {
-         $bearerToken = $request->bearerToken();
+        $bearerToken = $request->bearerToken();
         if (!$bearerToken) {
             return response()->json([
                 'message' => 'Authentication required!'
@@ -5565,6 +5565,76 @@ class PurchaseAgreementController extends Controller
         ], 200);
 
 
+    }
+
+    public function countApprovalOutstanding($employee_id,$position_name) {
+
+        $countPurchaseAgreementQuery = "
+            SELECT COUNT(DISTINCT  trx_purchase_agreements.id,
+                                trx_quotes.quote_number_id_crm,
+                                trx_purchase_agreements.agreement_number,
+                                trx_purchase_agreements.request_date,
+                                trx_purchase_agreements.latest_status,
+                                trx_purchase_agreements.pjb_type) as total
+            FROM trx_purchase_agreements
+                LEFT JOIN trx_quotes ON trx_purchase_agreements.quote_id = trx_quotes.id
+                LEFT JOIN trx_purchase_agreement_products ON trx_purchase_agreements.id = trx_purchase_agreement_products.purchase_agreement_id
+                LEFT JOIN trx_quote_products ON trx_quotes.id = trx_quote_products.quote_id
+                LEFT JOIN `main-db`.trx_approvals ON  trx_purchase_agreements.approval_id = `main-db`.trx_approvals.id
+        ";
+
+        $countQueryAddendum = "
+            SELECT COUNT(DISTINCT  trx_addendums.id,
+                                trx_quotes.quote_number_id_crm,
+                                trx_purchase_agreements.agreement_number,
+                                trx_addendums.request_date,
+                                trx_addendums.latest_status,
+                                trx_purchase_agreements.pjb_type) as total
+            FROM trx_addendums
+                LEFT JOIN trx_purchase_agreements ON trx_addendums.purchase_agreement_id = trx_purchase_agreements.id
+                LEFT JOIN trx_quotes ON trx_purchase_agreements.quote_id = trx_quotes.id
+                LEFT JOIN trx_addendum_products ON trx_addendums.id = trx_addendum_products.addendum_id
+                LEFT JOIN trx_quote_products ON trx_quotes.id = trx_quote_products.quote_id
+                LEFT JOIN `main-db`.trx_approvals ON  trx_addendums.approval_id = `main-db`.trx_approvals.id
+        ";
+
+        if ($position_name === "LEGAL ASSOCIATE") {
+            $specialWherePjb = "((trx_approvals.processed = 'waiting' AND trx_approvals.employee_id = $employee_id) OR trx_purchase_agreements.latest_status = 'Pending approval by BOD')";
+            $specialWhereAddendum = "((trx_approvals.processed = 'waiting' AND trx_approvals.employee_id = $employee_id) OR trx_addendums.latest_status = 'Pending approval by BOD')";
+        } else {
+            $specialWherePjb = "(trx_approvals.processed = 'waiting' AND trx_approvals.employee_id = $employee_id)";
+            $specialWhereAddendum = "(trx_approvals.processed = 'waiting' AND trx_approvals.employee_id = $employee_id)";
+        }
+
+        if ($specialWherePjb) {
+            $countPurchaseAgreementQuery .= " WHERE ";
+            $conditions = [];
+            if ($specialWherePjb) {
+                $conditions[] = $specialWherePjb;
+            }
+
+            $countPurchaseAgreementQuery .= implode(' AND ', $conditions);
+        }
+
+        if ($specialWhereAddendum) {
+            $countQueryAddendum .= " WHERE ";
+            $conditions = [];
+            if ($specialWhereAddendum) {
+                $conditions[] = $specialWhereAddendum;
+            }
+
+            $countQueryAddendum .= implode(' AND ', $conditions);
+        }
+
+        $countQueryAddendum .= ";";
+        $countPurchaseAgreementQuery .= ";";
+        $totalCountPjb = DB::connection('crm')->select($countPurchaseAgreementQuery)[0]->total;
+        $totalCountAddendum = DB::connection('crm')->select($countQueryAddendum)[0]->total;
+
+        return [
+            "totalPjb" => $totalCountPjb,
+            "totalAddendum" => $totalCountAddendum,
+        ];
     }
 
     public function approvalSummary(Request $request)
