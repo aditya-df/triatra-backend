@@ -23,6 +23,7 @@ use App\Http\Models\WorkflowDetail;
 use App\Http\Models\EmailQueue;
 use App\Http\Models\WorkOrderLetter;
 use App\Http\Models\WorkOrderLetterProduct;
+use App\Http\Models\Position;
 use Illuminate\Http\Request;
 // use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Facades\DB;
@@ -30,6 +31,8 @@ use Illuminate\Support\Facades\Log;
 use Kreait\Firebase\Factory;
 use Kreait\Firebase\Messaging\CloudMessage;
 use Carbon\Carbon;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\IOFactory;
 
 class WorkOrderLettersController extends Controller
 {
@@ -503,12 +506,15 @@ class WorkOrderLettersController extends Controller
         try {
             $newApproval->save();
 
-            $position = $newApproval->workflowDetail->position->sname ?? null;
+            $positionIds = explode(', ', $newApproval->workflowDetail->position_id_included);
+            $positionId = $positionIds[0];
+
+            $position = Position::where('id', $positionId)->first();
 
             $bodyMail = $Quote->transaction_type == "Ordinary" ?
                 "
                 <div style='margin: 20px; font-family: Arial, sans-serif;'>
-                    <p>Dear " . $position . ",</p>
+                    <p>Dear " . $position->sname . ",</p>
                     <p>Please review and kindly approve the Surat Perintah Kerja (SPK) below to initiate the service order process. Please note that for service ordinary transactions, the system will proceed with automatic approval.</p>
 
                     <h3>Request Detail:</h3>
@@ -733,11 +739,10 @@ class WorkOrderLettersController extends Controller
                               JOIN `crm-db`.trx_quotes as quotes ON spks.quote_id = quotes.id
                               WHERE spks.latest_status = 'Submitted by Sales' 
                               AND workflow_details.position_id_included = :position 
-                              AND quotes.transaction_type = :transaction_type 
-                              AND quotes.work_location_id = :workLocation" . 
-                                (($month && $year) ?
+                              AND quotes.transaction_type = :transaction_type" .
+                              (($month && $year) ?
                               "AND MONTH(approvals.created_at) = " . $month . " AND YEAR(approvals.created_at) = " . $year :
-                                "");
+                              "");
 
                     $count_data = DB::connection('main')->select($query, [
                         'position' => $position,
@@ -1014,10 +1019,11 @@ class WorkOrderLettersController extends Controller
                     $conditions[] = $specialWhere;
                 if ($isApproval === true) {
                     $conditions[] = "spks.latest_status = 'Submitted by Sales'";
-                }
-                if ($workLocation != $seeAllDataLocation->value) {
                     $conditions[] = "workflow_details.position_id_included = $position";
-                    $conditions[] = "quotes.work_location_id = $workLocation";
+                } else {
+                    if ($workLocation != $seeAllDataLocation->value) {
+                        $conditions[] = "quotes.work_location_id = $workLocation";
+                    }
                 }
                 $conditions[] = "quotes.transaction_type = '$transactionType'";
 
@@ -1060,10 +1066,11 @@ class WorkOrderLettersController extends Controller
                     $conditions[] = $specialWhere;
                 if ($isApproval === true) {
                     $conditions[] = "spks.latest_status = 'Submitted by Sales'";
-                }
-                if ($workLocation != $seeAllDataLocation->value) {
                     $conditions[] = "workflow_details.position_id_included = $position";
-                    $conditions[] = "quotes.work_location_id = $workLocation";
+                } else {
+                    if ($workLocation != $seeAllDataLocation->value) {
+                        $conditions[] = "quotes.work_location_id = $workLocation";
+                    }
                 }
                 $conditions[] = "quotes.transaction_type = '$transactionType'";
 
