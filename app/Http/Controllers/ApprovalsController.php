@@ -293,8 +293,11 @@ class ApprovalsController extends BaseController
         $listTypeSPK = $spkController->listTypeSPK($request, $month, $year);
         $listTypeSPKData = $listTypeSPK->getData();
 
-        $purchaseAgreementController = new PurchaseAgreementController($this->globalController);
-        $outstandingApprovalPjb = $purchaseAgreementController->countApprovalOutstanding($findEmployee->id,$findOra->position->sname);
+        $outstandingApprovalPjb = 0;
+        if ($findOra->position->sname) {
+            $purchaseAgreementController = new PurchaseAgreementController($this->globalController);
+            $outstandingApprovalPjb = $purchaseAgreementController->countApprovalOutstanding($findEmployee->id,$findOra->position->sname);
+        }
 
         // query total data of each flow
         foreach ($flowDatas as $flow) {
