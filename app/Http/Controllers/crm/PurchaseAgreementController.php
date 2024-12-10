@@ -540,7 +540,7 @@ class PurchaseAgreementController extends Controller
                 $transaction_type = "pjb";
                 $bodyMail = "
                 <div style='margin: 20px; font-family: Arial, sans-serif; color: #333; max-width: 600px;'>
-                        <p><strong>Dear Name ".$get_emp->full_name.",</strong></p>
+                        <p><strong>Dear ".$get_emp->full_name.",</strong></p>
                         <p>Your PJB form is still incomplete. Please complete it at your earliest convenience.</p>
                         <div style='text-align: center; background-color: #FFFFFF; border-radius: 10px; padding: 20px; border: 1px solid #e0e0e0;'>
                             <h3 style='margin-top: 0; font-size: 18px; padding-bottom: 10px;'>". $purchase_agreement->agreement_number ."</h3>
@@ -711,7 +711,7 @@ class PurchaseAgreementController extends Controller
                 $bodyMail = "
 
                 <div style='margin: 20px; font-family: Arial, sans-serif; color: #333; max-width: 600px;'>
-                        <strong><p>Dear Name ".$purchaseAgreement->approval->employee->full_name.",</p></strong>
+                        <strong><p>Dear ".$purchaseAgreement->approval->employee->full_name.",</p></strong>
                         <p>Please review and approve the PJB. Please ensure all data is accurate and correct.</p>
 
                            <div style='display: flex; align-items: center; margin-bottom: 20px;'>
@@ -1304,7 +1304,7 @@ class PurchaseAgreementController extends Controller
                     $bodyMail = "
 
                     <div style='margin: 20px; font-family: Arial, sans-serif; color: #333; max-width: 600px;'>
-                                    <p><strong>Dear Name ".$bc_name.",</strong></p>
+                                    <p><strong>Dear ".$bc_name.",</strong></p>
                                                 <p>The PJB has been fully approved, please complete it by obtaining the customer's signature as soon as possible. </p>
                                                 <div style='text-align: center; background-color: #FFFFFF; border-radius: 10px; padding: 20px; border: 1px solid #e0e0e0;'>
                                             <img src='https://ik.imagekit.io/5axns476ml/WORK/PJB/PNG/signing.png?updatedAt=1732509011819' alt='Dikantor' width='50'>
@@ -1367,7 +1367,7 @@ class PurchaseAgreementController extends Controller
                     $bodyMail = "
 
                     <div style='margin: 20px; font-family: Arial, sans-serif; color: #333; max-width: 600px;'>
-                                        <p><strong>Dear Name ".$bc_name.",</strong></p>
+                                        <p><strong>Dear ".$bc_name.",</strong></p>
                                             <p>The PJB has been completed, you can review the document below. </p>
 
                                                     <div style='text-align: center; background-color: #FFFFFF; border-radius: 10px; padding: 20px; border: 1px solid #e0e0e0;'>
@@ -1423,7 +1423,7 @@ class PurchaseAgreementController extends Controller
                     $bodyMail = "
 
                     <div style='margin: 20px; font-family: Arial, sans-serif; color: #333; max-width: 600px;'>
-                                        <p><strong>Dear Name ".$bc_name.",</strong></p>
+                                        <p><strong>Dear ".$bc_name.",</strong></p>
                                             <p>The PJB has been completed, you can review the document below. </p>
 
                                             <div style='text-align: center; background-color: #FFFFFF; border-radius: 10px; padding: 20px; border: 1px solid #e0e0e0;'>
@@ -1658,7 +1658,7 @@ class PurchaseAgreementController extends Controller
                 $bodyMail = "
 
                 <div style='margin: 20px; font-family: Arial, sans-serif; color: #333; max-width: 600px;'>
-                        <strong><p>Dear Name ".$purchaseAgreement->approval->employee->full_name.",</p></strong>
+                        <strong><p>Dear ".$purchaseAgreement->approval->employee->full_name.",</p></strong>
                         <p>Please review and approve the PJB. Please ensure all data is accurate and correct.</p>
 
                            <div style='display: flex; align-items: center; margin-bottom: 20px;'>
@@ -4929,7 +4929,7 @@ class PurchaseAgreementController extends Controller
 
                         $bodyMail = "
                             <div style='margin: 20px; font-family: Arial, sans-serif; color: #333; max-width: 600px;'>
-                                <p>Dear Name ".$bc_name.",</p>
+                                <p>Dear ".$bc_name.",</p>
                                 <p>The PJB Addendum has been rejected. Please review the remarks below for necessary revisions.</p>
                                 <div style='text-align: center; background-color: #FFFFFF; border-radius: 10px; padding: 20px; border: 1px solid #e0e0e0;'>
                                     <img src='https://ik.imagekit.io/5axns476ml/WORK/PJB/PNG/Rejected.png?updatedAt=1732509012043' alt='cancel' width='50''>

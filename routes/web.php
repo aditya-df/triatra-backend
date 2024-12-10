@@ -191,120 +191,92 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
 
     // Gross Profit Margins
     $router->post('/gp-margin/index', [
-        // 'middleware' => 'access:GP MARGINS - INDEX',
         'uses' => 'GrossProfitStandardPricesController@index',
     ]);
     $router->post('/gp-margin/transaction-type', [
-        // 'middleware' => 'access:GP MARGINS - CREATE',
         'uses' => 'GrossProfitStandardPricesController@getTransactionTypes',
     ]);
     $router->post('/gp-margin/site', [
-        // 'middleware' => 'access:GP MARGINS - CREATE',
         'uses' => 'GrossProfitStandardPricesController@getSiteByName',
     ]);
     $router->post('/gp-margin/create', [
-        // 'middleware' => 'access:GP MARGINS - CREATE',
         'uses' => 'GrossProfitStandardPricesController@create',
     ]);
     $router->put('/gp-margin/update/{id}', [
-        // 'middleware' => 'access:GP MARGINS - UPDATE',
         'uses' => 'GrossProfitStandardPricesController@update',
     ]);
     $router->delete('/gp-margin/delete/{id}', [
-        // 'middleware' => 'access:GP MARGINS - DELETE',
         'uses' => 'GrossProfitStandardPricesController@delete',
     ]);
     $router->post('/gp-margin/export-data', [
-        // 'middleware' => 'access:GP MARGINS - INDEX',
         'uses' => 'GrossProfitStandardPricesController@exportData',
     ]);
     $router->get('/gp-margin/download-template', 'GrossProfitStandardPricesController@downloadTemplate', );
     $router->post('/gp-margin/import-data', [
-        // 'middleware' => 'access:GP MARGINS - UPLOAD',
         'uses' => 'GrossProfitStandardPricesController@uploadFile',
     ]);
 
     // PCR
     $router->get('/pcr/list-type-pcr', [
-        // 'middleware' => 'access:PCR - INDEX',
         'uses' => 'PriceCalculationRequestsController@listTypePCR',
     ]);
     $router->post('/pcr/index', [
-        // 'middleware' => 'access:PCR - INDEX',
         'uses' => 'PriceCalculationRequestsController@index',
     ]);
     $router->post('/pcr/save-approval', [
-        // 'middleware' => 'access:PCR - INDEX',
         'uses' => 'PriceCalculationRequestsController@saveApproval',
     ]);
     $router->get('/pcr/detail-approval/{id}', [
-        // 'middleware' => 'access:PCR - INDEX',
         'uses' => 'PriceCalculationRequestsController@getByIdApproval',
     ]);
     $router->get('/pcr/detail-price-calculation/{id}', [
-        // 'middleware' => 'access:PCR - INDEX',
         'uses' => 'PriceCalculationRequestsController@getByIdPriceCalculation',
     ]);
     $router->get('/pcr/product/{id}', [
-        // 'middleware' => 'access:PCR - INDEX',
         'uses' => 'PriceCalculationRequestsController@getProductById',
     ]);
     $router->post('/pcr/submit-product/{id}', [
-        // 'middleware' => 'access:PCR - INDEX',
         'uses' => 'PriceCalculationRequestsController@submitPCRProduct',
     ]);
     $router->post('/pcr/upload-attachment/{id}', [
-        // 'middleware' => 'access:PCR - INDEX',
         'uses' => 'PriceCalculationRequestsController@uploadAttachment',
     ]);
     $router->post('/pcr/delete-attachment/{id}', [
-        // 'middleware' => 'access:PCR - INDEX',
         'uses' => 'PriceCalculationRequestsController@deleteAttachment',
     ]);
     $router->post('/pcr/attachment/{id}', [
-        // 'middleware' => 'access:PCR - INDEX',
         'uses' => 'PriceCalculationRequestsController@getAttachment',
     ]);
     $router->get('/pcr/attachment-lembar-2/{attachment}', [
-        // 'middleware' => 'access:PCR - INDEX',
         'uses' => 'PriceCalculationRequestsController@getAttachmentLembar2',
     ]);
     $router->patch('/pcr/save-draft/{id}', [
-        // 'middleware' => 'access:PCR - INDEX',
         'uses' => 'PriceCalculationRequestsController@savePCR',
     ]);
     $router->post('/pcr/submit/{id}', [
-        // 'middleware' => 'access:PCR - INDEX',
         'uses' => 'PriceCalculationRequestsController@submitPCR',
     ]);
     $router->post('/pcr/export-data', [
-        // 'middleware' => 'access:PCR - INDEX',
         'uses' => 'PriceCalculationRequestsController@exportData',
     ]);
 
     // SPK
     $router->get('/spk/list-type-spk', [
-        // 'middleware' => 'access:SPK - INDEX',
         'uses' => 'WorkOrderLettersController@listTypeSPK',
     ]);
     $router->post('/spk/index', [
-        // 'middleware' => 'access:SPK - INDEX',
         'uses' => 'WorkOrderLettersController@index',
     ]);
     $router->post('/spk/save-approval', [
-        // 'middleware' => 'access:SPK - INDEX',
         'uses' => 'WorkOrderLettersController@saveApproval',
     ]);
     $router->get('/spk/{id}', [
-        // 'middleware' => 'access:SPK - INDEX',
         'uses' => 'WorkOrderLettersController@getById',
     ]);
     $router->get('/spk/product/{id}', [
-        // 'middleware' => 'access:SPK - INDEX',
         'uses' => 'WorkOrderLettersController@getProductById',
     ]);
     $router->post('/spk/export-data', [
-        // 'middleware' => 'access:SPK - INDEX',
         'uses' => 'WorkOrderLettersController@exportData',
     ]);
 
