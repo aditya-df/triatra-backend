@@ -119,13 +119,13 @@ class MailController extends Controller
         $body = $request->input('body');
         $link = $request->input('link');
 
-         // Find the first existing employee by ascending ID
-         $employee = Employee::orderBy('id', 'desc')->first();
+        // Find the first existing employee by ascending ID
+        $employee = Employee::orderBy('id', 'desc')->first();
 
-         if (!$employee) {
-             Log::error('Failed to find any employee in the database');
-             return response()->json(['error' => 'Employee not found'], 404);
-         }
+        if (!$employee) {
+            Log::error('Failed to find any employee in the database');
+            return response()->json(['error' => 'Employee not found'], 404);
+        }
 
         // Tautan reset password
         // $linkReset = url('/api2/reset-password?mail_to=' . urlencode($mailTo));
@@ -158,8 +158,8 @@ class MailController extends Controller
     }
 
     public function ResetPassword(Request $request)
-    {   
-        
+    {
+
         $mailTo = $request->input('mail_to');
         $subject = $request->input('subject');
         $body = $request->input('body');
@@ -173,13 +173,13 @@ class MailController extends Controller
             return response()->json(['error' => 'Employee not found'], 404);
         }
 
-        
+
         $emailQueue = new EmailQueue();
         $emailQueue->recipient_email = $mailTo;
         $emailQueue->subject = $subject;
         $emailQueue->email_type = 'triatra';
         $emailQueue->user_id_target = $employee->user->id;
-        $emailQueue->email_body_custom = "       
+        $emailQueue->email_body_custom = "
                 <div style='font-family: Arial, sans-serif; max-width: 600px; margin: auto; background-color: #FFFFFF; border-radius: 8px;'>
                     <div style='text-align: center;'>
                         <p style='color: #666;'>Looks like you’re resetting your password. Use this code to get it done:</p>

@@ -4,7 +4,7 @@ namespace App\Http\Models;
 use Illuminate\database\Eloquent\Model;
 use App\Http\Models\Crm\QuoteProduct;
 
-class PriceCalculationRequestProduct extends Model
+class PriceCalculationRequestProducts extends Model
 {
     // Define your model properties and relationships here.
 
@@ -20,15 +20,13 @@ class PriceCalculationRequestProduct extends Model
         'updated_at',
         'pcr_product_id_crm',
         'quantity',
+        'currency_product',
+        'gp_margin_standard_price',
+        'gp_margin_bottom_price',
+        'standard_price',
         'cogs',
         'bottom_price',
-        'standard_price',
-        'gp_margin_bottom_price',
-        'gp_margin_standard_price',
-        'amount_bottom_price',
-        'amount_standard_price',
-        'integration_status',
-        'uom'
+        'integration_status'
     ];
 
     protected $connection = 'crm';

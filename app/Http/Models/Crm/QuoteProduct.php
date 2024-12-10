@@ -1,7 +1,6 @@
 <?php
 namespace App\Http\Models\Crm;
 
-use App\Http\Models\PriceCalculationRequest;
 use Illuminate\database\Eloquent\Model;
 
 class QuoteProduct extends Model
@@ -49,11 +48,6 @@ class QuoteProduct extends Model
     public function quote()
     {
         return $this->belongsTo(Quote::class, 'quote_id', 'id');
-    }
-
-    public function pcrProduct()
-    {
-        return $this->hasOne(PriceCalculationRequest::class, 'quote_product_id', 'id');
     }
 
     // // assosiation

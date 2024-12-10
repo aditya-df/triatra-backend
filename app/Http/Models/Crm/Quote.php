@@ -7,7 +7,6 @@ use App\Http\Models\WorkLocation;
 use App\Http\Models\Employee;
 use App\Http\Models\Customer;
 use App\Http\Models\PriceCalculationRequest;
-use App\Http\Models\WorkOrderLetter;
 
 class Quote extends Model
 {
@@ -42,7 +41,7 @@ class Quote extends Model
         'work_location_id',
         'opportunity_id',
         'topic',
-        'approval_process_sales_price',
+        'approval_process',
         'quote_status_crm',
         'quote_status_reason_crm',
         'latest_status',
@@ -76,21 +75,6 @@ class Quote extends Model
     public function customer()
     {
         return $this->belongsTo(Customer::class, 'customer_id', 'id');
-    }
-
-    public function quoteProduct()
-    {
-        return $this->hasMany(QuoteProduct::class, 'quote_id', 'id');
-    }
-
-    public function pcr()
-    {
-        return $this->hasMany(PriceCalculationRequest::class, 'quote_id', 'id');
-    }
-
-    public function spk()
-    {
-        return $this->hasMany(WorkOrderLetter::class, 'quote_id', 'id');
     }
 
     // // assosiation

@@ -33,10 +33,7 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     $router->post('/purchase-agreement/approve','crm\PurchaseAgreementController@AcceptApproval');
     $router->post('/purchase-agreement/reject', 'crm\PurchaseAgreementController@RejectApproval');
     $router->get('/purchase-agreement/approval/approval-monitoring','crm\PurchaseAgreementController@approvalMonitoring');
-    $router->get('/purchase-agreement/approval/list-approval-monitoring','crm\PurchaseAgreementController@listApprovalMonitoring');
-    $router->get('/purchase-agreement/approval/list-need-approval','crm\PurchaseAgreementController@listNeedApproval');
     $router->get('/purchase-agreement/approval/approval-summary','crm\PurchaseAgreementController@approvalSummary');
-    $router->get('/purchase-agreement/approval/list-approver/{id}','crm\PurchaseAgreementController@getApproverList');
     $router->get("/purchase-agreement/pdf/generate-pdf/{id}",'crm\PurchaseAgreementController@generatePdf');
     $router->put("/purchase-agreement/status/update/{id}",'crm\PurchaseAgreementController@updateStatus');
 
@@ -1128,9 +1125,9 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
 
     // Email
     $router->post('/send-mail-notification', 'MailController@sendEmailForWebTriatra');
-
-    $router->post('/send-mail-forgot', 'MailController@SendForgotPassword');
-
+    
+    $router->post('/send-mail-forgot', 'MailController@SendForgotPassword'); 
+    
     $router->post('/reset-password', 'MailController@ResetPassword');
     // END Email
 

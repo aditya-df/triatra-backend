@@ -33,20 +33,9 @@ class VendorHeldStocksController extends Controller
     // Regex untuk mendeteksi emoticon dan karakter Unicode tertentu
     protected $emojiPattern = '/[\x{1F600}-\x{1F64F}|\x{1F300}-\x{1F5FF}|\x{1F680}-\x{1F6FF}|\x{1F700}-\x{1F77F}|\x{2600}-\x{26FF}|\x{2700}-\x{27BF}]/u';
 
-    protected $sapConfig;
-
     public function __construct(GlobalController $globalController)
     {
         $this->globalController = $globalController;
-        $this->sapConfig = [
-            'ashost' => env('SAP_AHOST'),
-            'sysnr' => env('SAP_SYSNR'),
-            'client' => env('SAP_CLIENT'),
-            'user' => env('SAP_USER'),
-            'passwd' => env('SAP_PASSWORD'),
-            'trace' => SapConnection::TRACE_LEVEL_OFF,
-            // 'saprouter' => env('SAP_SAPROUTER'),
-        ];
     }
 
     public function getTotalTransaction(Request $request)
@@ -430,7 +419,15 @@ class VendorHeldStocksController extends Controller
                     $checkRule = SystemConfig::where('id', 66)->first();
 
                     $error_log = "error:import resource SAP config";
-                    $config = $this->sapConfig;
+                    $config = [
+                        'ashost' => env('SAP_AHOST'),
+                        'sysnr' => env('SAP_SYSNR'),
+                        'client' => env('SAP_CLIENT'),
+                        'user' => env('SAP_USER'),
+                        'passwd' => env('SAP_PASSWORD'),
+                        'trace' => SapConnection::TRACE_LEVEL_OFF,
+                        // 'saprouter' => env('SAP_SAPROUTER'),
+                    ];
 
                     $error_log = "error:create connection SAP";
                     try {
@@ -922,7 +919,15 @@ class VendorHeldStocksController extends Controller
         $checkRule = SystemConfig::where('id', 66)->first();
 
         $error_log = "error:import resource SAP config";
-        $config = $this->sapConfig;
+        $config = [
+            'ashost' => env('SAP_AHOST'),
+            'sysnr' => env('SAP_SYSNR'),
+            'client' => env('SAP_CLIENT'),
+            'user' => env('SAP_USER'),
+            'passwd' => env('SAP_PASSWORD'),
+            'trace' => SapConnection::TRACE_LEVEL_OFF,
+            // 'saprouter' => env('SAP_SAPROUTER'),
+        ];
 
         $error_log = "error:create connection SAP";
         try {
@@ -1383,7 +1388,14 @@ class VendorHeldStocksController extends Controller
 
         // Buat koneksi ke SAP
         $error_log = "error:import resource SAP config";
-        $config = $this->sapConfig;
+        $config = [
+            'ashost' => env('SAP_AHOST'),
+            'sysnr' => env('SAP_SYSNR'),
+            'client' => env('SAP_CLIENT'),
+            'user' => env('SAP_USER'),
+            'passwd' => env('SAP_PASSWORD'),
+            'trace' => SapConnection::TRACE_LEVEL_OFF,
+        ];
 
         $error_log = "error:create connection SAP";
         if ($vhsRequest->sales_order == null) {
@@ -2196,7 +2208,14 @@ class VendorHeldStocksController extends Controller
 
                 // Buat koneksi ke SAP
                 $error_log = "error:import resource SAP config";
-                $config = $this->sapConfig;
+                $config = [
+                    'ashost' => env('SAP_AHOST'),
+                    'sysnr' => env('SAP_SYSNR'),
+                    'client' => env('SAP_CLIENT'),
+                    'user' => env('SAP_USER'),
+                    'passwd' => env('SAP_PASSWORD'),
+                    'trace' => SapConnection::TRACE_LEVEL_OFF,
+                ];
 
                 $error_log = "error:create connection SAP";
 
@@ -2420,32 +2439,39 @@ class VendorHeldStocksController extends Controller
 
         // Buat koneksi ke SAP
         $error_log = "error:import resource SAP config";
-        $config = $this->sapConfig;
+        $config = [
+            'ashost' => env('SAP_AHOST'),
+            'sysnr' => env('SAP_SYSNR'),
+            'client' => env('SAP_CLIENT'),
+            'user' => env('SAP_USER'),
+            'passwd' => env('SAP_PASSWORD'),
+            'trace' => SapConnection::TRACE_LEVEL_OFF,
+        ];
 
         $error_log = "error:create connection SAP";
         try {
             $options = ['use_function_desc_cache' => false];
             $c = new SapConnection($config, $options);
 
-            // Untuk mendapatkan warehouse number (LGNUM)
-            $error_log = "error:processing results (Get Warehouse Number)";
-            $f_likp = $c->getFunction('RFC_READ_TABLE');
-            $result_likp = $f_likp->invoke([
-                'QUERY_TABLE' => 'LIKP',
-                'DELIMITER' => '|',
-                'OPTIONS' => [
-                    [
-                        "TEXT" => "VBELN = '$deliveryOrder'"
-                    ]
-                ],
-                'FIELDS' => [
-                    [
-                        "FIELDNAME" => "LGNUM",
-                        "TYPE" => "C",
-                        "FIELDTEXT" => "Warehouse Number / Warehouse Complex"
-                    ],
-                ]
-            ]);
+                    // Untuk mendapatkan warehouse number (LGNUM)
+                    $error_log = "error:processing results (Get Warehouse Number)";
+                    $f_likp = $c->getFunction('RFC_READ_TABLE');
+                    $result_likp = $f_likp->invoke([
+                        'QUERY_TABLE' => 'LIKP',
+                        'DELIMITER' => '|',
+                        'OPTIONS' => [
+                            [
+                                "TEXT" => "VBELN = '$deliveryOrder'"
+                            ]
+                        ],
+                        'FIELDS' => [
+                            [
+                                "FIELDNAME" => "LGNUM",
+                                "TYPE" => "C",
+                                "FIELDTEXT" => "Warehouse Number / Warehouse Complex"
+                            ],
+                        ]
+                    ]);
 
             if (count($result_likp['DATA']) == 0) {
                 $data['result'] = "Warehouse number not found";
@@ -2455,25 +2481,25 @@ class VendorHeldStocksController extends Controller
 
             $warehouseNumber = trim($result_likp['DATA'][0]["WA"]);
 
-            // Untuk mengecek apakah sudah Confirm TO
-            $error_log = "error:processing results (Check Confirm TO)";
-            $f_ltap = $c->getFunction('RFC_READ_TABLE');
-            $result_ltap = $f_ltap->invoke([
-                'QUERY_TABLE' => 'LTAP',
-                'DELIMITER' => '|',
-                'OPTIONS' => [
-                    [
-                        "TEXT" => "LGNUM = '$warehouseNumber' AND TANUM = '$transferOrder'"
-                    ]
-                ],
-                'FIELDS' => [
-                    [
-                        "FIELDNAME" => "PQUIT",
-                        "TYPE" => "C",
-                        "FIELDTEXT" => "Indicator: confirmation complete"
-                    ],
-                ]
-            ]);
+                    // Untuk mengecek apakah sudah Confirm TO
+                    $error_log = "error:processing results (Check Confirm TO)";
+                    $f_ltap = $c->getFunction('RFC_READ_TABLE');
+                    $result_ltap = $f_ltap->invoke([
+                        'QUERY_TABLE' => 'LTAP',
+                        'DELIMITER' => '|',
+                        'OPTIONS' => [
+                            [
+                                "TEXT" => "LGNUM = '$warehouseNumber' AND TANUM = '$transferOrder'"
+                            ]
+                        ],
+                        'FIELDS' => [
+                            [
+                                "FIELDNAME" => "PQUIT",
+                                "TYPE" => "C",
+                                "FIELDTEXT" => "Indicator: confirmation complete"
+                            ],
+                        ]
+                    ]);
 
             $checkConfirmTO = trim($result_ltap['DATA'][0]["WA"]);
 
@@ -2722,7 +2748,14 @@ class VendorHeldStocksController extends Controller
 
             // Cek stok di SAP
             $error_log = "error:import resource SAP config";
-            $config = $this->sapConfig;
+            $config = [
+                'ashost' => env('SAP_AHOST'),
+                'sysnr' => env('SAP_SYSNR'),
+                'client' => env('SAP_CLIENT'),
+                'user' => env('SAP_USER'),
+                'passwd' => env('SAP_PASSWORD'),
+                'trace' => SapConnection::TRACE_LEVEL_OFF,
+            ];
 
             $error_log = "error:create connection SAP";
             try {
@@ -2938,32 +2971,39 @@ class VendorHeldStocksController extends Controller
 
                 // Buat koneksi ke SAP
                 $error_log = "error:import resource SAP config";
-                $config = $this->sapConfig;
+                $config = [
+                    'ashost' => env('SAP_AHOST'),
+                    'sysnr' => env('SAP_SYSNR'),
+                    'client' => env('SAP_CLIENT'),
+                    'user' => env('SAP_USER'),
+                    'passwd' => env('SAP_PASSWORD'),
+                    'trace' => SapConnection::TRACE_LEVEL_OFF,
+                ];
 
                 $error_log = "error:create connection SAP";
                 try {
                     $options = ['use_function_desc_cache' => false];
                     $c = new SapConnection($config, $options);
 
-                    $error_log = "error:access function SAP";
-                    // Get amount
-                    $f_vbak = $c->getFunction('RFC_READ_TABLE');
-                    $result_vbak = $f_vbak->invoke([
-                        'QUERY_TABLE' => 'VBAK',
-                        'DELIMITER' => '|',
-                        'OPTIONS' => [
-                            [
-                                "TEXT" => "VBELN = '$vhsRequest->sales_order'"
-                            ]
-                        ],
-                        'FIELDS' => [
-                            [
-                                "FIELDNAME" => "NETWR",
-                                "TYPE" => "C",
-                                "FIELDTEXT" => "Net Value of the Sales Order in Document Currency"
-                            ],
-                        ]
-                    ]);
+                            $error_log = "error:access function SAP";
+                            // Get amount
+                            $f_vbak = $c->getFunction('RFC_READ_TABLE');
+                            $result_vbak = $f_vbak->invoke([
+                                'QUERY_TABLE' => 'VBAK',
+                                'DELIMITER' => '|',
+                                'OPTIONS' => [
+                                    [
+                                        "TEXT" => "VBELN = '$vhsRequest->sales_order'"
+                                    ]
+                                ],
+                                'FIELDS' => [
+                                    [
+                                        "FIELDNAME" => "NETWR",
+                                        "TYPE" => "C",
+                                        "FIELDTEXT" => "Net Value of the Sales Order in Document Currency"
+                                    ],
+                                ]
+                            ]);
 
                     $amount = trim($result_vbak['DATA'][0]["WA"]) * 100;
 
@@ -3140,8 +3180,14 @@ class VendorHeldStocksController extends Controller
 
                     // Buat koneksi ke SAP
                     $error_log = "error:import resource SAP config";
-                    $config = $this->sapConfig;
-
+                    $config = [
+                        'ashost' => env('SAP_AHOST'),
+                        'sysnr' => env('SAP_SYSNR'),
+                        'client' => env('SAP_CLIENT'),
+                        'user' => env('SAP_USER'),
+                        'passwd' => env('SAP_PASSWORD'),
+                        'trace' => SapConnection::TRACE_LEVEL_OFF,
+                    ];
                     try {
                         $options = ['use_function_desc_cache' => false];
                         $c = new SapConnection($config, $options);
@@ -3192,23 +3238,23 @@ class VendorHeldStocksController extends Controller
                             throw new \Exception("$error_log : $errorDetails");
                         }
 
-                        $f_vbak = $c->getFunction('RFC_READ_TABLE');
-                        $result_vbak = $f_vbak->invoke([
-                            'QUERY_TABLE' => 'VBAK',
-                            'DELIMITER' => '|',
-                            'OPTIONS' => [
-                                [
-                                    "TEXT" => "VBELN = '$vhsRequest->sales_order'"
-                                ]
-                            ],
-                            'FIELDS' => [
-                                [
-                                    "FIELDNAME" => "NETWR",
-                                    "TYPE" => "C",
-                                    "FIELDTEXT" => "Net Value of the Sales Order in Document Currency"
-                                ],
-                            ]
-                        ]);
+                                $f_vbak = $c->getFunction('RFC_READ_TABLE');
+                                $result_vbak = $f_vbak->invoke([
+                                    'QUERY_TABLE' => 'VBAK',
+                                    'DELIMITER' => '|',
+                                    'OPTIONS' => [
+                                        [
+                                            "TEXT" => "VBELN = '$vhsRequest->sales_order'"
+                                        ]
+                                    ],
+                                    'FIELDS' => [
+                                        [
+                                            "FIELDNAME" => "NETWR",
+                                            "TYPE" => "C",
+                                            "FIELDTEXT" => "Net Value of the Sales Order in Document Currency"
+                                        ],
+                                    ]
+                                ]);
 
                         $amount = trim($result_vbak['DATA'][0]["WA"]) * 100;
 
@@ -3620,7 +3666,14 @@ class VendorHeldStocksController extends Controller
                 }
 
                 $error_log = "error:import resource SAP config";
-                $config = $this->sapConfig;
+                $config = [
+                    'ashost' => env('SAP_AHOST'),
+                    'sysnr' => env('SAP_SYSNR'),
+                    'client' => env('SAP_CLIENT'),
+                    'user' => env('SAP_USER'),
+                    'passwd' => env('SAP_PASSWORD'),
+                    'trace' => SapConnection::TRACE_LEVEL_OFF,
+                ];
 
                 $error_log = "error:create connection SAP";
                 try {

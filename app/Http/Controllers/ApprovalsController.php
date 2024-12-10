@@ -41,8 +41,6 @@ use App\Http\Controllers\GlobalController;
 use App\Http\Models\Crm\Quote;
 use App\Http\Models\Crm\QuoteProduct;
 use App\Http\Models\PriceCalculationRequest;
-use App\Http\Models\WorkLocation;
-use App\Http\Models\WorkOrderLetter;
 use Kreait\Firebase\Factory;
 use Kreait\Firebase\Messaging\CloudMessage;
 use Illuminate\Support\Facades\Log;
@@ -633,7 +631,6 @@ class ApprovalsController extends BaseController
             // update aproval_id
             $existingData = Approval::findOrFail($approvalId);
             $existingData->processed = 'approved';
-            $existingData->updated_by = $userId;
 
             $existingData->save();
             DB::commit();
@@ -1003,7 +1000,6 @@ class ApprovalsController extends BaseController
             // update aproval_id
             $existingData = Approval::findOrFail($approvalId);
             $existingData->processed = $statusNew;
-            $existingData->updated_by = $userId;
 
             $existingData->save();
             DB::commit();
@@ -2949,7 +2945,7 @@ class ApprovalsController extends BaseController
             } else {
                 $bodyMail = "
                                    <div style='margin: 20px; font-family: Arial, sans-serif; color: #333; max-width: 600px;'>
-                                                    <p>Dear " . $position . ",</p>
+                                                    <p>Dear ".$position.",</p>
                                                     <p>Please review and approve the sales price for the following quote, as the sales price is below the standard:</p>
 
                                                     <div style='display: flex; align-items: center; margin-bottom: 20px;'>
@@ -2957,7 +2953,7 @@ class ApprovalsController extends BaseController
                                                             alt='" . $data_sales_price->employee->full_name . "'
                                                             style='border-radius: 50%; width: 48px; height: 48px; margin-right: 10px;'>
                                                         <div>
-                                                            <strong style='display: block;'>" . $data_sales_price->employee->full_name . "</strong>
+                                                            <strong style='display: block;'>".$data_sales_price->employee->full_name."</strong>
                                                             <span style='color: #888;'>Requester</span>
                                                         </div>
                                                     </div>
@@ -2967,58 +2963,58 @@ class ApprovalsController extends BaseController
                                                         <table style='width: 100%; border-collapse: collapse; background-color: #FFFFFF; border-radius: 8px; overflow: hidden;'>
                                                             <tr style='background-color: #f0f0f0;'>
                                                                 <th style='text-align: left; padding: 10px; font-weight: normal;'>Quote</th>
-                                                                <td style='padding: 10px;'>" . $data_sales_price->quote_no_crm . "</td>
+                                                                <td style='padding: 10px;'>".$data_sales_price->quote_number."</td>
                                                             </tr>
                                                             <tr>
                                                                 <th style='text-align: left; padding: 10px; font-weight: normal;'>Requester</th>
-                                                                <td style='padding: 10px;'>" . $data_sales_price->employee->full_name . "</td>
+                                                                <td style='padding: 10px;'>".$data_sales_price->employee->full_name."</td>
                                                             </tr>
                                                             <tr style='background-color: #f0f0f0;'>
                                                                 <th style='text-align: left; padding: 10px; font-weight: normal;'>Datetime</th>
-                                                                <td style='padding: 10px;'>" . $data_sales_price->created_at . "</td>
+                                                                <td style='padding: 10px;'>".$data_sales_price->created_at."</td>
                                                             </tr>
                                                             <tr>
                                                                 <th style='text-align: left; padding: 10px; font-weight: normal;'>Transaction Type</th>
-                                                                <td style='padding: 10px;'>" . $data_sales_price->transaction_type . "</td>
+                                                                <td style='padding: 10px;'>".$data_sales_price->transaction_type."</td>
                                                             </tr>
                                                             <tr style='background-color: #f0f0f0;'>
                                                                 <th style='text-align: left; padding: 10px; font-weight: normal;'>Opportunity Topic</th>
-                                                                <td style='padding: 10px;'>" . $data_sales_price->topic . "</td>
+                                                                <td style='padding: 10px;'>".$data_sales_price->topic."</td>
                                                             </tr>
                                                             <tr>
                                                                 <th style='text-align: left; padding: 10px; font-weight: normal;'>Sold to Party</th>
-                                                                <td style='padding: 10px;'>" . $data_sales_price->customer->company_name . "</td>
+                                                                <td style='padding: 10px;'>".$data_sales_price->customer->company_name."</td>
                                                             </tr>
                                                             <tr style='background-color: #f0f0f0;'>
                                                                 <th style='text-align: left; padding: 10px; font-weight: normal;'>Site Triatra</th>
-                                                                <td style='padding: 10px;'>" . $data_sales_price->workLocation->sname . "</td>
+                                                                <td style='padding: 10px;'>".$data_sales_price->workLocation->sname."</td>
                                                             </tr>
                                                         <tr>
                                                             <th style='text-align: left; padding: 10px; font-weight: normal;'>Total Standard Price</th>
-                                                            <td style='padding: 10px;'> " . $data_sales_price->currency . " " . number_format($data_sales_price->total_standard_price, 2) . " </td>
+                                                            <td style='padding: 10px;'> ".$data_sales_price->currency . " " . number_format($data_sales_price->total_standard_price, 2)." </td>
                                                         </tr>
                                                         <tr style='background-color: #f0f0f0;'>
                                                             <th style='text-align: left; padding: 10px; font-weight: normal;'>Total Sales Price</th>
-                                                            <td style='padding: 10px;'> " . $data_sales_price->currency . " " . number_format($data_sales_price->total_sales_price, 2) . " </td>
+                                                            <td style='padding: 10px;'> ".$data_sales_price->currency . " " . number_format($data_sales_price->total_sales_price, 2)." </td>
                                                         </tr>
                                                         <tr>
                                                             <th style='text-align: left; padding: 10px; font-weight: normal;'>Total %GP Standard Price</th>
-                                                            <td style='padding: 10px;'> " . number_format($data_sales_price->total_gp_margin_standard_price, 2) . " %</td>
+                                                            <td style='padding: 10px;'> ".number_format($data_sales_price->total_gp_margin_standard_price, 2)." %</td>
                                                         </tr>
                                                         <tr style='background-color: #f0f0f0;'>
                                                             <th style='text-align: left; padding: 10px; font-weight: normal;'>Total %Discount</th>
-                                                            <td style='padding: 10px;'> " . number_format($data_sales_price->total_discount, 2) . " %</td>
+                                                            <td style='padding: 10px;'> ".number_format($data_sales_price->total_discount, 2)." %</td>
                                                         </tr>
                                                         <tr>
                                                             <th style='text-align: left; padding: 10px; font-weight: normal;'>Total %GP Sales Price</th>
-                                                            <td style='padding: 10px;'> " . number_format($data_sales_price->total_gp_margin_sales_price, 2) . " %</td>
+                                                            <td style='padding: 10px;'> ".number_format($data_sales_price->total_gp_margin_sales_price, 2)." %</td>
                                                         </tr>
                                                         </table>
                                                     </div>
 
                                                     <!-- Approval Button -->
-                                                    <div style=' margin-top: 20px; text-align: center; '>
-                                                        <a href='" . env('URL_MOBILE') . "/approval-sales-price/' target='_blank'
+                                                    <div style=' margin-top: 20px; text-align: center;'>
+                                                        <a href='". env('URL_MOBILE') ."/approval-sales-price/' target='_blank'
                                                             style='display: inline-block; padding: 12px 24px; font-size: 16px; color: white; background-color: #FB7B70; border-radius: 5px; text-decoration: none;'>
                                                             Click here to access
                                                         </a>
@@ -3069,7 +3065,7 @@ class ApprovalsController extends BaseController
                          <table style='width: 100%; border-collapse: collapse; background-color: #FFFFFF; border-radius: 8px; overflow: hidden;'>
                             <tr style='background-color: #f0f0f0;'>
                                 <th style='text-align: left; padding: 10px; font-weight: normal;'>Approver</th>
-                                 <td style='padding: 10px;'>" . $data_sales_price->approval->employee->full_name . " - " . $data_sales_price->approval->organization->position->sname . "</td>
+                                 <td style='padding: 10px;'>" . $data_sales_price->approval->employee->full_name . " - ".$data_sales_price->approval->organization->position->sname."</td>
                             </tr>
                             <tr>
                                <th style='text-align: left; padding: 10px; font-weight: normal;'>Datetime Approval</th>
@@ -3089,7 +3085,7 @@ class ApprovalsController extends BaseController
                         <table style='width: 100%; border-collapse: collapse; background-color: #FFFFFF; border-radius: 8px; overflow: hidden;'>
                              <tr style='background-color: #f0f0f0;'>
                                     <th style='text-align: left; padding: 10px; font-weight: normal;'>Quote</th>
-                                    <td style='padding: 10px;'>" . $data_sales_price->quote_no_crm . "</td>
+                                    <td style='padding: 10px;'>" . $data_sales_price->quote_number . "</td>
                                 </tr>
                                 <tr>
                                      <th style='text-align: left; padding: 10px; font-weight: normal;'>Requester</th>
@@ -3416,7 +3412,7 @@ class ApprovalsController extends BaseController
 
             $bodyMail = "
                         <div style='margin: 20px; font-family: Arial, sans-serif; color: #333; max-width: 600px;'>
-                        <p>Dear " . $data_sales_price->employee->full_name . "</p>
+                        <p>Dear ".$data_sales_price->employee->full_name."</p>
                         <p>We regret to inform you that the sales price for the following quote has been rejected:</p>
 
                         <div style='display: flex; align-items: center; margin-bottom: 20px;'>
@@ -3424,7 +3420,7 @@ class ApprovalsController extends BaseController
                                     alt='" . $data_sales_price->approval->employee->full_name . "'
                                     style='border-radius: 50%; width: 48px; height: 48px; margin-right: 10px;'>
                                 <div>
-                                <strong style='display: block;'>" . $data_sales_price->approval->employee->full_name . "</strong>
+                                <strong style='display: block;'>".$data_sales_price->approval->employee->full_name."</strong>
                                 <span style='color: #888;'>Requester</span>
                             </div>
                         </div>
@@ -3435,15 +3431,15 @@ class ApprovalsController extends BaseController
                          <table style='width: 100%; border-collapse: collapse; background-color: #FFFFFF; border-radius: 8px; overflow: hidden;'>
                           <tr style='background-color: #f0f0f0;'>
                                <th style='text-align: left; padding: 10px; font-weight: normal;'>Approver</th>
-                                <td style='padding: 10px;'>" . $data_sales_price->approval->employee->full_name . "</td>
+                                <td style='padding: 10px;'>". $data_sales_price->approval->employee->full_name."</td>
                             </tr>
                             <tr>
                                <th style='text-align: left; padding: 10px; font-weight: normal;'>Datetime Approval</th>
-                                <td style='padding: 10px;'>" . $data_sales_price->created_at . "</td>
+                                <td style='padding: 10px;'>".$data_sales_price->created_at."</td>
                             </tr>
                              <tr style='background-color: #f0f0f0;'>
                                <th style='text-align: left; padding: 10px; font-weight: normal;'>Approval Step</th>
-                                <td style='padding: 10px;'>" . $data_sales_price->approval_process_sales_price . "</td>
+                                <td style='padding: 10px;'>".$data_sales_price->approval_process_sales_price."</td>
                             </tr>
                         </table>
                         </div>
@@ -3454,7 +3450,7 @@ class ApprovalsController extends BaseController
                                     alt='" . $data_sales_price->employee->full_name . "'
                                     style='border-radius: 50%; width: 48px; height: 48px; margin-right: 10px;'>
                                 <div>
-                                <strong style='display: block;'>" . $data_sales_price->employee->full_name . "</strong>
+                                <strong style='display: block;'>".$data_sales_price->employee->full_name."</strong>
                                 <span style='color: #888;'>Requester</span>
                             </div>
                         </div>
@@ -3465,27 +3461,27 @@ class ApprovalsController extends BaseController
                             <table style='width: 100%; border-collapse: collapse; background-color: #FFFFFF; border-radius: 8px; overflow: hidden;'>
                              <tr style='background-color: #f0f0f0;'>
                                <th style='text-align: left; padding: 10px; font-weight: normal;'>Quote</th>
-                                <td style='padding: 10px;'>" . $data_sales_price->quote_no_crm . "</td>
+                                <td style='padding: 10px;'>". $data_sales_price->quote_no_crm."</td>
                             </tr>
                             <tr>
                                <th style='text-align: left; padding: 10px; font-weight: normal;'>Requester</th>
-                                <td style='padding: 10px;'>" . $data_sales_price->employee->full_name . "</td>
+                                <td style='padding: 10px;'>". $data_sales_price->employee->full_name."</td>
                             </tr>
                              <tr style='background-color: #f0f0f0;'>
                                <th style='text-align: left; padding: 10px; font-weight: normal;'>Datetime</th>
-                                <td style='padding: 10px;'>" . $data_sales_price->created_at . "</td>
+                                <td style='padding: 10px;'>". $data_sales_price->created_at."</td>
                             </tr>
                             <tr>
                                <th style='text-align: left; padding: 10px; font-weight: normal;'>Transaction Type</th>
-                                <td style='padding: 10px;'>" . $data_sales_price->transaction_type . "</td>
+                                <td style='padding: 10px;'>". $data_sales_price->transaction_type."</td>
                             </tr>
                              <tr style='background-color: #f0f0f0;'>
                                <th style='text-align: left; padding: 10px; font-weight: normal;'>Opportunity Topic</th>
-                                <td style='padding: 10px;'>" . $data_sales_price->topic . "</td>
+                                <td style='padding: 10px;'>". $data_sales_price->topic."</td>
                             </tr>
                             <tr>
                                <th style='text-align: left; padding: 10px; font-weight: normal;'>Site Triatra</th>
-                                <td style='padding: 10px;'>" . $data_sales_price->workLocation->sname . "</td>
+                                <td style='padding: 10px;'>". $data_sales_price->workLocation->sname."</td>
                             </tr>
                             <tr style='background-color: #f0f0f0;'>
                                 <th style='text-align: left; padding: 10px; font-weight: normal;'>Total Sales Price</th>

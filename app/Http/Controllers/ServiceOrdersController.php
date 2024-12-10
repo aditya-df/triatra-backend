@@ -155,7 +155,7 @@
                                                     "FINISH_DATE" => date("Ymd", strtotime($finish_date)),
                                                     "EQUIPMENT" => $equipment,
                                                     "SERIALNO" => $serial_no,
-                                                    "DEVICEDATA" => $device_data,
+                                                    "DEVICEDATA" => $oppty_id,
                                                 ]
                                             ],
                         'IT_HEADER_UP' =>   [
@@ -200,7 +200,6 @@
                         $error_log = "error:function run with error";
                         if(strpos($message, "saved with number") !== false){
                             // echo "Found!";
-                            // dd($message);
                             $explode = explode(' ', $message);
                             if(count($explode) == 6){
                                 $service_orders = $explode[5];

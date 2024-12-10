@@ -19,8 +19,6 @@ return new class extends Migration {
             $table->integer('updated_by')->nullable();
             $table->unsignedInteger('spk_id');
             $table->foreign('spk_id')->references('id')->on('trx_spks');
-            $table->unsignedInteger('quote_product_id');
-            $table->foreign('quote_product_id')->references('id')->on('trx_quote_products');
             $table->string('spk_product_crm_id');
             $table->integer('quantity');
             $table->decimal('cogs',15,2);
