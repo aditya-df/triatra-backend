@@ -2326,8 +2326,6 @@ class ApprovalsController extends BaseController
             }
         }
 
-        // print_r($data_to_save); exit();
-
         if (count($data_to_save) > 0) {
             $data_nrp_sap = SystemConfig::where('id', '=', 52)->first();
 
@@ -2458,17 +2456,12 @@ class ApprovalsController extends BaseController
                         ]
                     );
 
-                    // print_r($time_ticket); exit();
-
                     $result_query = $f->invoke([
                         'TESTRUN' => '',
                         'POST_WRONG_ENTRIES' => '0',
                         'TIMETICKETS' => $time_ticket
                     ]);
-
-                    // $message = $result_query['DETAIL_RETURN'][0]['MESSAGE'];
                     $message = $result_query['DETAIL_RETURN'];
-                    // print_r($message); exit();
 
                     if (strpos($message[0]['MESSAGE'], 'saved') === false) {
                         return response()->json(['status' => 200, 'values' => array('message' => $message[0]['MESSAGE'])]);
@@ -2480,9 +2473,6 @@ class ApprovalsController extends BaseController
                         $confirmation_number = '0';
                         $counter = '';
 
-                        // echo $counter;
-                        // print_r($message);
-                        // exit();
                         if (count($get_data_final_conf) == 0) {
                             if (substr($result->nrp, 0, 4) != 'PWST') {
                                 $f_commit = $c->getFunction("BAPI_TRANSACTION_COMMIT");
@@ -2842,15 +2832,11 @@ class ApprovalsController extends BaseController
         if ($data_user['status'] == 500) {
             return response()->json(['status' => 500, 'values' => $data_user['values']]);
         }
-        /*------------------------------------------------------------------*/
-
 
         $approval_id = explode(",", $data['approval_id']);
 
         for ($i = 0; $i < count($approval_id); $i++) {
             $data_sales_price = Quote::where('approval_id', '=', $approval_id[$i])->first();
-            
-            // print_r($approval_id[$i]); exit();
             
             $exp_apv_process = explode(',', $data_sales_price->approval_process_sales_price);
             $check_apv_process = count($exp_apv_process);
@@ -2864,20 +2850,18 @@ class ApprovalsController extends BaseController
                         $count_for_apv = 1;
                         $next_status = 'Approved Site Mng';
                         $next_status_for_crm = 'Approved by Site Manager';
-                        $position = $exp_apv_process[1];
+                        // $position = $exp_apv_process[1];
 
-                        // $get_data_workflow = WorkflowDetail::join('ms_workflows', 'ms_workflow_details.workflow_id', '=', 'ms_workflows.id')
-                        //     ->join('ms_positions', 'ms_workflow_details.position_id_included', '=', 'ms_positions.id')
-                        //     ->where('ms_workflows.work_location_id', '=', 25)
-                        //     ->where('ms_positions.sname', '=', trim($exp_apv_process[1]))
-                        //     ->first();
-
-                        // $level_apv_ho = $get_data_workflow->level;
                         $level_apv_ho = 1;
 
                         // Set notification message
                         $message = 'Sales Price approval needed at Site Manager level.';
                         $this->sendFCMNotification($fcm_token, $message);
+
+                        if ($check_apv_process > $count_for_apv) {
+                            $position = $exp_apv_process[1];
+                        }
+
                         break;
 
                     case 'Approved Site Mng': // proses approval di Sales Manager HO
@@ -2885,7 +2869,7 @@ class ApprovalsController extends BaseController
                         $next_status = 'Approved Sales Mng';
                         $next_status_for_crm = 'Approved by Sales Manager';
 
-                        $level_apv_ho = 3;
+                        $level_apv_ho = 2;
 
                         // Set notification message
                         $message = 'Sales Price approval needed at Sales Manager level.';
@@ -2901,7 +2885,7 @@ class ApprovalsController extends BaseController
                         $next_status = 'Approved Mkt Mng';
                         $next_status_for_crm = 'Approved by Markting Manager';
 
-                        $level_apv_ho = 4;
+                        $level_apv_ho = 3;
 
                         $message = 'Sales Price approval needed at Marketing Division Head level.';
                         $this->sendFCMNotification($fcm_token, $message);
@@ -2915,6 +2899,8 @@ class ApprovalsController extends BaseController
                         $next_status = 'Approved Mkt Div';
                         $next_status_for_crm = 'Approved by Marketing Division';
 
+                        $level_apv_ho = 4;
+
                         // Set notification message
                         $message = 'Sales Price approval needed at Marketing Director level.';
                         $this->sendFCMNotification($fcm_token, $message);
@@ -2927,6 +2913,8 @@ class ApprovalsController extends BaseController
                         $count_for_apv = 5;
                         $next_status = 'Fully Approved';
                         $next_status = 'Approved by Marketing Director';
+
+                        $level_apv_ho = 5;
 
                         // Set notification message
                         $message = 'Sales Price has been fully approved.';
@@ -3162,8 +3150,6 @@ class ApprovalsController extends BaseController
 
                     $newMail->save();
 
-                    // ---------------------------------------------
-
                     if ($next_status == 'Fully Approved') {
 
                         $status_token = 'on_process';
@@ -3172,7 +3158,6 @@ class ApprovalsController extends BaseController
                             $get_token_crm = $this->globalController->get_token_crm_triatra();
                             if ($get_token_crm != 'failed get token') {
                                 $status_token = 'finish';
-                                // break;
                             }
                             $limit_loop++;
                         }
@@ -3218,7 +3203,6 @@ class ApprovalsController extends BaseController
                         $get_token_crm = $this->globalController->get_token_crm_triatra();
                         if ($get_token_crm != 'failed get token') {
                             $status_token = 'finish';
-                            // break;
                         }
                         $limit_loop++;
                     }
