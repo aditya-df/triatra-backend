@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 set_time_limit(0);
 ini_set('memory_limit', '2G');
+
+use App\Http\Controllers\crm\PurchaseAgreementController;
 use SAPNWRFC\Connection as SapConnection;
 use SAPNWRFC\Exception as SapException;
 
@@ -286,10 +288,16 @@ class ApprovalsController extends BaseController
         $pcrController = new PriceCalculationRequestsController($this->globalController);
         $listTypePCR = $pcrController->listTypePCR($request, $month, $year);
         $listTypePCRData = $listTypePCR->getData();
-        
+
         $spkController = new WorkOrderLettersController($this->globalController);
         $listTypeSPK = $spkController->listTypeSPK($request, $month, $year);
         $listTypeSPKData = $listTypeSPK->getData();
+
+        $outstandingApprovalPjb = 0;
+        if ($findOra->position->sname) {
+            $purchaseAgreementController = new PurchaseAgreementController($this->globalController);
+            $outstandingApprovalPjb = $purchaseAgreementController->countApprovalOutstanding($findEmployee->id,$findOra->position->sname);
+        }
 
         // query total data of each flow
         foreach ($flowDatas as $flow) {
@@ -332,6 +340,10 @@ class ApprovalsController extends BaseController
 
             if ($flow->flow_name == 'Surat Perintah Kerja') {
                 $totalCount = $listTypeSPKData->data->total_count;
+            }
+
+            if ($flow->flow_name == 'PJB') {
+                $totalCount = $outstandingApprovalPjb["totalPjb"] + $outstandingApprovalPjb["totalAddendum"];
             }
 
             // place result at array
@@ -2837,7 +2849,7 @@ class ApprovalsController extends BaseController
 
         for ($i = 0; $i < count($approval_id); $i++) {
             $data_sales_price = Quote::where('approval_id', '=', $approval_id[$i])->first();
-            
+
             $exp_apv_process = explode(',', $data_sales_price->approval_process_sales_price);
             $check_apv_process = count($exp_apv_process);
 
@@ -3186,14 +3198,14 @@ class ApprovalsController extends BaseController
                             ));
 
                             $response3 = curl_exec($ch);
-                            
+
                             if (curl_errno($ch)) {
                                 return response()->json(['status' => 200, 'values' => 'cURL error: ' . curl_error($ch)]);
 
                             }
 
                             curl_close($ch);
-                            
+
                         }
                     }
 
@@ -3239,7 +3251,7 @@ class ApprovalsController extends BaseController
                         }
 
                         curl_close($ch);
-                        
+
                         $data_result['success_process'][] = array('message' => "Success Update Data $data_sales_price->quote_no_crm on CRM");
                     }
                 } else {
