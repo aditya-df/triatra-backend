@@ -11,8 +11,8 @@ ini_set('memory_limit', '2G');
 
 use App\Http\Controllers\GlobalController;
 
-use App\Http\Models\GrossProfitMargins;
-use App\Http\Models\TransactionTypes;
+use App\Http\Models\GrossProfitMargin;
+use App\Http\Models\TransactionType;
 use App\Models\SystemConfig;
 use App\Http\Models\Crm\Quote;
 use App\Http\Models\Crm\QuoteProduct;
@@ -31,8 +31,9 @@ use App\Http\Models\Position;
 use Illuminate\Http\Request;
 // use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\Validator;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Validation\Validator;
 use Kreait\Firebase\Factory;
 use Kreait\Firebase\Messaging\CloudMessage;
 use Carbon\Carbon;
@@ -278,10 +279,10 @@ class PriceCalculationRequestsController extends Controller
             $locationId = $seeAllDataLocation->value;
         }
         // Find approval hierarchy
-        $flow = Flow::where('flow_name', 'PCR')->first();
+        $flow = Flow::where('flow_name', $flowName)->first();
 
         if (!$flow) {
-            return ['status' => true, 'values' => '... contact IT now!', 'workflow' => 'PCR'];
+            return ['status' => true, 'values' => '... contact IT now!', 'workflow' => $flowName];
         }
 
         $workflowHead = Workflow::where(['flow_id' => $flow->id, 'work_location_id' => $locationId])
@@ -420,11 +421,11 @@ class PriceCalculationRequestsController extends Controller
                         continue;
                     }
 
-                    $approverPosition = $approver->position_name;
+                    $approverPosition = $approver[0]->position_name;
                     $approverData = $approver;
                 }
 
-                if (!$approverData) {
+                if (count($approverData) == 0) {
                     $levelProcess++; // Move to the next level
                     $notes = 'tidak ada approver data';
                     continue;
@@ -441,11 +442,11 @@ class PriceCalculationRequestsController extends Controller
 
         $newApproval = new Approval;
         $newApproval->trx_id = $trxId;
-        $newApproval->flow_name = 'PCR';
+        $newApproval->flow_name = $flowName;
         $newApproval->workflow_detail_id = $workflowData->id;
         $newApproval->processed = 'waiting';
-        $newApproval->ora_id = $approverData->approver_ora_id;
-        $newApproval->employee_id = $approverData->approver_employee_id;
+        $newApproval->ora_id = $approverData[0]->approver_ora_id;
+        $newApproval->employee_id = $approverData[0]->approver_employee_id;
         $newApproval->created_by = $userId;
         $newApproval->created_at = $currentDateTime;
         $newApproval->updated_at = $currentDateTime;
@@ -700,7 +701,7 @@ class PriceCalculationRequestsController extends Controller
 
                 // Jika tidak ditemukan, gunakan ms_customer_storages sebagai default
                 if (!$modelField) {
-                    $modelField = "trx_pcrs.$field";
+                    $modelField = "pcrs.$field";
                 }
 
                 switch ($operator) {
@@ -773,6 +774,7 @@ class PriceCalculationRequestsController extends Controller
 
                 // Check organization assignments
                 $workLocation = $data_user['findOra']->work_location_id;
+                $position = $data_user['findOra']->position_id;
                 $seeAllDataLocation = SystemConfig::where('id', 26)->first();
 
                 $perPage = $parameter['perPage'] ?? 5;
@@ -1021,7 +1023,7 @@ class PriceCalculationRequestsController extends Controller
         return response()->json(['data' => $data], 200);
     }
 
-    public function getById(Request $request, $id)
+    public function getByIdApproval(Request $request, $id)
     {
         date_default_timezone_set('Asia/Jakarta');
         $parameter = $request->all();

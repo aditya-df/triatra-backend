@@ -41,6 +41,7 @@ return new class extends Migration
             $table->text('penalty')->nullable();
             $table->text('voucher')->nullable();
             $table->text('note')->nullable();
+            $table->integer("total_quantity");
             $table->integer("leadtime_production");
             $table->text("reject_reason")->nullable();
             $table->text("term_of_payment")->nullable();

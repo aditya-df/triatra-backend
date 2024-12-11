@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Controllers\GlobalController;
 use App\Http\Models\Approval;
 use App\Http\Models\Crm\Addendum;
+use App\Http\Models\Crm\AddendumProduct;
 use App\Http\Models\Crm\PurchaseAgreement;
 use App\Http\Models\Crm\PurchaseAgreementProduct;
 use App\Http\Models\Crm\Quote;
@@ -14,9 +15,13 @@ use App\Http\Models\Employee;
 use App\Http\Models\Flow;
 use App\Http\Models\Holiday;
 use App\Http\Models\OrganizationAssignment;
+use App\Http\Models\Position;
+use App\Http\Models\User;
 use App\Http\Models\Workflow;
 use App\Http\Models\WorkflowDetail;
+use App\Http\Models\EmailQueue;
 use App\Models\SystemConfig;
+use DateTime;
 use Dompdf\Dompdf;
 use Dompdf\Options;
 use Illuminate\Http\JsonResponse;
@@ -24,7 +29,8 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
-class PurchaseAgreementController extends Controller{
+class PurchaseAgreementController extends Controller
+{
     protected $globalController;
 
     public function __construct(GlobalController $globalController)
@@ -126,13 +132,15 @@ class PurchaseAgreementController extends Controller{
         return $conditions->implode(" $combinator ");
     }
 
-    function filterDataArray($data, $parameter, $value) {
-        return array_filter($data, function($item) use ($parameter, $value) {
+    function filterDataArray($data, $parameter, $value)
+    {
+        return array_filter($data, function ($item) use ($parameter, $value) {
             return $item[$parameter] == $value;
         });
     }
 
-    function formatRupiah($amount) {
+    function formatRupiah($amount)
+    {
         return 'Rp ' . number_format($amount, 0, ',', '.');
     }
 
@@ -319,7 +327,7 @@ class PurchaseAgreementController extends Controller{
                             $findSuperior = $approver;
                         } else {
                             $approver = OrganizationAssignment::select('empSpr.id as approver_employee_id', 'empSpr.office_email', 'empSpr.user_id', 'oraSpr.id as approver_ora_id')
-                                ->where('trx_organization_assignments.id', $findSuperior->approver_ora_id)
+                                ->where('trx_organization_assignments.id', $findSuperior->approver_ora_id ?? null)
                                 ->where('trx_organization_assignments.end_date', '=', null)
                                 ->leftJoin('trx_organization_assignments as oraSpr', 'trx_organization_assignments.superior_id', '=', 'oraSpr.id')
                                 ->leftJoin('ms_employees as empSpr', 'oraSpr.employee_id', '=', 'empSpr.id')
@@ -357,17 +365,17 @@ class PurchaseAgreementController extends Controller{
                         ->get()->toArray();
 
                     if (count($data_approver) < 1) {
-                        return ['status' => false, 'values' => 'Approver Position '.$approverList[0].' is not maintenanced!'];
+                        return ['status' => false, 'values' => 'Approver Position ' . $approverList[0] . ' is not maintenanced!'];
                     }
 
                     $array_data_approver = $this->filterDataArray($data_approver, 'work_location', $locationId);
 
                     if (count($array_data_approver) < 1) {
-                        return ['status' => false, 'values' => 'Position is not maintenance in Work Location '.$locationId.' !'];
+                        return ['status' => false, 'values' => 'Position is not maintenance in Work Location ' . $locationId . ' !'];
                     }
 
                     // Untuk mengurutkan dari approver_employee_id terkecil
-                    usort($array_data_approver, function($a, $b) {
+                    usort($array_data_approver, function ($a, $b) {
                         return $a['approver_employee_id'] <=> $b['approver_employee_id'];
                     });
 
@@ -390,7 +398,7 @@ class PurchaseAgreementController extends Controller{
 
                     if (!$approver) {
                         $levelProcess++; // Move to the next level
-                        $notes = $approverList[0].' - '.$locationId;
+                        $notes = $approverList[0] . ' - ' . $locationId;
                         continue; // Continue to the next iteration of the loop
                     }
 
@@ -408,7 +416,7 @@ class PurchaseAgreementController extends Controller{
         }
 
         if ($levelProcess > $maxLevel) {
-            return ['status' => true, 'finish' => true, 'values' => 'Done approve', 'workflow' => $type, 'notes' => 'at '.$notes];
+            return ['status' => true, 'finish' => true, 'values' => 'Done approve', 'workflow' => $type, 'notes' => 'at ' . $notes];
         }
 
         $currentDateTime = date('Y-m-d H:i:s');
@@ -437,30 +445,31 @@ class PurchaseAgreementController extends Controller{
         }
     }
 
-    function insertFromCrm(Request $request):JsonResponse {
+    function insertFromCrm(Request $request): JsonResponse
+    {
         $data = $request->all();
         if ($data) {
             try {
-                $result = SystemConfig::whereIn('id', [77,78,79,80,81,82])->get();
+                $result = SystemConfig::whereIn('id', [77, 78, 79, 80, 81, 82])->get();
                 $seller = [];
                 foreach ($result as $item) {
                     switch ($item['name_space']) {
-                        case "PJB Seller Name" :
+                        case "PJB Seller Name":
                             $seller['seller_name'] = $item['value'];
                             break;
-                        case "PJB Seller Address" :
+                        case "PJB Seller Address":
                             $seller['seller_address'] = $item['value'];
                             break;
-                        case "PJB Seller Province" :
+                        case "PJB Seller Province":
                             $seller['seller_province'] = $item['value'];
                             break;
-                        case "PJB Seller City" :
+                        case "PJB Seller City":
                             $seller['seller_city'] = $item['value'];
                             break;
-                        case "PJB Seller District" :
+                        case "PJB Seller District":
                             $seller['seller_district'] = $item['value'];
                             break;
-                        case "PJB Seller Postal Code" :
+                        case "PJB Seller Postal Code":
                             $seller["seller_postal_code"] = $item['value'];
                             break;
                     }
@@ -511,7 +520,7 @@ class PurchaseAgreementController extends Controller{
                                 "quantity" => $product->quantity,
                                 "term_of_payment" => "",
                                 "location_delivery" => "",
-                                "estimate_delivery" => 0,
+                                "estimate_delivery" => date("Y-m-d"),
                                 "incoterm" => "",
                                 "created_by" => $get_emp->user_id,
                             ]);
@@ -577,11 +586,12 @@ class PurchaseAgreementController extends Controller{
         } else {
             return response()->json([
                 'message' => "Data is empty"
-            ],500);
+            ], 500);
         }
     }
 
-    function requestPurchaseAgreement(Request $request, $id): JsonResponse {
+    function requestPurchaseAgreement(Request $request, $id): JsonResponse
+    {
         $bearerToken = $request->bearerToken();
         if (!$bearerToken) {
             return response()->json([
@@ -589,15 +599,15 @@ class PurchaseAgreementController extends Controller{
             ], 401);
         }
         $auth = (object) $this->globalController->auth($bearerToken);
-        if(isset($auth->original['error'])) {
-           return response()->json([
-               "message" => 'Token Verification failed!'
-           ],401);
+        if (isset($auth->original['error'])) {
+            return response()->json([
+                "message" => 'Token Verification failed!'
+            ], 401);
         }
         $data_user = $this->globalController->get_info_user($auth->userId);
         $userId = $auth->userId;
 
-        $purchaseAgreement = PurchaseAgreement::with("quote","products")->where('id', $id)->first();
+        $purchaseAgreement = PurchaseAgreement::with("quote", "products")->where('id', $id)->first();
         if (!$purchaseAgreement) {
             return response()->json([
                 'message' => 'Purchase Agreement not found'
@@ -630,7 +640,6 @@ class PurchaseAgreementController extends Controller{
         $get_emp = Employee::where('id', $purchaseAgreement->quote->employee_id)->first();
 
         DB::beginTransaction();
-
         try {
             $purchaseAgreement->request_date = $request->request_date;
             $purchaseAgreement->agreement_number = $request->agreement_number;
@@ -654,26 +663,10 @@ class PurchaseAgreementController extends Controller{
             $purchaseAgreement->customer_position_2 = $request->customer_position_2;
             $purchaseAgreement->created_by = $userId;
             $purchaseAgreement->updated_by = $userId;
-//            $purchaseAgreement = $purchaseAgreement->update([
-//                "agreement_number" => $request->agreement_number,
-//                "request_date" => $request->request_date,
-//                "seller_name" => $request->seller_name,
-//                "seller_address" => $request->seller_address,
-//                "seller_province" => $request->seller_province,
-//                "seller_city" => $request->seller_city,
-//                "seller_district" => $request->seller_district,
-//                "seller_postal_code" => $request->seller_postal_code,
-//                "customer_id" => $request->customer_id,
-//                "type_payment" => $request->type_payment,
-//                "down_payment" => $request->down_payment,
-//                "pjb_customer" => $filename,
-//                "created_by" => $userId,
-//                "updated_by" => $userId,
-//            ]);
 
             foreach ($request->products as $product) {
                 try {
-                    PurchaseAgreementProduct::where("id",$product['id'])->update([
+                    PurchaseAgreementProduct::where("id", $product['id'])->update([
                         "quote_product_id" => $product['quote_product_id'],
                         "quantity" => $product['quantity'],
                         "location_delivery" => $product['location_delivery'] ,
@@ -776,7 +769,7 @@ class PurchaseAgreementController extends Controller{
             return response()->json([
                 'message' => 'Request Purchase Agreement Successfully!',
                 'data' => $purchaseAgreement
-            ],201);
+            ], 201);
         } catch (\Exception $e) {
             DB::rollBack();
             return response()->json([
@@ -785,7 +778,8 @@ class PurchaseAgreementController extends Controller{
         }
     }
 
-    function purchaseAgreementList(Request $request): JsonResponse {
+    function purchaseAgreementList(Request $request): JsonResponse
+    {
         $bearerToken = $request->bearerToken();
         if (!$bearerToken) {
             return response()->json([
@@ -793,10 +787,10 @@ class PurchaseAgreementController extends Controller{
             ], 401);
         }
         $auth = (object) $this->globalController->auth($bearerToken);
-        if(isset($auth->original['error'])) {
-           return response()->json([
-               "message" => 'Token Verification failed!'
-           ],401);
+        if (isset($auth->original['error'])) {
+            return response()->json([
+                "message" => 'Token Verification failed!'
+            ], 401);
         }
 
 
@@ -1030,8 +1024,7 @@ class PurchaseAgreementController extends Controller{
                                  trx_purchase_agreements.agreement_number,
                                  trx_purchase_agreements.request_date,
                                  trx_purchase_agreements.latest_status,
-                                 trx_purchase_agreements.pjb_type,
-                                 trx_quote_products.product_name) as total
+                                 trx_purchase_agreements.pjb_type) as total
                 FROM trx_purchase_agreements
                     LEFT JOIN trx_quotes ON trx_purchase_agreements.quote_id = trx_quotes.id
                     LEFT JOIN trx_purchase_agreement_products ON trx_purchase_agreements.id = trx_purchase_agreement_products.purchase_agreement_id
@@ -1061,7 +1054,7 @@ class PurchaseAgreementController extends Controller{
                                  trx_purchase_agreements.request_date,
                                  trx_purchase_agreements.latest_status,
                                  trx_purchase_agreements.pjb_type,
-                                 trx_quote_products.product_name
+                                 GROUP_CONCAT(trx_quote_products.product_name SEPARATOR ', ') AS product_name
                 FROM trx_purchase_agreements
                     LEFT JOIN trx_quotes ON trx_purchase_agreements.quote_id = trx_quotes.id
                     LEFT JOIN trx_purchase_agreement_products ON trx_purchase_agreements.id = trx_purchase_agreement_products.purchase_agreement_id
@@ -1081,7 +1074,16 @@ class PurchaseAgreementController extends Controller{
                     $dataQuery .= implode(" AND ", $conditions);
                 }
 
-                $dataQuery .= " ORDER BY $sort_by $sort_type LIMIT $per_page OFFSET $offset;";
+                $dataQuery .= "
+                    GROUP BY
+                        trx_purchase_agreements.id,
+                        trx_quotes.quote_number_id_crm,
+                        trx_purchase_agreements.agreement_number,
+                        trx_purchase_agreements.request_date,
+                        trx_purchase_agreements.latest_status,
+                        trx_purchase_agreements.pjb_type
+                    ORDER BY $sort_by $sort_type LIMIT $per_page OFFSET $offset;
+                ";
                 $purchaseAgreement = DB::connection('crm')->select($dataQuery);
 
 
@@ -1117,10 +1119,10 @@ class PurchaseAgreementController extends Controller{
             ], 401);
         }
         $auth = (object) $this->globalController->auth($bearerToken);
-        if(isset($auth->original['error'])) {
-           return response()->json([
-               "message" => 'Token Verification failed!'
-           ],401);
+        if (isset($auth->original['error'])) {
+            return response()->json([
+                "message" => 'Token Verification failed!'
+            ], 401);
         }
 
 
@@ -1179,6 +1181,21 @@ class PurchaseAgreementController extends Controller{
             ], 401);
         }
 
+        $purchaseAgreement = PurchaseAgreement::with("quote.employee.organizationAssignments.position", "products.quoteProduct", "customer")->where('id', $id)->first();
+        if (!$purchaseAgreement) {
+            return response()->json([
+                'message' => 'Purchase Agreement not found'
+            ], 404);
+        }
+
+        return response()->json([
+            'message' => 'Purchase Agreement Detail',
+            'data' => $purchaseAgreement
+        ]);
+    }
+
+    function getAttachment(Request  $request, $id)
+    {
         $purchaseAgreement = PurchaseAgreement::where('id', $id)->first();
         if (!$purchaseAgreement) {
             return response()->json([
@@ -1231,10 +1248,10 @@ class PurchaseAgreementController extends Controller{
                 return response($file)->header('Content-Type', $type);
             }
         }
-
     }
 
-    function uploadAttachment(Request $request, $id) {
+    function uploadAttachment(Request $request, $id)
+    {
         $bearerToken = $request->bearerToken();
         if (!$bearerToken) {
             return response()->json([
@@ -1242,10 +1259,10 @@ class PurchaseAgreementController extends Controller{
             ], 401);
         }
         $auth = (object) $this->globalController->auth($bearerToken);
-        if(isset($auth->original['error'])) {
+        if (isset($auth->original['error'])) {
             return response()->json([
                 "message" => 'Token Verification failed!'
-            ],401);
+            ], 401);
         }
 
         $userId = $auth->userId;
@@ -1264,7 +1281,7 @@ class PurchaseAgreementController extends Controller{
         if ($request->hasFile("attachment")) {
             $file = $request->file("attachment");
             $filename = $userId . '-' . time() . '_' . uniqid() . '.' . $file->getClientOriginalExtension();
-            $file->move(app()->basePath("public/uploads/purchase_agreement"),$filename);
+            $file->move(app()->basePath("public/uploads/purchase_agreement"), $filename);
             $request['attachment_pjb_by_customer'] = $filename;
         }
 
@@ -1517,7 +1534,8 @@ class PurchaseAgreementController extends Controller{
         ]);
     }
 
-    function editPurchaseAgreement(Request  $request, $id) : JsonResponse {
+    function editPurchaseAgreement(Request  $request, $id): JsonResponse
+    {
         $bearerToken = $request->bearerToken();
         if (!$bearerToken) {
             return response()->json([
@@ -1525,10 +1543,10 @@ class PurchaseAgreementController extends Controller{
             ], 401);
         }
         $auth = (object) $this->globalController->auth($bearerToken);
-        if(isset($auth->original['error'])) {
-           return response()->json([
-               "message" => 'Token Verification failed!'
-           ],401);
+        if (isset($auth->original['error'])) {
+            return response()->json([
+                "message" => 'Token Verification failed!'
+            ], 401);
         }
         $data_user = $this->globalController->get_info_user($auth->userId);
         $userId = $auth->userId;
@@ -1540,7 +1558,7 @@ class PurchaseAgreementController extends Controller{
             ], 404);
         }
 
-        $this->validate($request,[
+        $this->validate($request, [
             'agreement_number' => 'required',
             'request_date' => 'required|date',
             'seller_name' => 'required',
@@ -1555,18 +1573,18 @@ class PurchaseAgreementController extends Controller{
             'products.*.quote_product_id' => 'required',
             'products.*.quantity' => 'required',
             'products.*.estimate_delivery' => 'required',
-            'products.*.term_of_payment' => 'required',
             'products.*.location_delivery' => 'required',
             'products.*.incoterm' => 'required',
             'type_payment' => 'required',
             'down_payment' => 'required',
+            'term_of_payment' => 'required'
         ]);
 
         $filename = $purchaseAgreement->pjb_customer;
         if ($request->hasFile("attachment")) {
             $file = $request->file("attachment");
             $filename = $userId . '-' . time() . '_' . uniqid() . '.' . $file->getClientOriginalExtension();
-            $file->move(app()->basePath("public/uploads/purchase_agreement"),$filename);
+            $file->move(app()->basePath("public/uploads/purchase_agreement"), $filename);
             $request['attachment_pjb_by_customer'] = $filename;
         }
 
@@ -1596,28 +1614,12 @@ class PurchaseAgreementController extends Controller{
             $purchaseAgreement->customer_position_1 = $request->customer_position_1;
             $purchaseAgreement->customer_position_2 = $request->customer_position_2;
             $purchaseAgreement->updated_by = $userId;
-//            $purchaseAgreement = $purchaseAgreement->update([
-//                "agreement_number" => $request->agreement_number,
-//                "request_date" => $request->request_date,
-//                "seller_name" => $request->seller_name,
-//                "seller_address" => $request->seller_address,
-//                "seller_province" => $request->seller_province,
-//                "seller_city" => $request->seller_city,
-//                "seller_district" => $request->seller_district,
-//                "seller_postal_code" => $request->seller_postal_code,
-//                "customer_id" => $request->customer_id,
-//                "type_payment" => $request->type_payment,
-//                "down_payment" => $request->down_payment,
-//                "pjb_customer" => $filename,
-//                "created_by" => $userId,
-//            ]);
 
             foreach ($request->products as $product) {
                 try {
-                    PurchaseAgreementProduct::where("id",$product['id'])->update([
+                    PurchaseAgreementProduct::where("id", $product['id'])->update([
                         "quote_product_id" => $product['quote_product_id'],
                         "quantity" => $product['quantity'],
-                        "term_of_payment" => $product['term_of_payment'],
                         "location_delivery" => $product['location_delivery'],
                         "estimate_delivery" => $product['estimate_delivery'],
                         "incoterm" => $product['incoterm'],
@@ -1714,7 +1716,7 @@ class PurchaseAgreementController extends Controller{
 
             return response()->json([
                 'message' => 'Request Purchase Agreement Successfully!'
-            ],201);
+            ], 201);
         } catch (\Exception $e) {
             DB::rollBack();
             return response()->json([
@@ -1723,7 +1725,8 @@ class PurchaseAgreementController extends Controller{
         }
     }
 
-    function newAddendum(Request $request) {
+    function newAddendum(Request $request)
+    {
         $bearerToken = $request->bearerToken();
         if (!$bearerToken) {
             return response()->json([
@@ -1731,10 +1734,10 @@ class PurchaseAgreementController extends Controller{
             ], 401);
         }
         $auth = (object) $this->globalController->auth($bearerToken);
-        if(isset($auth->original['error'])) {
+        if (isset($auth->original['error'])) {
             return response()->json([
                 "message" => 'Token Verification failed!'
-            ],401);
+            ], 401);
         }
 
         $purchase_agreement_id = $request->purchase_agreement_id;
@@ -1750,19 +1753,19 @@ class PurchaseAgreementController extends Controller{
         $data = [];
         foreach ($result as $item) {
             switch ($item['name_space']) {
-                case "PJB Seller Name" :
+                case "PJB Seller Name":
                     $data['seller_name'] = $item['value'];
                     break;
-                case "PJB Seller Address" :
+                case "PJB Seller Address":
                     $data['seller_address'] = $item['value'];
                     break;
-                case "PJB Seller Province" :
+                case "PJB Seller Province":
                     $data['seller_province'] = $item['value'];
                     break;
-                case "PJB Seller City" :
+                case "PJB Seller City":
                     $data['seller_city'] = $item['value'];
                     break;
-                case "PJB Seller District" :
+                case "PJB Seller District":
                     $data['seller_district'] = $item['value'];
                     break;
             }
@@ -1781,10 +1784,10 @@ class PurchaseAgreementController extends Controller{
             ], 401);
         }
         $auth = (object) $this->globalController->auth($bearerToken);
-        if(isset($auth->original['error'])) {
+        if (isset($auth->original['error'])) {
             return response()->json([
                 "message" => 'Token Verification failed!'
-            ],401);
+            ], 401);
         }
         $userId = $auth->userId;
 
@@ -1825,7 +1828,7 @@ class PurchaseAgreementController extends Controller{
                         return response()->json(['status' => 500, 'values' => 'No ORA data found!']);
                     }
 
-                    $findEmployee = Employee::where('id', $trxData->quote->employee_id)->first();
+                    $findEmployee = Employee::where('id', $trxData->quote->employee_id ?? $trxData->purchaseAgreement->quote->employee_id)->first();
                     if (!$findEmployee) {
                         return response()->json(['status' => 500, 'values' => 'No employee found!']);
                     }
@@ -1856,8 +1859,10 @@ class PurchaseAgreementController extends Controller{
 
                     if ($type == "approval-pjb") {
                         $existingResult = PurchaseAgreement::findOrFail($approvalData->trx_id);
+
                     } else {
                         $existingResult = Addendum::findOrFail($approvalData->trx_id);
+
                     }
 
                     if (!$san['finish']) {
@@ -1871,6 +1876,7 @@ class PurchaseAgreementController extends Controller{
                             case 4:
                                 $status = "Pending approval by Legal";
                                 break;
+                        }
 
                         $number_pjb = $trxData->agreement_number;
                         $pjb_id = $trxData->id;
@@ -2115,8 +2121,6 @@ class PurchaseAgreementController extends Controller{
                                             border-collapse: collapse;
                                         }
 
-
-
                                         .nested-table {
                                             width: 100%;
                                             border-collapse: collapse;
@@ -2256,6 +2260,7 @@ class PurchaseAgreementController extends Controller{
                                             font-weight: bold;
                                             text-align: center;
                                             letter-spacing: 2px;
+                                            width: 50%;
                                         }
 
                                         .signature {
@@ -2588,12 +2593,12 @@ class PurchaseAgreementController extends Controller{
                                                         <tr>
                                                             <td class="label-column">Nama</td>
                                                             <td class="colon-column">:</td>
-                                                            <td>'.$trxData->seller_name.'</td>
+                                                            <td>' . $trxData->seller_name . '</td>
                                                         </tr>
                                                         <tr>
                                                             <td class="label-column">Alamat</td>
                                                             <td class="colon-column">:</td>
-                                                            <td class="address-cell">'.$trxData->seller_address.', '.$trxData->district.', '.$trxData->seller_city.', '.$trxData->seller_province.', '.$trxData->seller_postal_code.'</td>
+                                                            <td class="address-cell">' . $trxData->seller_address . ', ' . $trxData->district . ', ' . $trxData->seller_city . ', ' . $trxData->seller_province . ', ' . $trxData->seller_postal_code . '</td>
                                                         </tr>
                                                         <tr>
                                                             <td rowspan="3">b.</td>
@@ -2602,12 +2607,12 @@ class PurchaseAgreementController extends Controller{
                                                         <tr>
                                                             <td class="label-column">Nama</td>
                                                             <td class="colon-column">:</td>
-                                                            <td>'.$trxData->customer->company_name.'</td>
+                                                            <td>' . $trxData->customer->company_name . '</td>
                                                         </tr>
                                                         <tr>
                                                             <td class="label-column">Alamat</td>
                                                             <td class="colon-column">:</td>
-                                                            <td>'.$trxData->customer->address.', '.$trxData->customer->district.', '.$trxData->customer->city.', '.$trxData->customer->province.', '.$trxData->customer->postal_code.'</td>
+                                                            <td>' . $trxData->customer->address . ', ' . $trxData->customer->district . ', ' . $trxData->customer->city . ', ' . $trxData->customer->province . ', ' . $trxData->customer->postal_code . '</td>
                                                         </tr>
                                                     </table>
                                                 </td>
@@ -2633,7 +2638,7 @@ class PurchaseAgreementController extends Controller{
                                                             <td class="colon-column">c.</td>
                                                             <td class="label-column">Jumlah (Unit/<strike>Set</strike>)*</td>
                                                             <td class="colon-column">:</td>
-                                                            <td>'.$totalUnit.'</td>
+                                                            <td>' . $totalUnit . '</td>
                                                         </tr>
                                                     </table>
                                                 </td>
@@ -2657,25 +2662,25 @@ class PurchaseAgreementController extends Controller{
                                                             <td class="colon-column">a.</td>
                                                             <td class="label-column">Harga per (Unit/<strike>Set</strike>)*</td>
                                                             <td class="colon-column">:</td>
-                                                            <td>'. $this->formatRupiah($trxData->sales_price) .'</td>
+                                                            <td>' . $this->formatRupiah($trxData->products[0]->quoteProduct->sales_price) . '</td>
                                                         </tr>
                                                         <tr>
                                                             <td class="colon-column">b.</td>
                                                             <td class="label-column">Total Harga Gross</td>
                                                             <td class="colon-column">:</td>
-                                                            <td>'. $this->formatRupiah($trxData->amount_sales_price) .'</td>
+                                                            <td>' . $this->formatRupiah($trxData->quote->total_sales_price) . '</td>
                                                         </tr>
                                                         <tr>
                                                             <td class="colon-column">c.</td>
                                                             <td class="label-column">PPN 11 <span>&#37;</span></td>
                                                             <td class="colon-column">:</td>
-                                                            <td>'. $this->formatRupiah($trxData->tax) .'</td>
+                                                            <td>' . $this->formatRupiah($trxData->quote->total_tax) . '</td>
                                                         </tr>
                                                         <tr>
                                                             <td class="colon-column">d.</td>
                                                             <td class="label-column">Total Harga</td>
                                                             <td class="colon-column">:</td>
-                                                            <td>'. $this->formatRupiah($trxData->extended_amount) .'</td>
+                                                            <td>' . $this->formatRupiah($trxData->quote->total_extended_amount) . '</td>
                                                         </tr>
                                                     </table>
                                                 </td>
@@ -2697,12 +2702,12 @@ class PurchaseAgreementController extends Controller{
                                                         <tr>
                                                             <td class="colon-column">c.</td>
                                                             <td class="label-column">Uang Muka</td>
-                                                            <td colspan="2">'. $this->formatRupiah($trxData->down_payment) .'</td>
+                                                            <td colspan="2">' . $this->formatRupiah($trxData->down_payment) . '</td>
                                                         </tr>
                                                         <tr>
                                                             <td class="colon-column">d.</td>
                                                             <td class="label-column">Pelunasan Pembayaran</td>
-                                                            <td colspan="2">Rp(**)</td>
+                                                            <td colspan="2">' . $this->formatRupiah($trxData->quote->total_extended_amount - $trxData->down_payment) . '</td>
                                                         </tr>
                                                         <tr>
                                                             <td colspan="4">
@@ -4556,7 +4561,7 @@ class PurchaseAgreementController extends Controller{
                         $domPdf = new Dompdf($options);
 
                         $domPdf->loadHtml($html);
-                        $domPdf->setPaper("a4",'portrait');
+                        $domPdf->setPaper("a4", 'portrait');
                         $domPdf->render();
                         $pdfOutput = $domPdf->output();
 
@@ -4577,7 +4582,6 @@ class PurchaseAgreementController extends Controller{
                             "file_size" => number_format($filesize / 1024, 2),
                             "type_value" => $type_value
                         ]);
-
                     }
 
                     if ($san['values'] != 'Done approve') {
@@ -4767,13 +4771,13 @@ class PurchaseAgreementController extends Controller{
                     return response()->json(['status' => 500, 'values' => "Error when running approval process"]);
                 }
             }
-
         }
         DB::commit();
         return response()->json(['status' => 200, 'values' => 'Success Approved!']);
     }
 
-    public function RejectApproval(Request $request) {
+    public function RejectApproval(Request $request)
+    {
         $bearerToken = $request->bearerToken();
         if (!$bearerToken) {
             return response()->json([
@@ -4781,10 +4785,10 @@ class PurchaseAgreementController extends Controller{
             ], 401);
         }
         $auth = (object) $this->globalController->auth($bearerToken);
-        if(isset($auth->original['error'])) {
+        if (isset($auth->original['error'])) {
             return response()->json([
                 "message" => 'Token Verification failed!'
-            ],401);
+            ], 401);
         }
         $userId = $auth->userId;
 
@@ -4845,6 +4849,7 @@ class PurchaseAgreementController extends Controller{
                         }
                     }
 
+                    $reason = $requestData["reject_reason"];
                     if ($type == "approval-pjb") {
                         $existingResult = PurchaseAgreement::findOrFail($approvalData->trx_id);
 
@@ -4979,7 +4984,8 @@ class PurchaseAgreementController extends Controller{
         return response()->json(['status' => 200, 'values' => 'Rejected Successfully!']);
     }
 
-    public function approvalMonitoring(Request $request) {
+    public function approvalMonitoring(Request $request)
+    {
         $year = $request->year;
         $month = $request->month;
 
@@ -5734,20 +5740,29 @@ class PurchaseAgreementController extends Controller{
         $logoPath = app()->basePath("public\uploads\purchase_agreement\pdf\logo.png");
         $logoBase64 = base64_encode(file_get_contents($logoPath));
 
-        $trxData = PurchaseAgreement::with("quote.employee","products.quoteProduct","customer")->where('id', $id)->first();
-        $totalUnit = PurchaseAgreementProduct::where("purchase_agreement_id",$trxData->id)->sum("quantity");
-        $grouping = DB::table('crm-db.trx_purchase_agreement_products')
-            ->select('estimate_delivery', DB::raw('SUM(quantity) as total_quantity'))
-            ->where('purchase_agreement_id', $id)
-            ->groupBy('estimate_delivery')
-            ->orderBy('estimate_delivery')
-            ->get();
-        $groupingString = $grouping->map(function ($item) {
-            return "Delivery: {$item->estimate_delivery}, Quantity: {$item->total_quantity}";
-        })->implode(' | ');
-        $employee = Employee::with("organizationAssignments.position")->where('id',$trxData->quote->employee_id)->first();
+        $trxData = PurchaseAgreement::with("quote.employee", "products.quoteProduct", "customer")->where('id', $id)->first();
+        $totalUnit = PurchaseAgreementProduct::where("purchase_agreement_id", $trxData->id)->sum("quantity");
+        $pjbProduct = PurchaseAgreementProduct::with("quoteProduct")->where("purchase_agreement_id", $trxData->id)->get();
+        $groupingProduct = $pjbProduct->groupBy("quoteProduct.product_name");
+
+        if ($totalUnit > 1) {
+            $grouping = DB::table('crm-db.trx_purchase_agreement_products')
+                ->select('estimate_delivery', DB::raw('SUM(quantity) as total_quantity'))
+                ->where('purchase_agreement_id', $id)
+                ->groupBy('estimate_delivery')
+                ->orderBy('estimate_delivery')
+                ->get();
+            $groupingString = $grouping->map(function ($item) {
+                return "{$item->total_quantity} Unit " . $this->convertDateIntoIndonesianFormat($item->estimate_delivery) . "";
+            })->implode(' , ');
+        } else {
+            $groupingString = $trxData->products->first()->estimate_delivery;
+        }
+        $employee = Employee::with("organizationAssignments.position")->where('id', $trxData->quote->employee_id)->first();
         $date = new \DateTime($trxData->request_date);
         $currentDate = new \DateTime();
+        $employee = Employee::findOrFail(4122);
+        $sign_url = config("envconfig.api1") . "/" . $employee->signature;
         $html = '
             <head>
                 <meta charset="UTF-8">
@@ -5827,8 +5842,6 @@ class PurchaseAgreementController extends Controller{
                         border: 1px solid black;
                         border-collapse: collapse;
                     }
-
-
 
                     .nested-table {
                         width: 100%;
@@ -5964,6 +5977,7 @@ class PurchaseAgreementController extends Controller{
                         font-weight: bold;
                         text-align: center;
                         letter-spacing: 2px;
+                        width: 50%;
                     }
 
                     .signature {
@@ -5991,7 +6005,6 @@ class PurchaseAgreementController extends Controller{
                     }
 
                     .container-sign {
-                        padding-left: 10rem;
                         margin-top: 4rem;
                     }
 
@@ -6053,6 +6066,173 @@ class PurchaseAgreementController extends Controller{
             </head>
 
             <body>
+                <div class="container">
+                    <table class="header-table">
+                        <tr>
+                            <td>
+                                <img alt="logo triatra" class="img-style" src="data:image/png;base64,'.$logoBase64.'"/>
+                            </td>
+                            <td>
+                                <div class="version-title">Version 1.2</div>
+                            </td>
+                        </tr>
+                    </table>
+
+                    <div class="title">
+                        <h1>FORM</h1>
+                        <h1>LEGAL REVIEW</h1>
+                        <h1>PT TRIATRA SINERGI PRATAMA</h1>
+                    </div>
+
+                    <table class="form-table">
+                        <tr>
+                            <td class="review-label">TANGGAL DOKUMEN</td>
+                            <td class="review-separator">:</td>
+                            <td colspan="4">'.$date->format('d F Y').'</td>
+                        </tr>
+                        <tr>
+                            <td class="review-label">PIC DOKUMEN</td>
+                            <td class="review-separator">:</td>
+                            <td>'. $trxData->quote->employee->full_name .'</td>
+                            <td class="review-label">DEPT</td>
+                            <td class="review-separator">:</td>
+                            <td>'.$employee->organizationAssignments[0]->position->sname.'</td>
+                        </tr>
+                        <tr>
+                            <td class="review-label">NAMA PIHAK</td>
+                            <td class="review-separator">:</td>
+                            <td colspan="4">'.$trxData->customer->company_name.'</td>
+                        </tr>
+                        <tr>
+                            <td class="review-label">PERJANJIAN</td>
+                            <td class="review-separator">:</td>
+                            <td colspan="4">Perjanjian Jual Beli</td>
+                        </tr>
+                        <tr>
+                            <td class="review-label">NOMOR DOKUMEN</td>
+                            <td class="review-separator">:</td>
+                            <td colspan="4">'.$trxData->agreement_number.'</td>
+                        </tr>
+                        <tr>
+                            <td class="review-label">NAMA PRODUK</td>
+                            <td class="review-separator">:</td>
+                            <td colspan="4">'.$trxData->products[0]->quoteProduct->product_name.'</td>
+                        </tr>
+                        <tr>
+                            <td class="review-label">STATUS PRODUK</td>
+                            <td class="review-separator">:</td>
+                            <td colspan="4">PRODUKSI</td>
+                        </tr>
+                        <tr>
+                            <td class="review-label">TANGGAL DELIVERY</td>
+                            <td class="review-separator">:</td>
+                            <td colspan="4">'.$groupingString.'</td>
+                        </tr>
+                        <tr>
+                            <td class="review-label">INCOTERMS</td>
+                            <td class="review-separator">:</td>
+                            <td colspan="4">'.$trxData->products[0]->incoterm.'</td>
+                        </tr>
+                        <tr>
+                            <td class="review-label">TERM OF PAYMENT</td>
+                            <td class="review-separator">:</td>
+                            <td colspan="4">'.$trxData->products[0]->term_of_payment.'</td>
+                        </tr>
+                    </table>
+
+                    <div class="legal-section">
+                        <table class="form-table">
+                            <tr class="legal-note">
+                                <th colspan="4">CATATAN LEGAL: <br>'.$trxData->note.'</th>
+                            </tr>
+                        </table>
+                        <table class="table-detail">
+                            <tr>
+                                <th>NO.</th>
+                                <th>DESKRIPSI</th>
+                                <th>CATATAN LEGAL</th>
+                                <th>WAJIB DIVALIDASI OLEH</th>
+                            </tr>
+                            <tr>
+                                <td>1</td>
+                                <td>
+                                    <ol class="nested-list">
+                                        <li>A. DENDA</li>
+                                        <li>B. VOUCHER</li>
+                                    </ol>
+                                </td>
+                                <td>
+                                    <ol class="nested-list">
+                                        <li>'.$trxData->penalty.'</li>
+                                        <li>'.$trxData->voucher.'</li>
+                                    </ol>
+                                </td>
+                                <td>SLS - MKT - FIN - GL<br>💬</td>
+                            </tr>
+                        </table>
+                    </div>
+
+                    <div class="review-sign-section">
+                        <table class="review-sign-table">
+                            <tr>
+                                <td>
+                                    <div class="date-and-place">
+                                        <p>JAKARTA, '.$date->format('d M y').'</p>
+                                        <p>
+                                            <b>MENGETAHUI DAN MENYETUJUI</b>
+                                        </p>
+                                    </div>
+                                    <div class="container-sign">
+                                        <table class="sign-content">
+                                            <tr>
+                                                <td class="header">LEGAL</td>
+                                                <td class="header">FIN</td>
+                                            </tr>
+                                            <tr>
+                                                <td class="signature">
+                                                    <img src="'.$sign_url.'" alt="sign image" width="80"/>
+                                                    <div class="signature-line"></div>
+                                                    <div class="name">FAKHRI A</div>
+                                                </td>
+                                                <td class="signature">
+                                                    <div class="signature-line"></div>
+                                                    <div class="name">ADINDA K</div>
+                                                </td>
+                                            </tr>
+                                            <tr>
+                                                <td class="department">SLS</td>
+                                                <td class="department">MKT</td>
+                                            </tr>
+                                            <tr>
+                                                <td class="signature">
+                                                    <div class="signature-line"></div>
+                                                    <div class="name">ROGER</div>
+                                                </td>
+                                                <td class="signature">
+                                                    <table class="multi-sign">
+                                                        <tr>
+                                                            <td>
+                                                                <img src="'.$sign_url.'" alt="sign image" width="70" style="margin: auto;"/>
+                                                            </td>
+                                                            <td>
+                                                                <img src="'.$sign_url.'" alt="sign image" width="70" style="margin: auto;"/>
+                                                            </td>
+                                                        </tr>
+                                                    </table>
+                                                    <div class="signature-line"></div>
+                                                    <div class="name">KRESNANTO W & ALBERTUS H</div>
+                                                </td>
+                                            </tr>
+                                        </table>
+                                    </div>
+                                </td>
+                            </tr>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="page-break"></div> <!-- Force a new page -->
+
                 <div class="container">
                     <table class="header-table">
                         <tr>
@@ -6224,7 +6404,7 @@ class PurchaseAgreementController extends Controller{
                     <table class="header-table">
                         <tr>
                             <td>
-                                <img alt="logo triatra" class="img-style" src="data:image/png;base64,'.$logoBase64.'"/>
+                                <img alt="logo triatra" class="img-style" src="data:image/png;base64,' . $logoBase64 . '"/>
                             </td>
                             <td>
                                 <div class="confidential">CONFIDENTIAL</div>
@@ -6241,12 +6421,12 @@ class PurchaseAgreementController extends Controller{
                         <tr>
                             <td>1</td>
                             <td>Nomor Perjanjian</td>
-                            <td>: '.$trxData->agreement_number.'</td>
+                            <td>: ' . $trxData->agreement_number . '</td>
                         </tr>
                         <tr>
                             <td>2</td>
                             <td>Hari, Tanggal</td>
-                            <td>: '.$date->format('l, d F Y').'</td>
+                            <td>: ' . $date->format('l, d F Y') . '</td>
                         </tr>
                         <tr>
                             <td>3</td>
@@ -6260,12 +6440,12 @@ class PurchaseAgreementController extends Controller{
                                     <tr>
                                         <td class="label-column">Nama</td>
                                         <td class="colon-column">:</td>
-                                        <td>'.$trxData->seller_name.'</td>
+                                        <td>' . $trxData->seller_name . '</td>
                                     </tr>
                                     <tr>
                                         <td class="label-column">Alamat</td>
                                         <td class="colon-column">:</td>
-                                        <td class="address-cell">'.$trxData->seller_address.', '.$trxData->district.', '.$trxData->seller_city.', '.$trxData->seller_province.', '.$trxData->seller_postal_code.'</td>
+                                        <td class="address-cell">' . $trxData->seller_address . ', ' . $trxData->district . ', ' . $trxData->seller_city . ', ' . $trxData->seller_province . ', ' . $trxData->seller_postal_code . '</td>
                                     </tr>
                                     <tr>
                                         <td rowspan="3">b.</td>
@@ -6274,12 +6454,12 @@ class PurchaseAgreementController extends Controller{
                                     <tr>
                                         <td class="label-column">Nama</td>
                                         <td class="colon-column">:</td>
-                                        <td>'.$trxData->customer->company_name.'</td>
+                                        <td>' . $trxData->customer->company_name . '</td>
                                     </tr>
                                     <tr>
                                         <td class="label-column">Alamat</td>
                                         <td class="colon-column">:</td>
-                                        <td>'.$trxData->customer->address.', '.$trxData->customer->district.', '.$trxData->customer->city.', '.$trxData->customer->province.', '.$trxData->customer->postal_code.'</td>
+                                        <td>' . $trxData->customer->address . ', ' . $trxData->customer->district . ', ' . $trxData->customer->city . ', ' . $trxData->customer->province . ', ' . $trxData->customer->postal_code . '</td>
                                     </tr>
                                 </table>
                             </td>
@@ -6293,7 +6473,7 @@ class PurchaseAgreementController extends Controller{
                                         <td class="colon-column">a.</td>
                                         <td class="label-column">Nama</td>
                                         <td class="colon-column">:</td>
-                                        <td>'.$trxData->products[0]->quoteProduct->product_name.'</td>
+                                        <td>' . $trxData->products[0]->quoteProduct->product_name . '</td>
                                     </tr>
                                     <tr>
                                         <td class="colon-column">b.</td>
@@ -6305,7 +6485,7 @@ class PurchaseAgreementController extends Controller{
                                         <td class="colon-column">c.</td>
                                         <td class="label-column">Jumlah (Unit/<strike>Set</strike>)*</td>
                                         <td class="colon-column">:</td>
-                                        <td>'.$totalUnit.'</td>
+                                        <td>' . $totalUnit . '</td>
                                     </tr>
                                 </table>
                             </td>
@@ -6313,12 +6493,12 @@ class PurchaseAgreementController extends Controller{
                         <tr>
                             <td>5</td>
                             <td>Waktu Penyerahan</td>
-                            <td>: '. $groupingString .'</td>
+                            <td>' . $this->convertWeeksToWorkdays($trxData->leadtime_production) . ' Hari Kerja terhitung sejak tanggal terakhir diterimanya dan ditandatanganinya Dokumen Perjanjian, Purchase Order, Drawing dan/atau Down Payment oleh Penjual. <br> (' . $groupingString . ')</td>
                         </tr>
                         <tr>
                             <td>6</td>
                             <td>Tempat Penyerahan</td>
-                            <td>: '.$trxData->products[0]->incoterm.', '.$trxData->products[0]->location_delivery.'</td>
+                            <td>: ' . $trxData->products[0]->incoterm . ', ' . $trxData->products[0]->location_delivery . '</td>
                         </tr>
                         <tr>
                             <td>7</td>
@@ -6329,25 +6509,25 @@ class PurchaseAgreementController extends Controller{
                                         <td class="colon-column">a.</td>
                                         <td class="label-column">Harga per (Unit/<strike>Set</strike>)*</td>
                                         <td class="colon-column">:</td>
-                                        <td>'. $this->formatRupiah($trxData->sales_price) .'</td>
+                                        <td>' . $this->formatRupiah($trxData->products[0]->quoteProduct->sales_price) . '</td>
                                     </tr>
                                     <tr>
                                         <td class="colon-column">b.</td>
                                         <td class="label-column">Total Harga Gross</td>
                                         <td class="colon-column">:</td>
-                                        <td>'. $this->formatRupiah($trxData->amount_sales_price) .'</td>
+                                        <td>' . $this->formatRupiah($trxData->quote->total_sales_price) . '</td>
                                     </tr>
                                     <tr>
                                         <td class="colon-column">c.</td>
                                         <td class="label-column">PPN 11 <span>&#37;</span></td>
                                         <td class="colon-column">:</td>
-                                        <td>'. $this->formatRupiah($trxData->tax) .'</td>
+                                        <td>' . $this->formatRupiah($trxData->quote->total_tax) . '</td>
                                     </tr>
                                     <tr>
                                         <td class="colon-column">d.</td>
                                         <td class="label-column">Total Harga</td>
                                         <td class="colon-column">:</td>
-                                        <td>'. $this->formatRupiah($trxData->extended_amount) .'</td>
+                                        <td>' . $this->formatRupiah($trxData->quote->total_extended_amount) . '</td>
                                     </tr>
                                 </table>
                             </td>
@@ -6364,17 +6544,17 @@ class PurchaseAgreementController extends Controller{
                                     <tr>
                                         <td class="colon-column">b.</td>
                                         <td class="label-column">Metode Pembayaran</td>
-                                        <td colspan="2">'.$trxData->type_payment.'</td>
+                                        <td colspan="2">' . $trxData->type_payment . '</td>
                                     </tr>
                                     <tr>
                                         <td class="colon-column">c.</td>
                                         <td class="label-column">Uang Muka</td>
-                                        <td colspan="2">'. $this->formatRupiah($trxData->down_payment) .'</td>
+                                        <td colspan="2">' . $this->formatRupiah($trxData->down_payment) . '</td>
                                     </tr>
                                     <tr>
                                         <td class="colon-column">d.</td>
                                         <td class="label-column">Pelunasan Pembayaran</td>
-                                        <td colspan="2">Rp(**)</td>
+                                        <td colspan="2">' . $this->formatRupiah($trxData->quote->total_extended_amount - $trxData->down_payment) . '</td>
                                     </tr>
                                     <tr>
                                         <td colspan="4">
@@ -6966,56 +7146,6 @@ class PurchaseAgreementController extends Controller{
                     </table>
                 </div>
 
-                <div class="page-break"></div> <!-- Force a new page -->
-
-                <div class="container">
-                    <table class="header-table">
-                        <tr>
-                            <td>
-                                <img alt="logo triatra" class="img-style" src="data:image/png;base64,'.$logoBase64.'"/>
-                            </td>
-                            <td>
-                                <div class="confidential">CONFIDENTIAL</div>
-                            </td>
-                        </tr>
-                    </table>
-
-                    <p class="content-description">
-                        Demikianlah Perjarjian ini dibuat dan ditandatargani Oleh Para Pihak dalam 2 (dua) rekap asli, yang
-                        masing-masing
-                        dibubuhi meterai cukup
-                        dan mempunyai kekuatan hukum yang sama untuk dilaksanakan dengan itikad baik dan sesuai dengan
-                        perundang-undangan yang
-                        berlaku.
-                    </p>
-
-                    <table class="table-sign">
-                        <tr class="sign-title">
-                            <td colspan="2">
-                                Penjual, <br>
-                                PT TRIATRA SINERGI PRATAMA
-                            </td>
-                            <td colspan="2">
-                                Pembeli, <br>
-                                PT HEXINDO ADIPERKASA, TBK
-                            </td>
-                        </tr>
-                        <tr>
-                            <td colspan="2" class="sign-content"></td>
-                            <td colspan="2" class="sign-content"></td>
-                        </tr>
-                        <tr>
-                            <td>ERWIN OKTARIYANTO</td>
-                            <td>CHRISMAN WIBOWO</td>
-                            <th colspan="2">DJONGGI GULTOM DAN DWI SWASONO</th>
-                        </tr>
-                        <tr>
-                            <th>DIREKTUR</th>
-                            <th>DIREKTUR</th>
-                            <th colspan="2">DIREKSI DAN DIREKSI</th>
-                        </tr>
-                    </table>
-                </div>
             </body>
             ';
 
@@ -7032,7 +7162,7 @@ class PurchaseAgreementController extends Controller{
         $domPdf = new Dompdf($options);
 
         $domPdf->loadHtml($html);
-        $domPdf->setPaper("a4",'portrait');
+        $domPdf->setPaper("a4", 'portrait');
         $domPdf->render();
         return $domPdf->stream("generate.pdf");
     }
