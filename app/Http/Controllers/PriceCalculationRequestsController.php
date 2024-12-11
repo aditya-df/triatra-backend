@@ -1709,7 +1709,7 @@ class PriceCalculationRequestsController extends Controller
                         ul {
                             list-style-position: inside;
                             margin-left: 1rem;
-                            font-size: 9;
+                            font-size: 10;
                         }
                         h4 {
                             font-size: 9;
