@@ -520,7 +520,6 @@ class PurchaseAgreementController extends Controller
                                 "quantity" => $product->quantity,
                                 "term_of_payment" => "",
                                 "location_delivery" => "",
-                                "estimate_delivery" => date("Y-m-d"),
                                 "incoterm" => "",
                                 "created_by" => $get_emp->user_id,
                             ]);
