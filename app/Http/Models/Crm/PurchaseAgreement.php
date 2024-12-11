@@ -10,6 +10,7 @@ use DateTime;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Str;
 
 class PurchaseAgreement extends Model {
     protected $table = 'trx_purchase_agreements';
@@ -36,12 +37,19 @@ class PurchaseAgreement extends Model {
         "seller_district",
         "seller_postal_code",
         "spesification",
+        "sign_customer_1",
+        "sign_customer_2",
+        "customer_position_1",
+        "customer_position_2",
         "leadtime_production",
         "reject_reason",
         "term_of_payment",
         "pjb_customer",
         "file_pjb_sign_bod",
         "file_pjb_sign_customer",
+        "file_purchase_order",
+        "file_prelim",
+        "file_quotation",
         "customer_id",
         "quote_id",
         "approval_id",
@@ -103,11 +111,11 @@ class PurchaseAgreement extends Model {
             $currentDate->modify('+1 day');
         }
         $term_condition = SystemConfig::where("id", 85)->first();
-        return $workdays . " " . $term_condition->value;
+        return Str::upper($workdays . " " . $term_condition->value);
     }
 
     public function getWarrantyAttribute() {
         $warranty = SystemConfig::where("id",89)->first();
-        return $warranty->value;
+        return Str::upper($warranty->value);
     }
 }

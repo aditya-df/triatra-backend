@@ -250,13 +250,10 @@ class QuotesController extends BaseController
                                 if (!$san['status']) {
                                     Quote::find($save_quote->id)->delete();
                                     // return response()->json(['status' => 500, 'values' => $san]);    
-                                    
                                     $data['result'] = 'error';
                                     $data['message'] = $san['values'];
-                                    
                                     return response()->json(['data' => $data], 200);
                                 }
-
 
                                 $existingData = Quote::findOrFail($save_quote->id);
                                 $existingData->approval_id = $san['values']->id;

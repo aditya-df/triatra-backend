@@ -15,6 +15,7 @@ class PurchaseAgreementProduct extends Model {
         "location_delivery",
         "start_production",
         "estimate_delivery",
+        "address_postal_code",
         "incoterm",
         "purchase_agreement_id",
         "quote_product_id",
