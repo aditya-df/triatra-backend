@@ -1706,6 +1706,14 @@ class PriceCalculationRequestsController extends Controller
                             box-sizing: border-box;
                             font-family: aptos, sans-serif;
                         }
+                        ul {
+                            list-style-position: inside;
+                            margin-left: 1rem;
+                            font-size: 10;
+                        }
+                        h4 {
+                            font-size: 9;
+                        }
                     </style>
                     <div style='display: grid; row-gap: 16px; padding: 2rem 4rem;'>
                         <h1 style='display: block; margin: 0'>Attachment</h1>
@@ -2592,9 +2600,33 @@ class PriceCalculationRequestsController extends Controller
                         quotes.total_sales_price, quotes.total_tax, quotes.total_extended_amount, quotes.total_discount,
                         quotes.total_gp_margin_sales_price, quotes.approval_process_sales_price, quotes.currency,
                         quotes.quote_status_crm, quotes.quote_status_reason_crm,
-                        approvals.flow_name, approvals.processed,
+                        approvals.flow_name, approvals.processed, approvals.updated_at,
                         work_locations.sname,
-                        employees.full_name
+                        employees.full_name,
+                        CASE 
+                            WHEN approvals.processed = 'approved' THEN CONCAT(approver.full_name, ' - ', approver_positions.sname)
+                            ELSE NULL
+                        END AS approved_by,
+                        CASE 
+                            WHEN approvals.processed = 'rejected' THEN CONCAT(approver.full_name, ' - ', approver_positions.sname)
+                            ELSE NULL
+                        END AS rejected_by,
+                        CASE 
+                            WHEN pcrs.integration_status = 'fully_integrated_crm' THEN CONCAT(submitter.full_name, ' - ', submitter_positions.sname)
+                            ELSE NULL
+                        END AS submitted_by,
+                        CASE 
+                            WHEN approvals.processed = 'approved' THEN approvals.updated_at
+                            ELSE NULL
+                        END AS approved_at,
+                        CASE 
+                            WHEN approvals.processed = 'rejected' THEN approvals.updated_at
+                            ELSE NULL
+                        END AS rejected_at,
+                        CASE 
+                            WHEN pcrs.integration_status = 'fully_integrated_crm' THEN pcrs.updated_at
+                            ELSE NULL
+                        END AS submitted_at
                     FROM
                         trx_pcrs AS pcrs
                     LEFT JOIN
@@ -2606,7 +2638,19 @@ class PriceCalculationRequestsController extends Controller
                     LEFT JOIN
                         `main-db`.ms_work_locations AS work_locations ON quotes.work_location_id = work_locations.id
                     LEFT JOIN
-                        `main-db`.ms_employees AS employees ON quotes.employee_id = employees.id";
+                        `main-db`.ms_employees AS employees ON quotes.employee_id = employees.id
+                    LEFT JOIN
+                        `main-db`.ms_employees AS approver ON approvals.updated_by = approver.user_id
+                    LEFT JOIN
+                        `main-db`.ms_employees AS submitter ON pcrs.updated_by = submitter.user_id
+                    LEFT JOIN
+                        `main-db`.trx_organization_assignments AS approver_ora ON approver_ora.id = approvals.ora_id
+                    LEFT JOIN
+                        `main-db`.ms_positions AS approver_positions ON approver_ora.position_id = approver_positions.id
+                    LEFT JOIN
+                        `main-db`.trx_organization_assignments AS submitter_ora ON submitter_ora.employee_id = submitter.id
+                    LEFT JOIN
+                        `main-db`.ms_positions AS submitter_positions ON submitter_ora.position_id = submitter_positions.id";
 
                     $conditions = [];
                     if ($whereCondition)

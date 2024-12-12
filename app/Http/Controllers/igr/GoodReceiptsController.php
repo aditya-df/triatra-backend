@@ -192,19 +192,28 @@ class GoodReceiptsController extends BaseController
         }
         /*------------------------------------------------------------------*/
 
-        $header_ids = Invoice::join('trx_po_headers', 'trx_po_headers.id', '=', 'trx_po_invoices.trx_po_headers_id')
-            ->where('trx_po_invoices.consignment_no', $requestData['consignment_no'])
-            ->where(function ($query) use ($requestData) {
-                if ($requestData['status'] == Status::open || $requestData['status'] == Status::invalid) {
-                    $query->where('trx_po_headers.status', Status::open)
-                        ->orWhere('trx_po_headers.status', Status::invalid);
-                } else {
-                    $query->where('trx_po_headers.status', Status::submit);
-                }
-            })
+        $subQuery = DB::connection('vicon')->table('trx_po_invoices')
+            ->select('trx_po_headers_id')
+            ->where('consignment_no', $requestData['consignment_no']);
 
-            ->pluck('trx_po_headers_id')
+        if($requestData['status'] == Status::submit){
+            $header_ids = DB::connection('vicon')->table('trx_po_headers')
+                ->joinSub($subQuery, 'sub', function ($join) {
+                    $join->on('trx_po_headers.id', '=', 'sub.trx_po_headers_id');
+                })
+                ->where('trx_po_headers.status', 'submit')
+                ->pluck('trx_po_headers.id')
+                ->toArray();
+        }else{
+            $header_ids = DB::connection('vicon')->table('trx_po_headers')
+            ->joinSub($subQuery, 'sub', function ($join) {
+                $join->on('trx_po_headers.id', '=', 'sub.trx_po_headers_id');
+            })
+            ->whereNot('trx_po_headers.status', 'submit')
+            ->pluck('trx_po_headers.id')
             ->toArray();
+        }
+
         $header_ids = array_unique($header_ids);
 
         $all_datas = [];
@@ -230,7 +239,7 @@ class GoodReceiptsController extends BaseController
                     foreach ($linesData as $line) {
                         $sap_po_item_number = preg_replace('/^0+/', '', $po_item['PO_ITEM']);
                         if ($line->material_no == trim($po_item['MATERIAL'])) {
-                            if($line->po_item == $sap_po_item_number){
+                            if ($line->po_item == $sap_po_item_number) {
                                 $line->update(['qty_po' => intval($po_item['DISP_QUAN'])]);
                             }
                         }
