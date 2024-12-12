@@ -148,7 +148,7 @@ trait TransactionApprovalTrait
                         }
 
                         $array_data_approver = $this->filterDataArray($data_approver, 'work_location', $locationId);
-                        if (strpos($type, 'Sales Price') !== false && $levelProcess = 1) {
+                        if (strpos($type, 'Sales Price') !== false && $levelProcess == 1) {
                             $dept_approver = OrganizationAssignment::select('department_id')
                                                                    ->where('employee_id', $employeeId)
                                                                    ->where('default_ora', '=', 1)
