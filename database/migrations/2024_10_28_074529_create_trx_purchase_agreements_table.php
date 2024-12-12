@@ -36,7 +36,12 @@ return new class extends Migration
             $table->string("customer_position_1");
             $table->string("customer_position_2")->nullable();
             $table->text('type_payment');
+            $table->text("type_payment_detail")->nullable();
+            $table->boolean("is_down_payment")->nullable();
             $table->decimal('down_payment',15,2);
+            $table->text("term_of_payment")->nullable();
+            $table->text("warranty")->nullable();
+            $table->decimal("total_payment",15,2);
             $table->text('remark_delivery')->nullable();
             $table->text('penalty')->nullable();
             $table->text('voucher')->nullable();
@@ -44,7 +49,6 @@ return new class extends Migration
             $table->integer("total_quantity");
             $table->integer("leadtime_production");
             $table->text("reject_reason")->nullable();
-            $table->text("term_of_payment")->nullable();
             $table->integer('approval_id')->nullable();
             $table->string('pjb_customer')->nullable();
             $table->string('file_pjb_sign_bod')->nullable();
