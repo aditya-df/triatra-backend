@@ -1134,4 +1134,4 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     $router->post('/reset-password', 'MailController@ResetPassword');
     // END Email
 
-});
+}); 
