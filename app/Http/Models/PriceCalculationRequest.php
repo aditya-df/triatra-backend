@@ -34,8 +34,8 @@ class PriceCalculationRequest extends Model
         'delivery_term',
         'delivery_term_detail',
         'warranty',
-        'spesification',
-        'spesification_detail',
+        'specification',
+        'specification_detail',
         'detail_component_data',
         'scope_resp_company',
         'scope_resp_customer',
@@ -60,7 +60,7 @@ class PriceCalculationRequest extends Model
 
     public function products()
     {
-        return $this->hasMany(PriceCalculationRequestProducts::class, 'pcr_id');
+        return $this->hasMany(PriceCalculationRequestProduct::class, 'pcr_id');
     }
 
     // // assosiation

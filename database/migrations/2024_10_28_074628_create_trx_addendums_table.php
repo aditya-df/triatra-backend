@@ -20,6 +20,8 @@ return new class extends Migration
             $table->integer('created_by');
             $table->integer('updated_by')->nullable();
             $table->integer('customer_id');
+            $table->string('latest_status');
+            $table->string('agreement_number');
             $table->date('request_date');
             $table->string('seller_name');
             $table->text('seller_address');
