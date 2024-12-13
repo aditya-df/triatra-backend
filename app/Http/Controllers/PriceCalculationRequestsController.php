@@ -1729,7 +1729,7 @@ class PriceCalculationRequestsController extends Controller
                             font-family: aptos, sans-serif;
                         }
                         ul {
-                            list-style-position: inside;
+                            list-style-position: outside;
                             margin-left: 1rem;
                             font-size: 10;
                         }
@@ -1744,7 +1744,7 @@ class PriceCalculationRequestsController extends Controller
             if ($delivery_term_detail) {
                 $html .= "
                         <section style='display: grid; row-gap: 8px; margin: 16px 0'>
-                            <h4 style='text-decoration: underline; margin: 0'>Delivery Term</h4>
+                            <h4 style='text-decoration: underline; margin: 0; padding-bottom: 5px;'>Delivery Term</h4>
                             $delivery_term_detail
                         </section>
                     ";
