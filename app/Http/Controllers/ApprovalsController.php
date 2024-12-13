@@ -4394,7 +4394,7 @@ class ApprovalsController extends BaseController
             return $data;
         }
 
-        if (explode(":", $decode3->data->result)[0] == "error") {
+        if ($decode3 && isset($decode3->data->result) && is_string($decode3->data->result) && explode(":", $decode3->data->result)[0] == "error") {
             $existingData->processed = 'waiting';
             $existingData->save();
 
