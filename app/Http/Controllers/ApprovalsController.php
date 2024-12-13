@@ -4321,6 +4321,9 @@ class ApprovalsController extends BaseController
             $orderType = $configArray[$transactionType]['orderType'];
             $pmactivityType = $configArray[$transactionType]['pmActivityType'];
         } else {
+            $existingData->processed = 'waiting';
+            $existingData->save();
+
             $data['status'] = 500;
             $data['result'] = $resultError;
             $data['message'] = $errorMessage . 'SRO system config for the current transaction type is not found!';
@@ -4388,6 +4391,20 @@ class ApprovalsController extends BaseController
             $data['status'] = 500;
             $data['result'] = $resultError;
             $data['message'] = $errorMessage . "error sap : " . $decode3->error->message;
+            return $data;
+        }
+
+        if ($decode3 && isset($decode3->data->result) && is_string($decode3->data->result) && explode(":", $decode3->data->result)[0] == "error") {
+            $existingData->processed = 'waiting';
+            $existingData->save();
+
+            $existingDataSPK->integration_status = "fail to sap";
+            $existingDataSPK->updated_by = $userId;
+            $existingDataSPK->save();
+
+            $data['status'] = 500;
+            $data['result'] = $resultError;
+            $data['message'] = $errorMessage . "error sap : " . $decode3->data->message;
             return $data;
         }
 
@@ -4491,6 +4508,9 @@ class ApprovalsController extends BaseController
 
         $findEmployee = Employee::where('user_id', $existingDataSPK->created_by)->first();
         if (!$findEmployee) {
+            $existingData->processed = 'waiting';
+            $existingData->save();
+
             $data['status'] = 500;
             $data['result'] = $resultError;
             $data['message'] = $errorMessage . 'No employee found!';
@@ -4506,7 +4526,7 @@ class ApprovalsController extends BaseController
                     <table style='width: 100%; border-collapse: collapse;'>
                         <tr>
                             <th style='text-align: left; padding: 8px;'>Approver</th>
-                            <td style='border: 1px solid #ddd; padding: 8px;'>" . ($existingDataSPK->$latest_status == "Approved by system" ? $existingDataSPK->$latest_status : ($existingDataSPK->quote->approval->employee->full_name . " - " . $existingDataSPK->quote->approval->organization->position->sname)) . "</td>
+                            <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataSPK->latest_status . "</td>
                         </tr>
                         <tr>
                             <th style='text-align: left; padding: 8px;'>Datetime Approval</th>

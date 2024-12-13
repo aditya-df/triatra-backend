@@ -846,7 +846,9 @@ class PriceCalculationRequestsController extends Controller
                     'flow_name' => null,
                     'processed' => null,
                     'sname' => null,
-                    'full_name' => null
+                    'full_name' => null,
+                    'approver_name' => null,
+                    'approver_position_name' => null,
                 ];
 
                 $related = [
@@ -924,7 +926,13 @@ class PriceCalculationRequestsController extends Controller
                     LEFT JOIN
                         `main-db`.ms_work_locations AS work_locations ON quotes.work_location_id = work_locations.id
                     LEFT JOIN
-                        `main-db`.ms_employees AS employees ON quotes.employee_id = employees.id";
+                        `main-db`.ms_employees AS employees ON quotes.employee_id = employees.id
+                    LEFT JOIN
+                        `main-db`.ms_employees AS approver ON approvals.updated_by = approver.user_id
+                    LEFT JOIN
+                        `main-db`.trx_organization_assignments AS approver_ora ON approver_ora.id = approvals.ora_id
+                    LEFT JOIN
+                        `main-db`.ms_positions AS approver_positions ON approver_ora.position_id = approver_positions.id";
 
                 $conditions = [];
                 if ($whereCondition)
@@ -960,7 +968,15 @@ class PriceCalculationRequestsController extends Controller
                     quotes.quote_status_crm, quotes.quote_status_reason_crm,
                     approvals.flow_name, approvals.processed,
                     work_locations.sname,
-                    employees.full_name
+                    employees.full_name,
+                    CASE 
+                        WHEN approvals.processed = 'approved' OR approvals.processed = 'rejected' THEN approver.full_name
+                        ELSE NULL
+                    END AS approver_name,
+                    CASE 
+                        WHEN approvals.processed = 'approved' OR approvals.processed = 'rejected' THEN approver_positions.sname
+                        ELSE NULL
+                    END AS approver_position_name
                 FROM
                     trx_pcrs AS pcrs
                 LEFT JOIN
@@ -972,7 +988,13 @@ class PriceCalculationRequestsController extends Controller
                 LEFT JOIN
                     `main-db`.ms_work_locations AS work_locations ON quotes.work_location_id = work_locations.id
                 LEFT JOIN
-                    `main-db`.ms_employees AS employees ON quotes.employee_id = employees.id";
+                    `main-db`.ms_employees AS employees ON quotes.employee_id = employees.id
+                LEFT JOIN
+                    `main-db`.ms_employees AS approver ON approvals.updated_by = approver.user_id
+                LEFT JOIN
+                    `main-db`.trx_organization_assignments AS approver_ora ON approver_ora.id = approvals.ora_id
+                LEFT JOIN
+                    `main-db`.ms_positions AS approver_positions ON approver_ora.position_id = approver_positions.id";
 
                 $conditions = [];
                 if ($whereCondition)
@@ -1706,6 +1728,14 @@ class PriceCalculationRequestsController extends Controller
                             box-sizing: border-box;
                             font-family: aptos, sans-serif;
                         }
+                        ul {
+                            list-style-position: inside;
+                            margin-left: 1rem;
+                            font-size: 10;
+                        }
+                        h4 {
+                            font-size: 9;
+                        }
                     </style>
                     <div style='display: grid; row-gap: 16px; padding: 2rem 4rem;'>
                         <h1 style='display: block; margin: 0'>Attachment</h1>
@@ -1842,6 +1872,7 @@ class PriceCalculationRequestsController extends Controller
 
                 $workLocation = $data_user['findOra']->work_location_id;
                 $seeAllDataLocation = SystemConfig::where('id', 26)->first();
+                $position = $data_user['findOra']->position_id;
 
                 $pcr = PriceCalculationRequest::with(['quote.customer', 'quote.employee', 'quote.workLocation', 'quote.spk', 'products', 'approval.organization.position'])
                     ->where('id', $id)
@@ -2167,7 +2198,7 @@ class PriceCalculationRequestsController extends Controller
                     }
 
                     $systemConfigPosition = SystemConfig::where('id', '87')->first()->value;
-                    $position = $pcr->approval->organization->position->sname;
+                    $position = Position::where('id', $position)->first();
 
                     $latest_status = "Submitted by ";
 
@@ -2177,8 +2208,8 @@ class PriceCalculationRequestsController extends Controller
                         $positionMappings[trim($name)] = trim($code);
                     }
 
-                    if (isset($positionMappings[$position])) {
-                        $latest_status .= $positionMappings[$position];
+                    if (isset($positionMappings[$position->sname])) {
+                        $latest_status .= $positionMappings[$position->sname];
                     }
 
                     // Create Annotation
@@ -2592,9 +2623,33 @@ class PriceCalculationRequestsController extends Controller
                         quotes.total_sales_price, quotes.total_tax, quotes.total_extended_amount, quotes.total_discount,
                         quotes.total_gp_margin_sales_price, quotes.approval_process_sales_price, quotes.currency,
                         quotes.quote_status_crm, quotes.quote_status_reason_crm,
-                        approvals.flow_name, approvals.processed,
+                        approvals.flow_name, approvals.processed, approvals.updated_at,
                         work_locations.sname,
-                        employees.full_name
+                        employees.full_name,
+                        CASE 
+                            WHEN approvals.processed = 'approved' THEN CONCAT(approver.full_name, ' - ', approver_positions.sname)
+                            ELSE NULL
+                        END AS approved_by,
+                        CASE 
+                            WHEN approvals.processed = 'rejected' THEN CONCAT(approver.full_name, ' - ', approver_positions.sname)
+                            ELSE NULL
+                        END AS rejected_by,
+                        CASE 
+                            WHEN pcrs.integration_status = 'fully_integrated_crm' THEN CONCAT(submitter.full_name, ' - ', pcrs.latest_status)
+                            ELSE NULL
+                        END AS submitted_by,
+                        CASE 
+                            WHEN approvals.processed = 'approved' THEN approvals.updated_at
+                            ELSE NULL
+                        END AS approved_at,
+                        CASE 
+                            WHEN approvals.processed = 'rejected' THEN approvals.updated_at
+                            ELSE NULL
+                        END AS rejected_at,
+                        CASE 
+                            WHEN pcrs.integration_status = 'fully_integrated_crm' THEN pcrs.updated_at
+                            ELSE NULL
+                        END AS submitted_at
                     FROM
                         trx_pcrs AS pcrs
                     LEFT JOIN
@@ -2606,7 +2661,17 @@ class PriceCalculationRequestsController extends Controller
                     LEFT JOIN
                         `main-db`.ms_work_locations AS work_locations ON quotes.work_location_id = work_locations.id
                     LEFT JOIN
-                        `main-db`.ms_employees AS employees ON quotes.employee_id = employees.id";
+                        `main-db`.ms_employees AS employees ON quotes.employee_id = employees.id
+                    LEFT JOIN
+                        `main-db`.ms_employees AS approver ON approvals.updated_by = approver.user_id
+                    LEFT JOIN
+                        `main-db`.ms_employees AS submitter ON pcrs.updated_by = submitter.user_id
+                    LEFT JOIN
+                        `main-db`.trx_organization_assignments AS approver_ora ON approver_ora.id = approvals.ora_id
+                    LEFT JOIN
+                        `main-db`.ms_positions AS approver_positions ON approver_ora.position_id = approver_positions.id
+                    LEFT JOIN
+                        `main-db`.trx_organization_assignments AS submitter_ora ON submitter_ora.employee_id = submitter.id";
 
                     $conditions = [];
                     if ($whereCondition)
@@ -2630,6 +2695,34 @@ class PriceCalculationRequestsController extends Controller
                     $dataQuery .= " ORDER BY $sortCol $sortVal";
 
                     $BackdatesData = DB::connection('crm')->select($dataQuery);
+
+                    // Parse $systemConfigPosition menjadi array asosiatif
+                    $positionMap = collect(explode('|', SystemConfig::where('id', '87')->first()->value))
+                        ->mapWithKeys(function ($pair) {
+                            return [explode(':', $pair)[0] => explode(':', $pair)[1]];
+                        })
+                        ->toArray();
+
+                    // Lakukan mapping pada $BackdatesData
+                    $BackdatesData = array_map(function ($item) use ($positionMap) {
+                        if (isset($item->submitted_by)) {
+                            // Ubah "Submitted by" dalam submitted_by menjadi format "nama - posisi"
+                            $item->submitted_by = preg_replace('/ - Submitted by /', ' - ', $item->submitted_by);
+
+                            // Pecah submitted_by menjadi nama dan posisi
+                            if (preg_match('/^(.*?) - (.*)$/', $item->submitted_by, $matches)) {
+                                $name = $matches[1];
+                                $position = $matches[2];
+
+                                // Ganti posisi jika ditemukan di $positionMap
+                                $position = $positionMap[$position] ?? $position;
+
+                                // Gabungkan kembali menjadi format "nama - posisi"
+                                $item->submitted_by = "$name - $position";
+                            }
+                        }
+                        return $item;
+                    }, $BackdatesData);
 
                     $workbook = new Spreadsheet();
                     $worksheet = $workbook->getActiveSheet();
