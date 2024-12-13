@@ -191,7 +191,6 @@ class GoodReceiptsController extends BaseController
             return response()->json(['status' => 500, 'values' => $data_user['values']]);
         }
         /*------------------------------------------------------------------*/
-
         if ($requestData['status'] == Status::submit) {
             $where = "where";
         } else {
@@ -906,7 +905,7 @@ class GoodReceiptsController extends BaseController
                 ->select('trx_po_headers.id as header_id', 'trx_po_invoices.id as invoice_id', 'trx_po_headers.*', 'trx_po_invoices.*')
                 ->first();
             $allHeaderData[] = $header;
-            $allConsignmentNote[] = $header->consignment_no;
+            $allConsignmentNote[] = strtoupper($header->consignment_no);
         }
 
         if ($this->checkArrayElementsSame($allConsignmentNote)) {
