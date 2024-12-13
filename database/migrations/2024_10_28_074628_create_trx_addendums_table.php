@@ -39,6 +39,7 @@ return new class extends Migration
             $table->boolean("is_down_payment")->nullable();
             $table->decimal('down_payment',15,2);
             $table->text("term_of_payment")->nullable();
+            $table->string("type_warranty")->nullable();
             $table->text("warranty")->nullable();
             $table->decimal("total_payment",15,2);
             $table->text('remark_delivery')->nullable();

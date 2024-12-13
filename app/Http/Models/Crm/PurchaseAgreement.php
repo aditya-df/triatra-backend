@@ -46,6 +46,7 @@ class PurchaseAgreement extends Model {
         "leadtime_production",
         "reject_reason",
         "term_of_payment",
+        "type_warranty",
         "warranty",
         "total_payment",
         "pjb_customer",
