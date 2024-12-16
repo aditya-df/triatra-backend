@@ -1761,7 +1761,7 @@ class PriceCalculationRequestsController extends Controller
             if ($scope_resp_company) {
                 $html .= "
                         <section style='display: grid; row-gap: 8px; margin: 16px 0'>
-                            <h4 style='text-decoration: underline; margin: 0'>Scope of Responsibilities PT Triatra Sinergia Pratama</h4>
+                            <h4 style='text-decoration: underline; margin: 0'>Scope of Responsibilities PT TRIATRA SINERGIA PRATAMA</h4>
                             $scope_resp_company
                         </section>
                     ";
