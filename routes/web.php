@@ -191,28 +191,36 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
 
     // Gross Profit Margins
     $router->post('/gp-margin/index', [
+        'middleware' => 'access:GROSS PROFIT STANDARD PRICE - INDEX',
         'uses' => 'GrossProfitStandardPricesController@index',
     ]);
     $router->post('/gp-margin/transaction-type', [
+        'middleware' => 'access:GROSS PROFIT STANDARD PRICE - CREATE',
         'uses' => 'GrossProfitStandardPricesController@getTransactionTypes',
     ]);
     $router->post('/gp-margin/site', [
+        'middleware' => 'access:GROSS PROFIT STANDARD PRICE - CREATE',
         'uses' => 'GrossProfitStandardPricesController@getSiteByName',
     ]);
     $router->post('/gp-margin/create', [
+        'middleware' => 'access:GROSS PROFIT STANDARD PRICE - CREATE',
         'uses' => 'GrossProfitStandardPricesController@create',
     ]);
     $router->put('/gp-margin/update/{id}', [
+        'middleware' => 'access:GROSS PROFIT STANDARD PRICE - UPDATE',
         'uses' => 'GrossProfitStandardPricesController@update',
     ]);
     $router->delete('/gp-margin/delete/{id}', [
+        'middleware' => 'access:GROSS PROFIT STANDARD PRICE - DELETE',
         'uses' => 'GrossProfitStandardPricesController@delete',
     ]);
     $router->post('/gp-margin/export-data', [
+        'middleware' => 'access:GROSS PROFIT STANDARD PRICE - INDEX',
         'uses' => 'GrossProfitStandardPricesController@exportData',
     ]);
     $router->get('/gp-margin/download-template', 'GrossProfitStandardPricesController@downloadTemplate', );
     $router->post('/gp-margin/import-data', [
+        'middleware' => 'access:GROSS PROFIT STANDARD PRICE - UPLOAD',
         'uses' => 'GrossProfitStandardPricesController@uploadFile',
     ]);
 
@@ -247,8 +255,8 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     $router->post('/pcr/attachment/{id}', [
         'uses' => 'PriceCalculationRequestsController@getAttachment',
     ]);
-    $router->get('/pcr/attachment-lembar-2/{attachment}', [
-        'uses' => 'PriceCalculationRequestsController@getAttachmentLembar2',
+    $router->get('/pcr/attachment/{attachment}', [
+        'uses' => 'PriceCalculationRequestsController@getAttachmentExternal',
     ]);
     $router->patch('/pcr/save-draft/{id}', [
         'uses' => 'PriceCalculationRequestsController@savePCR',

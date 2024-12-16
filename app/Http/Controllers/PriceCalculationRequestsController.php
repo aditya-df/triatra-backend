@@ -646,6 +646,7 @@ class PriceCalculationRequestsController extends Controller
                         WHERE pcrs.latest_status = 'Submitted by Sales' 
                         AND workflow_details.position_id_included = $position 
                         AND quotes.transaction_type = '$transaction_type' " .
+                        ($workLocation != $seeAllDataLocation->value ? "AND quotes.work_location_id = $workLocation " : "") .
                         (($month && $year) ?
                             "AND MONTH(approvals.created_at) = " . $month . " AND YEAR(approvals.created_at) = " . $year :
                             "");
@@ -885,15 +886,11 @@ class PriceCalculationRequestsController extends Controller
                             'material_group',
                             'serial_number',
                             'total_cogs',
-                            'total_bottom_price',
-                            'total_standard_price',
                             'total_sales_price',
                             'total_tax',
                             'total_extended_amount',
                             'total_discount',
                             'total_gp_margin_sales_price',
-                            'total_gp_margin_standard_price',
-                            'total_gp_margin_bottom_price',
                             'approval_process_sales_price',
                             'currency',
                             'quote_status_crm',
@@ -942,10 +939,9 @@ class PriceCalculationRequestsController extends Controller
                 if ($isApproval === true) {
                     $conditions[] = "pcrs.latest_status = 'Submitted by Sales'";
                     $conditions[] = "workflow_details.position_id_included = $position";
-                } else {
-                    if ($workLocation != $seeAllDataLocation->value) {
-                        $conditions[] = "quotes.work_location_id = $workLocation";
-                    }
+                }
+                if ($workLocation != $seeAllDataLocation->value) {
+                    $conditions[] = "quotes.work_location_id = $workLocation";
                 }
                 $conditions[] = "quotes.transaction_type = '$transactionType'";
 
@@ -1004,10 +1000,9 @@ class PriceCalculationRequestsController extends Controller
                 if ($isApproval === true) {
                     $conditions[] = "pcrs.latest_status = 'Submitted by Sales'";
                     $conditions[] = "workflow_details.position_id_included = $position";
-                } else {
-                    if ($workLocation != $seeAllDataLocation->value) {
-                        $conditions[] = "quotes.work_location_id = $workLocation";
-                    }
+                }
+                if ($workLocation != $seeAllDataLocation->value) {
+                    $conditions[] = "quotes.work_location_id = $workLocation";
                 }
                 $conditions[] = "quotes.transaction_type = '$transactionType'";
 
@@ -1343,7 +1338,7 @@ class PriceCalculationRequestsController extends Controller
                             }
 
                             if ($pcrData->calculation_price_file != null) {
-                                $oldFilePath = app()->basePath('public/uploads/pcr/') . $pcrData->calculation_price_file;
+                                $oldFilePath = app()->basePath('public/uploads/pcr/') . str_replace("%20", " ", basename($pcrData->calculation_price_file));
                                 if (file_exists($oldFilePath)) {
                                     unlink($oldFilePath);
                                 }
@@ -1351,8 +1346,11 @@ class PriceCalculationRequestsController extends Controller
 
                             $file->move(app()->basePath('public/uploads/pcr'), $fileName);
 
+                            $appUrl = env('API2');
+                            $fileName = str_replace(' ', '%20', $fileName);
+
                             $pcrData->update([
-                                'calculation_price_file' => $fileName,
+                                'calculation_price_file' => $appUrl . "/pcr/attachment/" . $fileName,
                                 'updated_at' => Carbon::now(),
                                 'updated_by' => $auth->userId
                             ]);
@@ -1372,7 +1370,7 @@ class PriceCalculationRequestsController extends Controller
                             }
 
                             if ($pcrData->illustration != null) {
-                                $oldFilePath = app()->basePath('public/uploads/pcr/') . $pcrData->illustration;
+                                $oldFilePath = app()->basePath('public/uploads/pcr/') . str_replace("%20", " ", basename($pcrData->illustration));
                                 if (file_exists($oldFilePath)) {
                                     unlink($oldFilePath);
                                 }
@@ -1380,8 +1378,11 @@ class PriceCalculationRequestsController extends Controller
 
                             $file->move(app()->basePath('public/uploads/pcr'), $fileName);
 
+                            $appUrl = env('API2');
+                            $fileName = str_replace(' ', '%20', $fileName);
+
                             $pcrData->update([
-                                'illustration' => $fileName,
+                                'illustration' => $appUrl . "/pcr/attachment/" . $fileName,
                                 'updated_at' => Carbon::now(),
                                 'updated_by' => $auth->userId
                             ]);
@@ -1401,7 +1402,7 @@ class PriceCalculationRequestsController extends Controller
                             }
 
                             if ($pcrData->stripe_down_report_file != null) {
-                                $oldFilePath = app()->basePath('public/uploads/pcr/') . $pcrData->stripe_down_report_file;
+                                $oldFilePath = app()->basePath('public/uploads/pcr/') . str_replace("%20", " ", basename($pcrData->stripe_down_report_file));
                                 if (file_exists($oldFilePath)) {
                                     unlink($oldFilePath);
                                 }
@@ -1409,8 +1410,11 @@ class PriceCalculationRequestsController extends Controller
 
                             $file->move(app()->basePath('public/uploads/pcr'), $fileName);
 
+                            $appUrl = env('API2');
+                            $fileName = str_replace(' ', '%20', $fileName);
+
                             $pcrData->update([
-                                'stripe_down_report_file' => $fileName,
+                                'stripe_down_report_file' => $appUrl . "/pcr/attachment/" . $fileName,
                                 'updated_at' => Carbon::now(),
                                 'updated_by' => $auth->userId
                             ]);
@@ -1527,7 +1531,7 @@ class PriceCalculationRequestsController extends Controller
                 switch ($parameter['type']) {
                     case 'calculation_price_file':
                         if ($pcrData->calculation_price_file != null) {
-                            $oldFilePath = app()->basePath('public/uploads/pcr/') . $pcrData->calculation_price_file;
+                            $oldFilePath = app()->basePath('public/uploads/pcr/') . str_replace("%20", " ", basename($pcrData->calculation_price_file));
                             if (file_exists($oldFilePath)) {
                                 unlink($oldFilePath);
                             }
@@ -1541,7 +1545,7 @@ class PriceCalculationRequestsController extends Controller
                         break;
                     case 'illustration':
                         if ($pcrData->illustration != null) {
-                            $oldFilePath = app()->basePath('public/uploads/pcr/') . $pcrData->illustration;
+                            $oldFilePath = app()->basePath('public/uploads/pcr/') . str_replace("%20", " ", basename($pcrData->illustration));
                             if (file_exists($oldFilePath)) {
                                 unlink($oldFilePath);
                             }
@@ -1555,7 +1559,7 @@ class PriceCalculationRequestsController extends Controller
                         break;
                     case 'stripe_down_report_file':
                         if ($pcrData->stripe_down_report_file != null) {
-                            $oldFilePath = app()->basePath('public/uploads/pcr/') . $pcrData->stripe_down_report_file;
+                            $oldFilePath = app()->basePath('public/uploads/pcr/') . str_replace("%20", " ", basename($pcrData->stripe_down_report_file));
                             if (file_exists($oldFilePath)) {
                                 unlink($oldFilePath);
                             }
@@ -1656,15 +1660,18 @@ class PriceCalculationRequestsController extends Controller
                 switch ($parameter['type']) {
                     case 'calculation_price_file':
                         $attachment = $pcrData->calculation_price_file;
+                        $attachment = str_replace("%20", " ", basename($pcrData->calculation_price_file));
                         break;
                     case 'illustration':
                         $attachment = $pcrData->illustration;
+                        $attachment = str_replace("%20", " ", basename($pcrData->illustration));
                         break;
                     case 'stripe_down_report_file':
                         $attachment = $pcrData->stripe_down_report_file;
+                        $attachment = str_replace("%20", " ", basename($pcrData->stripe_down_report_file));
                         break;
                     case 'attachment_quote_lembar_2':
-                        $attachment = str_replace("%20", " ", basename($pcrData->attachment_quote_lembar_2)) . '.pdf';
+                        $attachment = str_replace("%20", " ", basename($pcrData->attachment_quote_lembar_2));
                         break;
                     default:
                         $data['result'] = NULL;
@@ -1693,12 +1700,12 @@ class PriceCalculationRequestsController extends Controller
         }
     }
 
-    public function getAttachmentLembar2(Request $request, $attachment)
+    public function getAttachmentExternal(Request $request, $attachment)
     {
         date_default_timezone_set('Asia/Jakarta');
 
         $attachment = str_replace('%20', ' ', $attachment);
-        $filePath = app()->basePath("public/uploads/pcr/$attachment.pdf");
+        $filePath = app()->basePath("public/uploads/pcr/$attachment");
 
         if (file_exists($filePath)) {
             return response(file_get_contents($filePath), 200)->header('Content-Type', mime_content_type($filePath));
@@ -1729,7 +1736,7 @@ class PriceCalculationRequestsController extends Controller
                             font-family: aptos, sans-serif;
                         }
                         ul {
-                            list-style-position: inside;
+                            list-style-position: outside;
                             margin-left: 1rem;
                             font-size: 10;
                         }
@@ -1744,7 +1751,7 @@ class PriceCalculationRequestsController extends Controller
             if ($delivery_term_detail) {
                 $html .= "
                         <section style='display: grid; row-gap: 8px; margin: 16px 0'>
-                            <h4 style='text-decoration: underline; margin: 0'>Delivery Term</h4>
+                            <h4 style='text-decoration: underline; margin: 0; padding-bottom: 5px;'>Delivery Term</h4>
                             $delivery_term_detail
                         </section>
                     ";
@@ -1761,7 +1768,7 @@ class PriceCalculationRequestsController extends Controller
             if ($scope_resp_company) {
                 $html .= "
                         <section style='display: grid; row-gap: 8px; margin: 16px 0'>
-                            <h4 style='text-decoration: underline; margin: 0'>Scope of Responsibilities PT Triatra Sinergia Pratama</h4>
+                            <h4 style='text-decoration: underline; margin: 0'>Scope of Responsibilities PT TRIATRA SINERGIA PRATAMA</h4>
                             $scope_resp_company
                         </section>
                     ";
@@ -1807,8 +1814,8 @@ class PriceCalculationRequestsController extends Controller
 
             $dompdf->render();
 
-            $fileName = 'Attachment Quote Lembar 2 - ' . $pcr->pcr_header_id_crm . ' - ' . date('Ymd') . '_' . uniqid();
-            $filePath = app()->basePath('public/uploads/pcr/' . $fileName . '.pdf');
+            $fileName = 'Attachment Quote Lembar 2 - ' . $pcr->pcr_header_id_crm . ' - ' . date('Ymd') . '_' . uniqid() . '.pdf';
+            $filePath = app()->basePath('public/uploads/pcr/' . $fileName);
 
             $oldFilePath = app()->basePath('public/uploads/pcr/') . str_replace("%20", " ", basename($pcr->attachment_quote_lembar_2)) . '.pdf';
             if ($pcr->attachment_quote_lembar_2 != null && file_exists($oldFilePath)) {
@@ -1821,7 +1828,7 @@ class PriceCalculationRequestsController extends Controller
             $fileName = str_replace(' ', '%20', $fileName);
 
             $pcr->update([
-                'attachment_quote_lembar_2' => $appUrl . "/pcr/attachment-lembar-2/" . $fileName,
+                'attachment_quote_lembar_2' => $appUrl . "/pcr/attachment/" . $fileName,
                 'updated_at' => Carbon::now(),
                 'updated_by' => $userId
             ]);
@@ -2587,16 +2594,11 @@ class PriceCalculationRequestsController extends Controller
                                 'topic',
                                 'material_group',
                                 'serial_number',
-                                'total_cogs',
-                                'total_bottom_price',
-                                'total_standard_price',
                                 'total_sales_price',
                                 'total_tax',
                                 'total_extended_amount',
                                 'total_discount',
                                 'total_gp_margin_sales_price',
-                                'total_gp_margin_standard_price',
-                                'total_gp_margin_bottom_price',
                                 'approval_process_sales_price',
                                 'currency',
                                 'quote_status_crm',
@@ -2614,7 +2616,7 @@ class PriceCalculationRequestsController extends Controller
                     $fieldValues = array_column($columns, 'field');
 
                     $dataQuery = "
-                    SELECT
+                    SELECT DISTINCT
                         pcrs.*,
                         quotes.employee_id, quotes.customer_id, quotes.work_location_id, quotes.opportunity_id_crm,
                         quotes.quote_number_id_crm, quotes.quote_id_crm, quotes.quote_no_crm, quotes.quote_name_crm,
