@@ -191,29 +191,22 @@ class GoodReceiptsController extends BaseController
             return response()->json(['status' => 500, 'values' => $data_user['values']]);
         }
         /*------------------------------------------------------------------*/
-
-        $subQuery = DB::connection('vicon')->table('trx_po_invoices')
-            ->select('trx_po_headers_id')
-            ->where('consignment_no', $requestData['consignment_no']);
-
-        if($requestData['status'] == Status::submit){
-            $header_ids = DB::connection('vicon')->table('trx_po_headers')
-                ->joinSub($subQuery, 'sub', function ($join) {
-                    $join->on('trx_po_headers.id', '=', 'sub.trx_po_headers_id');
-                })
-                ->where('trx_po_headers.status', 'submit')
-                ->pluck('trx_po_headers.id')
-                ->toArray();
-        }else{
-            $header_ids = DB::connection('vicon')->table('trx_po_headers')
-            ->joinSub($subQuery, 'sub', function ($join) {
-                $join->on('trx_po_headers.id', '=', 'sub.trx_po_headers_id');
-            })
-            ->whereNot('trx_po_headers.status', 'submit')
-            ->pluck('trx_po_headers.id')
-            ->toArray();
+        if ($requestData['status'] == Status::submit) {
+            $where = "where";
+        } else {
+            $where = "where not";
         }
+        $dataQuery = "SELECT trx_po_headers.id
+            FROM (
+                SELECT po_no, consignment_no, trx_po_headers_id
+                FROM trx_po_invoices
+                WHERE consignment_no = '" . $requestData['consignment_no'] . "'
+            ) AS sub
+            JOIN trx_po_headers ON sub.trx_po_headers_id = trx_po_headers.id
+            " . "$where" . " trx_po_headers.status='" . Status::submit . "'";
 
+        $data = DB::connection('vicon')->select($dataQuery);
+        $header_ids = array_values(array_column($data, 'id'));
         $header_ids = array_unique($header_ids);
 
         $all_datas = [];
@@ -912,7 +905,7 @@ class GoodReceiptsController extends BaseController
                 ->select('trx_po_headers.id as header_id', 'trx_po_invoices.id as invoice_id', 'trx_po_headers.*', 'trx_po_invoices.*')
                 ->first();
             $allHeaderData[] = $header;
-            $allConsignmentNote[] = $header->consignment_no;
+            $allConsignmentNote[] = strtoupper($header->consignment_no);
         }
 
         if ($this->checkArrayElementsSame($allConsignmentNote)) {

@@ -92,6 +92,7 @@ class WorkOrderLettersController extends Controller
                             $total_extended_amount = $parameter["total_extended_amount"];
                             $gp_margin_standard_price = $parameter["gp_margin_standard_price"];
                             $gp_margin_sales_price = $parameter["gp_margin_sales_price"];
+                            $spk_description = $parameter["spk_description"];
 
                             $existingQuote = Quote::where("quote_number_id_crm", $quote_number_id_crm)->first();
 
@@ -162,6 +163,7 @@ class WorkOrderLettersController extends Controller
                             $save_spk->total_extended_amount = $total_extended_amount;
                             $save_spk->gp_margin_standard_price = $gp_margin_standard_price;
                             $save_spk->gp_margin_sales_price = $gp_margin_sales_price;
+                            $save_spk->spk_description = $spk_description;
                             $save_spk->created_by = $save_quote->created_by;
                             $save_spk->latest_status = "Submitted by Sales";
                             $save_spk->approval_id = 1;
@@ -716,8 +718,9 @@ class WorkOrderLettersController extends Controller
 
                 $position = $data_user['findOra']->position_id;
                 $workLocation = $data_user['findOra']->work_location_id;
+                $seeAllDataLocation = SystemConfig::where('id', 26)->first();
 
-                $transaction_types = TransactionType::pluck('description');
+                $transaction_types = TransactionType::pluck('description')->toArray();
 
                 $get_list = SystemConfig::find(67);
                 $exp_datas = explode(',', str_replace("_", " ", $get_list->value));
@@ -738,16 +741,14 @@ class WorkOrderLettersController extends Controller
                               JOIN `main-db`.ms_workflow_details as workflow_details ON approvals.workflow_detail_id = workflow_details.id
                               JOIN `crm-db`.trx_quotes as quotes ON spks.quote_id = quotes.id
                               WHERE spks.latest_status = 'Submitted by Sales' 
-                              AND workflow_details.position_id_included = :position 
-                              AND quotes.transaction_type = :transaction_type" .
+                              AND workflow_details.position_id_included = $position 
+                              AND quotes.transaction_type = '$transaction_type'" .
+                              ($workLocation != $seeAllDataLocation->value ? "AND quotes.work_location_id = $workLocation " : "") .
                               (($month && $year) ?
                               "AND MONTH(approvals.created_at) = " . $month . " AND YEAR(approvals.created_at) = " . $year :
                               "");
 
-                    $count_data = DB::connection('main')->select($query, [
-                        'position' => $position,
-                        'transaction_type' => $transaction_type
-                    ]);
+                    $count_data = DB::connection('main')->select($query);
 
                     $current_count = $count_data[0]->total ?? 0;
                     $total_count += $current_count;
@@ -969,15 +970,7 @@ class WorkOrderLettersController extends Controller
                             'topic',
                             'material_group',
                             'serial_number',
-                            'total_cogs',
                             'total_bottom_price',
-                            'total_standard_price',
-                            'total_sales_price',
-                            'total_tax',
-                            'total_extended_amount',
-                            'total_discount',
-                            'total_gp_margin_sales_price',
-                            'total_gp_margin_standard_price',
                             'total_gp_margin_bottom_price',
                             'approval_process_sales_price',
                             'currency',
@@ -1027,10 +1020,9 @@ class WorkOrderLettersController extends Controller
                 if ($isApproval === true) {
                     $conditions[] = "spks.latest_status = 'Submitted by Sales'";
                     $conditions[] = "workflow_details.position_id_included = $position";
-                } else {
-                    if ($workLocation != $seeAllDataLocation->value) {
-                        $conditions[] = "quotes.work_location_id = $workLocation";
-                    }
+                }
+                if ($workLocation != $seeAllDataLocation->value) {
+                    $conditions[] = "quotes.work_location_id = $workLocation";
                 }
                 $conditions[] = "quotes.transaction_type = '$transactionType'";
 
@@ -1088,10 +1080,9 @@ class WorkOrderLettersController extends Controller
                 if ($isApproval === true) {
                     $conditions[] = "spks.latest_status = 'Submitted by Sales'";
                     $conditions[] = "workflow_details.position_id_included = $position";
-                } else {
-                    if ($workLocation != $seeAllDataLocation->value) {
-                        $conditions[] = "quotes.work_location_id = $workLocation";
-                    }
+                }
+                if ($workLocation != $seeAllDataLocation->value) {
+                    $conditions[] = "quotes.work_location_id = $workLocation";
                 }
                 $conditions[] = "quotes.transaction_type = '$transactionType'";
 
@@ -1273,15 +1264,7 @@ class WorkOrderLettersController extends Controller
                                 'topic',
                                 'material_group',
                                 'serial_number',
-                                'total_cogs',
                                 'total_bottom_price',
-                                'total_standard_price',
-                                'total_sales_price',
-                                'total_tax',
-                                'total_extended_amount',
-                                'total_discount',
-                                'total_gp_margin_sales_price',
-                                'total_gp_margin_standard_price',
                                 'total_gp_margin_bottom_price',
                                 'approval_process_sales_price',
                                 'currency',
