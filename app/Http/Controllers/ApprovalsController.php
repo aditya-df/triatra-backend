@@ -3774,11 +3774,16 @@ class ApprovalsController extends BaseController
         $positionMappings = [];
         foreach (explode('|', $systemConfigPosition) as $mapping) {
             list($code, $name) = explode(':', $mapping);
-            $positionMappings[trim($name)] = trim($code);
+            $positionMappings[trim(str_replace("\u{00a0}", ' ', $name))] = trim($code);
         }
 
         if (isset($positionMappings[$position])) {
             $latest_status .= $positionMappings[$position];
+        } else {
+            $data['status'] = 400;
+            $data['result'] = $resultError;
+            $data['message'] = $errorMessage . 'You are not allowed to approve this data';
+            return $data;
         }
 
         $existingDataPCR->latest_status = $latest_status;
@@ -4035,11 +4040,16 @@ class ApprovalsController extends BaseController
         $positionMappings = [];
         foreach (explode('|', $systemConfigPosition) as $mapping) {
             list($code, $name) = explode(':', $mapping);
-            $positionMappings[trim($name)] = trim($code);
+            $positionMappings[trim(str_replace("\u{00a0}", ' ', $name))] = trim($code);
         }
 
         if (isset($positionMappings[$position])) {
             $latest_status .= $positionMappings[$position];
+        } else {
+            $data['status'] = 400;
+            $data['result'] = $resultError;
+            $data['message'] = $errorMessage . 'You are not allowed to approve this data';
+            return $data;
         }
 
         $existingDataPCR->latest_status = $latest_status;
