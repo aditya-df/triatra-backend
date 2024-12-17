@@ -43,6 +43,7 @@ return new class extends Migration
             $table->string("type_warranty")->nullable();
             $table->text("warranty")->nullable();
             $table->decimal("total_payment",15,2);
+            $table->string("payment_terms")->nullable();
             $table->text('remark_delivery')->nullable();
             $table->text('penalty')->nullable();
             $table->text('voucher')->nullable();
