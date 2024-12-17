@@ -122,6 +122,6 @@ class PurchaseAgreement extends Model {
 
     public function getWarrantyAttribute() {
         $warranty = SystemConfig::where("id",89)->first();
-        return $this->warranty !== null || $this->warranty !== "" ? Str::upper($this->warranty) : Str::upper($warranty->value);
+        return $this->attributes['warranty'] || $this->attributes['warranty'] !== "" ? Str::upper($this->attributes['warranty']) : Str::upper($warranty->value);
     }
 }
