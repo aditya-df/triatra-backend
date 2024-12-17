@@ -49,6 +49,7 @@ class PurchaseAgreement extends Model {
         "type_warranty",
         "warranty",
         "total_payment",
+        "payment_terms",
         "pjb_customer",
         "file_pjb_sign_bod",
         "file_pjb_sign_customer",
@@ -121,6 +122,6 @@ class PurchaseAgreement extends Model {
 
     public function getWarrantyAttribute() {
         $warranty = SystemConfig::where("id",89)->first();
-        return Str::upper($warranty->value);
+        return $this->warranty !== null || $this->warranty !== "" ? Str::upper($this->warranty) : Str::upper($warranty->value);
     }
 }
