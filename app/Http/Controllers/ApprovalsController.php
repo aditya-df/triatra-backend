@@ -646,6 +646,7 @@ class ApprovalsController extends BaseController
             $existingData = Approval::findOrFail($approvalId);
             $existingData->processed = 'approved';
             $existingData->updated_by = $userId;
+            $existingData->updated_at = Carbon::now();
 
             $existingData->save();
             DB::commit();
@@ -3861,7 +3862,7 @@ class ApprovalsController extends BaseController
                                 </tr>
                                 <tr>
                                     <th style='text-align: left; padding: 8px;'>Datetime Approval</th>
-                                    <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->quote->created_at . "</td>
+                                    <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->approval->updated_at . "</td>
                                 </tr>
                                 <tr>
                                     <th style='text-align: left; padding: 8px;'>Status</th>
@@ -4122,7 +4123,7 @@ class ApprovalsController extends BaseController
                             </tr>
                             <tr>
                                 <th style=' text-align: left; padding: 8px;'>Datetime Approval</th>
-                                <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->quote->created_at . "</td>
+                                <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->approval->updated_at . "</td>
                             </tr>
                             <tr>
                                 <th style=' text-align: left; padding: 8px;'>Status</th>
@@ -4516,6 +4517,11 @@ class ApprovalsController extends BaseController
             $data['message'] = $errorMessage . 'No employee found!';
             return $data;
         }
+        
+        $approver = Employee::where('user_id', $existingDataSPK->approval->updated_by)->first();
+        $data_user = $this->globalController->get_info_user($existingDataSPK->approval->updated_by);
+        $positionId = $data_user['findOra']->position_id;
+        $approverPosition = Position::where('id', $positionId)->first();
 
         $bodyMail = $existingDataSPK->quote->transaction_type == 'Ordinary' ?
             "
@@ -4530,7 +4536,7 @@ class ApprovalsController extends BaseController
                         </tr>
                         <tr>
                             <th style='text-align: left; padding: 8px;'>Datetime Approval</th>
-                            <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataSPK->quote->created_at . "</td>
+                            <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataSPK->approval->updated_at . "</td>
                         </tr>
                         <tr>
                             <th style='text-align: left; padding: 8px;'>Status</th>
@@ -4599,11 +4605,11 @@ class ApprovalsController extends BaseController
                     <table style='width: 100%; border-collapse: collapse;'>
                         <tr>
                             <th style='text-align: left; padding: 8px;'>Approver</th>
-                            <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataSPK->quote->approval->employee->full_name . " - " . $existingDataSPK->quote->approval->organization->position->sname . "</td>
+                            <td style='border: 1px solid #ddd; padding: 8px;'>" . $approver->full_name . " - " . $approverPosition->sname . "</td>
                         </tr>
                         <tr>
                             <th style='text-align: left; padding: 8px;'>Datetime Approval</th>
-                            <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataSPK->quote->created_at . "</td>
+                            <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataSPK->approval->updated_at . "</td>
                         </tr>
                         <tr>
                             <th style='text-align: left; padding: 8px;'>Status</th>
@@ -4802,6 +4808,11 @@ class ApprovalsController extends BaseController
             return $data;
         }
 
+        $approver = Employee::where('user_id', $existingDataSPK->approval->updated_by)->first();
+        $data_user = $this->globalController->get_info_user($existingDataSPK->approval->updated_by);
+        $positionId = $data_user['findOra']->position_id;
+        $approverPosition = Position::where('id', $positionId)->first();
+
         $bodyMail = "
                         <div style='margin: 20px; font-family: Arial, sans-serif;'>
                             <p>Dear " . $existingDataSPK->quote->employee->full_name . ",</p>
@@ -4810,11 +4821,11 @@ class ApprovalsController extends BaseController
                             <table style='width: 100%; border-collapse: collapse;'>
                                 <tr>
                                     <th style='text-align: left; padding: 8px;'>Approver</th>
-                                    <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataSPK->quote->approval->employee->full_name . " - " . $existingDataSPK->quote->approval->organization->position->sname . "</td>
+                                    <td style='border: 1px solid #ddd; padding: 8px;'>" . $approver->full_name . " - " . $approverPosition->sname . "</td>
                                 </tr>
                                 <tr>
                                     <th style='text-align: left; padding: 8px;'>Datetime Approval</th>
-                                    <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataSPK->quote->created_at . "</td>
+                                    <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataSPK->approval->updated_at . "</td>
                                 </tr>
                                 <tr>
                                     <th style='text-align: left; padding: 8px;'>Status</th>
