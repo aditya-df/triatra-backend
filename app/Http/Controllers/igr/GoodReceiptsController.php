@@ -926,9 +926,11 @@ class GoodReceiptsController extends BaseController
 
                     if (intval($line['qty_gr']) > 0) {
                         if (intval($line['qty_gr']) > intval($line['qty_po'])) {
-                            $result['data'] = 'Error Qty GR melebihi Qty PO!';
-                            $result['message'] = 'error';
-                            return response()->json(['status' => 200, 'values' => $result]);
+                            $result['status'] = 400;
+                            $result['message'] = 'Error Qty GR melebihi Qty PO!';
+                            $result['values'] = 'error';
+                            return response()->json($result);
+                            // return response()->json(['status' => 200, 'values' => $result]);
                         }
                         $deliv_item = $deliv_item + 10;
                         $all_data_good_item[] = array(
@@ -982,9 +984,11 @@ class GoodReceiptsController extends BaseController
                 if ($result_query['EF_DELIVERY'] != '' && $result_query['EF_DELIVERY'] != null) {
                     $deliv_numb_to_search = $result_query['EF_DELIVERY'];
                 } else {
-                    $result['data'] = 'Error Create Inbound Doc!';
-                    $result['message'] = 'error';
-                    return response()->json(['status' => 200, 'values' => $result]);
+                    $result['status'] = 400;
+                    $result['values'] = 'error';
+                    $result['message'] = 'Error Create Inbound Doc!';
+                    return response()->json($result);
+
                 }
 
                 $options = [
@@ -1024,7 +1028,6 @@ class GoodReceiptsController extends BaseController
                         sleep(3);
 
                         $material_doc_details = $this->getDataMaterialDoc($materialDoc, date("Y"));
-                        // dd($material_doc_details);
 
                         foreach ($all_data_good_item_gr as $keys => $value) {
                             $headerId = array_keys($value)[0];
@@ -1096,7 +1099,8 @@ class GoodReceiptsController extends BaseController
                                         'status' => Status::submit,
                                         'updated_by' => $userId
                                     ]);
-                                    $result['data'] = $materialDoc . '|' . $matDocYear;
+                                    $result['status'] = 200;
+                                    $result['values'] = $materialDoc . '|' . $matDocYear;
                                     $result['message'] = 'Successfully Processed';
                                 } catch (\Throwable $th) {
                                     return $th;
@@ -1108,19 +1112,21 @@ class GoodReceiptsController extends BaseController
                         foreach ($result_query['RETURN'] as $item) {
                             $error_message[] = $item['MESSAGE'];
                         }
-                        $result['data'] = $error_message;
-                        $result['message'] = 'Exception 2';
+                        $result['status'] = 400;
                         $result['values'] = $error_message;
+                        $result['message'] = 'Exception 2';
                     }
                 } else {
-                    $result['data'] = 'No item selected or Qty GR 0';
-                    $result['message'] = 'error';
+                    $result['status'] = 400;
+                    $result['values'] = 'error';
+                    $result['message'] = 'No item selected or Qty GR 0';
                 }
             } catch (SapException $ex) {
-                $result['result'] = $error_log;
+                $result['status'] = 400;
+                $result['values'] = $error_log;
                 $result['message'] = $ex->getMessage();
             }
-            return response()->json(['status' => 200, 'values' => $result]);
+            return response()->json($result);
         } else {
             return response()->json(['status' => 400, 'values' => 'Consignment Note Harus Sama', 'message' => 'Data Tidak Dapat Disubmit!']);
         }
