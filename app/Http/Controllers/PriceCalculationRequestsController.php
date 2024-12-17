@@ -1790,7 +1790,8 @@ class PriceCalculationRequestsController extends Controller
                     ";
             }
             if ($pcr->illustration) {
-                $filePath = app()->basePath("public/uploads/pcr/$pcr->illustration");
+                $filename = str_replace("%20", " ", basename($pcr->illustration));
+                $filePath = app()->basePath("public/uploads/pcr/$filename");
 
                 if (file_exists($filePath)) {
                     // Membaca file gambar dan mengonversi ke base64
