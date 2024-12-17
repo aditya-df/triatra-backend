@@ -13,12 +13,29 @@ class AccessControlMiddleware
     {
         $middleware = app()->make(VerifyTokenMiddleware::class);
         return $middleware->handle($request, function ($request) use ($next) {
-            $routes = $request->route()[1]['middleware'][0];
-            $accessName = explode(':', $routes)[1];
-            $userId = $request->attributes->get('userAuth'); // Get the user ID using your authentication method
-            if (!$this->checkAccess($userId, $accessName)) {
-                // User doesn't have access, return a response or redirect as needed
-                return response()->json(['status' => 503, 'values' => 'Access denied']);
+            if (count($request->route()[1]['middleware']) == 1) {
+                $routes = $request->route()[1]['middleware'][0];
+                $accessName = explode(':', $routes)[1];
+                $userId = $request->attributes->get('userAuth'); // Get the user ID using your authentication method
+                if (!$this->checkAccess($userId, $accessName)) {
+                    // User doesn't have access, return a response or redirect as needed
+                    return response()->json(['status' => 503, 'values' => 'Access denied']);
+                }
+            } else {
+                $routes = $request->route()[1]['middleware'];
+
+                $accessNames = array_filter($routes, function ($route) {
+                    return str_contains($route, 'access:');
+                });
+
+                foreach ($accessNames as $access) {
+                    $accessName = explode(':', $access)[1];
+                    $userId = $request->attributes->get('userAuth');
+
+                    if (!$this->checkAccess($userId, $accessName)) {
+                        return response()->json(['status' => 503, 'values' => 'Access denied']);
+                    }
+                }
             }
 
             return $next($request);

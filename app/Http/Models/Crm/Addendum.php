@@ -48,6 +48,7 @@ class Addendum extends Model {
         "type_warranty",
         "warranty",
         "total_payment",
+        "payment_terms",
         "pjb_customer",
         "file_pjb_sign_bod",
         "file_pjb_sign_customer",
