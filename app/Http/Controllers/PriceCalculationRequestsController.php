@@ -2610,8 +2610,8 @@ class PriceCalculationRequestsController extends Controller
 
                     $whereCondition = '';
                     if ($filters) {
-                        // $filterObj = json_decode($filters, true);
-                        $whereCondition = $this->buildCustomWhereClause($filters, $related);
+                        $filterObj = json_decode($filters, true);
+                        $whereCondition = $this->buildCustomWhereClause($filterObj, $related);
                     }
 
                     $fieldValues = array_column($columns, 'field');
