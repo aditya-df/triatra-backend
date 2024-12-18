@@ -1750,7 +1750,7 @@ class PriceCalculationRequestsController extends Controller
 
             if ($delivery_term_detail) {
                 $html .= "
-                        <section style='display: grid; row-gap: 8px; margin: 16px 0'>
+                        <section style='display: grid; row-gap: 8px; margin: 16px 0; font-size: 9'>
                             <h4 style='text-decoration: underline; margin: 0; padding-bottom: 5px;'>Delivery Term</h4>
                             $delivery_term_detail
                         </section>
@@ -1759,38 +1759,39 @@ class PriceCalculationRequestsController extends Controller
 
             if ($leadtime_detail) {
                 $html .= "
-                        <section style='display: grid; row-gap: 8px; margin: 16px 0'>
-                            <h4 style='text-decoration: underline; margin: 0'>Leadtime</h4>
+                        <section style='display: grid; row-gap: 8px; margin: 16px 0; font-size: 9'>
+                            <h4 style='text-decoration: underline; margin: 0 padding-bottom: 5px;'>Leadtime</h4>
                             $leadtime_detail
                         </section>
                     ";
             }
             if ($scope_resp_company) {
                 $html .= "
-                        <section style='display: grid; row-gap: 8px; margin: 16px 0'>
-                            <h4 style='text-decoration: underline; margin: 0'>Scope of Responsibilities PT TRIATRA SINERGIA PRATAMA</h4>
+                        <section style='display: grid; row-gap: 8px; margin: 16px 0; font-size: 9'>
+                            <h4 style='text-decoration: underline; margin: 0 padding-bottom: 5px;'>Scope of Responsibilities PT TRIATRA SINERGIA PRATAMA</h4>
                             $scope_resp_company
                         </section>
                     ";
             }
             if ($scope_resp_customer) {
                 $html .= "
-                        <section style='display: grid; row-gap: 8px; margin: 16px 0'>
-                            <h4 style='text-decoration: underline; margin: 0'>Scope of Responsibilities " . $pcr->quote->customer->company_name . "</h4>
+                        <section style='display: grid; row-gap: 8px; margin: 16px 0; font-size: 9'>
+                            <h4 style='text-decoration: underline; margin: 0 padding-bottom: 5px;'>Scope of Responsibilities " . $pcr->quote->customer->company_name . "</h4>
                             $scope_resp_customer
                         </section>
                     ";
             }
             if ($specification_detail) {
                 $html .= "
-                        <section style='display: grid; row-gap: 8px; margin: 16px 0'>
-                            <h4 style='text-decoration: underline; margin: 0'>Specification</h4>
+                        <section style='display: grid; row-gap: 8px; margin: 16px 0; font-size: 9'>
+                            <h4 style='text-decoration: underline; margin: 0 padding-bottom: 5px;'>Specification</h4>
                             $specification_detail
                         </section>
                     ";
             }
             if ($pcr->illustration) {
-                $filePath = app()->basePath("public/uploads/pcr/$pcr->illustration");
+                $filename = str_replace("%20", " ", basename($pcr->illustration));
+                $filePath = app()->basePath("public/uploads/pcr/$filename");
 
                 if (file_exists($filePath)) {
                     // Membaca file gambar dan mengonversi ke base64
@@ -1915,6 +1916,18 @@ class PriceCalculationRequestsController extends Controller
                 $dataProduct = [];
                 foreach ($pcr->products as $product) {
                     $productData = ['id' => $product->id, 'pcr_product_id_crm' => $product->pcr_product_id_crm];
+
+                    if ($product->cogs == null) {
+                        $productData['message'] = 'Product is not calculated yet!';
+                        $product->update([
+                            'integration_status' => 'fail to crm',
+                            'updated_at' => Carbon::now(),
+                            'updated_by' => $auth->userId
+                        ]);
+                        $dataProduct[] = $productData;
+                        continue;
+                    }
+
                     $status_token = 'on_process';
                     $limit_loop = 0;
                     while ($status_token == 'on_process' && $limit_loop < 10) {
@@ -2212,7 +2225,7 @@ class PriceCalculationRequestsController extends Controller
                     $positionMappings = [];
                     foreach (explode('|', $systemConfigPosition) as $mapping) {
                         list($code, $name) = explode(':', $mapping);
-                        $positionMappings[trim($name)] = trim($code);
+                        $positionMappings[trim(str_replace("\u{00a0}", ' ', $name))] = trim($code);
                     }
 
                     if (isset($positionMappings[$position->sname])) {
@@ -2701,7 +2714,13 @@ class PriceCalculationRequestsController extends Controller
                     // Parse $systemConfigPosition menjadi array asosiatif
                     $positionMap = collect(explode('|', SystemConfig::where('id', '87')->first()->value))
                         ->mapWithKeys(function ($pair) {
-                            return [explode(':', $pair)[0] => explode(':', $pair)[1]];
+                            // Bersihkan setiap pasangan (key dan value)
+                            $cleanedPair = array_map(function ($item) {
+                                // Hilangkan karakter non-breaking space (\u{00a0}) atau lainnya
+                                return str_replace("\u{00a0}", ' ', trim($item));
+                            }, explode(':', $pair));
+
+                            return [$cleanedPair[0] => $cleanedPair[1]];
                         })
                         ->toArray();
 
