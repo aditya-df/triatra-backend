@@ -1760,7 +1760,7 @@ class PriceCalculationRequestsController extends Controller
             if ($leadtime_detail) {
                 $html .= "
                         <section style='display: grid; row-gap: 8px; margin: 16px 0'>
-                            <h4 style='text-decoration: underline; margin: 0'>Leadtime</h4>
+                            <h4 style='text-decoration: underline; margin: 0 padding-bottom: 5px;'>Leadtime</h4>
                             $leadtime_detail
                         </section>
                     ";
@@ -1768,7 +1768,7 @@ class PriceCalculationRequestsController extends Controller
             if ($scope_resp_company) {
                 $html .= "
                         <section style='display: grid; row-gap: 8px; margin: 16px 0'>
-                            <h4 style='text-decoration: underline; margin: 0'>Scope of Responsibilities PT TRIATRA SINERGIA PRATAMA</h4>
+                            <h4 style='text-decoration: underline; margin: 0 padding-bottom: 5px;'>Scope of Responsibilities PT TRIATRA SINERGIA PRATAMA</h4>
                             $scope_resp_company
                         </section>
                     ";
@@ -1776,7 +1776,7 @@ class PriceCalculationRequestsController extends Controller
             if ($scope_resp_customer) {
                 $html .= "
                         <section style='display: grid; row-gap: 8px; margin: 16px 0'>
-                            <h4 style='text-decoration: underline; margin: 0'>Scope of Responsibilities " . $pcr->quote->customer->company_name . "</h4>
+                            <h4 style='text-decoration: underline; margin: 0 padding-bottom: 5px;'>Scope of Responsibilities " . $pcr->quote->customer->company_name . "</h4>
                             $scope_resp_customer
                         </section>
                     ";
@@ -1784,7 +1784,7 @@ class PriceCalculationRequestsController extends Controller
             if ($specification_detail) {
                 $html .= "
                         <section style='display: grid; row-gap: 8px; margin: 16px 0'>
-                            <h4 style='text-decoration: underline; margin: 0'>Specification</h4>
+                            <h4 style='text-decoration: underline; margin: 0 padding-bottom: 5px;'>Specification</h4>
                             $specification_detail
                         </section>
                     ";
@@ -2213,7 +2213,7 @@ class PriceCalculationRequestsController extends Controller
                     $positionMappings = [];
                     foreach (explode('|', $systemConfigPosition) as $mapping) {
                         list($code, $name) = explode(':', $mapping);
-                        $positionMappings[trim($name)] = trim($code);
+                        $positionMappings[trim(str_replace("\u{00a0}", ' ', $name))] = trim($code);
                     }
 
                     if (isset($positionMappings[$position->sname])) {
@@ -2702,7 +2702,13 @@ class PriceCalculationRequestsController extends Controller
                     // Parse $systemConfigPosition menjadi array asosiatif
                     $positionMap = collect(explode('|', SystemConfig::where('id', '87')->first()->value))
                         ->mapWithKeys(function ($pair) {
-                            return [explode(':', $pair)[0] => explode(':', $pair)[1]];
+                            // Bersihkan setiap pasangan (key dan value)
+                            $cleanedPair = array_map(function ($item) {
+                                // Hilangkan karakter non-breaking space (\u{00a0}) atau lainnya
+                                return str_replace("\u{00a0}", ' ', trim($item));
+                            }, explode(':', $pair));
+
+                            return [$cleanedPair[0] => $cleanedPair[1]];
                         })
                         ->toArray();
 
