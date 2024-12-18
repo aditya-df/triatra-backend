@@ -2213,7 +2213,7 @@ class PriceCalculationRequestsController extends Controller
                     $positionMappings = [];
                     foreach (explode('|', $systemConfigPosition) as $mapping) {
                         list($code, $name) = explode(':', $mapping);
-                        $positionMappings[trim($name)] = trim($code);
+                        $positionMappings[trim(str_replace("\u{00a0}", ' ', $name))] = trim($code);
                     }
 
                     if (isset($positionMappings[$position->sname])) {
@@ -2610,8 +2610,8 @@ class PriceCalculationRequestsController extends Controller
 
                     $whereCondition = '';
                     if ($filters) {
-                        $filterObj = json_decode($filters, true);
-                        $whereCondition = $this->buildCustomWhereClause($filterObj, $related);
+                        // $filterObj = json_decode($filters, true);
+                        $whereCondition = $this->buildCustomWhereClause($filters, $related);
                     }
 
                     $fieldValues = array_column($columns, 'field');
@@ -2702,7 +2702,13 @@ class PriceCalculationRequestsController extends Controller
                     // Parse $systemConfigPosition menjadi array asosiatif
                     $positionMap = collect(explode('|', SystemConfig::where('id', '87')->first()->value))
                         ->mapWithKeys(function ($pair) {
-                            return [explode(':', $pair)[0] => explode(':', $pair)[1]];
+                            // Bersihkan setiap pasangan (key dan value)
+                            $cleanedPair = array_map(function ($item) {
+                                // Hilangkan karakter non-breaking space (\u{00a0}) atau lainnya
+                                return str_replace("\u{00a0}", ' ', trim($item));
+                            }, explode(':', $pair));
+
+                            return [$cleanedPair[0] => $cleanedPair[1]];
                         })
                         ->toArray();
 
