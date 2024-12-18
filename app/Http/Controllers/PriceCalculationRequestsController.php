@@ -1916,6 +1916,18 @@ class PriceCalculationRequestsController extends Controller
                 $dataProduct = [];
                 foreach ($pcr->products as $product) {
                     $productData = ['id' => $product->id, 'pcr_product_id_crm' => $product->pcr_product_id_crm];
+
+                    if ($product->cogs == null) {
+                        $productData['message'] = 'Product is not calculated yet!';
+                        $product->update([
+                            'integration_status' => 'fail to crm',
+                            'updated_at' => Carbon::now(),
+                            'updated_by' => $auth->userId
+                        ]);
+                        $dataProduct[] = $productData;
+                        continue;
+                    }
+
                     $status_token = 'on_process';
                     $limit_loop = 0;
                     while ($status_token == 'on_process' && $limit_loop < 10) {
