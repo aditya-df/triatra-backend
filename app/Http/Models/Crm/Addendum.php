@@ -125,6 +125,6 @@ class Addendum extends Model {
 
     public function getWarrantyAttribute() {
         $warranty = SystemConfig::where("id",89)->first();
-        return Str::upper($warranty->value);
+        return $this->attributes['warranty'] || $this->attributes['warranty'] !== "" ? Str::upper($this->attributes['warranty']) : Str::upper($warranty->value);
     }
 }

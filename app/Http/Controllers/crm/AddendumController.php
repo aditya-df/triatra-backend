@@ -799,7 +799,7 @@ class AddendumController extends Controller
             $newAddendum->warranty = $request->warranty;
             $newAddendum->total_payment = $request->total_payment;
             $newAddendum->type_payment_detail = $request->type_payment_detail;
-            // $newAddendum->payment_terms = $request->payment_terms;
+            $newAddendum->payment_terms = $request->payment_terms;
             $newAddendum->is_down_payment = $request->is_down_payment;
             $newAddendum->type_warranty = $request->type_warranty;
 

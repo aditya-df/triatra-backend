@@ -191,6 +191,46 @@ class PurchaseAgreementController extends Controller
         return "{$day} {$month} {$year}";
     }
 
+    // Generate function to convert date into Indonesian format
+    function convertDateToIndonesianFormat($date) {
+        $days_translation = [
+            "Monday" => "Senin",
+            "Tuesday" => "Selasa",
+            "Wednesday" => "Rabu",
+            "Thursday" => "Kamis",
+            "Friday" => "Jumat",
+            "Saturday" => "Sabtu",
+            "Sunday" => "Minggu"
+        ];
+
+        $months_translation = [
+            "January" => "Januari",
+            "February" => "Februari",
+            "March" => "Maret",
+            "April" => "April",
+            "May" => "Mei",
+            "June" => "Juni",
+            "July" => "Juli",
+            "August" => "Agustus",
+            "September" => "September",
+            "October" => "Oktober",
+            "November" => "November",
+            "December" => "Desember"
+        ];
+
+        list($day, $rest) = explode(", ", $date);
+        list($day_number, $month, $year) = explode(" ", $rest);
+
+        // Translate the day and month
+        $translated_day = $days_translation[$day];
+        $translated_month = $months_translation[$month];
+
+        // Reconstruct the date in Indonesian format
+        $indonesian_date = $translated_day . ", " . $day_number . " " . $translated_month . " " . $year;
+
+        return $indonesian_date;
+    }
+
     public function generatePJBNumberFormat($id) {
         $romanMonths = [
             1 => 'I',
@@ -508,6 +548,7 @@ class PurchaseAgreementController extends Controller
                     $purchase_agreement->seller_postal_code = $seller["seller_postal_code"];
                     $purchase_agreement->total_quantity = $totalQuantity;
                     $purchase_agreement->leadtime_production = $value["leadtime_production"];
+                    $purchase_agreement->total_payment = $quote->total_extended_amount;
 
                     if ($purchase_agreement->save()) {
                         if ($purchase_agreement->pjb_type === "Triatra") {
@@ -668,7 +709,7 @@ class PurchaseAgreementController extends Controller
             $purchaseAgreement->warranty = $request->warranty;
             $purchaseAgreement->total_payment = $request->total_payment;
             $purchaseAgreement->type_payment_detail = $request->type_payment_detail;
-            // $purchaseAgreement->payment_terms = $request->payment_terms;
+            $purchaseAgreement->payment_terms = $request->payment_terms;
             $purchaseAgreement->is_down_payment = $request->is_down_payment;
             $purchaseAgreement->type_warranty = $request->type_warranty;
             $purchaseAgreement->created_by = $userId;
@@ -1626,7 +1667,7 @@ class PurchaseAgreementController extends Controller
             $purchaseAgreement->warranty = $request->warranty;
             $purchaseAgreement->total_payment = $request->total_payment;
             $purchaseAgreement->type_payment_detail = $request->type_payment_detail;
-            // $purchaseAgreement->payment_terms = $request->payment_terms;
+            $purchaseAgreement->payment_terms = $request->payment_terms;
             $purchaseAgreement->is_down_payment = $request->is_down_payment;
             $purchaseAgreement->type_warranty = $request->type_warranty;
             $purchaseAgreement->updated_by = $userId;
@@ -2115,7 +2156,7 @@ class PurchaseAgreementController extends Controller
 
                                         .title {
                                             text-align: center;
-                                            margin-bottom: 30px;
+                                            margin-bottom: 25px;
                                         }
 
                                         .title h1 {
@@ -2595,7 +2636,7 @@ class PurchaseAgreementController extends Controller
                                             <tr>
                                                 <td>2</td>
                                                 <td>Hari, Tanggal</td>
-                                                <td style="text-transform: uppercase;">: ' . $date->format('l, d F Y') . '</td>
+                                                <td style="text-transform: uppercase;">: ' . $this->convertDateToIndonesianFormat($date->format('l, d F Y')) . '</td>
                                             </tr>
                                             <tr>
                                                 <td>3</td>
@@ -3879,7 +3920,7 @@ class PurchaseAgreementController extends Controller
                                             <tr>
                                                 <td>2</td>
                                                 <td>Hari, Tanggal</td>
-                                                <td style="text-transform: uppercase">: ' . $date->format('l, d F Y') . '</td>
+                                                <td style="text-transform: uppercase">: ' . $this->convertDateToIndonesianFormat($date->format('l, d F Y')) . '</td>
                                             </tr>
                                             <tr>
                                                 <td>3</td>
@@ -7302,6 +7343,7 @@ class PurchaseAgreementController extends Controller
 
     public function getWarranty(Request $request) {
         $warranty = SystemConfig::where("id",89)->first();
-        return response()->json($warranty);
+        $date = $this->convertDateToIndonesianFormat(date("l, d F Y"));
+        return response()->json($date);
     }
 }
