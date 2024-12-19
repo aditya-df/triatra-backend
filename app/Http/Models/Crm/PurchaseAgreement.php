@@ -127,8 +127,11 @@ class PurchaseAgreement extends Model {
 
     public function getWarrantyAttribute() {
         $warranty = $this->attributes['warranty'] ? $this->attributes['warranty'] : SystemConfig::where("id",89)->first();
+
+        $clean_string = str_replace('\n',",",$warranty->value ?? $warranty);
+
         // Split the string by commas followed by optional spaces
-        $terms_array = preg_split("/,\\s*/", $warranty->value ?? $warranty);
+        $terms_array = preg_split("/,\\s*/", $clean_string);
 
         // Format each term with a dash and trim extra spaces
         $formatted_terms = array_map(function($term) {
@@ -144,8 +147,10 @@ class PurchaseAgreement extends Model {
     public function getPaymentTermsAttribute() {
         $payment_terms = $this->attributes["payment_terms"] !== null ? $this->attributes["payment_terms"] : SystemConfig::where("id", 93)->first();
 
+        $clean_string = str_replace('\n',",",$payment_terms->value ?? $payment_terms);
+
         // Split the string by commas followed by optional spaces
-        $terms_array = preg_split("/,\\s*/", $payment_terms->value ?? $payment_terms);
+        $terms_array = preg_split("/,\\s*/", $clean_string);
 
         // Format each term with a dash and trim extra spaces
         $formatted_terms = array_map(function($term) {
@@ -165,15 +170,18 @@ class PurchaseAgreement extends Model {
 
         $completted_string = $payment_terms;
 
-        if ($voucher !== null || $voucher !== "") {
+        if ($voucher !== null && $voucher !== "") {
             $completted_string .= ", Voucher : " . $voucher;
         }
 
-        if ($penalty !== null || $penalty !== "") {
+        if ($penalty !== null && $penalty !== "") {
             $completted_string .= ", Penalty : " . $penalty;
         }
+
+        $clean_string = str_replace('\n',",",$completted_string);
+
         // Split the string by commas followed by optional spaces
-        $terms_array = preg_split("/,\\s*/", $completted_string);
+        $terms_array = preg_split("/,\\s*/", $clean_string);
 
         // Format each term with a dash and trim extra spaces
         $formatted_terms = array_map(function($term) {

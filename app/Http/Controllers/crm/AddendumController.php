@@ -792,10 +792,10 @@ class AddendumController extends Controller
             $newAddendum->sign_customer_2 = $request->sign_customer_2;
             $newAddendum->customer_position_1 = $request->customer_position_1;
             $newAddendum->customer_position_2 = $request->customer_position_2;
-            $newAddendum->warranty = $request->warranty;
+            $newAddendum->warranty = str_replace("\n", ",", $request->warranty);
             $newAddendum->total_payment = $request->total_payment;
             $newAddendum->type_payment_detail = $request->type_payment_detail;
-            $newAddendum->payment_terms = $request->payment_terms;
+            $newAddendum->payment_terms = str_replace("\n", ",", $request->payment_terms);
             $newAddendum->is_down_payment = $request->is_down_payment;
             $newAddendum->type_warranty = $request->type_warranty;
 
