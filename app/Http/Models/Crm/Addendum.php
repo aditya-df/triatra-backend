@@ -15,7 +15,7 @@ class Addendum extends Model {
     protected $table = 'trx_addendums';
     protected $connection = 'crm';
 
-    protected $appends = ['term_condition','warranty'];
+    protected $appends = ['term_condition','warranty','view_payment_terms'];
 
     protected $fillable = [
         "id",
@@ -124,7 +124,63 @@ class Addendum extends Model {
     }
 
     public function getWarrantyAttribute() {
-        $warranty = SystemConfig::where("id",89)->first();
-        return $this->attributes['warranty'] || $this->attributes['warranty'] !== "" ? Str::upper($this->attributes['warranty']) : Str::upper($warranty->value);
+        $warranty = $this->attributes['warranty'] ? $this->attributes['warranty'] : SystemConfig::where("id",89)->first();
+        // Split the string by commas followed by optional spaces
+        $terms_array = preg_split("/,\\s*/", $warranty->value ?? $warranty);
+
+        // Format each term with a dash and trim extra spaces
+        $formatted_terms = array_map(function($term) {
+            return '- ' . trim($term);
+        }, $terms_array);
+
+        // Join the formatted terms with newline characters
+        $response_string = implode("\\n", $formatted_terms);
+
+        return $response_string;
+    }
+
+    public function getPaymentTermsAttribute() {
+        $payment_terms = $this->attributes["payment_terms"] !== null ? $this->attributes["payment_terms"] : SystemConfig::where("id", 93)->first();
+
+        // Split the string by commas followed by optional spaces
+        $terms_array = preg_split("/,\\s*/", $payment_terms->value ?? $payment_terms);
+
+        // Format each term with a dash and trim extra spaces
+        $formatted_terms = array_map(function($term) {
+            return '- ' . trim($term);
+        }, $terms_array);
+
+        // Join the formatted terms with newline characters
+        $response_string = implode("\\n", $formatted_terms);
+
+        return $response_string;
+    }
+
+    public function getViewPaymentTermsAttribute() {
+        $payment_terms = $this->attributes["payment_terms"];
+        $voucher = $this->attributes["voucher"];
+        $penalty = $this->attributes["penalty"];
+
+        $completted_string = $payment_terms;
+
+        if ($voucher !== null) {
+            $completted_string .= ", Voucher : " . $voucher;
+        }
+
+        if ($penalty !== null) {
+            $completted_string .= ", Penalty : " . $penalty;
+        }
+        // Split the string by commas followed by optional spaces
+        $terms_array = preg_split("/,\\s*/", $completted_string);
+
+        // Format each term with a dash and trim extra spaces
+        $formatted_terms = array_map(function($term) {
+            return '- ' . trim($term);
+        }, $terms_array);
+
+        // Join the formatted terms with newline characters
+        $response_string = implode("\\n", $formatted_terms);
+
+        return $response_string;
     }
 }

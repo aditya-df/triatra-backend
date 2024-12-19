@@ -710,10 +710,6 @@ class AddendumController extends Controller
         }
 
         $addendumData = Addendum::with("revAddm.purchaseAgreement.quote.employee.organizationAssignments.position","purchaseAgreement.quote.employee.organizationAssignments.position",'addendumProduct.quoteProduct','purchaseAgreement.products.quoteProduct','customer','revAddm.customer','purchaseAgreement.customer','revAddm.addendumProduct.quoteProduct')->where("id",$id)->first();
-        $term_condition = SystemConfig::where("id", 85)->first();
-        $warranty = SystemConfig::where("id",89)->first();
-        $addendumData->term_condition = $this->convertWeeksToWorkdays($addendumData->leadtime_production)." ".$term_condition->value;
-        $addendumData->warranty = $warranty->value;
         return response()->json([
             'message' => 'Purchase Agreement Detail',
             'data' => $addendumData
@@ -1000,7 +996,7 @@ class AddendumController extends Controller
             $addendum->warranty = $request->warranty;
             $addendum->total_payment = $request->total_payment;
             $addendum->type_payment_detail = $request->type_payment_detail;
-            // $addendum->payment_terms = $request->payment_terms;
+            $addendum->payment_terms = $request->payment_terms;
             $addendum->is_down_payment = $request->is_down_payment;
             $addendum->type_warranty = $request->type_warranty;
 
@@ -1969,9 +1965,15 @@ class AddendumController extends Controller
                     ms_employees.full_name,
                     ms_employees.id
                 FROM trx_approvals JOIN `main-db`.ms_employees ON trx_approvals.employee_id = ms_employees.id
-                WHERE trx_id = ".$addendum->purchase_agreement_id." AND flow_name = 'PJB' AND (processed = 'approved' OR processed = 'waiting')
+                WHERE trx_id = ".$addendum->purchase_agreement_id." AND flow_name = 'PJB' AND (processed = 'approved')
             "
         );
+
+         $legalApproval = (object) [
+            "full_name" => $addendum->approval->employee->full_name,
+            "id" => $addendum->approval->employee->id
+        ];
+        $approverList = collect($approverList)->push($legalApproval)->toArray();
         $mktHead = Position::where("sname", "MARKETING DIVISION HEAD")->first();
         $organizationAssignment = OrganizationAssignment::with("employee")->where("position_id", $mktHead->id)->where("work_location_id", 25)->first();
         $data = [];
