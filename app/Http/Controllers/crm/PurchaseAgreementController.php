@@ -706,10 +706,10 @@ class PurchaseAgreementController extends Controller
             $purchaseAgreement->sign_customer_2 = $request->sign_customer_2;
             $purchaseAgreement->customer_position_1 = $request->customer_position_1;
             $purchaseAgreement->customer_position_2 = $request->customer_position_2;
-            $purchaseAgreement->warranty = $request->warranty;
+            $purchaseAgreement->warranty = str_replace("\n", ', ',  $request->warranty);
             $purchaseAgreement->total_payment = $request->total_payment;
             $purchaseAgreement->type_payment_detail = $request->type_payment_detail;
-            $purchaseAgreement->payment_terms = $request->payment_terms;
+            $purchaseAgreement->payment_terms = str_replace("\n", ', ',  $request->payment_terms);
             $purchaseAgreement->is_down_payment = $request->is_down_payment;
             $purchaseAgreement->type_warranty = $request->type_warranty;
             $purchaseAgreement->created_by = $userId;
@@ -1664,10 +1664,10 @@ class PurchaseAgreementController extends Controller
             $purchaseAgreement->sign_customer_2 = $request->sign_customer_2;
             $purchaseAgreement->customer_position_1 = $request->customer_position_1;
             $purchaseAgreement->customer_position_2 = $request->customer_position_2;
-            $purchaseAgreement->warranty = $request->warranty;
+            $purchaseAgreement->warranty = str_replace("\n", ', ',  $request->warranty);
             $purchaseAgreement->total_payment = $request->total_payment;
             $purchaseAgreement->type_payment_detail = $request->type_payment_detail;
-            $purchaseAgreement->payment_terms = $request->payment_terms;
+            $purchaseAgreement->payment_terms = str_replace("\n", ', ',  $request->payment_terms);
             $purchaseAgreement->is_down_payment = $request->is_down_payment;
             $purchaseAgreement->type_warranty = $request->type_warranty;
             $purchaseAgreement->updated_by = $userId;
