@@ -1750,7 +1750,7 @@ class PriceCalculationRequestsController extends Controller
 
             if ($delivery_term_detail) {
                 $html .= "
-                        <section style='display: grid; row-gap: 8px; margin: 16px 0'>
+                        <section style='display: grid; row-gap: 8px; margin: 16px 0; font-size: 9'>
                             <h4 style='text-decoration: underline; margin: 0; padding-bottom: 5px;'>Delivery Term</h4>
                             $delivery_term_detail
                         </section>
@@ -1759,7 +1759,7 @@ class PriceCalculationRequestsController extends Controller
 
             if ($leadtime_detail) {
                 $html .= "
-                        <section style='display: grid; row-gap: 8px; margin: 16px 0'>
+                        <section style='display: grid; row-gap: 8px; margin: 16px 0; font-size: 9'>
                             <h4 style='text-decoration: underline; margin: 0 padding-bottom: 5px;'>Leadtime</h4>
                             $leadtime_detail
                         </section>
@@ -1767,7 +1767,7 @@ class PriceCalculationRequestsController extends Controller
             }
             if ($scope_resp_company) {
                 $html .= "
-                        <section style='display: grid; row-gap: 8px; margin: 16px 0'>
+                        <section style='display: grid; row-gap: 8px; margin: 16px 0; font-size: 9'>
                             <h4 style='text-decoration: underline; margin: 0 padding-bottom: 5px;'>Scope of Responsibilities PT TRIATRA SINERGIA PRATAMA</h4>
                             $scope_resp_company
                         </section>
@@ -1775,7 +1775,7 @@ class PriceCalculationRequestsController extends Controller
             }
             if ($scope_resp_customer) {
                 $html .= "
-                        <section style='display: grid; row-gap: 8px; margin: 16px 0'>
+                        <section style='display: grid; row-gap: 8px; margin: 16px 0; font-size: 9'>
                             <h4 style='text-decoration: underline; margin: 0 padding-bottom: 5px;'>Scope of Responsibilities " . $pcr->quote->customer->company_name . "</h4>
                             $scope_resp_customer
                         </section>
@@ -1783,7 +1783,7 @@ class PriceCalculationRequestsController extends Controller
             }
             if ($specification_detail) {
                 $html .= "
-                        <section style='display: grid; row-gap: 8px; margin: 16px 0'>
+                        <section style='display: grid; row-gap: 8px; margin: 16px 0; font-size: 9'>
                             <h4 style='text-decoration: underline; margin: 0 padding-bottom: 5px;'>Specification</h4>
                             $specification_detail
                         </section>
