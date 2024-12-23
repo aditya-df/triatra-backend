@@ -165,18 +165,8 @@ class PurchaseAgreement extends Model {
 
     public function getViewPaymentTermsAttribute() {
         $payment_terms = $this->attributes["payment_terms"];
-        $voucher = $this->attributes["voucher"];
-        $penalty = $this->attributes["penalty"];
 
         $completted_string = $payment_terms;
-
-        if ($voucher !== null && $voucher !== "") {
-            $completted_string .= ", Voucher : " . $voucher;
-        }
-
-        if ($penalty !== null && $penalty !== "") {
-            $completted_string .= ", Penalty : " . $penalty;
-        }
 
         $clean_string = str_replace('\n',",",$completted_string);
 
