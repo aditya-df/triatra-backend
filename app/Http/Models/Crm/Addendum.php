@@ -163,18 +163,8 @@ class Addendum extends Model {
 
     public function getViewPaymentTermsAttribute() {
         $payment_terms = $this->attributes["payment_terms"];
-        $voucher = $this->attributes["voucher"];
-        $penalty = $this->attributes["penalty"];
 
         $completted_string = $payment_terms;
-
-        if ($voucher !== null) {
-            $completted_string .= ", Voucher : " . $voucher;
-        }
-
-        if ($penalty !== null) {
-            $completted_string .= ", Penalty : " . $penalty;
-        }
 
         $clean_string = str_replace('\n',",",$completted_string);
 
