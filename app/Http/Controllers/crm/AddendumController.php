@@ -405,7 +405,7 @@ class AddendumController extends Controller
             case 'pjb_id':
                 $sort_by = 'trx_purchase_agreements.agreement_number';
                 break;
-            case 'pjb_type':
+            case 'pjb_type':   
                 $sort_by = 'trx_purchase_agreements.pjb_type';
                 break;
             case 'request_date':
@@ -839,6 +839,8 @@ class AddendumController extends Controller
             $newAddendum->latest_status = "Pending approval by Sales Manager";
             $newAddendum->save();
 
+            // Email Create addendum
+
             // Email Addendum req approval
             $number_pjb = $newAddendum->agreement_number;
             $pjb_id = $newAddendum;
@@ -899,7 +901,7 @@ class AddendumController extends Controller
             $newMail->created_at = $currentDateTime;
             $newMail->updated_at = $currentDateTime;
 
-            $newMail->save();
+            $newMail->save(); 
 
 
             DB::commit();
@@ -1205,6 +1207,8 @@ class AddendumController extends Controller
 
                 // Email full approve addendum
 
+                // Email notif approve addendum (bc)
+
                 $pjb_id = $addendum->id;
                 $transaction_type = "addendum";
                 $bc_name = $addendum->purchaseAgreement->quote->employee->full_name;
@@ -1353,7 +1357,7 @@ class AddendumController extends Controller
                                              <p style='margin-top: 20px;'>The PJB Addendum process has reached this point. Thank you!</p>
                                               <p>Best regards,
                                        <strong>
-                                      <br>Sales  Division<br>PT Triatra Sinergia Pratama</p>
+                                      <br>Sales Division<br>PT Triatra Sinergia Pratama</p>
                                  </strong>
                               </div>
                       </div>

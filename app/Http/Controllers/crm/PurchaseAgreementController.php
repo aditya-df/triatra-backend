@@ -707,7 +707,7 @@ class PurchaseAgreementController extends Controller
                 $transaction_type = "pjb";
 
                 $get_user = User::where('id', $userId)->first();
-
+                
                 $bodyMail = "
 
                 <div style='margin: 20px; font-family: Arial, sans-serif; color: #333; max-width: 600px;'>
@@ -762,6 +762,7 @@ class PurchaseAgreementController extends Controller
                 $newMail->updated_at = $currentDateTime;
 
                 $newMail->save();
+
             }
 
             DB::commit();
@@ -1273,7 +1274,7 @@ class PurchaseAgreementController extends Controller
                 'message' => 'Purchase Agreement not found'
             ], 404);
         }
-
+        
         $isReupload = $request->is_reupload;
         $type = $request->type;
 
@@ -1295,6 +1296,10 @@ class PurchaseAgreementController extends Controller
                     $purchaseAgreement->file_pjb_sign_bod = $filename;
                     $purchaseAgreement->latest_status = "Fully Approved";
                     // Email File ketika sudah di ttd bod & addendum di controller addendum
+
+
+                    // Email notif approve (bc) 
+
 
                     $pjb_id = $purchaseAgreement->id;
                     $transaction_type = "pjb";
@@ -4575,6 +4580,9 @@ class PurchaseAgreementController extends Controller
                         $existingResult->latest_status = $status;
                         $existingResult->save();
                         DB::commit();
+
+                        // Email approval BOD
+                        
 
                         return response()->json([
                             "message" => "approval successfully",
