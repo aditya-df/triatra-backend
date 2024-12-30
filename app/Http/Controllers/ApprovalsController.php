@@ -3050,6 +3050,19 @@ class ApprovalsController extends BaseController
                 $existingData = Quote::findOrFail($data_sales_price->id);
                 $existingData->approval_id = $san['values']->id;
 
+                $QuoteNumber = $existingData->quote_number_id_crm;
+                $SalesName = $existingData->employee->full_name;
+                $nameExplode = explode(' ', $SalesName);
+                $SalesName = $nameExplode[0];
+                $Type = $existingData->transaction_type;
+                $subject = 'RequestApproval-SalesPrice-' .$QuoteNumber. '-' .$SalesName. '-' .$Type;
+                
+                $userId = $existingData->approval->employee->user->id;
+                $message = $subject;
+                $url = '/approval-sales-price';
+                
+                $this->addNotification($userId, $message, $url);
+
                 $existingData->save();
             }
 
@@ -3066,7 +3079,7 @@ class ApprovalsController extends BaseController
 
                     // --------------------------------------------
                     $bodyMail = "
-                     <div style='margin: 20px; font-family: Arial, sans-serif; color: #333; max-width: 600px;'>
+                    <div style='margin: 20px; font-family: Arial, sans-serif; color: #333; max-width: 600px;'>
                         <p>Dear " . $data_sales_price->employee->full_name . ",</p>
                         <p>We are pleased to inform you that the sales price for the following quote has been approved:</p>
 
@@ -3087,9 +3100,7 @@ class ApprovalsController extends BaseController
                             </tr>
                             </table>
                         </div>
-
-                        <br>
-
+                    <br>
                      <div style='background-color: #FFFFFF; border-radius: 10px; padding: 20px; border: 1px solid #e0e0e0;'>
                               <h3 style='margin-top: 0; font-size: 18px; padding-bottom: 10px;'>Request Detail:</h3>
                         <table style='width: 100%; border-collapse: collapse; background-color: #FFFFFF; border-radius: 8px; overflow: hidden;'>
@@ -3147,12 +3158,21 @@ class ApprovalsController extends BaseController
                     $newMail->recipient_email = $findEmployee->office_email;
                     $newMail->user_id_target = $findEmployee->user_id;
                     $newMail->subject = 'Approval-SalesPrice-' . $Quote . '-' . $name . '-' . $type;
+                    $newMail->email_type = 'dikantor';
                     $newMail->email_body_custom = $bodyMail;
                     $newMail->action_from = 'approval';
+                    
                     $newMail->status_send = false;
                     $newMail->created_by = $userId;
                     $newMail->created_at = $currentDateTime;
                     $newMail->updated_at = $currentDateTime;
+                    
+                     
+                    $userId = $data_sales_price->approval->employee->user->id;
+                    $message = $subject;
+                    $url = '/approval-sales-price';
+                    
+                    $this->addNotification($userId, $message, $url);    
 
                     $newMail->save();
 
@@ -3261,13 +3281,49 @@ class ApprovalsController extends BaseController
                 $count_error++;
             }
         }
-
+        
         if ($count_error > 0) {
             return response()->json(['status' => 200, 'count_error' => $count_error, 'values' => $data_result['error_process']]);
         } else {
             return response()->json(['status' => 200, 'count_error' => $count_error, 'values' => $data_result['success_process']]);
         }
     }
+
+    public function addNotification($userId, $message, $url)
+    {
+        // URL API untuk mengirim notifikasi
+        $notificationApiUrl = env('API1') . '/notifications';
+        // Body request
+        $dataNotification = [
+            'userId' => $userId,
+            'message' => $message,
+            'url' => $url,
+        ];
+
+        // Kirim data dengan cURL
+        $ch = curl_init();
+        curl_setopt($ch, CURLOPT_URL, $notificationApiUrl);
+        curl_setopt($ch, CURLOPT_POST, true);
+        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+        curl_setopt($ch, CURLOPT_HTTPHEADER, [
+            'Content-Type: application/json'
+        ]);
+        curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($dataNotification));
+
+        $responseNotification = curl_exec($ch);
+
+        if (curl_errno($ch)) {
+            Log::error('cURL error (notification): ' . curl_error($ch));
+            curl_close($ch);
+            return response()->json(['error' => 'Failed to send notification'], 500);
+        }
+
+        curl_close($ch);
+
+        // Kembalikan respons dari API
+        return response()->json(['message' => 'Notification sent successfully', 'response' => json_decode($responseNotification)], 200);
+    }
+
 
     // Fungsi untuk mengirim notifikasi FCM
     private function sendFCMNotification($token, $message, $title = 'Approval Request', $data = [])
@@ -3533,6 +3589,13 @@ class ApprovalsController extends BaseController
             $newMail->created_by = $userId;
             $newMail->created_at = $currentDateTime;
             $newMail->updated_at = $currentDateTime;
+
+             
+            $userId = $data_sales_price->approval->employee->user->id;
+            $message = $subject;
+            $url = '/approval-sales-price';
+            
+            $this->addNotification($userId, $message, $url);
 
             $newMail->save();
 
