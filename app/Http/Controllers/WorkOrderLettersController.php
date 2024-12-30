@@ -23,6 +23,7 @@ use App\Http\Models\WorkflowDetail;
 use App\Http\Models\EmailQueue;
 use App\Http\Models\WorkOrderLetter;
 use App\Http\Models\WorkOrderLetterProduct;
+use App\Http\Models\Position;
 use Illuminate\Http\Request;
 // use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Facades\DB;
@@ -30,6 +31,8 @@ use Illuminate\Support\Facades\Log;
 use Kreait\Firebase\Factory;
 use Kreait\Firebase\Messaging\CloudMessage;
 use Carbon\Carbon;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\IOFactory;
 
 class WorkOrderLettersController extends Controller
 {
@@ -89,6 +92,7 @@ class WorkOrderLettersController extends Controller
                             $total_extended_amount = $parameter["total_extended_amount"];
                             $gp_margin_standard_price = $parameter["gp_margin_standard_price"];
                             $gp_margin_sales_price = $parameter["gp_margin_sales_price"];
+                            $spk_description = $parameter["spk_description"];
 
                             $existingQuote = Quote::where("quote_number_id_crm", $quote_number_id_crm)->first();
 
@@ -159,6 +163,7 @@ class WorkOrderLettersController extends Controller
                             $save_spk->total_extended_amount = $total_extended_amount;
                             $save_spk->gp_margin_standard_price = $gp_margin_standard_price;
                             $save_spk->gp_margin_sales_price = $gp_margin_sales_price;
+                            $save_spk->spk_description = $spk_description;
                             $save_spk->created_by = $save_quote->created_by;
                             $save_spk->latest_status = "Submitted by Sales";
                             $save_spk->approval_id = 1;
@@ -262,7 +267,7 @@ class WorkOrderLettersController extends Controller
                                         ->first();
 
                                     $approval = new ApprovalsController($this->globalController);
-                                    $response = $approval->approveSPK($approvalData, $auth->userId, $approvalData);
+                                    $response = $approval->approveSPK($approvalData, $auth->userId, $approvalData, "");
 
                                     if ($response["status"] != 200) {
                                         WorkOrderLetterProduct::where('spk_id', $existingSPK->id)->delete();
@@ -503,12 +508,15 @@ class WorkOrderLettersController extends Controller
         try {
             $newApproval->save();
 
-            $position = $newApproval->workflowDetail->position->sname ?? null;
+            $positionIds = explode(', ', $newApproval->workflowDetail->position_id_included);
+            $positionId = $positionIds[0];
+
+            $position = Position::where('id', $positionId)->first();
 
             $bodyMail = $Quote->transaction_type == "Ordinary" ?
                 "
                 <div style='margin: 20px; font-family: Arial, sans-serif;'>
-                    <p>Dear " . $position . ",</p>
+                    <p>Dear " . $position->sname . ",</p>
                     <p>Please review and kindly approve the Surat Perintah Kerja (SPK) below to initiate the service order process. Please note that for service ordinary transactions, the system will proceed with automatic approval.</p>
 
                     <h3>Request Detail:</h3>
@@ -566,7 +574,7 @@ class WorkOrderLettersController extends Controller
                 </div>
             " : "
                 <div style='margin: 20px; font-family: Arial, sans-serif;'>
-                    <p>Dear " . $position . ",</p>
+                    <p>Dear " . $position->sname . ",</p>
                     <p>Please review and kindly approve the Surat Perintah Kerja (SPK) below to initiate the service order process.</p>
 
                     <h3>Request Detail:</h3>
@@ -710,8 +718,9 @@ class WorkOrderLettersController extends Controller
 
                 $position = $data_user['findOra']->position_id;
                 $workLocation = $data_user['findOra']->work_location_id;
+                $seeAllDataLocation = SystemConfig::where('id', 26)->first();
 
-                $transaction_types = TransactionType::pluck('description');
+                $transaction_types = TransactionType::pluck('description')->toArray();
 
                 $get_list = SystemConfig::find(67);
                 $exp_datas = explode(',', str_replace("_", " ", $get_list->value));
@@ -732,18 +741,14 @@ class WorkOrderLettersController extends Controller
                               JOIN `main-db`.ms_workflow_details as workflow_details ON approvals.workflow_detail_id = workflow_details.id
                               JOIN `crm-db`.trx_quotes as quotes ON spks.quote_id = quotes.id
                               WHERE spks.latest_status = 'Submitted by Sales' 
-                              AND workflow_details.position_id_included = :position 
-                              AND quotes.transaction_type = :transaction_type 
-                              AND quotes.work_location_id = :workLocation" . 
-                                (($month && $year) ?
+                              AND workflow_details.position_id_included = $position 
+                              AND quotes.transaction_type = '$transaction_type'" .
+                              ($workLocation != $seeAllDataLocation->value ? "AND quotes.work_location_id = $workLocation " : "") .
+                              (($month && $year) ?
                               "AND MONTH(approvals.created_at) = " . $month . " AND YEAR(approvals.created_at) = " . $year :
-                                "");
+                              "");
 
-                    $count_data = DB::connection('main')->select($query, [
-                        'position' => $position,
-                        'transaction_type' => $transaction_type,
-                        'workLocation' => $workLocation
-                    ]);
+                    $count_data = DB::connection('main')->select($query);
 
                     $current_count = $count_data[0]->total ?? 0;
                     $total_count += $current_count;
@@ -928,6 +933,8 @@ class WorkOrderLettersController extends Controller
                     'processed' => null,
                     'sname' => null,
                     'full_name' => null,
+                    'approver_name' => null,
+                    'approver_position_name' => null,
                 ];
 
                 $related = [
@@ -963,15 +970,7 @@ class WorkOrderLettersController extends Controller
                             'topic',
                             'material_group',
                             'serial_number',
-                            'total_cogs',
                             'total_bottom_price',
-                            'total_standard_price',
-                            'total_sales_price',
-                            'total_tax',
-                            'total_extended_amount',
-                            'total_discount',
-                            'total_gp_margin_sales_price',
-                            'total_gp_margin_standard_price',
                             'total_gp_margin_bottom_price',
                             'approval_process_sales_price',
                             'currency',
@@ -1005,7 +1004,13 @@ class WorkOrderLettersController extends Controller
                     LEFT JOIN
                         `main-db`.ms_work_locations AS work_locations ON quotes.work_location_id = work_locations.id
                     LEFT JOIN
-                        `main-db`.ms_employees AS employees ON quotes.employee_id = employees.id";
+                        `main-db`.ms_employees AS employees ON quotes.employee_id = employees.id
+                    LEFT JOIN
+                        `main-db`.ms_employees AS approver ON approvals.updated_by = approver.user_id
+                    LEFT JOIN
+                        `main-db`.trx_organization_assignments AS approver_ora ON approver_ora.id = approvals.ora_id
+                    LEFT JOIN
+                        `main-db`.ms_positions AS approver_positions ON approver_ora.position_id = approver_positions.id";
 
                 $conditions = [];
                 if ($whereCondition)
@@ -1014,9 +1019,9 @@ class WorkOrderLettersController extends Controller
                     $conditions[] = $specialWhere;
                 if ($isApproval === true) {
                     $conditions[] = "spks.latest_status = 'Submitted by Sales'";
+                    $conditions[] = "workflow_details.position_id_included = $position";
                 }
                 if ($workLocation != $seeAllDataLocation->value) {
-                    $conditions[] = "workflow_details.position_id_included = $position";
                     $conditions[] = "quotes.work_location_id = $workLocation";
                 }
                 $conditions[] = "quotes.transaction_type = '$transactionType'";
@@ -1039,7 +1044,15 @@ class WorkOrderLettersController extends Controller
                         quotes.currency, quotes.quote_status_crm, quotes.quote_status_reason_crm,
                         approvals.flow_name, approvals.processed,
                         work_locations.sname,
-                        employees.full_name
+                        employees.full_name,
+                        CASE 
+                            WHEN approvals.processed = 'approved' OR approvals.processed = 'rejected' THEN approver.full_name
+                            ELSE NULL
+                        END AS approver_name,
+                        CASE 
+                            WHEN approvals.processed = 'approved' OR approvals.processed = 'rejected' THEN approver_positions.sname
+                            ELSE NULL
+                        END AS approver_position_name
                     FROM
                         trx_spks AS spks
                     LEFT JOIN
@@ -1051,7 +1064,13 @@ class WorkOrderLettersController extends Controller
                     LEFT JOIN
                         `main-db`.ms_work_locations AS work_locations ON quotes.work_location_id = work_locations.id
                     LEFT JOIN
-                        `main-db`.ms_employees AS employees ON quotes.employee_id = employees.id";
+                        `main-db`.ms_employees AS employees ON quotes.employee_id = employees.id
+                    LEFT JOIN
+                        `main-db`.ms_employees AS approver ON approvals.updated_by = approver.user_id
+                    LEFT JOIN
+                        `main-db`.trx_organization_assignments AS approver_ora ON approver_ora.id = approvals.ora_id
+                    LEFT JOIN
+                        `main-db`.ms_positions AS approver_positions ON approver_ora.position_id = approver_positions.id";
 
                 $conditions = [];
                 if ($whereCondition)
@@ -1060,9 +1079,9 @@ class WorkOrderLettersController extends Controller
                     $conditions[] = $specialWhere;
                 if ($isApproval === true) {
                     $conditions[] = "spks.latest_status = 'Submitted by Sales'";
+                    $conditions[] = "workflow_details.position_id_included = $position";
                 }
                 if ($workLocation != $seeAllDataLocation->value) {
-                    $conditions[] = "workflow_details.position_id_included = $position";
                     $conditions[] = "quotes.work_location_id = $workLocation";
                 }
                 $conditions[] = "quotes.transaction_type = '$transactionType'";
@@ -1174,5 +1193,227 @@ class WorkOrderLettersController extends Controller
             $data['message'] = 'Authorization Required!';
             return response()->json(['data' => $data], 401);
         }
+    }
+
+    public function exportData(Request $request)
+    {
+        date_default_timezone_set('Asia/Jakarta');
+        $parameter = $request->all();
+        $bearerToken = $request->bearerToken();
+        if ($bearerToken != '' && $bearerToken != null) {
+            $auth = (object) $this->globalController->auth($bearerToken);
+            if (!isset($auth->original['error'])) {
+                $data_user = $this->globalController->get_info_user($auth->userId);
+
+                if ($data_user['status'] == 500) {
+                    return response()->json(['status' => 500, 'values' => $data_user['values']]);
+                }
+                try {
+                    $ids = $request->input('ids');
+                    $pagination = $request->input('pagination');
+                    $columns = $pagination['columns'];
+                    $sortCol = $pagination['sortCol'] ?? 'id';
+                    $sortVal = $pagination['sortVal'] ?? 'asc';
+                    $filters = $pagination['filters'] ?? null;
+                    $transactionType = ucwords(strtolower($pagination['transactionType'] ?? "Job Order")); // JobOrder/General Overhaul/Ordinary
+                    $isApproval = $pagination['isApproval'] ?? true;
+
+                    $specialWhere = null;
+
+                    $data_user = $this->globalController->get_info_user($auth->userId);
+
+                    // Check organization assignments
+                    $workLocation = $data_user['findOra']->work_location_id;
+                    $position = $data_user['findOra']->position_id;
+                    $seeAllDataLocation = SystemConfig::where('id', 26)->first();
+
+                    if (!empty($ids)) {
+                        $specialWhere = "spks.id IN (" . implode(',', array_map('intval', $ids)) . ")";
+                    }
+
+                    $related = [
+                        [
+                            'model' => 'approvals',
+                            'fields' => ['flow_name', 'processed'],
+                        ],
+                        [
+                            'model' => 'work_locations',
+                            'fields' => ['sname'],
+                        ],
+                        [
+                            'model' => 'employees',
+                            'fields' => ['full_name'],
+                        ],
+                        [
+                            'model' => 'quotes',
+                            'fields' => [
+                                'employee_id',
+                                'customer_id',
+                                'work_location_id',
+                                'opportunity_id_crm',
+                                'quote_number_id_crm',
+                                'quote_id_crm',
+                                'quote_no_crm',
+                                'quote_name_crm',
+                                'quote_description',
+                                'business_type',
+                                'transaction_type',
+                                'transaction_sub_type',
+                                'service_category',
+                                'job_type',
+                                'topic',
+                                'material_group',
+                                'serial_number',
+                                'total_bottom_price',
+                                'total_gp_margin_bottom_price',
+                                'approval_process_sales_price',
+                                'currency',
+                                'quote_status_crm',
+                                'quote_status_reason_crm'
+                            ],
+                        ]
+                    ];
+
+                    $whereCondition = '';
+                    if ($filters) {
+                        $filterObj = json_decode($filters, true);
+                        $whereCondition = $this->buildCustomWhereClause($filterObj, $related);
+                    }
+
+                    $fieldValues = array_column($columns, 'field');
+
+                    $dataQuery = "
+                    SELECT
+                        spks.*,
+                        quotes.employee_id, quotes.customer_id, quotes.work_location_id, quotes.opportunity_id_crm,
+                        quotes.quote_number_id_crm, quotes.quote_id_crm, quotes.quote_no_crm, quotes.quote_name_crm,
+                        quotes.quote_description, quotes.business_type, quotes.transaction_type, quotes.transaction_sub_type,
+                        quotes.service_category, quotes.job_type, quotes.topic, quotes.material_group, quotes.serial_number,
+                        quotes.total_bottom_price, quotes.total_gp_margin_bottom_price, quotes.approval_process_sales_price,
+                        quotes.currency, quotes.quote_status_crm, quotes.quote_status_reason_crm,
+                        approvals.flow_name, approvals.processed, approvals.updated_at,
+                        work_locations.sname,
+                        employees.full_name,
+                        approver.full_name,
+                        positions.sname as position_name,
+                        CASE 
+                            WHEN approvals.processed = 'approved' THEN CONCAT(approver.full_name, ' - ', positions.sname)
+                            ELSE NULL
+                        END AS approved_by,
+                        CASE 
+                            WHEN approvals.processed = 'rejected' THEN CONCAT(approver.full_name, ' - ', positions.sname)
+                            ELSE NULL
+                        END AS rejected_by,
+                        CASE 
+                            WHEN approvals.processed = 'approved' THEN approvals.updated_at
+                            ELSE NULL
+                        END AS approved_at,
+                        CASE 
+                            WHEN approvals.processed = 'rejected' THEN approvals.updated_at
+                            ELSE NULL
+                        END AS rejected_at
+                    FROM
+                        trx_spks AS spks
+                    LEFT JOIN
+                        trx_quotes AS quotes ON spks.quote_id = quotes.id
+                    LEFT JOIN
+                        `main-db`.trx_approvals AS approvals ON spks.approval_id = approvals.id
+                    LEFT JOIN
+                        `main-db`.ms_workflow_details AS workflow_details ON approvals.workflow_detail_id = workflow_details.id
+                    LEFT JOIN
+                        `main-db`.ms_work_locations AS work_locations ON quotes.work_location_id = work_locations.id
+                    LEFT JOIN
+                        `main-db`.ms_employees AS employees ON quotes.employee_id = employees.id
+                    LEFT JOIN
+                        `main-db`.ms_employees AS approver ON approvals.updated_by = approver.user_id
+                    LEFT JOIN
+                        `main-db`.trx_organization_assignments AS organization_assignments ON organization_assignments.id = approvals.ora_id
+                    LEFT JOIN
+                        `main-db`.ms_positions AS positions ON organization_assignments.position_id = positions.id";
+
+                    $conditions = [];
+                    if ($whereCondition)
+                        $conditions[] = $whereCondition;
+                    if ($specialWhere)
+                        $conditions[] = $specialWhere;
+                    if ($isApproval === true) {
+                        $conditions[] = "spks.latest_status = 'Submitted by Sales'";
+                        $conditions[] = "workflow_details.position_id_included = $position";
+                    } else {
+                        if ($workLocation != $seeAllDataLocation->value) {
+                            $conditions[] = "quotes.work_location_id = $workLocation";
+                        }
+                    }
+                    $conditions[] = "quotes.transaction_type = '$transactionType'";
+
+                    if (count($conditions) > 0) {
+                        $dataQuery .= " WHERE " . implode(" AND ", $conditions);
+                    }
+
+                    $dataQuery .= " ORDER BY $sortCol $sortVal";
+
+                    $BackdatesData = DB::connection('crm')->select($dataQuery);
+
+                    $workbook = new Spreadsheet();
+                    $worksheet = $workbook->getActiveSheet();
+
+                    $headerRow = [];
+                    $maskedHeaders = [];
+
+                    // Ambil maskedHeader dari $columns
+                    foreach ($columns as $column) {
+                        $maskedHeaders[$column['field']] = $column['maskedHeader'];
+                    }
+
+                    // Buat headerRow berdasarkan maskedHeader
+                    foreach ($fieldValues as $field) {
+                        $headerRow[] = $maskedHeaders[$field] ?? $field; // Gunakan maskedHeader jika tersedia, jika tidak gunakan nama field
+                    }
+
+                    $dataRows = [];
+                    $dataRows[] = $headerRow;
+
+                    foreach ($BackdatesData as $data) {
+                        $rowData = [];
+                        foreach ($fieldValues as $column) {
+                            $rowData[] = $data->{$column};
+                        }
+                        $dataRows[] = $rowData;
+                    }
+
+                    $worksheet->fromArray($dataRows);
+
+                    $headerStyle = [
+                        'font' => ['bold' => true],
+                        'fill' => [
+                            'fillType' => 'solid',
+                            'startColor' => ['argb' => '87CEEB'],
+                        ],
+                    ];
+                    $worksheet->getStyle('A1:' . $worksheet->getHighestColumn() . '1')->applyFromArray($headerStyle);
+
+                    ob_start();
+                    $writer = IOFactory::createWriter($workbook, 'Xlsx');
+                    $writer->save('php://output');
+                    $excelData = ob_get_clean();
+
+                    header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+                    header('Content-Disposition: attachment; filename=Surat Perintah Kerja ' . $transactionType . ' Data.xlsx');
+                    header('Cache-Control: max-age=0');
+
+                    return response($excelData);
+                } catch (\Exception $error) {
+                    return response()->json(['status' => 500, 'error' => "Failed to generate Excel file: " . $error->getMessage()]);
+                }
+            } else {
+                $data['result'] = NULL;
+                $data['message'] = 'Token verification failed!';
+            }
+        } else {
+            $data['result'] = NULL;
+            $data['message'] = 'Authorization Required!';
+        }
+
+        return response()->json(['data' => $data], 200);
     }
 }

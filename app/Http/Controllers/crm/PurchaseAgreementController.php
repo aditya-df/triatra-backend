@@ -191,6 +191,46 @@ class PurchaseAgreementController extends Controller
         return "{$day} {$month} {$year}";
     }
 
+    // Generate function to convert date into Indonesian format
+    function convertDateToIndonesianFormat($date) {
+        $days_translation = [
+            "Monday" => "Senin",
+            "Tuesday" => "Selasa",
+            "Wednesday" => "Rabu",
+            "Thursday" => "Kamis",
+            "Friday" => "Jumat",
+            "Saturday" => "Sabtu",
+            "Sunday" => "Minggu"
+        ];
+
+        $months_translation = [
+            "January" => "Januari",
+            "February" => "Februari",
+            "March" => "Maret",
+            "April" => "April",
+            "May" => "Mei",
+            "June" => "Juni",
+            "July" => "Juli",
+            "August" => "Agustus",
+            "September" => "September",
+            "October" => "Oktober",
+            "November" => "November",
+            "December" => "Desember"
+        ];
+
+        list($day, $rest) = explode(", ", $date);
+        list($day_number, $month, $year) = explode(" ", $rest);
+
+        // Translate the day and month
+        $translated_day = $days_translation[$day];
+        $translated_month = $months_translation[$month];
+
+        // Reconstruct the date in Indonesian format
+        $indonesian_date = $translated_day . ", " . $day_number . " " . $translated_month . " " . $year;
+
+        return $indonesian_date;
+    }
+
     public function generatePJBNumberFormat($id) {
         $romanMonths = [
             1 => 'I',
@@ -508,6 +548,7 @@ class PurchaseAgreementController extends Controller
                     $purchase_agreement->seller_postal_code = $seller["seller_postal_code"];
                     $purchase_agreement->total_quantity = $totalQuantity;
                     $purchase_agreement->leadtime_production = $value["leadtime_production"];
+                    $purchase_agreement->total_payment = $quote->total_extended_amount;
 
                     if ($purchase_agreement->save()) {
                         if ($purchase_agreement->pjb_type === "Triatra") {
@@ -520,7 +561,6 @@ class PurchaseAgreementController extends Controller
                                 "quantity" => $product->quantity,
                                 "term_of_payment" => "",
                                 "location_delivery" => "",
-                                "estimate_delivery" => date("Y-m-d"),
                                 "incoterm" => "",
                                 "created_by" => $get_emp->user_id,
                             ]);
@@ -634,6 +674,11 @@ class PurchaseAgreementController extends Controller
                 'type_payment' => 'required',
                 'down_payment' => 'required',
                 'term_of_payment' => 'required',
+                'warranty' => 'required',
+                'total_payment' => 'required',
+                // 'payment_terms' => 'required',
+                'is_down_payment' => 'required',
+                'type_warranty' => 'required',
             ]);
         }
 
@@ -661,6 +706,12 @@ class PurchaseAgreementController extends Controller
             $purchaseAgreement->sign_customer_2 = $request->sign_customer_2;
             $purchaseAgreement->customer_position_1 = $request->customer_position_1;
             $purchaseAgreement->customer_position_2 = $request->customer_position_2;
+            $purchaseAgreement->warranty = str_replace("\n", ', ',  $request->warranty);
+            $purchaseAgreement->total_payment = $request->total_payment;
+            $purchaseAgreement->type_payment_detail = $request->type_payment_detail;
+            $purchaseAgreement->payment_terms = str_replace("\n", ', ',  $request->payment_terms);
+            $purchaseAgreement->is_down_payment = $request->is_down_payment;
+            $purchaseAgreement->type_warranty = $request->type_warranty;
             $purchaseAgreement->created_by = $userId;
             $purchaseAgreement->updated_by = $userId;
 
@@ -1618,6 +1669,12 @@ class PurchaseAgreementController extends Controller
             $purchaseAgreement->sign_customer_2 = $request->sign_customer_2;
             $purchaseAgreement->customer_position_1 = $request->customer_position_1;
             $purchaseAgreement->customer_position_2 = $request->customer_position_2;
+            $purchaseAgreement->warranty = str_replace("\n", ', ',  $request->warranty);
+            $purchaseAgreement->total_payment = $request->total_payment;
+            $purchaseAgreement->type_payment_detail = $request->type_payment_detail;
+            $purchaseAgreement->payment_terms = str_replace("\n", ', ',  $request->payment_terms);
+            $purchaseAgreement->is_down_payment = $request->is_down_payment;
+            $purchaseAgreement->type_warranty = $request->type_warranty;
             $purchaseAgreement->updated_by = $userId;
 
             foreach ($request->products as $product) {
@@ -2030,6 +2087,19 @@ class PurchaseAgreementController extends Controller
                             $pjbProduct = PurchaseAgreementProduct::with("quoteProduct")->where("purchase_agreement_id", $trxData->id)->get();
                             $groupingProduct = $pjbProduct->groupBy("quoteProduct.product_name");
 
+                            $type_payment = $trxData->type_payment === "OTHER" ? $trxData->type_payment_detail : $trxData->type_payment;
+                            $stringTerms = "";
+                            $lines_payment_terms = preg_split('/-\s/', str_replace("\\n","",$trxData->view_payment_terms), -1, PREG_SPLIT_NO_EMPTY);
+                            foreach ($lines_payment_terms as $line) {
+                                $stringTerms .= '<li style="text-align: justify; font-size: 8px">' . $line . '</li>';
+                            }
+
+                            $lines_warranty = preg_split('/-\s/', str_replace("\\n","",$trxData->warranty), -1, PREG_SPLIT_NO_EMPTY);
+                            $stringWarranty = "";
+                            foreach ($lines_warranty as $line) {
+                                $stringWarranty .= '<li style="text-align: justify; font-size: 8px">' . $line . '</li>';
+                            }
+
                             if ($totalUnit > 1) {
                                 $grouping = DB::table('crm-db.trx_purchase_agreement_products')
                                     ->select('estimate_delivery', DB::raw('SUM(quantity) as total_quantity'))
@@ -2104,7 +2174,7 @@ class PurchaseAgreementController extends Controller
 
                                         .title {
                                             text-align: center;
-                                            margin-bottom: 30px;
+                                            margin-bottom: 25px;
                                         }
 
                                         .title h1 {
@@ -2400,7 +2470,7 @@ class PurchaseAgreementController extends Controller
                                             <tr>
                                                 <td class="review-label">TANGGAL DOKUMEN</td>
                                                 <td class="review-separator">:</td>
-                                                <td colspan="4" style="text-transform: uppercase;">'.$date->format('d F Y').'</td>
+                                                <td colspan="4" style="text-transform: uppercase;">'.$this->convertDateIntoIndonesianFormat($date->format('d F Y')).'</td>
                                             </tr>
                                             <tr>
                                                 <td class="review-label">PIC DOKUMEN</td>
@@ -2584,7 +2654,7 @@ class PurchaseAgreementController extends Controller
                                             <tr>
                                                 <td>2</td>
                                                 <td>Hari, Tanggal</td>
-                                                <td style="text-transform: uppercase;">: ' . $date->format('l, d F Y') . '</td>
+                                                <td style="text-transform: uppercase;">: ' . $this->convertDateToIndonesianFormat($date->format('l, d F Y')) . '</td>
                                             </tr>
                                             <tr>
                                                 <td>3</td>
@@ -2702,7 +2772,7 @@ class PurchaseAgreementController extends Controller
                                                         <tr>
                                                             <td class="colon-column">b.</td>
                                                             <td class="label-column">Metode Pembayaran</td>
-                                                            <td colspan="2" style="text-transform: uppercase;">' . $trxData->type_payment . '</td>
+                                                            <td colspan="2" style="text-transform: uppercase;">' . $type_payment . '</td>
                                                         </tr>
                                                         <tr>
                                                             <td class="colon-column">c.</td>
@@ -2712,27 +2782,13 @@ class PurchaseAgreementController extends Controller
                                                         <tr>
                                                             <td class="colon-column">d.</td>
                                                             <td class="label-column">Pelunasan Pembayaran</td>
-                                                            <td colspan="2">' . $this->formatRupiah($trxData->quote->total_extended_amount - $trxData->down_payment) . '</td>
+                                                            <td colspan="2">' . $this->formatRupiah($trxData->total_payment) . '</td>
                                                         </tr>
                                                         <tr>
                                                             <td colspan="4">
-                                                                Keterangan : <br>
+                                                                <p style="font-size: 8px; margin-bottom: 0;">Keterangan :</p>
                                                                 <ul style="padding-left: 9px; text-align: justify; list-style-position: outside;">
-                                                                    <li style="text-align: justify;">
-                                                                        Sejak Perjanjian Jual Beli (Perjanjian) ini ditandatangani Oleh Penjual dan/atau
-                                                                        Pembeli, maka Pembeli tidak dapat mengakhiri Perjanjian ini secara sepihak tanpa
-                                                                        persetujuan tertulis
-                                                                        terlebih dahulu dari Penjual.
-                                                                    </li>
-                                                                    <li style="text-align: justify;">
-                                                                        Setelah tandatangan Berita Acara Serah Terima (BAST), maka seluruh resiko dan status
-                                                                        kepemilikan Produk menjadi beban dan tanggung jawab Pembeli dimana Pembeli tetap wajib
-                                                                        melaksanakan kewajiban kepada Penjual (bila ada).
-                                                                    </li>
-                                                                    <li style="text-align: justify;">
-                                                                        Tidak diperkenankan adanya pembatalan dan/atau perubahan baik sebagian atau
-                                                                        seluruhnya atas Perjanjian ini.
-                                                                    </li>
+                                                                    '.$stringTerms.'
                                                                 <ul>
                                                             </td>
                                                         </tr>
@@ -2744,8 +2800,7 @@ class PurchaseAgreementController extends Controller
                                                 <td>Masa Garansi</td>
                                                 <td>
                                                     <ul style="padding-left: 9px; text-transform: uppercase;">
-                                                        <li>1 (Satu) tahun masa garansi untuk struktur; dan</li>
-                                                        <li>6 (Enam) bulan masa garansi untuk komponen;</li>
+                                                        '.$stringWarranty.'
                                                     </ul>
                                                 </td>
                                             </tr>
@@ -3314,6 +3369,19 @@ class PurchaseAgreementController extends Controller
                             $addmProd = AddendumProduct::with("quoteProduct")->where("addendum_id", $trxData->id)->get();
                             $groupingProduct = $addmProd->groupBy("quoteProduct.product_name");
 
+                            $type_payment = $trxData->type_payment === "OTHER" ? $trxData->type_payment_detail : $trxData->type_payment;
+                            $stringTerms = "";
+                            $lines_payment_terms = preg_split('/-\s/', str_replace("\\n","",$trxData->view_payment_terms), -1, PREG_SPLIT_NO_EMPTY);
+                            foreach ($lines_payment_terms as $line) {
+                                $stringTerms .= '<li style="text-align: justify; font-size: 8px">' . $line . '</li>';
+                            }
+
+                            $lines_warranty = preg_split('/-\s/', str_replace("\\n","",$trxData->warranty), -1, PREG_SPLIT_NO_EMPTY);
+                            $stringWarranty = "";
+                            foreach ($lines_warranty as $line) {
+                                $stringWarranty .= '<li style="text-align: justify; font-size: 8px">' . $line . '</li>';
+                            }
+
                             if ($totalUnit > 1) {
                                 $grouping = DB::table('crm-db.trx_addendum_products')
                                     ->select('estimate_delivery', DB::raw('SUM(quantity) as total_quantity'))
@@ -3328,7 +3396,7 @@ class PurchaseAgreementController extends Controller
                                 $groupingString = $trxData->addendumProduct->first()->estimate_delivery;
                             }
                             $employee = Employee::with("organizationAssignments.position")->where('id', $trxData->purchaseAgreement->quote->employee_id)->first();
-                            $date = new \DateTime($trxData->request_date);
+                            $date = new \DateTime($trxData->created_at);
                             $currentDate = new \DateTime();
                             $html = '
                                 <head>
@@ -3684,7 +3752,7 @@ class PurchaseAgreementController extends Controller
                                             <tr>
                                                 <td class="review-label">TANGGAL DOKUMEN</td>
                                                 <td class="review-separator">:</td>
-                                                <td colspan="4" style="text-transform: uppercase">'.$date->format('d F Y').'</td>
+                                                <td colspan="4" style="text-transform: uppercase">'.$this->convertDateIntoIndonesianFormat($date->format('d F Y')).'</td>
                                             </tr>
                                             <tr>
                                                 <td class="review-label">PIC DOKUMEN</td>
@@ -3868,7 +3936,7 @@ class PurchaseAgreementController extends Controller
                                             <tr>
                                                 <td>2</td>
                                                 <td>Hari, Tanggal</td>
-                                                <td style="text-transform: uppercase">: ' . $date->format('l, d F Y') . '</td>
+                                                <td style="text-transform: uppercase">: ' . $this->convertDateToIndonesianFormat($date->format('l, d F Y')) . '</td>
                                             </tr>
                                             <tr>
                                                 <td>3</td>
@@ -3986,7 +4054,7 @@ class PurchaseAgreementController extends Controller
                                                         <tr>
                                                             <td class="colon-column">b.</td>
                                                             <td class="label-column">Metode Pembayaran</td>
-                                                            <td colspan="2">' . $trxData->type_payment . '</td>
+                                                            <td colspan="2">' . $type_payment . '</td>
                                                         </tr>
                                                         <tr>
                                                             <td class="colon-column">c.</td>
@@ -3996,27 +4064,13 @@ class PurchaseAgreementController extends Controller
                                                         <tr>
                                                             <td class="colon-column">d.</td>
                                                             <td class="label-column">Pelunasan Pembayaran</td>
-                                                            <td colspan="2">' . $this->formatRupiah($trxData->purchaseAgreement->quote->total_extended_amount - $trxData->down_payment) . '</td>
+                                                            <td colspan="2">' . $this->formatRupiah($trxData->total_payment) . '</td>
                                                         </tr>
                                                         <tr>
                                                             <td colspan="4">
-                                                                Keterangan : <br>
+                                                                <p style="font-size: 8px; margin-bottom:0;">Ketentuan</p>
                                                                 <ul style="padding-left: 9px">
-                                                                    <li>
-                                                                        Sejak Perjanjian Jual Beli (Perjanjian) ini ditandatangani Oleh Penjual dan/atau
-                                                                        Pembeli, maka Pembeli tidak dapat mengakhiri Perjanjian ini secara sepihak tanpa
-                                                                        persetujuan tertulis
-                                                                        terlebih dahulu dari Penjual.
-                                                                    </li>
-                                                                    <li>
-                                                                        Setelah tandatangan Berita Acara Serah Terima (BAST), maka seluruh resiko dan status
-                                                                        kepemilikan Produk menjadi beban dan tanggung jawab Pembeli dimana Pembeli tetap wajib
-                                                                        melaksanakan kewajiban kepada Penjual (bila ada).
-                                                                    </li>
-                                                                    <li>
-                                                                        Tidak diperkenankan adanya pembatalan dan/atau perubahan baik sebagian atau
-                                                                        seluruhnya atas Perjanjian ini.
-                                                                    </li>
+                                                                    '.$stringTerms.'
                                                                 <ul>
                                                             </td>
                                                         </tr>
@@ -4028,8 +4082,7 @@ class PurchaseAgreementController extends Controller
                                                 <td>Masa Garansi</td>
                                                 <td>
                                                     <ul style="padding-left: 9px; text-transform: uppercase; list-style-position: outside; text-align: justify;">
-                                                        <li style="text-align: justify;">1 (Satu) tahun masa garansi untuk struktur; dan</li>
-                                                        <li style="text-align: justify;">6 (Enam) bulan masa garansi untuk komponen;</li>
+                                                        '.$stringWarranty.'
                                                     </ul>
                                                 </td>
                                             </tr>
@@ -4063,26 +4116,28 @@ class PurchaseAgreementController extends Controller
                                             <tr class="sign-title">
                                                 <td colspan="2">
                                                     Penjual, <br>
-                                                    <span style="font-weight: bold;">' . $trxData->seller_name . '</span>
+                                                    <span style="font-weight: bold">' . $trxData->seller_name . '</span>
                                                 </td>
                                                 <td colspan="2">
                                                     Pembeli, <br>
-                                                    <span style="font-weight: bold;">' . $trxData->customer->company_name . '</span>
+                                                    <span style="font-weight: bold">' . $trxData->customer->company_name . '</span>
                                                 </td>
                                             </tr>
                                             <tr>
-                                                <td colspan="2" class="sign-content"></td>
-                                                <td colspan="2" class="sign-content"></td>
+                                                <td class="sign-content" style="border-right: none; border-left: 1px solid black"></td>
+                                                <td class="sign-content" style="border-left: none; border-right: 1px solid black"></td>
+                                                <td class="sign-content" style="border: none;"></td>
+                                                <td class="sign-content" style="border-left: none; border-right: 1px solid black"></td>
                                             </tr>
                                             <tr>
                                                 <td>' . $sign_1_bod . '</td>
                                                 <td>' . $sign2_bod . '</td>
-                                                <td colspan="2" style="text-align: left">' . $sign_customer . '</td>
+                                                <td style="text-align: left" colspan="2">' . $sign_customer . '</td>
                                             </tr>
                                             <tr>
                                                 <th style="text-align: left">DIREKTUR</th>
                                                 <th style="text-align: left">DIREKTUR</th>
-                                                <th colspan="2" style="text-align: left">' . $position_customer . '</th>
+                                                <th style="text-align: left" colspan="2">' . $position_customer . '</th>
                                             </tr>
                                         </table>
                                     </div>
@@ -5470,7 +5525,7 @@ class PurchaseAgreementController extends Controller
     }
 
     public function countListNeedApproval(Request $request) {
-         $bearerToken = $request->bearerToken();
+        $bearerToken = $request->bearerToken();
         if (!$bearerToken) {
             return response()->json([
                 'message' => 'Authentication required!'
@@ -5575,6 +5630,76 @@ class PurchaseAgreementController extends Controller
 
     }
 
+    public function countApprovalOutstanding($employee_id,$position_name) {
+
+        $countPurchaseAgreementQuery = "
+            SELECT COUNT(DISTINCT  trx_purchase_agreements.id,
+                                trx_quotes.quote_number_id_crm,
+                                trx_purchase_agreements.agreement_number,
+                                trx_purchase_agreements.request_date,
+                                trx_purchase_agreements.latest_status,
+                                trx_purchase_agreements.pjb_type) as total
+            FROM trx_purchase_agreements
+                LEFT JOIN trx_quotes ON trx_purchase_agreements.quote_id = trx_quotes.id
+                LEFT JOIN trx_purchase_agreement_products ON trx_purchase_agreements.id = trx_purchase_agreement_products.purchase_agreement_id
+                LEFT JOIN trx_quote_products ON trx_quotes.id = trx_quote_products.quote_id
+                LEFT JOIN `main-db`.trx_approvals ON  trx_purchase_agreements.approval_id = `main-db`.trx_approvals.id
+        ";
+
+        $countQueryAddendum = "
+            SELECT COUNT(DISTINCT  trx_addendums.id,
+                                trx_quotes.quote_number_id_crm,
+                                trx_purchase_agreements.agreement_number,
+                                trx_addendums.request_date,
+                                trx_addendums.latest_status,
+                                trx_purchase_agreements.pjb_type) as total
+            FROM trx_addendums
+                LEFT JOIN trx_purchase_agreements ON trx_addendums.purchase_agreement_id = trx_purchase_agreements.id
+                LEFT JOIN trx_quotes ON trx_purchase_agreements.quote_id = trx_quotes.id
+                LEFT JOIN trx_addendum_products ON trx_addendums.id = trx_addendum_products.addendum_id
+                LEFT JOIN trx_quote_products ON trx_quotes.id = trx_quote_products.quote_id
+                LEFT JOIN `main-db`.trx_approvals ON  trx_addendums.approval_id = `main-db`.trx_approvals.id
+        ";
+
+        if ($position_name === "LEGAL ASSOCIATE") {
+            $specialWherePjb = "((trx_approvals.processed = 'waiting' AND trx_approvals.employee_id = $employee_id) OR trx_purchase_agreements.latest_status = 'Pending approval by BOD')";
+            $specialWhereAddendum = "((trx_approvals.processed = 'waiting' AND trx_approvals.employee_id = $employee_id) OR trx_addendums.latest_status = 'Pending approval by BOD')";
+        } else {
+            $specialWherePjb = "(trx_approvals.processed = 'waiting' AND trx_approvals.employee_id = $employee_id)";
+            $specialWhereAddendum = "(trx_approvals.processed = 'waiting' AND trx_approvals.employee_id = $employee_id)";
+        }
+
+        if ($specialWherePjb) {
+            $countPurchaseAgreementQuery .= " WHERE ";
+            $conditions = [];
+            if ($specialWherePjb) {
+                $conditions[] = $specialWherePjb;
+            }
+
+            $countPurchaseAgreementQuery .= implode(' AND ', $conditions);
+        }
+
+        if ($specialWhereAddendum) {
+            $countQueryAddendum .= " WHERE ";
+            $conditions = [];
+            if ($specialWhereAddendum) {
+                $conditions[] = $specialWhereAddendum;
+            }
+
+            $countQueryAddendum .= implode(' AND ', $conditions);
+        }
+
+        $countQueryAddendum .= ";";
+        $countPurchaseAgreementQuery .= ";";
+        $totalCountPjb = DB::connection('crm')->select($countPurchaseAgreementQuery)[0]->total;
+        $totalCountAddendum = DB::connection('crm')->select($countQueryAddendum)[0]->total;
+
+        return [
+            "totalPjb" => $totalCountPjb,
+            "totalAddendum" => $totalCountAddendum,
+        ];
+    }
+
     public function approvalSummary(Request $request)
     {
         $bearerToken = $request->bearerToken();
@@ -5607,16 +5732,22 @@ class PurchaseAgreementController extends Controller
 
     public function getApproverList(Request $request, $id)
     {
-        $purchaseAgreement = PurchaseAgreement::where("id", $id)->first();
+        $purchaseAgreement = PurchaseAgreement::with("approval")->where("id", $id)->first();
         $approverList = DB::select(
             "
                 SELECT DISTINCT
                     ms_employees.full_name,
                     ms_employees.id
                 FROM trx_approvals JOIN `main-db`.ms_employees ON trx_approvals.employee_id = ms_employees.id
-                WHERE trx_id = ".$id." AND flow_name = 'PJB' AND (processed = 'approved' OR processed = 'waiting')
+                WHERE trx_id = ".$id." AND flow_name = 'PJB' AND (processed = 'approved')
             "
         );
+
+        $legalApproval = (object) [
+            "full_name" => $purchaseAgreement->approval->employee->full_name,
+            "id" => $purchaseAgreement->approval->employee->id
+        ];
+        $approverList = collect($approverList)->push($legalApproval)->toArray();
         $mktHead = Position::where("sname", "MARKETING DIVISION HEAD")->first();
         $organizationAssignment = OrganizationAssignment::with("employee")->where("position_id", $mktHead->id)->where("work_location_id", 25)->first();
         $data = [];
@@ -7181,6 +7312,21 @@ class PurchaseAgreementController extends Controller
                 return response()->json([
                     "file_size" => number_format(filesize($file_generated)/1024),
                 ]);
+            } else if ($file_type === "file_purchase_order") {
+                $file_purchase_order = app()->basePath("public/uploads/addendum/" . $addendum->file_purchase_order ?? "") ?? "";
+                return response()->json([
+                    "file_size" => number_format(filesize($file_purchase_order)/1024),
+                ]);
+            } else if ($file_type === "file_prelim") {
+                $file_prelim = app()->basePath("public/uploads/addendum/" . $addendum->file_prelim ?? "") ?? "";
+                return response()->json([
+                    "file_size" => number_format(filesize($file_prelim)/1024),
+                ]);
+            } else if ($file_type === "file_quotation") {
+                $file_quotation = app()->basePath("public/uploads/addendum/" . $addendum->file_quotation ?? "") ?? "";
+                return response()->json([
+                    "file_size" => number_format(filesize($file_quotation)/1024),
+                ]);
             }
         }
 
@@ -7209,6 +7355,89 @@ class PurchaseAgreementController extends Controller
 
     public function getWarranty(Request $request) {
         $warranty = SystemConfig::where("id",89)->first();
-        return response()->json($warranty);
+        $date = $this->convertDateToIndonesianFormat(date("l, d F Y"));
+        return response()->json($date);
+    }
+
+    public function getListOfAddendum(Request $request, $id) {
+        $addendum = Addendum::where("id", $id)->first();
+        $addendumList = DB::connection("crm")->select("SELECT * FROM trx_addendums WHERE purchase_agreement_id = $addendum->purchase_agreement_id AND (latest_status = 'Completed' OR latest_status = 'Fully Approved' OR latest_status = 'Waiting to upload')");
+        $purchaseAgreement = PurchaseAgreement::find($addendum->purchase_agreement_id);
+
+        $lastIndex = count($addendumList) - 1;
+        $data = [];
+        foreach ($addendumList as $index => $addm) {
+            if ($index === $lastIndex) {
+                array_push($data, [
+                    "id" => $addm->id,
+                    "title" => "Amandemen ".$addm->queue,
+                    "type" => "addendum",
+                    "active" => true,
+                ]);
+            } else {
+                array_push($data, [
+                    "id" => $addm->id,
+                    "title" => "Amandemen ".$addm->queue,
+                    "type" => "addendum",
+                    "active" => false,
+                ]);
+            }
+        }
+
+        array_unshift($data, [
+            "id" => $purchaseAgreement->id,
+            "title" => "PJB",
+            "type" => "pjb",
+            "active" => false,
+        ]);
+
+        return response()->json([
+            "data" => $data
+        ]);
+    }
+
+    public function getListDocument(Request $request, $id) {
+        $type = $request->type;
+
+        $trxData = null;
+        if ($type === "addendum") {
+            $trxData = Addendum::where("id", $id)->first();
+            $name = "PJB Amandemen";
+        } else {
+            $trxData = PurchaseAgreement::where("id", $id)->first();
+            $name = "PJB";
+        }
+
+        if (!$trxData) {
+            return response()->json([
+                "message" => "Data not found"
+            ], 404);
+        }
+
+        $file = [];
+
+        if ($trxData->status === "Fully Approved" || $trxData->status === "Waiting to upload") {
+            $file[] = [
+                "name" => $name,
+                "filename" => $trxData->file_pjb_sign_bod
+            ];
+        } else if($trxData->status === "Completed") {
+            $file[] = [
+                "name" => $name,
+                "filename" => $trxData->file_pjb_sign_customer
+            ];
+        }
+
+        if ($trxData->queue) {
+            $file[] = [
+                "name" => "PJB",
+                "filename" => $trxData->purchase_agreement->file_pjb_sign_customer
+            ];
+        }
+
+        return response()->json([
+            "data" => $file
+        ]);
+
     }
 }

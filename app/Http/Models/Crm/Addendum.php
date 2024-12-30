@@ -15,14 +15,16 @@ class Addendum extends Model {
     protected $table = 'trx_addendums';
     protected $connection = 'crm';
 
-    protected $appends = ['term_condition','warranty'];
+    protected $appends = ['term_condition','warranty','view_payment_terms'];
 
     protected $fillable = [
         "id",
         "customer_id",
         "request_date",
         "type_payment",
+        "type_payment_detail",
         "down_payment",
+        "is_down_payment",
         "remark_delivery",
         "pjb_type",
         "penalty",
@@ -43,6 +45,10 @@ class Addendum extends Model {
         "leadtime_production",
         "reject_reason",
         "term_of_payment",
+        "type_warranty",
+        "warranty",
+        "total_payment",
+        "payment_terms",
         "pjb_customer",
         "file_pjb_sign_bod",
         "file_pjb_sign_customer",
@@ -118,7 +124,61 @@ class Addendum extends Model {
     }
 
     public function getWarrantyAttribute() {
-        $warranty = SystemConfig::where("id",89)->first();
-        return Str::upper($warranty->value);
+        $warranty = $this->attributes['warranty'] ? $this->attributes['warranty'] : SystemConfig::where("id",89)->first();
+
+        $clean_string = str_replace('\n',",",$warranty->value ?? $warranty);
+
+        // Split the string by commas followed by optional spaces
+        $terms_array = preg_split("/,\\s*/", $clean_string);
+
+        // Format each term with a dash and trim extra spaces
+        $formatted_terms = array_map(function($term) {
+            return '- ' . trim($term);
+        }, $terms_array);
+
+        // Join the formatted terms with newline characters
+        $response_string = implode("\\n", $formatted_terms);
+
+        return $response_string;
+    }
+
+    public function getPaymentTermsAttribute() {
+        $payment_terms = $this->attributes["payment_terms"] !== null ? $this->attributes["payment_terms"] : SystemConfig::where("id", 93)->first();
+
+        $clean_string = str_replace('\n',",",$payment_terms->value ?? $payment_terms);
+
+        // Split the string by commas followed by optional spaces
+        $terms_array = preg_split("/,\\s*/", $clean_string);
+
+        // Format each term with a dash and trim extra spaces
+        $formatted_terms = array_map(function($term) {
+            return '- ' . trim($term);
+        }, $terms_array);
+
+        // Join the formatted terms with newline characters
+        $response_string = implode("\\n", $formatted_terms);
+
+        return $response_string;
+    }
+
+    public function getViewPaymentTermsAttribute() {
+        $payment_terms = $this->attributes["payment_terms"];
+
+        $completted_string = $payment_terms;
+
+        $clean_string = str_replace('\n',",",$completted_string);
+
+        // Split the string by commas followed by optional spaces
+        $terms_array = preg_split("/,\\s*/", $clean_string);
+
+        // Format each term with a dash and trim extra spaces
+        $formatted_terms = array_map(function($term) {
+            return '- ' . trim($term);
+        }, $terms_array);
+
+        // Join the formatted terms with newline characters
+        $response_string = implode("\\n", $formatted_terms);
+
+        return $response_string;
     }
 }
