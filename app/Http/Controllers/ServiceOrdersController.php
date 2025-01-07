@@ -74,6 +74,8 @@
                 $crm_order = $parameter["crm_order"];
                 $inquiry_number = $parameter["inquiry_number"];
                 $cust_ref = $parameter["cust_ref"];
+                $sro_description = $parameter["sro_description"];
+                $cust_code = $parameter["cust_code"];
                 
                 //IT-OPERATION
                 $activity = "10";
@@ -200,7 +202,7 @@
                         $error_log = "error:function run with error";
                         if(strpos($message, "saved with number") !== false){
                             // echo "Found!";
-                            // dd($message);
+                            // dd($result_query);
                             $explode = explode(' ', $message);
                             if(count($explode) == 6){
                                 $service_orders = $explode[5];
@@ -220,7 +222,11 @@
                                 'I_ZSM_COGS' => $cogs_from_crm,
                                 'I_ZSM_ORD' => $crm_order,
                                 'I_ZSM_INQ' => $inquiry_number,
-                                'I_BSTKD' => $cust_ref
+                                'I_BSTKD' => $cust_ref,
+                                'I_KTEXT' => $sro_description,
+                                'I_OBJNR' => 'OR00'.$service_orders,
+                                'I_PARVW' => 'AG', // AG = SP di SAP
+                                'I_PARNR' => $cust_code
                             );
 
                             $result_query_update = $f_update->invoke($query_update);
