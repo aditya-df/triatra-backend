@@ -449,7 +449,7 @@ class EmployeeWorktimesController extends BaseController
             $existingData->employee_id = $findEmp->employee_id;
             $existingData->worktime_id = $requestData['worktime_id'];
             $existingData->valid_from = $requestData['valid_from'];
-            $existingData->valid_to = $requestData['valid_to'];
+            // $existingData->valid_to = $requestData['valid_to'];
             $existingData->ora_id = $requestData['ora_id']; 
             $existingData->created_by = $userId;
             $existingData->created_at = $currentDateTime;
