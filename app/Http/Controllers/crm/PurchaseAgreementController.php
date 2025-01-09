@@ -1346,11 +1346,72 @@ class PurchaseAgreementController extends Controller
                 if ($purchaseAgreement->latest_status === "Pending approval by BOD") {
                     $purchaseAgreement->file_pjb_sign_bod = $filename;
                     $purchaseAgreement->latest_status = "Fully Approved";
-                    // Email File ketika sudah di ttd bod & addendum di controller addendum
-
 
                     // Email notif approve (bc) 
 
+                    $emailApprovalList = explode(',', env('EMAIL_APPROVAL', ''));
+
+                    $bodNames = [];
+                    foreach ($emailApprovalList as $approval) {
+                        list(, $name) = explode(':', $approval); 
+                        $bodNames[] = $name; 
+                    }
+                     
+                    $bodNameString = implode(', ', $bodNames);
+
+                    $pjb_id = $purchaseAgreement->id;
+                    $transaction_type = "pjb";
+                    $bc_name = $purchaseAgreement->quote->employee->full_name;
+                    $number_pjb = $purchaseAgreement->agreement_number;
+                    $nameApproverData = Employee::where('user_id', $userId)->first();
+                    $name_approver = $nameApproverData->full_name;
+        
+                    $bodyMailBC = "
+                    <div style='margin: 20px; font-family: Arial, sans-serif; color: #333; max-width: 600px;'>
+                        <p>Dear " . $bc_name . ",</p>
+                        <p>The PJB has been approved by ". $name_approver ." </p>
+                        <div style='text-align: center; background-color: #FFFFFF; border-radius: 10px; padding: 20px; border: 1px solid #e0e0e0;'>
+                            <img src='https://ik.imagekit.io/5axns476ml/WORK/PJB/PNG/Approved.png?updatedAt=1732509011955' alt='Dikantor' width='50'>
+                            <h3 style='margin-top: 0; font-size: 18px; padding: 10px;'>". $number_pjb ."</h3>
+                            <p> Has Been Approved - by <strong>".$bodNameString."</strong></p>
+                            <!-- Approval Button -->
+                            <div style=' margin-top: 20px; align-item: center;'>
+                            <a href='" . env('URL_DESKTOP') . "/#/sales/business-consultant/pjb/259' target='_blank'
+                                style='display: inline-block; padding: 12px 24px; font-size: 16px; color: white; background-color: #FB7B70; border-radius: 5px; text-decoration: none;'>
+                                View PJB
+                            </a>
+                            </div>
+                        </div>
+                        <!-- Footer -->
+                        <p style='margin-top: 20px;'>The PJB will proceed to the next stage of the process. Thank you!</p>
+                        <p>Best regards,
+                            <strong>
+                            <br>".$bodNameString."<br>PT Triatra Sinergia Pratama
+                            </strong>
+                        </p>
+                    </div>
+                    ";
+        
+                    $currentDateTime = date('Y-m-d H:i:s');
+                    $findEmployee = Employee::where('id', $purchaseAgreement->quote->employee_id)->first();
+        
+                    // send mail                        
+                    $newMailBC = new EmailQueue;
+                    $newMailBC->recipient_email = $findEmployee->office_email;
+                    $newMailBC->user_id_target = $findEmployee->user_id;
+                    $newMailBC->subject = 'Yeay! Your PJB' . $number_pjb . ' Has Been Approved';
+                    $newMailBC->email_type = 'dikantor';
+                    $newMailBC->email_body_custom = $bodyMailBC;
+                    $newMailBC->action_from = 'PJB Approved';
+                    $newMailBC->status_send = false;
+                    $newMailBC->created_by = $userId;
+                    $newMailBC->created_at = $currentDateTime;
+                    $newMailBC->updated_at = $currentDateTime;
+                    
+                    $newMailBC->save();
+
+
+                    // Email File ketika sudah di ttd bod & addendum di controller addendum
 
                     $pjb_id = $purchaseAgreement->id;
                     $transaction_type = "pjb";
@@ -4636,9 +4697,142 @@ class PurchaseAgreementController extends Controller
                         $existingResult->save();
                         DB::commit();
 
-                        // Email approval BOD
                         
+                        // Email approval BOD
 
+                        if ($type === "approval-pjb") {
+                            $number_pjb = $trxData->agreement_number;
+                            $pjb_id = $trxData->id;
+                            $trxdataID = $trxdata->id;
+                            $transaction_type = "pjb_generated";
+
+                            $recipients = explode(',', env('EMAIL_APPROVAL'));
+                            
+                            $bc_name = $trxData->quote->employee->full_name;
+
+                            foreach ($recipients as $recipient) {
+                                [$email, $name] = explode(':', $recipient);
+                        
+                        
+                            $bodyMail = "
+                                <div style='margin: 20px; font-family: Arial, sans-serif; color: #333; max-width: 600px;'>
+                                    <strong><p>Dear Mr. ".$name.",</p></strong>
+                                    <p>Please review and approve the PJB. Please ensure all data is accurate and correct.</p>
+                                    <div style='display: flex; align-items: center; margin-bottom: 20px;'>
+                                        <img src='https://ui-avatars.com/api/?name=" . $bc_name . "&background=A0A2CE&color=fff'
+                                            alt='" . $bc_name . "'
+                                            style='border-radius: 50%; width: 48px; height: 48px; margin-right: 10px;'>
+                                        <div>
+                                            <strong style='display: block;'>" . $bc_name . "</strong>
+                                            <span style='color: #888;'>Requester</span>
+                                        </div>
+                                    </div>
+                        
+                                    <div style='text-align: center; background-color: #FFFFFF; border-radius: 10px; padding: 20px; border: 1px solid #e0e0e0;'>
+                                        <p>Is sending you a request to approve this PJB</p>
+                                        <h3 style='margin-top: 0; font-size: 18px; padding-bottom: 10px;'>" . $number_pjb . "</h3>
+                                        <!-- Approval Button -->
+                                        <div style='margin-top: 20px; align-item: center;'>
+                                            <a href='" . env('API2') . "/purchase-agreement/attachment/preview/" . $trxdataID . "?type=" . $transaction_type . "' target='_blank'
+                                                style='display: inline-block; padding: 12px 24px; font-size: 16px; color: white; background-color: #FB7B70; border-radius: 5px; text-decoration: none;'>
+                                                Review
+                                            </a>
+                                        </div>
+                                    </div>
+                        
+                                    <p style='margin-top: 20px;'>Approval is required before proceeding. Thank you for your prompt attention to this matter. Thank you!</p>
+                                    <p>Best regards,</p>
+                                    <strong>
+                                        <br>Sales Division<br>PT Triatra Sinergia Pratama
+                                    </strong>
+                                </div>
+                            ";
+                        
+                            $currentDateTime = date('Y-m-d H:i:s');
+                        
+                            $newMail = new EmailQueue;
+                            $newMail->recipient_email = $email;
+                            $newMail->user_id_target = $trxData->approval->employee->user_id;
+                            $newMail->subject = 'Request Approval ' . $number_pjb;
+                            $newMail->email_type = 'dikantor';
+                            $newMail->email_body_custom = $bodyMail;
+                            $newMail->action_from = 'Request Approval PJB';
+                            $newMail->status_send = false;
+                            $newMail->created_by = $userId;
+                            $newMail->created_at = $currentDateTime;
+                            $newMail->updated_at = $currentDateTime;
+                        
+                            $newMail->save();  
+                            }
+                                
+                        } else {
+
+                            $number_pjb = $trxData->agreement_number;
+                            $pjb_id = $trxData->id;
+                            $trxdataID = $trxdata->id;
+                            $transaction_type = "pjb_addendum";
+
+                            $recipients = explode(',', env('EMAIL_APPROVAL'));
+
+                            foreach ($recipients as $recipient) {
+                                [$email, $name] = explode(':', $recipient);
+
+                            $bc_name = $trxData->quote->employee->full_name;
+                        
+                            $bodyMail = "
+                                <div style='margin: 20px; font-family: Arial, sans-serif; color: #333; max-width: 600px;'>
+                                    <strong><p>Dear Mr. ".$name.",</p></strong>
+                                    <p>Please review and approve the PJB Addendum. Please ensure all data is accurate and correct.</p>
+                                    <div style='display: flex; align-items: center; margin-bottom: 20px;'>
+                                        <img src='https://ui-avatars.com/api/?name=" . $bc_name . "&background=A0A2CE&color=fff'
+                                            alt='" . $bc_name . "'
+                                            style='border-radius: 50%; width: 48px; height: 48px; margin-right: 10px;'>
+                                        <div>
+                                            <strong style='display: block;'>" . $bc_name . "</strong>
+                                            <span style='color: #888;'>Requester</span>
+                                        </div>
+                                    </div>
+                        
+                                    <div style='text-align: center; background-color: #FFFFFF; border-radius: 10px; padding: 20px; border: 1px solid #e0e0e0;'>
+                                        <p>Is sending you a request to approve this PJB</p>
+                                        <h3 style='margin-top: 0; font-size: 18px; padding-bottom: 10px;'>" . $number_pjb . "</h3>
+                                        <!-- Approval Button -->
+                                        <div style='margin-top: 20px; align-item: center;'>
+                                            <a href='" . env('API2') . "/purchase-agreement/attachment/preview/" . $trxdataID . "?type=" . $transaction_type . "' target='_blank'
+                                                style='display: inline-block; padding: 12px 24px; font-size: 16px; color: white; background-color: #FB7B70; border-radius: 5px; text-decoration: none;'>
+                                                Review
+                                            </a>
+                                        </div>
+                                    </div>
+                        
+                                    <p style='margin-top: 20px;'>Approval is required before proceeding. Thank you for your prompt attention to this matter. Thank you!</p>
+                                    <p>Best regards,</p>
+                                    <strong>
+                                        <br>Sales Division<br>PT Triatra Sinergia Pratama
+                                    </strong>
+                                </div>
+                            ";
+                        
+                            // Tanggal dan waktu saat ini
+                            $currentDateTime = date('Y-m-d H:i:s');
+                        
+                            // Simpan email ke queue
+                            $newMail = new EmailQueue;
+                            $newMail->recipient_email = $email;
+                            $newMail->user_id_target = $trxData->approval->employee->user_id;
+                            $newMail->subject = 'Request Approval ' . $number_pjb;
+                            $newMail->email_type = 'dikantor';
+                            $newMail->email_body_custom = $bodyMail;
+                            $newMail->action_from = 'Request Approval PJB';
+                            $newMail->status_send = false;
+                            $newMail->created_by = $userId;
+                            $newMail->created_at = $currentDateTime;
+                            $newMail->updated_at = $currentDateTime;
+                        
+                            $newMail->save();
+                            }
+                        }
+                        
                         return response()->json([
                             "message" => "approval successfully",
                             "pdf_link" => app("url")->to($responseUrl),
