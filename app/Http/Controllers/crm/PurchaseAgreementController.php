@@ -7437,6 +7437,52 @@ class PurchaseAgreementController extends Controller
 
     }
 
+/////// enhancement /////////////////////////////////////////////////////////////////
+
+    function getSubmitterPJB(Request $request) {
+        $parameter = $request->all();
+        $get_data = DB::connection('crm')
+            ->select("SELECT `ms_users`.`id`, `ms_users`.`sname`
+                FROM `main-db`.`ms_users`
+                JOIN `crm-db`.`trx_purchase_agreements` on `ms_users`.`id` = `trx_purchase_agreements`.`created_by`
+                WHERE `ms_users`.`sname` LIKE '%" . strtoupper($parameter['value']) . "%' OR `ms_users`.`username` LIKE '%" . $parameter['value'] . "%'"
+            );
+        $return_data = array();
+        foreach ($get_data as $data) {
+            if (isset($return_data[$data->id])) {
+            } else {
+                $return_data[$data->id] = array(
+                    'id' => $data->id,
+                    'name' => $data->sname
+                );
+            }
+            
+        }
+        return response()->json(['status' => 200, 'values' => array_values($return_data)]);
+    }
+
+    function getCustomerPJB(Request $request) {
+        $parameter = $request->all();
+        $get_data = DB::connection('crm')
+            ->select("SELECT `ms_users`.`id`, `ms_users`.`sname`
+                FROM `main-db`.`ms_users`
+                JOIN `crm-db`.`trx_purchase_agreements` on `ms_users`.`id` = `trx_purchase_agreements`.`created_by`
+                WHERE `ms_users`.`sname` LIKE '%" . strtoupper($parameter['value']) . "%' OR `ms_users`.`username` LIKE '%" . $parameter['value'] . "%'"
+            );
+        $return_data = array();
+        foreach ($get_data as $data) {
+            if (isset($return_data[$data->id])) {
+            } else {
+                $return_data[$data->id] = array(
+                    'id' => $data->id,
+                    'name' => $data->sname
+                );
+            }
+            
+        }
+        return array_values($return_data);
+    }
+
     public function getDataPJBExcel(Request $request) {
         $parameter = $request->all();
         $return_data = array();
@@ -7480,6 +7526,8 @@ class PurchaseAgreementController extends Controller
 
             );
         }
+
+        return $return_data;
 
         $workbook = new Spreadsheet();
         $worksheet = $workbook->getActiveSheet();
