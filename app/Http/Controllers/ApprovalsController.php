@@ -17,6 +17,7 @@ use Illuminate\Pagination\LengthAwarePaginator;
 use Intervention\Image\ImageManagerStatic as Image;
 use App\Http\Models\Presence;
 use App\Http\Models\Employee;
+use App\Http\Models\Customer;
 use App\Http\Models\OrganizationAssignment;
 use App\Http\Models\Position;
 use App\Http\Models\SystemConfig;
@@ -4449,6 +4450,8 @@ class ApprovalsController extends BaseController
             return $data;
         }
 
+        $customer = Customer::where("id", $existingDataSPK->quote->customer_id)->first();
+
         $payload = array(
             "order_type" => $orderType,
             "planning_plant" => explode(" - ", $workLocation->sname)[0],
@@ -4465,7 +4468,9 @@ class ApprovalsController extends BaseController
             "cogs_from_crm" => $existingDataSPK->total_cogs,
             "crm_order" => $existingDataSPK->spk_header_id_crm,
             "inquiry_number" => $existingDataSPK->quote->opportunity_id_crm,
-            "cust_ref" => $existingDataSPK->work_reference
+            "cust_ref" => $existingDataSPK->work_reference,
+            "sro_description" => $existingDataSPK->quote->topic,
+            "cust_code" => $customer->code
         );
         $payload = json_encode($payload);
 

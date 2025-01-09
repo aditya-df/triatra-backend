@@ -166,10 +166,10 @@
                                     if (substr($list_item[$i]['material'],0,2) == "RC") {
                                         $item_no_to_condition = str_pad($item_no,6,"0",STR_PAD_LEFT);
                                         $cond_type_1 = $list_item[$i]['cond_type_1'];
-                                        $cond_value = $list_item[$i]['cond_value'];
+                                        $cond_value = $list_item[$i]['value_cond_type_1'];
                                         $cond_type_2 = $list_item[$i]['cond_type_2'];
                                         $cond_type_3 = $list_item[$i]['cond_type_3'];
-                                        $amount = floatval($list_item[$i]['amount'])/1000;
+                                        $amount = floatval($list_item[$i]['value_cond_type_3'])/1000;
                                     }
         
                                     
@@ -212,7 +212,7 @@
                                 }
                                 
 
-                            } else if ($response['doc_type'] == "ZSP") {
+                            } else if ($response['doc_type'] == "ZSP" || $response['doc_type'] == "ZSVH") {
                                 # code...
 
                                 // Sold to Party
@@ -305,10 +305,10 @@
                                     );
 
                                     $cond_type_1 = $list_item[$i]['cond_type_1'];
-                                    $cond_value = $list_item[$i]['cond_value'];
+                                    $cond_value = $list_item[$i]['value_cond_type_1'];
                                     $cond_type_2 = $list_item[$i]['cond_type_2'];
                                     $cond_type_3 = $list_item[$i]['cond_type_3'];
-                                    $amount = floatval($list_item[$i]['amount'])/1000;
+                                    $amount = floatval($list_item[$i]['value_cond_type_3'])/1000;
                                     
                                     $array_data = array(
                                         'document_type'=>'ZIP',
@@ -316,7 +316,7 @@
                                         'distribution_channel'=>$response['distr_chan'],
                                         'division'=>$response['division'],
                                         'sales_office'=>$list_item[$i]['plant'],
-                                        'price_date'=>$list_item[$i]['req_date'],
+                                        'price_date'=>$list_item[$i]['price_date_item'],
                                         'item_number'=>'00010',
                                         'material'=>$list_item[$i]['material'],
                                         'plant'=>$list_item[$i]['plant'],
@@ -433,7 +433,7 @@
                                     $order_conditions_in[] = array(
                                         "ITM_NUMBER" => $item_no_pad,
                                         "COND_TYPE" => $list_item[$i]['cond_type_1'], // "ZPWR", // isian
-                                        "COND_VALUE" => $list_item[$i]['cond_value'] // 3 // isian
+                                        "COND_VALUE" => $list_item[$i]['value_cond_type_1'] // 3 // isian
                                     );
             
                                     $order_conditions_inx[] = array(
@@ -450,11 +450,11 @@
                                         "CURRENCY" => "X"
                                     );
 
-                                    if ($list_item[$i]['amount'] != '0') {
+                                    if ($list_item[$i]['value_cond_type_3'] != '0') {
                                         $order_conditions_in[] = array(
                                             "ITM_NUMBER" => $item_no_pad,
                                             "COND_TYPE" => $list_item[$i]['cond_type_3'], // "ZPAM/ZIDM", // isian
-                                            "COND_VALUE" => floatval($list_item[$i]['amount'])/1000 // 3 // isian
+                                            "COND_VALUE" => floatval($list_item[$i]['value_cond_type_3'])/1000 // 3 // isian
                                         );
                                         
                                         $order_conditions_inx[] = array(

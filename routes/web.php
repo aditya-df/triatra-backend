@@ -50,6 +50,9 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     $router->get("purchase-agreement/count/approval-monitoring/all", 'crm\PurchaseAgreementController@countAllApprovalMonitoring');
     $router->get("purchase-agreement/count/list-need-approval/all", 'crm\PurchaseAgreementController@countListNeedApproval');
 
+    $router->get("crm/purchase-agreement/getdatapjbexcel", 'crm\PurchaseAgreementController@getDataPJBExcel');
+    $router->get("crm/purchase-agreement/getsubmitterpjb", 'crm\PurchaseAgreementController@getSubmitterPJB');
+
 
     //PJB Addendum
     $router->get('/addendum', 'crm\AddendumController@addendumList');

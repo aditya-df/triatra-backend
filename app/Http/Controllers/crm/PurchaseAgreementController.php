@@ -20,6 +20,7 @@ use App\Http\Models\User;
 use App\Http\Models\Workflow;
 use App\Http\Models\WorkflowDetail;
 use App\Http\Models\EmailQueue;
+use App\Http\Models\Customer;
 use App\Models\SystemConfig;
 use DateTime;
 use Dompdf\Dompdf;
@@ -28,6 +29,9 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
+use PhpOffice\PhpSpreadsheet\IOFactory;
 
 class PurchaseAgreementController extends Controller
 {
@@ -7633,5 +7637,127 @@ class PurchaseAgreementController extends Controller
             "data" => $file
         ]);
 
+    }
+
+/////// enhancement /////////////////////////////////////////////////////////////////
+
+    function getSubmitterPJB(Request $request) {
+        $parameter = $request->all();
+        $get_data = DB::connection('crm')
+            ->select("SELECT `ms_users`.`id`, `ms_users`.`sname`
+                FROM `main-db`.`ms_users`
+                JOIN `crm-db`.`trx_purchase_agreements` on `ms_users`.`id` = `trx_purchase_agreements`.`created_by`
+                WHERE `ms_users`.`sname` LIKE '%" . strtoupper($parameter['value']) . "%' OR `ms_users`.`username` LIKE '%" . $parameter['value'] . "%'"
+            );
+        $return_data = array();
+        foreach ($get_data as $data) {
+            if (isset($return_data[$data->id])) {
+            } else {
+                $return_data[$data->id] = array(
+                    'id' => $data->id,
+                    'name' => $data->sname
+                );
+            }
+            
+        }
+        return response()->json(['status' => 200, 'values' => array_values($return_data)]);
+    }
+
+    function getCustomerPJB(Request $request) {
+        $parameter = $request->all();
+        $get_data = DB::connection('crm')
+            ->select("SELECT `ms_users`.`id`, `ms_users`.`sname`
+                FROM `main-db`.`ms_users`
+                JOIN `crm-db`.`trx_purchase_agreements` on `ms_users`.`id` = `trx_purchase_agreements`.`created_by`
+                WHERE `ms_users`.`sname` LIKE '%" . strtoupper($parameter['value']) . "%' OR `ms_users`.`username` LIKE '%" . $parameter['value'] . "%'"
+            );
+        $return_data = array();
+        foreach ($get_data as $data) {
+            if (isset($return_data[$data->id])) {
+            } else {
+                $return_data[$data->id] = array(
+                    'id' => $data->id,
+                    'name' => $data->sname
+                );
+            }
+            
+        }
+        return array_values($return_data);
+    }
+
+    public function getDataPJBExcel(Request $request) {
+        $parameter = $request->all();
+        $return_data = array();
+
+        $date_start = date('Y-m-d', strtotime($parameter['date_start']));
+        $date_end = date('Y-m-d', strtotime($parameter['date_end']));
+
+        $get_data = PurchaseAgreement::where('request_date', '>=', $date_start)
+                                     ->where('request_date', '<=', $date_end)
+                                     ->get();
+
+        foreach ($get_data as $data) {
+            $submitter = Employee::where('user_id', '=', $data->created_by)->first();
+            $customer = Customer::where('id', '=', $data->customer_id)->first();
+            $quote = Quote::join('trx_quote_products', 'trx_quotes.id', '=', 'trx_quote_products.quote_id')
+                          ->where('trx_quotes.id', '=', $data->quote_id)->first();
+
+            $totalUnit = PurchaseAgreementProduct::where("purchase_agreement_id", $data->id)->sum("quantity");
+            if ($totalUnit > 1) {
+                $grouping = DB::table('crm-db.trx_purchase_agreement_products')
+                    ->select('estimate_delivery', DB::raw('SUM(quantity) as total_quantity'))
+                    ->where('purchase_agreement_id', $data->id)
+                    ->groupBy('estimate_delivery')
+                    ->orderBy('estimate_delivery')
+                    ->get();
+                $groupingString = $grouping->map(function ($item) {
+                    return "{$item->total_quantity} Unit " . $this->convertDateIntoIndonesianFormat($item->estimate_delivery) . "";
+                })->implode(' , ');
+            } else {
+                $groupingString = $data->products->first()->estimate_delivery;
+            }
+
+            $return_data[] = array(
+                'request_by' => $submitter->full_name,
+                'request_date' => $data->created_at,
+                'nama_pembeli' => $customer->company_name,
+                'nama_produk' => $quote->product_name,
+                'pjb_id' => $data->agreement_number,
+                'status' => $data->latest_status,
+                'waktu_penyerahan' => $this->convertWeeksToWorkdays($data->leadtime_production).' Hari Kerja terhitung sejak tanggal terakhir diterimanya dan ditandatanganinya Dokumen Perjanjian, Purchase Order, Drawing dan/atau Down Payment oleh Penjual. <br> ('.$groupingString.')'
+
+            );
+        }
+
+        return $return_data;
+
+        $workbook = new Spreadsheet();
+        $worksheet = $workbook->getActiveSheet();
+
+        // Add data to the worksheet
+        $worksheet->fromArray([
+            ['Request By', 'Request Date', 'Nama Pembeli', 'Nama Produk', 'PJB ID', 'Status', 'Waktu Penyerahan'],
+            ...$return_data,
+        ]);
+
+        // Apply styles to the first row (header row)
+        $headerStyle = [
+            'font' => ['bold' => true],
+            'fill' => [
+                'fillType' => 'solid',
+                'startColor' => ['argb' => '87CEEB'], // Sky background color
+            ],
+        ];
+        $worksheet->getStyle('A1:G1')->applyFromArray($headerStyle);
+
+        $writer = new Xlsx($workbook);
+
+        // Set headers to force download the Excel file
+        header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        header('Content-Disposition: attachment;filename=Employee Worktime Template.xlsx');
+        header('Cache-Control: max-age=0');
+
+        $writer->save('php://output');
+        exit;
     }
 }
