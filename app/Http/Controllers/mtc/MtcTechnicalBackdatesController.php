@@ -274,10 +274,12 @@ public function createBackdate(Request $request)
             'finish_date' => 'required|date',
         ]);
 
-        $data = $request->only(['work_location_id', 'start_date', 'finish_date']);
+        $data = $request->only(['work_location_id']);
         $userId = $request->attributes->get('userAuth');
 
         $data['created_by'] = $userId; 
+        $data['finish_date'] = date('Y-m-d', strtotime($data['finish_date'])); 
+        $data['start_date'] = date('Y-m-d', strtotime($data['start_date'])); 
         $data['_token'] = $this->generateToken(15);
         $data['status'] = 'active';
 
