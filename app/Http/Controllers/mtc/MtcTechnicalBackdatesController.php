@@ -273,18 +273,19 @@ public function createBackdate(Request $request)
             'start_date' => 'required|date',
             'finish_date' => 'required|date',
         ]);
-
-        $data = $request->only(['work_location_id']);
+        
         $userId = $request->attributes->get('userAuth');
 
-        $data['created_by'] = $userId; 
-        $data['finish_date'] = date('Y-m-d', strtotime($data['finish_date'])); 
-        $data['start_date'] = date('Y-m-d', strtotime($data['start_date'])); 
-        $data['_token'] = $this->generateToken(15);
-        $data['status'] = 'active';
+        $saveMTCBackdate = new MtcTechnicalBackdate;
+        $saveMTCBackdate->created_by = $userId;
+        $saveMTCBackdate->finish_date = date('Y-m-d', strtotime($data['finish_date']));
+        $saveMTCBackdate->start_date = date('Y-m-d', strtotime($data['start_date']));
+        $saveMTCBackdate->_token = $this->generateToken(15);
+        $saveMTCBackdate->status = 'active';
+        $saveMTCBackdate->save();
 
 
-        $record = MtcTechnicalBackdate::create($data);
+
 
         return response()->json([
             'status' => 200,
