@@ -1471,7 +1471,7 @@ class EmergencyTroubleReportsController extends BaseController
                 $firstWhere = '';
             
                 // Find config if special user
-                $configSpecialUser = SystemConfig::where('id', 31)->first();
+                $configSpecialUser = SystemConfig::where('id', 32)->first();
                 if (!$configSpecialUser) {
                     return response()->json(['status' => 500, 'values' => 'Config (Person allow to see all transaction data (MSN)) is missing. Please contact IT!']);
                 }
@@ -1836,7 +1836,7 @@ class EmergencyTroubleReportsController extends BaseController
                 if ($index > 0) {
                     $mailList .= ';';
                 }
-
+                
                 // Append each email to the $mailList string
                 $mailList .= $mail->email;
             }           
@@ -2022,7 +2022,7 @@ class EmergencyTroubleReportsController extends BaseController
              }
             
             $mailList = '';
-            foreach ($findAllEmailTarget as $index => $mail) {
+            foreach ($findAllEmailTarget as $index => $mail) {  
                 // Add a semicolon if this is not the first email
                 if ($index > 0) {
                     $mailList .= ';';

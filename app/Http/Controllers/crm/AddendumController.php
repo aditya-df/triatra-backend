@@ -405,7 +405,7 @@ class AddendumController extends Controller
             case 'pjb_id':
                 $sort_by = 'trx_purchase_agreements.agreement_number';
                 break;
-            case 'pjb_type':
+            case 'pjb_type':   
                 $sort_by = 'trx_purchase_agreements.pjb_type';
                 break;
             case 'request_date':
@@ -848,11 +848,65 @@ class AddendumController extends Controller
             $newAddendum->latest_status = "Pending approval by Sales Manager";
             $newAddendum->save();
 
+            // Email Create addendum
+
+            $recipients = explode(',', env('EMAIL_APPROVAL'));
+
+            foreach ($recipients as $recipient) {
+                [$email, $name] = explode(':', $recipient);                                                                                                     
+
+            $number_pjb_addendum = $newAddendum->agreement_number;
+            $pjb_id_addendum = $newAddendum;
+            $transaction_type_addendum = "addendum";
+            $bc_name = $addendum->purchaseAgreement->quote->employee->full_name;
+
+            $bodyMailAddendum = "
+            <div style='margin: 20px; font-family: Arial, sans-serif; color: #333; max-width: 600px;'>
+                    <p><strong>Dear ".$bc_name.",</strong></p>
+                    <p>We’re pleased to inform you that your PJB has been successfully updated to an addendum.</p>
+                    <div style='text-align: center; background-color: #FFFFFF; border-radius: 10px; padding: 20px; border: 1px solid #e0e0e0;'>
+                        <h3 style='margin-top: 0; font-size: 18px; padding-bottom: 10px;'>". $number_pjb_addendum ."</h3>
+                    <!-- Approval Button -->
+                    <div style=' margin-top: 20px; align-item: center;'>
+                        <a href='" . env('URL_DESKTOP') . " /#/hc/employee-management/approval-monitoring/203?id=".$pjb_id_addendum."&type=".$transaction_type_addendum."' target='_blank'
+                            style='display: inline-block; padding: 12px 24px; font-size: 16px; color: white; background-color: #FB7B70; border-radius: 5px; text-decoration: none;'>
+                            Click here to access
+                        </a>
+                    </div>
+
+                    </div>
+                    <!-- Footer -->
+                    <p style='margin-top: 20px;'>Please review the latest document in our system for more information.Thank you!</p>
+                        <p>Best regards,
+                    <strong>
+                        <br>Dikantor Team<br>PT Triatra Sinergia Pratama</p>
+                    </strong>
+                </div>
+            </div>
+            ";
+
+            $currentDateTime = date('Y-m-d H:i:s');
+            
+            // send mail
+            $newMailAddendum = new EmailQueue;
+            $newMailAddendum->recipient_email = $email; 
+            $newMailAddendum->user_id_target = $newAddendum->approval->employee->user_id;
+            $newMailAddendum->subject = 'Success Create Addendum' . $number_pjb_addendum;
+            $newMailAddendum->email_type = 'dikantor';
+            $newMailAddendum->email_body_custom = $bodyMailAddendum;
+            $newMailAddendum->action_from = 'approval';
+            $newMailAddendum->status_send = false;
+            $newMailAddendum->created_by = $userId;
+            $newMailAddendum->created_at = $currentDateTime;
+            $newMailAddendum->updated_at = $currentDateTime;
+            $newMailAddendum->save();
+            
+            }
+
             // Email Addendum req approval
             $number_pjb = $newAddendum->agreement_number;
             $pjb_id = $newAddendum;
             $transaction_type = "addendum";
-
             $get_user = User::where('id', $userId)->first();
 
             $bodyMail = "
@@ -908,7 +962,7 @@ class AddendumController extends Controller
             $newMail->created_at = $currentDateTime;
             $newMail->updated_at = $currentDateTime;
 
-            $newMail->save();
+            $newMail->save(); 
 
 
             DB::commit();
@@ -1235,6 +1289,68 @@ class AddendumController extends Controller
                     $addendum->file_pjb_sign_bod = $filename;
                     $addendum->latest_status = "Fully Approved";
 
+                    // Email notif approve addendum (bc)
+
+                    $emailApprovalList = explode(',', env('EMAIL_APPROVAL', ''));
+
+                    $bodNames = [];
+                    foreach ($emailApprovalList as $approval) {
+                        list(, $name) = explode(':', $approval); 
+                        $bodNames[] = $name; 
+                    }
+                     
+                    $bodNameString = implode(', ', $bodNames);
+
+                    $bc_name = $addendum->purchaseAgreement->quote->employee->full_name;
+                    $number_pjb = $addendum->agreement_number;
+                    $nameApproverData = Employee::where('user_id', $userId)->first();
+                    $name_approver = $nameApproverData->full_name;
+        
+                    $bodyMailBC = "
+                    <div style='margin: 20px; font-family: Arial, sans-serif; color: #333; max-width: 600px;'>
+                        <p>Dear " . $bc_name . ",</p>
+                        <p>The Addendum has been approved by ". $name_approver ." </p>
+                        <div style='text-align: center; background-color: #FFFFFF; border-radius: 10px; padding: 20px; border: 1px solid #e0e0e0;'>
+                            <img src='https://ik.imagekit.io/5axns476ml/WORK/PJB/PNG/Approved.png?updatedAt=1732509011955' alt='Dikantor' width='50'>
+                            <h3 style='margin-top: 0; font-size: 18px; padding: 10px;'>". $number_pjb ."</h3>
+                            <p> Has Been Approved - by <strong>".$bodNameString."</strong></p>
+                            <!-- Approval Button -->
+                            <div style=' margin-top: 20px; align-item: center;'>
+                            <a href='" . env('URL_DESKTOP') . "/#/sales/business-consultant/pjb/259' target='_blank'
+                                style='display: inline-block; padding: 12px 24px; font-size: 16px; color: white; background-color: #FB7B70; border-radius: 5px; text-decoration: none;'>
+                                View PJB
+                            </a>
+                            </div>
+                        </div>
+                        <!-- Footer -->
+                        <p style='margin-top: 20px;'>The Addendum will proceed to the next stage of the process. Thank you!</p>
+                        <p>Best regards,
+                            <strong>
+                            <br>".$bodNameString."<br>PT Triatra Sinergia Pratama
+                            </strong>
+                        </p>
+                    </div>
+                    ";
+        
+                    $currentDateTime = date('Y-m-d H:i:s');
+                    $findEmployee = Employee::where('id', $addendum->purchaseAgreement->quote->employee_id)->first();
+        
+                    // send mail                        
+                    $newMailBC = new EmailQueue;
+                    $newMailBC->recipient_email = $findEmployee->office_email;
+                    $newMailBC->user_id_target = $findEmployee->user_id;
+                    $newMailBC->subject = 'Yeay! Your Addendum ' . $number_pjb . ' Has Been Approved';
+                    $newMailBC->email_type = 'dikantor';
+                    $newMailBC->email_body_custom = $bodyMailBC;
+                    $newMailBC->action_from = 'PJB Approved Addendum';
+                    $newMailBC->status_send = false;
+                    $newMailBC->created_by = $userId;
+                    $newMailBC->created_at = $currentDateTime;
+                    $newMailBC->updated_at = $currentDateTime;
+                    
+                    $newMailBC->save();
+
+
                     // Email full approve addendum
 
                     $pjb_id = $addendum->id;
@@ -1253,7 +1369,6 @@ class AddendumController extends Controller
                                                 <p>
                                                 Has Been Fully Approved!
                                                 </p>
-
 
                                             <!-- Approval Button -->
                                         <div style=' margin-top: 20px; align-item: center;'>
@@ -1381,15 +1496,15 @@ class AddendumController extends Controller
 
                                                         </div>
 
-                                                    <!-- Footer -->
-                                                <p style='margin-top: 20px;'>The PJB Addendum process has reached this point. Thank you!</p>
-                                                <p>Best regards,
-                                        <strong>
-                                        <br>Sales  Division<br>PT Triatra Sinergia Pratama</p>
-                                    </strong>
-                                </div>
-                        </div>
-                        ";
+                                                 <!-- Footer -->
+                                             <p style='margin-top: 20px;'>The PJB Addendum process has reached this point. Thank you!</p>
+                                              <p>Best regards,
+                                       <strong>
+                                      <br>Sales Division<br>PT Triatra Sinergia Pratama</p>
+                                 </strong>
+                              </div>
+                      </div>
+                    ";
 
                         $currentDateTime = date('Y-m-d H:i:s');
 
