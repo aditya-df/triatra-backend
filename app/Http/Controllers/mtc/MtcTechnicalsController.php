@@ -1659,8 +1659,8 @@ class MtcTechnicalsController extends BaseController
                                         } else {
                                             $new_mtc_tech = new MtcTechnical;
                                             $new_mtc_tech->created_by = $userId;
-                                            $new_mtc_tech->employee_id = $check_emp[0]['emp_id'];
-                                            $new_mtc_tech->ora_id = $check_emp[0]['ora_id'];
+                                            $new_mtc_tech->employee_id = $check_emp[0]->emp_id;
+                                            $new_mtc_tech->ora_id = $check_emp[0]->ora_id;
                                             $new_mtc_tech->order_number_id = $check_ord_no[0]['id'];
                                             $new_mtc_tech->latest_status = 'On Process';
                                             $new_mtc_tech->save();
