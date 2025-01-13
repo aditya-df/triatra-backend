@@ -834,6 +834,63 @@ class PurchaseAgreementController extends Controller
         }
     }
 
+    public function purchaseAgreement(Request $request): JsonResponse
+    {
+        $bearerToken = $request->bearerToken();
+    
+        if (!$bearerToken) {
+            return response()->json([
+                'message' => 'Authentication required!'
+            ], 401);
+        }
+    
+        $auth = (object) $this->globalController->auth($bearerToken);
+    
+        if (isset($auth->original['error'])) {
+            return response()->json([
+                "message" => 'Token Verification failed!'
+            ], 401);
+        }
+    
+        $userId = $auth->userId;
+    
+        $get_emp = Employee::where('user_id', $userId)->first();
+    
+        if (!$get_emp) {
+            return response()->json([
+                'message' => 'Employee not found!'
+            ], 404);
+        }
+    
+        $year = $request->year;
+        $month = $request->month;
+    
+        $query = "
+            SELECT COUNT(*) as total FROM trx_purchase_agreements 
+            LEFT JOIN trx_quotes ON trx_purchase_agreements.quote_id = trx_quotes.id 
+            WHERE YEAR(trx_purchase_agreements.created_at) = $year 
+            AND MONTH(trx_purchase_agreements.created_at) = $month
+            AND trx_quotes.employee_id = $get_emp->id";  
+        
+        $whereOutstanding = $query . " AND (trx_purchase_agreements.latest_status != 'Fully Approved' 
+            AND trx_purchase_agreements.latest_status != 'Completed' 
+            AND trx_purchase_agreements.latest_status != 'Waiting to upload' 
+            AND trx_purchase_agreements.latest_status != 'In Progress')";
+        
+        $whereCompleted = $query . " AND (trx_purchase_agreements.latest_status = 'Completed' 
+            OR trx_purchase_agreements.latest_status = 'Fully Approved' 
+            OR trx_purchase_agreements.latest_status = 'Waiting to upload')";
+        
+        $data["outstanding"] = DB::connection("crm")->select($whereOutstanding)[0]->total ?? 0;
+        $data["completed"] = DB::connection("crm")->select($whereCompleted)[0]->total ?? 0;
+    
+        return response()->json([
+            "data" => $data
+        ]);
+    }
+    
+    
+
     function purchaseAgreementList(Request $request): JsonResponse
     {
         $bearerToken = $request->bearerToken();
@@ -1183,14 +1240,6 @@ class PurchaseAgreementController extends Controller
             ], 401);
         }
 
-
-        $data_user = $this->globalController->get_info_user($auth->userId);
-        $position_name = $data_user["findOra"]->position->sname;
-        if ($position_name != 'BUSINESS CONSULTANT') {
-            return response()->json([
-                'message' => 'You are not authorized to access this page, please contact your administrator!'
-            ], 503);
-        }
         $userId = $auth->userId;
         $get_emp = Employee::where('user_id', $userId)->first();
         $status = $request->status;
@@ -7777,26 +7826,39 @@ class PurchaseAgreementController extends Controller
             ->get();
 
         if ($products->isEmpty()) {
-            return response()->json(['message' => 'No products found'], 404);
+            return response()->json(['status' => 404, 'message' => 'No products found'], 404);
         }
 
-        return response()->json([
-            'products' => $products,
-        ], 200);
+        $return_data = $products->map(function ($product) {
+            return [
+                'id' => $product->id,
+                'product_name' => $product->product_name,
+            ];
+        });
+
+        return response()->json(['status' => 200, 'values' => array_values($return_data->toArray())], 200);
     }
+
+
 
     public function getAllCompany(Request $request)
     {
-       $customers = Customer::select('id', 'company_name')->get();
-
-       if ($customers->isEmpty()) {
-           return response()->json(['message' => 'No companies found'], 404);
-       }
-
-       return response()->json([
-           'companies' => $customers,
-       ], 200);
+        $customers = Customer::select('id', 'company_name')->get();
+    
+        if ($customers->isEmpty()) {
+            return response()->json(['status' => 404, 'message' => 'No companies found'], 404);
+        }
+    
+        $return_data = $customers->map(function ($customer) {
+            return [
+                'id' => $customer->id,
+                'company_name' => $customer->company_name,
+            ];
+        });
+    
+        return response()->json(['status' => 200, 'values' => array_values($return_data->toArray())], 200);
     }
+    
 
     public function FilterSalesPJB(Request $request) {
 
