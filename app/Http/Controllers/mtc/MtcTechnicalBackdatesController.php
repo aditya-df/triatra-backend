@@ -278,6 +278,7 @@ public function createBackdate(Request $request)
 
         $saveMTCBackdate = new MtcTechnicalBackdate;
         $saveMTCBackdate->created_by = $userId;
+        $saveMTCBackdate->work_location_id = $data['work_location_id'];
         $saveMTCBackdate->finish_date = date('Y-m-d', strtotime($data['finish_date']));
         $saveMTCBackdate->start_date = date('Y-m-d', strtotime($data['start_date']));
         $saveMTCBackdate->_token = $this->generateToken(15);
