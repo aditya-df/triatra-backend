@@ -849,9 +849,11 @@ class PurchaseAgreementController extends Controller
             ], 401);
         }
 
-
         $data_user = $this->globalController->get_info_user($auth->userId);
+        
         $position_name = $data_user["findOra"]->position->sname;
+
+        
         if ($position_name != 'BUSINESS CONSULTANT') {
             return response()->json([
                 'message' => 'You are not authorized to access this page, please contact your administrator!'
@@ -3335,7 +3337,7 @@ class PurchaseAgreementController extends Controller
 
                             ';
 
-                            if ($totalUnit > 1) {
+                            if ($totalUnit >= 1) {
                                 $html .= '
                                     <div class="page-break"></div>
 
@@ -4616,7 +4618,7 @@ class PurchaseAgreementController extends Controller
                                     </div>
                             ';
 
-                            if ($totalUnit > 1) {
+                            if ($totalUnit >= 1) {
                                 $html .= '
                                     <div class="page-break"></div>
 
@@ -5260,6 +5262,10 @@ class PurchaseAgreementController extends Controller
         $whereByFinance = $query . " AND latest_status REGEXP '(^|[^a-zA-Z])finance([^a-zA-Z]|$)'";
         $whereByLegal = $query . " AND latest_status REGEXP '(^|[^a-zA-Z])legal([^a-zA-Z]|$)'";
         $whereByBod = $query . " AND latest_status REGEXP '(^|[^a-zA-Z])bod([^a-zA-Z]|$)'";
+        $whereByMarketing = $query . " AND latest_status REGEXP '(^|[^a-zA-Z])marketing([^a-zA-Z]|$)'";
+        $whereByRejected = $query . " AND latest_status REGEXP '(^|[^a-zA-Z])rejected([^a-zA-Z]|$)'";
+        $whereByFullApprove = $query . " AND latest_status REGEXP '(^|[^a-zA-Z])approved([^a-zA-Z]|$)'";
+        $whereByProgress = $query . " AND latest_status REGEXP '(^|[^a-zA-Z])progress([^a-zA-Z]|$)'";
 
         $data["outstanding"] = DB::connection("crm")->select($whereOutstanding)[0]->total;
         $data["completed"] = DB::connection("crm")->select($whereCompleted)[0]->total;
@@ -5267,6 +5273,10 @@ class PurchaseAgreementController extends Controller
         $data['finance'] = DB::connection("crm")->select($whereByFinance)[0]->total;
         $data['legal'] = DB::connection("crm")->select($whereByLegal)[0]->total;
         $data['bod'] = DB::connection("crm")->select($whereByBod)[0]->total;
+        $data['marketing'] = DB::connection("crm")->select($whereByMarketing)[0]->total;
+        $data['rejected'] = DB::connection("crm")->select($whereByRejected)[0]->total;
+        $data['fullapprove'] = DB::connection("crm")->select($whereByFullApprove)[0]->total;
+        $data['inprogress'] = DB::connection("crm")->select($whereByProgress)[0]->total;
 
         return response()->json([
             "data" => $data
@@ -5281,7 +5291,7 @@ class PurchaseAgreementController extends Controller
         $page = $request->page;
         $sort_by = $request->sort_by ?? 'created_at';
         $sort_type = $request->sort_type ?? 'desc';
-        $filters = $request->filters;
+        $filters = $request->filters ?? null;
         $year = $request->year;
         $month = $request->month;
 
@@ -7362,7 +7372,7 @@ class PurchaseAgreementController extends Controller
         ';
 
 
-        if ($totalUnit > 1) {
+        if ($totalUnit >= 1) {
             $html .= '
                 <div class="page-break"></div>
 
@@ -7725,7 +7735,6 @@ class PurchaseAgreementController extends Controller
                 'pjb_id' => $data->agreement_number,
                 'status' => $data->latest_status,
                 'waktu_penyerahan' => $this->convertWeeksToWorkdays($data->leadtime_production).' Hari Kerja terhitung sejak tanggal terakhir diterimanya dan ditandatanganinya Dokumen Perjanjian, Purchase Order, Drawing dan/atau Down Payment oleh Penjual. <br> ('.$groupingString.')'
-
             );
         }
 
@@ -7750,7 +7759,7 @@ class PurchaseAgreementController extends Controller
         ];
         $worksheet->getStyle('A1:G1')->applyFromArray($headerStyle);
 
-        $writer = new Xlsx($workbook);
+        $writer = new Xlsx($workbook);  
 
         // Set headers to force download the Excel file
         header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
@@ -7759,5 +7768,38 @@ class PurchaseAgreementController extends Controller
 
         $writer->save('php://output');
         exit;
+    }
+
+    public function getAllProducts(Request $request)
+    {
+        $products = Quote::join('trx_quote_products', 'trx_quotes.id', '=', 'trx_quote_products.quote_id')
+            ->select('trx_quote_products.id', 'trx_quote_products.product_name', 'trx_quote_products.quote_id')
+            ->get();
+
+        if ($products->isEmpty()) {
+            return response()->json(['message' => 'No products found'], 404);
+        }
+
+        return response()->json([
+            'products' => $products,
+        ], 200);
+    }
+
+    public function getAllCompany(Request $request)
+    {
+       $customers = Customer::select('id', 'company_name')->get();
+
+       if ($customers->isEmpty()) {
+           return response()->json(['message' => 'No companies found'], 404);
+       }
+
+       return response()->json([
+           'companies' => $customers,
+       ], 200);
+    }
+
+    public function FilterSalesPJB(Request $request) {
+
+    
     }
 }
