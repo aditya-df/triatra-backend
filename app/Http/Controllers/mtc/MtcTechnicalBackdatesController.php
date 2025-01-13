@@ -290,7 +290,7 @@ public function createBackdate(Request $request)
 
         return response()->json([
             'status' => 200,
-            'values' => $record,
+            'values' => $saveMTCBackdate->_token,
             'message' => 'Data created successfully'
         ], 200);
     } catch (\Exception $e) {
