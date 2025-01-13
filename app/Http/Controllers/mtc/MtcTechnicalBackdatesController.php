@@ -264,7 +264,6 @@ public function createBackdate(Request $request)
 
     if ($activeToken) {
         $activeToken->status = 'inactive';
-        $activeToken->updated_at = now();
         $activeToken->save();
     }
 
@@ -281,8 +280,7 @@ public function createBackdate(Request $request)
         $data['created_by'] = $userId; 
         $data['_token'] = $this->generateToken(15);
         $data['status'] = 'active';
-        $data['created_at'] = now(); 
-        $data['updated_at'] = now(); 
+
 
         $record = MtcTechnicalBackdate::create($data);
 
