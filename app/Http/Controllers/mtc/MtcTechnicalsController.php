@@ -656,7 +656,7 @@ class MtcTechnicalsController extends BaseController
                     MtcTechnical::find($mtc_tech_header_id)->delete();
                 }
 
-                return response()->json(['status' => 500, 'values' => $san]);
+                return response()->json(['status' => 500, 'values' => 'Something error in Workflow, Please check Superior, Location, etc!']);
             }
 
             $existingData = MtcTechnicalDetail::findOrFail($new_detail_mtc_tech->id);
@@ -729,7 +729,7 @@ class MtcTechnicalsController extends BaseController
         $san = $this->addnewApproval('MTC TECHNICAL', $userId, $data_user['findOra']->id,  $data_user['findEmp']->id, $data_user['findOra']->work_location_id, date('Y-m-d'), $update_mtc_tech_detail->id, 1, $bodyMail);
         
         if (!$san['status']) {
-            return response()->json(['status' => 500, 'values' => $san]);
+            return response()->json(['status' => 500, 'values' => 'Something error in Workflow, Please check Superior, Location, etc!']);
         }
 
         $existingData = MtcTechnicalDetail::findOrFail($update_mtc_tech_detail->id);
@@ -1776,7 +1776,7 @@ class MtcTechnicalsController extends BaseController
                                                     MtcTechnical::find($mtc_tech_header_id)->delete();
                                                 }
                                 
-                                                return response()->json(['status' => 500, 'values' => $san]);
+                                                return response()->json(['status' => 500, 'values' => 'Something error in Workflow, Please check Superior, Location, etc!']);
                                             }
                                 
                                             $existingData = MtcTechnicalDetail::findOrFail($new_detail_mtc_tech->id);
