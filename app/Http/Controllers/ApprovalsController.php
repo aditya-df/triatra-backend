@@ -2402,6 +2402,14 @@ class ApprovalsController extends BaseController
                     $c = new SapConnection($config, $options);
                     $f = $c->getFunction('BAPI_ALM_CONF_CREATE');
 
+                    if (substr($nik, 0, 1) === "1") {
+                        $hours_duration_labor = $hours_duration;
+                        $hours_duration_subcont = 0;
+                    } else {
+                        $hours_duration_labor = 0;
+                        $hours_duration_subcont = $hours_duration;
+                    }
+
                     $time_ticket = array(
                         [
                             "ORDERID" => $work_order,
@@ -2412,7 +2420,33 @@ class ApprovalsController extends BaseController
                             "PERS_NO" => $personnel_number,
                             "UN_WORK" => 'H',
                             "CONF_TEXT" => $operation,
-                            "ACT_TYPE" => "1001",
+                            "ACT_TYPE" => "1001", // labor
+                            "ACT_WORK" => round($hours_duration_labor, 2),
+                            "FIN_CONF" => $final_confirmation
+                        ],
+                        [
+                            "ORDERID" => $work_order,
+                            "OPERATION" => $operation_no,
+                            "POSTG_DATE" => date("Ymd"),
+                            "EXEC_START_DATE" => $created_at,
+                            "EXEC_FIN_DATE" => $created_at,
+                            "PERS_NO" => $personnel_number,
+                            "UN_WORK" => 'H',
+                            "CONF_TEXT" => $operation,
+                            "ACT_TYPE" => "1002", // subcont
+                            "ACT_WORK" => round($hours_duration_subcont, 2),
+                            "FIN_CONF" => $final_confirmation
+                        ],
+                        [
+                            "ORDERID" => $work_order,
+                            "OPERATION" => $operation_no,
+                            "POSTG_DATE" => date("Ymd"),
+                            "EXEC_START_DATE" => $created_at,
+                            "EXEC_FIN_DATE" => $created_at,
+                            "PERS_NO" => $personnel_number,
+                            "UN_WORK" => 'H',
+                            "CONF_TEXT" => $operation,
+                            "ACT_TYPE" => "1003", // DEPRE & AMORT
                             "ACT_WORK" => round($hours_duration, 2),
                             "FIN_CONF" => $final_confirmation
                         ],
@@ -2425,7 +2459,7 @@ class ApprovalsController extends BaseController
                             "PERS_NO" => $personnel_number,
                             "UN_WORK" => 'H',
                             "CONF_TEXT" => $operation,
-                            "ACT_TYPE" => "1002",
+                            "ACT_TYPE" => "1004", // INDIRECT CONSUMABLE
                             "ACT_WORK" => round($hours_duration, 2),
                             "FIN_CONF" => $final_confirmation
                         ],
@@ -2438,33 +2472,7 @@ class ApprovalsController extends BaseController
                             "PERS_NO" => $personnel_number,
                             "UN_WORK" => 'H',
                             "CONF_TEXT" => $operation,
-                            "ACT_TYPE" => "1003",
-                            "ACT_WORK" => round($hours_duration, 2),
-                            "FIN_CONF" => $final_confirmation
-                        ],
-                        [
-                            "ORDERID" => $work_order,
-                            "OPERATION" => $operation_no,
-                            "POSTG_DATE" => date("Ymd"),
-                            "EXEC_START_DATE" => $created_at,
-                            "EXEC_FIN_DATE" => $created_at,
-                            "PERS_NO" => $personnel_number,
-                            "UN_WORK" => 'H',
-                            "CONF_TEXT" => $operation,
-                            "ACT_TYPE" => "1004",
-                            "ACT_WORK" => round($hours_duration, 2),
-                            "FIN_CONF" => $final_confirmation
-                        ],
-                        [
-                            "ORDERID" => $work_order,
-                            "OPERATION" => $operation_no,
-                            "POSTG_DATE" => date("Ymd"),
-                            "EXEC_START_DATE" => $created_at,
-                            "EXEC_FIN_DATE" => $created_at,
-                            "PERS_NO" => $personnel_number,
-                            "UN_WORK" => 'H',
-                            "CONF_TEXT" => $operation,
-                            "ACT_TYPE" => "1005",
+                            "ACT_TYPE" => "1005", // OVERHEAD
                             "ACT_WORK" => round($hours_duration, 2),
                             "FIN_CONF" => $final_confirmation
                         ]
