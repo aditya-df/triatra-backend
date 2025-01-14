@@ -2402,7 +2402,7 @@ class ApprovalsController extends BaseController
                     $c = new SapConnection($config, $options);
                     $f = $c->getFunction('BAPI_ALM_CONF_CREATE');
 
-                    if (substr($nik, 0, 1) === "1") {
+                    if (substr($personnel_number, 0, 1) === "1") {
                         $hours_duration_labor = $hours_duration;
                         $hours_duration_subcont = 0;
                     } else {
