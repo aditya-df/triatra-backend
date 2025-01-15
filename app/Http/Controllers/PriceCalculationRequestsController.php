@@ -1314,7 +1314,7 @@ class PriceCalculationRequestsController extends Controller
                         return response()->json(['data' => $data], 404);
                     }
 
-                    $fileName = $pcrData->pcr_header_id_crm . ' - ' . date("Ymd") . '_' . uniqid() . '.' . $file->getClientOriginalExtension();
+                    $fileName = $pcrData->pcr_header_id_crm . ' - ' . $pcrData->quote->quote_number_id_crm . ' - ' . date("Ymd") . '_' . uniqid() . '.' . $file->getClientOriginalExtension();
 
                     if ($workLocation != $pcrData->quote->work_location_id && $workLocation != $seeAllDataLocation->value) {
                         $data['result'] = NULL;
@@ -1815,7 +1815,7 @@ class PriceCalculationRequestsController extends Controller
 
             $dompdf->render();
 
-            $fileName = 'Attachment Quote Lembar 2 - ' . $pcr->pcr_header_id_crm . ' - ' . date('Ymd') . '_' . uniqid() . '.pdf';
+            $fileName = 'Attachment Quote Lembar 2 - ' . $pcr->pcr_header_id_crm . ' - ' . $pcr->quote->quote_number_id_crm . ' - ' . date('Ymd') . '_' . uniqid() . '.pdf';
             $filePath = app()->basePath('public/uploads/pcr/' . $fileName);
 
             $oldFilePath = app()->basePath('public/uploads/pcr/') . str_replace("%20", " ", basename($pcr->attachment_quote_lembar_2)) . '.pdf';
