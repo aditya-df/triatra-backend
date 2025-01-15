@@ -530,8 +530,12 @@ class WorkOrderLettersController extends Controller
                             <td style='border: 1px solid #ddd; padding: 8px;'>" . $savedQuote->quote_no_crm . "</td>
                         </tr>
                         <tr>
-                            <th style='text-align: left; padding: 8px;'>SPK</th>
+                            <th style='text-align: left; padding: 8px;'>SPK ID</th>
                             <td style='border: 1px solid #ddd; padding: 8px;'>" . $savedSPK->spk_header_id_crm . "</td>
+                        </tr>
+                        <tr>
+                            <th style='text-align: left; padding: 8px;'>SPK Description</th>
+                            <td style='border: 1px solid #ddd; padding: 8px;'>" . $savedSPK->spk_description . "</td>
                         </tr>
                         <tr>
                             <th style='text-align: left; padding: 8px;'>Requester</th>
@@ -558,8 +562,8 @@ class WorkOrderLettersController extends Controller
                             <td style='border: 1px solid #ddd; padding: 8px;'>" . $savedQuote->workLocation->sname . "</td>
                         </tr>
                         <tr>
-                            <th style='text-align: left; padding: 8px;'>SPK Description</th>
-                            <td style='border: 1px solid #ddd; padding: 8px;'>" . $savedSPK->spk_description . "</td>
+                            <th style='text-align: left; padding: 8px;'>Attachment SPK</th>
+                            <td style='border: 1px solid #ddd; padding: 8px;'><a href='" . $savedSPK->attachment_spk . "'>Link Attachment SPK</a></td>
                         </tr>
                     </table>
                     <br>
@@ -588,8 +592,12 @@ class WorkOrderLettersController extends Controller
                             <td style='border: 1px solid #ddd; padding: 8px;'>" . $savedQuote->quote_no_crm . "</td>
                         </tr>
                         <tr>
-                            <th style='text-align: left; padding: 8px;'>SPK</th>
+                            <th style='text-align: left; padding: 8px;'>SPK ID</th>
                             <td style='border: 1px solid #ddd; padding: 8px;'>" . $savedSPK->spk_header_id_crm . "</td>
+                        </tr>
+                        <tr>
+                            <th style='text-align: left; padding: 8px;'>SPK Description</th>
+                            <td style='border: 1px solid #ddd; padding: 8px;'>" . $savedSPK->spk_description . "</td>
                         </tr>
                         <tr>
                             <th style='text-align: left; padding: 8px;'>Requester</th>
@@ -614,6 +622,10 @@ class WorkOrderLettersController extends Controller
                         <tr>
                             <th style='text-align: left; padding: 8px;'>Site Triatra</th>
                             <td style='border: 1px solid #ddd; padding: 8px;'>" . $savedQuote->workLocation->sname . "</td>
+                        </tr>
+                        <tr>
+                            <th style='text-align: left; padding: 8px;'>Attachment SPK</th>
+                            <td style='border: 1px solid #ddd; padding: 8px;'><a href='" . $savedSPK->attachment_spk . "'>Link Attachment SPK</a></td>
                         </tr>
                     </table>
                     <br>

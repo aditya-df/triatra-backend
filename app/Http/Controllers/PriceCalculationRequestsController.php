@@ -486,6 +486,10 @@ class PriceCalculationRequestsController extends Controller
                                 <td style='border: 1px solid #ddd; padding: 8px;'>" . $savedPCR->pcr_header_id_crm . "</td>
                             </tr>
                             <tr>
+                                <th style='text-align: left; padding: 8px;'>PCR Description</th>
+                                <td style='border: 1px solid #ddd; padding: 8px;'>" . $savedPCR->pcr_description . "</td>
+                            </tr>
+                            <tr>
                                 <th style='text-align: left; padding: 8px;'>Requester</th>
                                 <td style='border: 1px solid #ddd; padding: 8px;'>" . $savedQuote->employee->full_name . "</td>
                             </tr>
@@ -512,10 +516,6 @@ class PriceCalculationRequestsController extends Controller
                             <tr>
                                 <th style='text-align: left; padding: 8px;'>Attachment PCR</th>
                                 <td style='border: 1px solid #ddd; padding: 8px;'><a href='" . $savedPCR->attachment_pcr . "'>Link Attachment PCR</a></td>
-                            </tr>
-                            <tr>
-                                <th style='text-align: left; padding: 8px;'>PCR Description</th>
-                                <td style='border: 1px solid #ddd; padding: 8px;'>" . $savedPCR->pcr_description . "</td>
                             </tr>
                         </table>
                         <br>
