@@ -77,7 +77,7 @@ class HelpdeskReportsController extends BaseController
                             ost_ticket.closed as 'closed_at',
                             ost_ticket.ticket_id as 'object_id',
 
-                            ost_form_entry_values.value AS 'sub_class_system'
+                            ost_form_entry_values.value AS 'sub_class_system',
                             ost_form_entry_values.value AS 'system_type'
                             FROM
                                 `ost_ticket`
@@ -88,7 +88,8 @@ class HelpdeskReportsController extends BaseController
                             INNER JOIN ost_staff ON ost_staff.staff_id = ost_ticket.staff_id
                             INNER JOIN ost_help_topic ON ost_help_topic.topic_id = ost_ticket.topic_id
                             INNER JOIN ost_sla ON ost_sla.id = ost_ticket.sla_id
-                            INNER JOIN ost_form_entry_values ON ost_form_entry_values.entry_id = ost_ticket.object_id
+                            INNER JOIN ost_form_entry ON ost_form_entry.object_id = ost_ticket.object_id
+                            INNER JOIN ost_form_entry_values ON ost_form_entry_values.entry_id = ost_form_entry.id  
                             
                             WHERE
                             ost_ticket.created BETWEEN ? AND ?
@@ -114,7 +115,6 @@ class HelpdeskReportsController extends BaseController
                     "closed_at",
                     "status_due", // closed_at - created_at 
                     "product_group",
-
                     "sub_class_system",
                     "system_type"
                 );
@@ -168,7 +168,9 @@ class HelpdeskReportsController extends BaseController
                     "created_at",
                     "due_date",
                     "closed_at",
-                    "status_due" // closed_at - created_at 
+                    "status_due", // closed_at - created_at 
+                    "sub_class_system",
+                    "system_type"
                 );
             }
 
@@ -235,7 +237,7 @@ class HelpdeskReportsController extends BaseController
                         AND ost_form_entry_values.field_id = 141";
 
                     $product_groups = DB::connection('iserve')->select($query2);
-                    
+
                     // Cek apakah query mengembalikan hasil dan apakah value terisi
                     if (!empty($product_groups) && isset($product_groups[0]->value)) {
                         $product_group = json_decode($product_groups[0]->value, true);
