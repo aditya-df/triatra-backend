@@ -3760,6 +3760,9 @@ class ApprovalsController extends BaseController
         $existingData->updated_by = $userId;
         $existingDataPCR = PriceCalculationRequest::with(['approval.organization.position', 'quote.employee'])
             ->findOrFail($approvalData->trx_id);
+        
+        $resultError = "Oops! There is an Error.";
+        $errorMessage = 'Error Description: PCR ID ' . $existingDataPCR->pcr_header_id_crm . ' ';
 
         if ($existingDataPCR->latest_status != "Submitted by Sales") {
             $existingData->processed = 'waiting';
@@ -4043,11 +4046,12 @@ class ApprovalsController extends BaseController
 
     private function rejectPCR($existingData, $userId, $approvalData, $remarks)
     {
-        $resultError = "Oops! There is an Error.";
-        $errorMessage = 'Error Description: ';
         $existingData->updated_by = $userId;
         $existingDataPCR = PriceCalculationRequest::with(['approval.organization.position', 'quote.employee'])
             ->findOrFail($approvalData->trx_id);
+        
+        $resultError = "Oops! There is an Error.";
+        $errorMessage = 'Error Description: PCR ID ' . $existingDataPCR->pcr_header_id_crm . ' ';
 
         if ($existingDataPCR->latest_status != "Submitted by Sales") {
             $existingData->processed = 'waiting';
@@ -4324,12 +4328,13 @@ class ApprovalsController extends BaseController
 
     public function approveSPK($existingData, $userId, $approvalData, $remarks)
     {
-        $resultError = "Oops! There is an Error.";
-        $errorMessage = 'Error Description: ';
         $existingData->updated_by = $userId;
         $existingDataSPK = WorkOrderLetter::with(['approval.organization.position', 'quote.quoteProduct', 'quote.employee'])
             ->findOrFail($approvalData->trx_id);
         $latest_status = $existingDataSPK->quote->transaction_type == "Ordinary" ? "Approved by system" : "Approved by PSDH";
+
+        $resultError = "Oops! There is an Error.";
+        $errorMessage = 'Error Description: SPK ID ' . $existingDataSPK->spk_header_id_crm . ' ';
 
         if ($existingDataSPK->latest_status != "Submitted by Sales") {
             $existingData->processed = 'waiting';
@@ -4837,11 +4842,12 @@ class ApprovalsController extends BaseController
 
     private function rejectSPK($existingData, $userId, $approvalData, $remarks)
     {
-        $resultError = "Oops! There is an Error.";
-        $errorMessage = 'Error Description: ';
         $existingData->updated_by = $userId;
         $existingDataSPK = WorkOrderLetter::with(['approval.organization.position', 'quote.employee'])
             ->findOrFail($approvalData->trx_id);
+        
+        $resultError = "Oops! There is an Error.";
+        $errorMessage = 'Error Description: SPK ID ' . $existingDataSPK->spk_header_id_crm . ' ';
 
         if (is_string($existingDataSPK->integration_status) && str_contains($existingDataSPK->integration_status, "fail to")) {
             $existingDataSPK->integration_status = "rejected after approval failed";
