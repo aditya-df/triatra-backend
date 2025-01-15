@@ -249,7 +249,7 @@ class QuotesController extends BaseController
                                 
                                 if (!$san['status']) {
                                     Quote::find($save_quote->id)->delete();
-                                    // return response()->json(['status' => 500, 'values' => $san]);    
+                                    // return response()->json(['status' => 500, 'values' => $san]); 
                                     $data['result'] = 'error';
                                     $data['message'] = $san['values'];
                                     return response()->json(['data' => $data], 200);
@@ -264,10 +264,25 @@ class QuotesController extends BaseController
                                     'Please review and approve the sales price for quote ' . $save_quote->quote_no_crm
                                 );
 
+                                // Start Add Notification mobile dikantor
+                                $QuoteNumber = $existingData->quote_number_id_crm;
+                                $SalesName = $existingData->employee->full_name;
+                                $nameExplode = explode(' ', $SalesName);
+                                $SalesName = $nameExplode[0];
+                                $Type = $existingData->transaction_type;
+                                $subject = 'RequestApproval-SalesPrice-' .$QuoteNumber. '-' .$SalesName. '-' .$Type;
+                                
+                                $userId = $existingData->approval->employee->user->id;
+                                $message = $subject;
+                                $url = '/approval-sales-price';
+                                
+                                $this->addNotification($userId, $message, $url);
+                                // End Add Notification mobile dikantor
+
                                 $existingData->save();
 
                                 $item_product = $parameter["items"];
-                                for ($i=0; $i < count($item_product); $i++) { 
+                                for ($i=0; $i < count($item_product); $i++) {
                                     $product_name = $item_product[$i]['product_name'];
                                     $part_number = $item_product[$i]['part_number'];
                                     $material_type = $item_product[$i]['material_type'];
@@ -448,7 +463,43 @@ class QuotesController extends BaseController
 
         return response()->json(['status' => 200, 'values' => $query]);
     }
+    
+    public function addNotification($userId, $message, $url)
+    {
+        // URL API untuk mengirim notifikasi
+        $notificationApiUrl = env('API1') . '/notifications';
+        // Body request
+        $dataNotification = [
+            'userId' => $userId,
+            'message' => $message,
+            'url' => $url,
+        ];
 
+        // Kirim data dengan cURL
+        $ch = curl_init();
+        curl_setopt($ch, CURLOPT_URL, $notificationApiUrl);
+        curl_setopt($ch, CURLOPT_POST, true);
+        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+        curl_setopt($ch, CURLOPT_HTTPHEADER, [
+            'Content-Type: application/json'
+        ]);
+        curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($dataNotification));
+
+        $responseNotification = curl_exec($ch);
+
+        if (curl_errno($ch)) {
+            Log::error('cURL error (notification): ' . curl_error($ch));
+            curl_close($ch);
+            return response()->json(['error' => 'Failed to send notification'], 500);
+        }
+
+        curl_close($ch);
+
+        // Kembalikan respons dari API
+        return response()->json(['message' => 'Notification sent successfully', 'response' => json_decode($responseNotification)], 200);
+    }
+
+    
     private function sendFCMNotification($token, $message) {
         if (is_null($token) || empty($token) || !is_string($token)) {
             return false; 

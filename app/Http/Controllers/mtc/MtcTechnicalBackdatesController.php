@@ -264,7 +264,6 @@ public function createBackdate(Request $request)
 
     if ($activeToken) {
         $activeToken->status = 'inactive';
-        $activeToken->updated_at = now();
         $activeToken->save();
     }
 
@@ -274,21 +273,24 @@ public function createBackdate(Request $request)
             'start_date' => 'required|date',
             'finish_date' => 'required|date',
         ]);
-
-        $data = $request->only(['work_location_id', 'start_date', 'finish_date']);
+        
         $userId = $request->attributes->get('userAuth');
 
-        $data['created_by'] = $userId; 
-        $data['_token'] = $this->generateToken(15);
-        $data['status'] = 'active';
-        $data['created_at'] = now(); 
-        $data['updated_at'] = now(); 
+        $saveMTCBackdate = new MtcTechnicalBackdate;
+        $saveMTCBackdate->created_by = $userId;
+        $saveMTCBackdate->work_location_id = $data['work_location_id'];
+        $saveMTCBackdate->finish_date = date('Y-m-d', strtotime($data['finish_date']));
+        $saveMTCBackdate->start_date = date('Y-m-d', strtotime($data['start_date']));
+        $saveMTCBackdate->_token = $this->generateToken(15);
+        $saveMTCBackdate->status = 'active';
+        $saveMTCBackdate->save();
 
-        $record = MtcTechnicalBackdate::create($data);
+
+
 
         return response()->json([
             'status' => 200,
-            'values' => $record,
+            'values' => $saveMTCBackdate->_token,
             'message' => 'Data created successfully'
         ], 200);
     } catch (\Exception $e) {

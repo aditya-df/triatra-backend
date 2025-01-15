@@ -2402,6 +2402,14 @@ class ApprovalsController extends BaseController
                     $c = new SapConnection($config, $options);
                     $f = $c->getFunction('BAPI_ALM_CONF_CREATE');
 
+                    if (substr($personnel_number, 0, 1) === "1") {
+                        $hours_duration_labor = $hours_duration;
+                        $hours_duration_subcont = 0;
+                    } else {
+                        $hours_duration_labor = 0;
+                        $hours_duration_subcont = $hours_duration;
+                    }
+
                     $time_ticket = array(
                         [
                             "ORDERID" => $work_order,
@@ -2412,7 +2420,33 @@ class ApprovalsController extends BaseController
                             "PERS_NO" => $personnel_number,
                             "UN_WORK" => 'H',
                             "CONF_TEXT" => $operation,
-                            "ACT_TYPE" => "1001",
+                            "ACT_TYPE" => "1001", // labor
+                            "ACT_WORK" => round($hours_duration_labor, 2),
+                            "FIN_CONF" => $final_confirmation
+                        ],
+                        [
+                            "ORDERID" => $work_order,
+                            "OPERATION" => $operation_no,
+                            "POSTG_DATE" => date("Ymd"),
+                            "EXEC_START_DATE" => $created_at,
+                            "EXEC_FIN_DATE" => $created_at,
+                            "PERS_NO" => $personnel_number,
+                            "UN_WORK" => 'H',
+                            "CONF_TEXT" => $operation,
+                            "ACT_TYPE" => "1002", // subcont
+                            "ACT_WORK" => round($hours_duration_subcont, 2),
+                            "FIN_CONF" => $final_confirmation
+                        ],
+                        [
+                            "ORDERID" => $work_order,
+                            "OPERATION" => $operation_no,
+                            "POSTG_DATE" => date("Ymd"),
+                            "EXEC_START_DATE" => $created_at,
+                            "EXEC_FIN_DATE" => $created_at,
+                            "PERS_NO" => $personnel_number,
+                            "UN_WORK" => 'H',
+                            "CONF_TEXT" => $operation,
+                            "ACT_TYPE" => "1003", // DEPRE & AMORT
                             "ACT_WORK" => round($hours_duration, 2),
                             "FIN_CONF" => $final_confirmation
                         ],
@@ -2425,7 +2459,7 @@ class ApprovalsController extends BaseController
                             "PERS_NO" => $personnel_number,
                             "UN_WORK" => 'H',
                             "CONF_TEXT" => $operation,
-                            "ACT_TYPE" => "1002",
+                            "ACT_TYPE" => "1004", // INDIRECT CONSUMABLE
                             "ACT_WORK" => round($hours_duration, 2),
                             "FIN_CONF" => $final_confirmation
                         ],
@@ -2438,33 +2472,7 @@ class ApprovalsController extends BaseController
                             "PERS_NO" => $personnel_number,
                             "UN_WORK" => 'H',
                             "CONF_TEXT" => $operation,
-                            "ACT_TYPE" => "1003",
-                            "ACT_WORK" => round($hours_duration, 2),
-                            "FIN_CONF" => $final_confirmation
-                        ],
-                        [
-                            "ORDERID" => $work_order,
-                            "OPERATION" => $operation_no,
-                            "POSTG_DATE" => date("Ymd"),
-                            "EXEC_START_DATE" => $created_at,
-                            "EXEC_FIN_DATE" => $created_at,
-                            "PERS_NO" => $personnel_number,
-                            "UN_WORK" => 'H',
-                            "CONF_TEXT" => $operation,
-                            "ACT_TYPE" => "1004",
-                            "ACT_WORK" => round($hours_duration, 2),
-                            "FIN_CONF" => $final_confirmation
-                        ],
-                        [
-                            "ORDERID" => $work_order,
-                            "OPERATION" => $operation_no,
-                            "POSTG_DATE" => date("Ymd"),
-                            "EXEC_START_DATE" => $created_at,
-                            "EXEC_FIN_DATE" => $created_at,
-                            "PERS_NO" => $personnel_number,
-                            "UN_WORK" => 'H',
-                            "CONF_TEXT" => $operation,
-                            "ACT_TYPE" => "1005",
+                            "ACT_TYPE" => "1005", // OVERHEAD
                             "ACT_WORK" => round($hours_duration, 2),
                             "FIN_CONF" => $final_confirmation
                         ]
@@ -3058,6 +3066,19 @@ class ApprovalsController extends BaseController
                 $existingData = Quote::findOrFail($data_sales_price->id);
                 $existingData->approval_id = $san['values']->id;
 
+                $QuoteNumber = $existingData->quote_number_id_crm;
+                $SalesName = $existingData->employee->full_name;
+                $nameExplode = explode(' ', $SalesName);
+                $SalesName = $nameExplode[0];
+                $Type = $existingData->transaction_type;
+                $subject = 'RequestApproval-SalesPrice-' . $QuoteNumber . '-' . $SalesName . '-' . $Type;
+
+                $userId = $existingData->approval->employee->user->id;
+                $message = $subject;
+                $url = '/approval-sales-price';
+
+                $this->addNotification($userId, $message, $url);
+
                 $existingData->save();
             }
 
@@ -3074,7 +3095,7 @@ class ApprovalsController extends BaseController
 
                     // --------------------------------------------
                     $bodyMail = "
-                     <div style='margin: 20px; font-family: Arial, sans-serif; color: #333; max-width: 600px;'>
+                    <div style='margin: 20px; font-family: Arial, sans-serif; color: #333; max-width: 600px;'>
                         <p>Dear " . $data_sales_price->employee->full_name . ",</p>
                         <p>We are pleased to inform you that the sales price for the following quote has been approved:</p>
 
@@ -3095,9 +3116,7 @@ class ApprovalsController extends BaseController
                             </tr>
                             </table>
                         </div>
-
-                        <br>
-
+                    <br>
                      <div style='background-color: #FFFFFF; border-radius: 10px; padding: 20px; border: 1px solid #e0e0e0;'>
                               <h3 style='margin-top: 0; font-size: 18px; padding-bottom: 10px;'>Request Detail:</h3>
                         <table style='width: 100%; border-collapse: collapse; background-color: #FFFFFF; border-radius: 8px; overflow: hidden;'>
@@ -3155,12 +3174,21 @@ class ApprovalsController extends BaseController
                     $newMail->recipient_email = $findEmployee->office_email;
                     $newMail->user_id_target = $findEmployee->user_id;
                     $newMail->subject = 'Approval-SalesPrice-' . $Quote . '-' . $name . '-' . $type;
+                    $newMail->email_type = 'dikantor';
                     $newMail->email_body_custom = $bodyMail;
                     $newMail->action_from = 'approval';
+
                     $newMail->status_send = false;
                     $newMail->created_by = $userId;
                     $newMail->created_at = $currentDateTime;
                     $newMail->updated_at = $currentDateTime;
+
+
+                    $userId = $data_sales_price->approval->employee->user->id;
+                    $message = $subject;
+                    $url = '/approval-sales-price';
+
+                    $this->addNotification($userId, $message, $url);
 
                     $newMail->save();
 
@@ -3272,6 +3300,42 @@ class ApprovalsController extends BaseController
             return response()->json(['status' => 200, 'count_error' => $count_error, 'values' => $data_result['success_process']]);
         }
     }
+
+    public function addNotification($userId, $message, $url)
+    {
+        // URL API untuk mengirim notifikasi
+        $notificationApiUrl = env('API1') . '/notifications';
+        // Body request
+        $dataNotification = [
+            'userId' => $userId,
+            'message' => $message,
+            'url' => $url,
+        ];
+
+        // Kirim data dengan cURL
+        $ch = curl_init();
+        curl_setopt($ch, CURLOPT_URL, $notificationApiUrl);
+        curl_setopt($ch, CURLOPT_POST, true);
+        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+        curl_setopt($ch, CURLOPT_HTTPHEADER, [
+            'Content-Type: application/json'
+        ]);
+        curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($dataNotification));
+
+        $responseNotification = curl_exec($ch);
+
+        if (curl_errno($ch)) {
+            Log::error('cURL error (notification): ' . curl_error($ch));
+            curl_close($ch);
+            return response()->json(['error' => 'Failed to send notification'], 500);
+        }
+
+        curl_close($ch);
+
+        // Kembalikan respons dari API
+        return response()->json(['message' => 'Notification sent successfully', 'response' => json_decode($responseNotification)], 200);
+    }
+
 
     // Fungsi untuk mengirim notifikasi FCM
     private function sendFCMNotification($token, $message, $title = 'Approval Request', $data = [])
@@ -3538,6 +3602,13 @@ class ApprovalsController extends BaseController
             $newMail->created_at = $currentDateTime;
             $newMail->updated_at = $currentDateTime;
 
+
+            $userId = $data_sales_price->approval->employee->user->id;
+            $message = $subject;
+            $url = '/approval-sales-price';
+
+            $this->addNotification($userId, $message, $url);
+
             $newMail->save();
 
 
@@ -3689,6 +3760,9 @@ class ApprovalsController extends BaseController
         $existingData->updated_by = $userId;
         $existingDataPCR = PriceCalculationRequest::with(['approval.organization.position', 'quote.employee'])
             ->findOrFail($approvalData->trx_id);
+        
+        $resultError = "Oops! There is an Error.";
+        $errorMessage = 'Error Description: PCR ID ' . $existingDataPCR->pcr_header_id_crm . ' ';
 
         if ($existingDataPCR->latest_status != "Submitted by Sales") {
             $existingData->processed = 'waiting';
@@ -3914,6 +3988,10 @@ class ApprovalsController extends BaseController
                                     <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->pcr_header_id_crm . "</td>
                                 </tr>
                                 <tr>
+                                    <th style='text-align: left; padding: 8px;'>PCR Description</th>
+                                    <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->pcr_description . "</td>
+                                </tr>
+                                <tr>
                                     <th style='text-align: left; padding: 8px;'>Requester</th>
                                     <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->quote->employee->full_name . "</td>
                                 </tr>
@@ -3968,11 +4046,12 @@ class ApprovalsController extends BaseController
 
     private function rejectPCR($existingData, $userId, $approvalData, $remarks)
     {
-        $resultError = "Oops! There is an Error.";
-        $errorMessage = 'Error Description: ';
         $existingData->updated_by = $userId;
         $existingDataPCR = PriceCalculationRequest::with(['approval.organization.position', 'quote.employee'])
             ->findOrFail($approvalData->trx_id);
+        
+        $resultError = "Oops! There is an Error.";
+        $errorMessage = 'Error Description: PCR ID ' . $existingDataPCR->pcr_header_id_crm . ' ';
 
         if ($existingDataPCR->latest_status != "Submitted by Sales") {
             $existingData->processed = 'waiting';
@@ -4187,6 +4266,10 @@ class ApprovalsController extends BaseController
                                 <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->pcr_header_id_crm . "</td>
                             </tr>
                             <tr>
+                                <th style='text-align: left; padding: 8px;'>PCR Description</th>
+                                <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->pcr_description . "</td>
+                            </tr>
+                            <tr>
                                 <th style='text-align: left; padding: 8px;'>Requester</th>
                                 <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->quote->employee->full_name . "</td>
                             </tr>
@@ -4245,12 +4328,13 @@ class ApprovalsController extends BaseController
 
     public function approveSPK($existingData, $userId, $approvalData, $remarks)
     {
-        $resultError = "Oops! There is an Error.";
-        $errorMessage = 'Error Description: ';
         $existingData->updated_by = $userId;
         $existingDataSPK = WorkOrderLetter::with(['approval.organization.position', 'quote.quoteProduct', 'quote.employee'])
             ->findOrFail($approvalData->trx_id);
         $latest_status = $existingDataSPK->quote->transaction_type == "Ordinary" ? "Approved by system" : "Approved by PSDH";
+
+        $resultError = "Oops! There is an Error.";
+        $errorMessage = 'Error Description: SPK ID ' . $existingDataSPK->spk_header_id_crm . ' ';
 
         if ($existingDataSPK->latest_status != "Submitted by Sales") {
             $existingData->processed = 'waiting';
@@ -4442,18 +4526,24 @@ class ApprovalsController extends BaseController
             return $data;
         }
 
-        if ($decode3 && isset($decode3->data->result) && is_string($decode3->data->result) && explode(":", $decode3->data->result)[0] == "error") {
-            $existingData->processed = 'waiting';
-            $existingData->save();
+        if ($decode3 && isset($decode3->data->result) && is_string($decode3->data->result)) {
+            $resultPrefix = explode(":", $decode3->data->result)[0] ?? null;
+            $messagePrefix = explode(":", $decode3->data->message)[0] ?? null;
 
-            $existingDataSPK->integration_status = "fail to sap";
-            $existingDataSPK->updated_by = $userId;
-            $existingDataSPK->save();
+            if ($resultPrefix == "error" || $messagePrefix == "error") {
+                $existingData->processed = 'waiting';
+                $existingData->save();
 
-            $data['status'] = 500;
-            $data['result'] = $resultError;
-            $data['message'] = $errorMessage . "error sap : " . $decode3->data->message;
-            return $data;
+                $existingDataSPK->integration_status = "fail to sap";
+                $existingDataSPK->updated_by = $userId;
+                $existingDataSPK->save();
+
+                $data['status'] = 500;
+                $data['result'] = $resultError;
+                $data['message'] = $errorMessage . "error sap : "
+                    . ($resultPrefix == "error" ? $decode3->data->message : $decode3->data->result);
+                return $data;
+            }
         }
 
         if (!$response3 && $decode3->status != '200') {
@@ -4605,8 +4695,12 @@ class ApprovalsController extends BaseController
                     <h3>Request Detail:</h3>
                     <table style='width: 100%; border-collapse: collapse;'>
                         <tr>
-                            <th style='text-align: left; padding: 8px;'>SPK</th>
+                            <th style='text-align: left; padding: 8px;'>SPK ID</th>
                             <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataSPK->spk_header_id_crm . "</td>
+                        </tr>
+                        <tr>
+                            <th style='text-align: left; padding: 8px;'>SPK Description</th>
+                            <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataSPK->spk_description . "</td>
                         </tr>
                         <tr>
                             <th style='text-align: left; padding: 8px;'>Quote</th>
@@ -4617,24 +4711,24 @@ class ApprovalsController extends BaseController
                             <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataSPK->quote->employee->full_name . "</td>
                         </tr>
                         <tr>
-                        <th style='text-align: left; padding: 8px;'>Datetime</th>
-                        <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataSPK->quote->created_at . "</td>
+                            <th style='text-align: left; padding: 8px;'>Datetime</th>
+                            <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataSPK->quote->created_at . "</td>
                         </tr>
                         <tr>
-                        <th style='text-align: left; padding: 8px;'>Business Type</th>
-                        <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataSPK->quote->business_type . "</td>
+                            <th style='text-align: left; padding: 8px;'>Business Type</th>
+                            <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataSPK->quote->business_type . "</td>
                         </tr>
                         <tr>
-                        <th style='text-align: left; padding: 8px;'>Transaction Type</th>
-                        <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataSPK->quote->transaction_type . "</td>
+                            <th style='text-align: left; padding: 8px;'>Transaction Type</th>
+                            <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataSPK->quote->transaction_type . "</td>
                         </tr>
                         <tr>
                             <th style='text-align: left; padding: 8px;'>Opportunity Topic</th>
                             <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataSPK->quote->topic . "</td>
                         </tr>
                         <tr>
-                        <th style='text-align: left; padding: 8px;'>Site Triatra</th>
-                        <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataSPK->quote->workLocation->sname . "</td>
+                            <th style='text-align: left; padding: 8px;'>Site Triatra</th>
+                            <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataSPK->quote->workLocation->sname . "</td>
                         </tr>
                     </table>
                     <br>
@@ -4686,32 +4780,36 @@ class ApprovalsController extends BaseController
                             <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataSPK->quote->quote_no_crm . "</td>
                         </tr>
                         <tr>
-                            <th style='text-align: left; padding: 8px;'>SPK</th>
+                            <th style='text-align: left; padding: 8px;'>SPK ID</th>
                             <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataSPK->spk_header_id_crm . "</td>
+                        </tr>
+                        <tr>
+                            <th style='text-align: left; padding: 8px;'>SPK Description</th>
+                            <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataSPK->spk_description . "</td>
                         </tr>
                         <tr>
                             <th style='text-align: left; padding: 8px;'>Requester</th>
                             <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataSPK->quote->employee->full_name . "</td>
                         </tr>
                         <tr>
-                        <th style='text-align: left; padding: 8px;'>Datetime</th>
-                        <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataSPK->quote->created_at . "</td>
+                            <th style='text-align: left; padding: 8px;'>Datetime</th>
+                            <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataSPK->quote->created_at . "</td>
                         </tr>
                         <tr>
-                        <th style='text-align: left; padding: 8px;'>Business Type</th>
-                        <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataSPK->quote->business_type . "</td>
+                            <th style='text-align: left; padding: 8px;'>Business Type</th>
+                            <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataSPK->quote->business_type . "</td>
                         </tr>
                         <tr>
-                        <th style='text-align: left; padding: 8px;'>Transaction Type</th>
-                        <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataSPK->quote->transaction_type . "</td>
+                            <th style='text-align: left; padding: 8px;'>Transaction Type</th>
+                            <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataSPK->quote->transaction_type . "</td>
                         </tr>
                         <tr>
                             <th style='text-align: left; padding: 8px;'>Opportunity Topic</th>
                             <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataSPK->quote->topic . "</td>
                         </tr>
                         <tr>
-                        <th style='text-align: left; padding: 8px;'>Site Triatra</th>
-                        <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataSPK->quote->workLocation->sname . "</td>
+                            <th style='text-align: left; padding: 8px;'>Site Triatra</th>
+                            <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataSPK->quote->workLocation->sname . "</td>
                         </tr>
                     </table>
                     <br>
@@ -4744,11 +4842,12 @@ class ApprovalsController extends BaseController
 
     private function rejectSPK($existingData, $userId, $approvalData, $remarks)
     {
-        $resultError = "Oops! There is an Error.";
-        $errorMessage = 'Error Description: ';
         $existingData->updated_by = $userId;
         $existingDataSPK = WorkOrderLetter::with(['approval.organization.position', 'quote.employee'])
             ->findOrFail($approvalData->trx_id);
+        
+        $resultError = "Oops! There is an Error.";
+        $errorMessage = 'Error Description: SPK ID ' . $existingDataSPK->spk_header_id_crm . ' ';
 
         if (is_string($existingDataSPK->integration_status) && str_contains($existingDataSPK->integration_status, "fail to")) {
             $existingDataSPK->integration_status = "rejected after approval failed";
@@ -4905,7 +5004,7 @@ class ApprovalsController extends BaseController
                                     <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataSPK->quote->quote_no_crm . "</td>
                                 </tr>
                                 <tr>
-                                    <th style='text-align: left; padding: 8px;'>SPK</th>
+                                    <th style='text-align: left; padding: 8px;'>SPK ID</th>
                                     <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataSPK->spk_header_id_crm . "</td>
                                 </tr>
                                 <tr>

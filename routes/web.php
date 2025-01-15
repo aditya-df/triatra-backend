@@ -23,6 +23,7 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     // PJB Endpoint
     $router->post('/purchase-agreement/crm', 'crm\PurchaseAgreementController@insertFromCrm');
     $router->put('/purchase-agreement/request/{id}', 'crm\PurchaseAgreementController@requestPurchaseAgreement');
+    $router->get('/purchase-agreement/dashboard', 'crm\PurchaseAgreementController@purchaseAgreement');
     $router->get("/purchase-agreement", 'crm\PurchaseAgreementController@purchaseAgreementList');
     $router->get("/purchase-agreement/{id}", 'crm\PurchaseAgreementController@purchaseAgreementDetail');
     $router->put("/purchase-agreement/edit/{id}", 'crm\PurchaseAgreementController@editPurchaseAgreement');
@@ -33,7 +34,7 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     $router->post('/purchase-agreement/approve', 'crm\PurchaseAgreementController@AcceptApproval');
     $router->post('/purchase-agreement/reject', 'crm\PurchaseAgreementController@RejectApproval');
     $router->get('/purchase-agreement/approval/approval-monitoring', 'crm\PurchaseAgreementController@approvalMonitoring');
-    $router->get('/purchase-agreement/approval/list-approval-monitoring', 'crm\PurchaseAgreementController@listApprovalMonitoring');
+    $router->get('/purchase-agreement/approval/list-approval-monitoring', 'crm\PurchaseAgreementController@listApprovalMonitoring'); 
     $router->get('/purchase-agreement/approval/list-need-approval', 'crm\PurchaseAgreementController@listNeedApproval');
     $router->get('/purchase-agreement/approval/approval-summary', 'crm\PurchaseAgreementController@approvalSummary');
     $router->get('/purchase-agreement/approval/list-approver/{id}', 'crm\PurchaseAgreementController@getApproverList');
@@ -49,6 +50,12 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     $router->get("purchase-agreement/count/bc/all", 'crm\PurchaseAgreementController@countPurchaseAgreementAndAddendumList');
     $router->get("purchase-agreement/count/approval-monitoring/all", 'crm\PurchaseAgreementController@countAllApprovalMonitoring');
     $router->get("purchase-agreement/count/list-need-approval/all", 'crm\PurchaseAgreementController@countListNeedApproval');
+
+    $router->get("crm/purchase-agreement/getdatapjbexcel", 'crm\PurchaseAgreementController@getDataPJBExcel');
+    $router->get("crm/purchase-agreement/getsubmitterpjb", 'crm\PurchaseAgreementController@getSubmitterPJB');
+
+    $router->get("crm/purchase-agreement/getallproducts", 'crm\PurchaseAgreementController@getAllProducts');
+    $router->get("crm/purchase-agreement/getallcompanies", 'crm\PurchaseAgreementController@getAllCompany');
 
 
     //PJB Addendum
