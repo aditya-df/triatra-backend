@@ -837,13 +837,13 @@ class PurchaseAgreementController extends Controller
     public function purchaseAgreement(Request $request): JsonResponse
     {
         $bearerToken = $request->bearerToken();
-    
+        
         if (!$bearerToken) {
             return response()->json([
                 'message' => 'Authentication required!'
             ], 401);
         }
-    
+        
         $auth = (object) $this->globalController->auth($bearerToken);
     
         if (isset($auth->original['error'])) {
@@ -864,13 +864,13 @@ class PurchaseAgreementController extends Controller
     
         $year = $request->year;
         $month = $request->month;
-    
+        
         $query = "
             SELECT COUNT(*) as total FROM trx_purchase_agreements 
             LEFT JOIN trx_quotes ON trx_purchase_agreements.quote_id = trx_quotes.id 
             WHERE YEAR(trx_purchase_agreements.created_at) = $year 
             AND MONTH(trx_purchase_agreements.created_at) = $month
-            AND trx_quotes.employee_id = $get_emp->id";  
+            AND trx_quotes.employee_id = $get_emp->id"; 
         
         $whereOutstanding = $query . " AND (trx_purchase_agreements.latest_status != 'Fully Approved' 
             AND trx_purchase_agreements.latest_status != 'Completed' 
@@ -881,16 +881,35 @@ class PurchaseAgreementController extends Controller
             OR trx_purchase_agreements.latest_status = 'Fully Approved' 
             OR trx_purchase_agreements.latest_status = 'Waiting to upload')";
         
-        $data["outstanding"] = DB::connection("crm")->select($whereOutstanding)[0]->total ?? 0;
-        $data["completed"] = DB::connection("crm")->select($whereCompleted)[0]->total ?? 0;
-    
-        return response()->json([
-            "data" => $data
-        ]);
-    }
-    
-    
+        $whereProgress = $query . " AND (trx_purchase_agreements.latest_status = 'In Progress')";
 
+        $wherePending = $query . " AND (trx_purchase_agreements.latest_status = 'Pending approval')";
+
+        $whereRejected = $query . " AND (trx_purchase_agreements.latest_status = 'Rejected')";
+
+        $outstandingCount = DB::connection("crm")->select($whereOutstanding)[0]->total ?? 0;
+        $completedCount = DB::connection("crm")->select($whereCompleted)[0]->total ?? 0;
+        $inprogressCount = DB::connection("crm")->select($whereProgress)[0]->total ?? 0;
+        $pendingCount = DB::connection("crm")->select($wherePending)[0]->total ?? 0;
+        $rejectedCount = DB::connection("crm")->select($whereRejected)[0]->total ?? 0;
+
+
+        $data = [
+            "Outstanding:" => $outstandingCount,
+            "Completed:" => $completedCount,
+            "In Progress:" => $inprogressCount,
+            "Pending approval" => $pendingCount,
+            "Rejected" => $rejectedCount,
+        ];
+
+        return response()->json([
+            'status' => 200,  
+            'values' => [
+                $data 
+            ]
+        ], 200);
+    } 
+      
     function purchaseAgreementList(Request $request): JsonResponse
     {
         $bearerToken = $request->bearerToken();
@@ -905,17 +924,17 @@ class PurchaseAgreementController extends Controller
                 "message" => 'Token Verification failed!'
             ], 401);
         }
-
-        $data_user = $this->globalController->get_info_user($auth->userId);
         
+        $data_user = $this->globalController->get_info_user($auth->userId);
         $position_name = $data_user["findOra"]->position->sname;
 
-        
+
         if ($position_name != 'BUSINESS CONSULTANT') {
             return response()->json([
                 'message' => 'You are not authorized to access this page, please contact your administrator!'
             ], 503);
         }
+        
         $userId = $auth->userId;
         $get_emp = Employee::where('user_id', $userId)->first();
 
@@ -925,6 +944,10 @@ class PurchaseAgreementController extends Controller
         $sort_by = $request->sort_by ?? 'created_at';
         $sort_type = $request->sort_type ?? 'desc';
         $filters = $request->filters;
+        $year = $request->year;
+        $month = $request->month;
+
+        $conditions = [];
 
         switch ($sort_by) {
             case 'quote_id':
@@ -945,6 +968,10 @@ class PurchaseAgreementController extends Controller
             default:
                 $sort_by = 'trx_purchase_agreements.created_at';
                 break;
+        }
+
+        if ($year || $month) {
+            $conditions[] = "(YEAR(trx_purchase_agreements.created_at) = $year AND MONTH(trx_purchase_agreements.created_at) = $month)";
         }
 
         $offset = ($page - 1) * $per_page;
@@ -5300,11 +5327,11 @@ class PurchaseAgreementController extends Controller
     {
         $year = $request->year;
         $month = $request->month;
-
+    
         $query = "
             SELECT COUNT(*) as total FROM trx_purchase_agreements WHERE YEAR(created_at) = $year AND MONTH(created_at) = $month
         ";
-
+    
         $whereOutstanding = $query . " AND (latest_status != 'Fully Approved' AND latest_status != 'Completed' AND latest_status != 'Waiting to upload' AND latest_status != 'In Progress')";
         $whereCompleted = $query . " AND (latest_status = 'Completed' OR latest_status = 'Fully Approved' OR latest_status = 'Waiting to upload')";
         $whereBySales = $query . " AND latest_status REGEXP '(^|[^a-zA-Z])sales([^a-zA-Z]|$)'";
@@ -5315,22 +5342,30 @@ class PurchaseAgreementController extends Controller
         $whereByRejected = $query . " AND latest_status REGEXP '(^|[^a-zA-Z])rejected([^a-zA-Z]|$)'";
         $whereByFullApprove = $query . " AND latest_status REGEXP '(^|[^a-zA-Z])approved([^a-zA-Z]|$)'";
         $whereByProgress = $query . " AND latest_status REGEXP '(^|[^a-zA-Z])progress([^a-zA-Z]|$)'";
-
-        $data["outstanding"] = DB::connection("crm")->select($whereOutstanding)[0]->total;
-        $data["completed"] = DB::connection("crm")->select($whereCompleted)[0]->total;
-        $data['sales'] = DB::connection("crm")->select($whereBySales)[0]->total;
-        $data['finance'] = DB::connection("crm")->select($whereByFinance)[0]->total;
-        $data['legal'] = DB::connection("crm")->select($whereByLegal)[0]->total;
-        $data['bod'] = DB::connection("crm")->select($whereByBod)[0]->total;
-        $data['marketing'] = DB::connection("crm")->select($whereByMarketing)[0]->total;
-        $data['rejected'] = DB::connection("crm")->select($whereByRejected)[0]->total;
-        $data['fullapprove'] = DB::connection("crm")->select($whereByFullApprove)[0]->total;
-        $data['inprogress'] = DB::connection("crm")->select($whereByProgress)[0]->total;
-
-        return response()->json([
-            "data" => $data
-        ]);
+    
+        $data = [
+            "Outstanding:" => DB::connection("crm")->select($whereOutstanding)[0]->total ?? 0,
+            "Completed:" => DB::connection("crm")->select($whereCompleted)[0]->total ?? 0,
+            "Sales:" => DB::connection("crm")->select($whereBySales)[0]->total ?? 0,
+            "Finance:" => DB::connection("crm")->select($whereByFinance)[0]->total ?? 0,
+            "Legal:" => DB::connection("crm")->select($whereByLegal)[0]->total ?? 0,
+            "BOD:" => DB::connection("crm")->select($whereByBod)[0]->total ?? 0,
+            "Marketing:" => DB::connection("crm")->select($whereByMarketing)[0]->total ?? 0,
+            "Rejected:" => DB::connection("crm")->select($whereByRejected)[0]->total ?? 0,
+            "Approved:" => DB::connection("crm")->select($whereByFullApprove)[0]->total ?? 0,
+            "In Progress:" => DB::connection("crm")->select($whereByProgress)[0]->total ?? 0
+        ];
+    
+        $values = [
+            'status' => 200,
+            'values' => [
+                $data 
+            ]
+        ];
+        
+        return response()->json($values, 200);
     }
+    
 
     public function listApprovalMonitoring(Request $request)
     {
@@ -7705,8 +7740,7 @@ class PurchaseAgreementController extends Controller
         $get_data = DB::connection('crm')
             ->select("SELECT `ms_users`.`id`, `ms_users`.`sname`
                 FROM `main-db`.`ms_users`
-                JOIN `crm-db`.`trx_purchase_agreements` on `ms_users`.`id` = `trx_purchase_agreements`.`created_by`
-                WHERE `ms_users`.`sname` LIKE '%" . strtoupper($parameter['value']) . "%' OR `ms_users`.`username` LIKE '%" . $parameter['value'] . "%'"
+                JOIN `crm-db`.`trx_purchase_agreements` on `ms_users`.`id` = `trx_purchase_agreements`.`created_by`"
             );
         $return_data = array();
         foreach ($get_data as $data) {
