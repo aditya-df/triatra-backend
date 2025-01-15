@@ -656,7 +656,7 @@ class MtcTechnicalsController extends BaseController
                     MtcTechnical::find($mtc_tech_header_id)->delete();
                 }
 
-                return response()->json(['status' => 500, 'values' => $san]);
+                return response()->json(['status' => 500, 'values' => 'Something error in Workflow, Please check Superior, Location, etc!']);
             }
 
             $existingData = MtcTechnicalDetail::findOrFail($new_detail_mtc_tech->id);
@@ -729,7 +729,7 @@ class MtcTechnicalsController extends BaseController
         $san = $this->addnewApproval('MTC TECHNICAL', $userId, $data_user['findOra']->id,  $data_user['findEmp']->id, $data_user['findOra']->work_location_id, date('Y-m-d'), $update_mtc_tech_detail->id, 1, $bodyMail);
         
         if (!$san['status']) {
-            return response()->json(['status' => 500, 'values' => $san]);
+            return response()->json(['status' => 500, 'values' => 'Something error in Workflow, Please check Superior, Location, etc!']);
         }
 
         $existingData = MtcTechnicalDetail::findOrFail($update_mtc_tech_detail->id);
@@ -1659,8 +1659,8 @@ class MtcTechnicalsController extends BaseController
                                         } else {
                                             $new_mtc_tech = new MtcTechnical;
                                             $new_mtc_tech->created_by = $userId;
-                                            $new_mtc_tech->employee_id = $check_emp[0]['emp_id'];
-                                            $new_mtc_tech->ora_id = $check_emp[0]['ora_id'];
+                                            $new_mtc_tech->employee_id = $check_emp[0]->emp_id;
+                                            $new_mtc_tech->ora_id = $check_emp[0]->ora_id;
                                             $new_mtc_tech->order_number_id = $check_ord_no[0]['id'];
                                             $new_mtc_tech->latest_status = 'On Process';
                                             $new_mtc_tech->save();
@@ -1776,7 +1776,7 @@ class MtcTechnicalsController extends BaseController
                                                     MtcTechnical::find($mtc_tech_header_id)->delete();
                                                 }
                                 
-                                                return response()->json(['status' => 500, 'values' => $san]);
+                                                return response()->json(['status' => 500, 'values' => 'Something error in Workflow, Please check Superior, Location, etc!']);
                                             }
                                 
                                             $existingData = MtcTechnicalDetail::findOrFail($new_detail_mtc_tech->id);
