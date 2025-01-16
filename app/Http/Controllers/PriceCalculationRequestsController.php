@@ -166,7 +166,11 @@ class PriceCalculationRequestsController extends Controller
                                 $san = $this->addnewApproval($save_quote, $save_pcr, $get_emp->user_id, $get_emp->user_id, $get_emp->id, $get_work_loc->id, date('Y-m-d'), $save_pcr->id, 1);
                                 if (!$san['status']) {
                                     PriceCalculationRequest::find($save_pcr->id)->delete();
-                                    Quote::find($save_quote->id)->delete();
+                                    $existingPCR = PriceCalculationRequest::where('quote_id', $save_quote->id)->first();
+                                    
+                                    if (!$existingPCR) {
+                                        Quote::find($save_quote->id)->delete();
+                                    }
 
                                     $data['result'] = 'error';
                                     $data['message'] = $san['values'];
