@@ -5355,12 +5355,9 @@ class PurchaseAgreementController extends Controller
             "In Progress:" => DB::connection("crm")->select($whereByProgress)[0]->total ?? 0
         ];
     
-        $values = [
-            'status' => 200,
-            'values' => $data 
-        ];
-        
-        return response()->json($values, 200);
+        return response()->json([
+            "data" => $data
+        ]);
     }
     
 
@@ -5505,14 +5502,12 @@ class PurchaseAgreementController extends Controller
 
             if ($totalCount > 0) {
                 return response()->json([
-                    'status' => 200,
                     'data' => $purchaseAgreement,
-                    'pagination' => [$pagination],
+                    'pagination' => $pagination,
                     'related' => $related,
                 ]);
             } else {
                 return response()->json([
-                    
                     'data' => null,
                     'pagination' => $paginationEmpty,
                     'related' => $related,
@@ -5578,14 +5573,12 @@ class PurchaseAgreementController extends Controller
 
             if ($totalCount > 0) {
                 return response()->json([
-                    'status' => 200,
                     'data' => $purchaseAgreement,
                     'pagination' => $pagination,
                     'related' => $related,
                 ]);
             } else {
                 return response()->json([
-                    'status' => 200,
                     'data' => null,
                     'pagination' => $paginationEmpty,
                     'related' => $related,
