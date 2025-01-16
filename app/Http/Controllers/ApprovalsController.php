@@ -2310,7 +2310,7 @@ class ApprovalsController extends BaseController
         $data_user = $this->globalController->get_info_user($userId);
 
         if ($data_user['status'] == 500) {
-            return response()->json(['status' => 500, 'values' => $data_user['values']]);
+            return response()->json(['status' => 500, 'values' => array('status_process' => 'error', 'message' => $data_user['values'])]);
         }
         /*------------------------------------------------------------------*/
 
@@ -2376,7 +2376,7 @@ class ApprovalsController extends BaseController
                 if (isset($array_nrp_sap[$result->work_location_id])) {
                     $personnel_number = $array_nrp_sap[$result->work_location_id];
                 } else {
-                    return response()->json(['status' => 500, 'values' => 'Somethings error in NRP for SAP']);
+                    return response()->json(['status' => 500, 'values' => array('status_process' => 'error', 'message' => 'Somethings error in NRP for SAP')]);
                 }
 
                 $operation = $exp_activity[1];
@@ -2486,7 +2486,7 @@ class ApprovalsController extends BaseController
                     $message = $result_query['DETAIL_RETURN'];
 
                     if (strpos($message[0]['MESSAGE'], 'saved') === false) {
-                        return response()->json(['status' => 200, 'values' => array('message' => $message[0]['MESSAGE'])]);
+                        return response()->json(['status' => 200, 'values' => array('status_process' => 'error', 'message' => $message[0]['MESSAGE'])]);
                     } else {
                         $get_data_final_conf = MtcTechnicalDetail::where('activity', '=', $result->activity)
                             ->where('mtc_technical_id', '=', $result->mtc_technical_id)
@@ -2530,11 +2530,12 @@ class ApprovalsController extends BaseController
                                     }
 
                                     $result_values['message'] = "Successfully processed!";
+                                    $result_values['status_process'] = "success";
                                 } else {
-                                    return response()->json(['status' => 200, 'values' => array('message' => 'Error to Save MTC')]);
+                                    return response()->json(['status' => 200, 'values' => array('status_process' => 'error', 'message' => 'Error to Save MTC')]);
                                 }
                             } else {
-                                return response()->json(['status' => 200, 'values' => array('message' => 'Error to Save Approval')]);
+                                return response()->json(['status' => 200, 'values' => array('status_process' => 'error', 'message' => 'Error to Save Approval')]);
                             }
                         } else {
                             $data_for_error[] = $result->activity;
@@ -2543,9 +2544,9 @@ class ApprovalsController extends BaseController
                     }
 
                 } catch (\Throwable $th) {
+                    return response()->json(['status' => 200, 'values' => array('status_process' => 'error', 'message' => $th)]);
                     print_r($th);
                     exit();
-                    return response()->json(['status' => 200, 'values' => array('message' => $th)]);
 
                 }
 
@@ -2558,11 +2559,15 @@ class ApprovalsController extends BaseController
             } else {
                 $result_values['message'] = "Successfully processed with error data!";
             }
-
-            return response()->json(['status' => 200, 'values' => $result_values, 'error_data' => $data_for_error]);
+            
+            $result_values['status_process'] = "warning";
+            $result_values['warning_data'] = $data_for_error;
+            return response()->json(['status' => 200, 'values' => $result_values]);
         } else {
             $summary_values = $this->getSummaryMtc($apv_id_to_summary);
-            return response()->json(['status' => 200, 'values' => $result_values, 'summary_values' => $summary_values]);
+            $result_values['summary_values'] = $summary_values;
+
+            return response()->json(['status' => 200, 'values' => $result_values]);
         }
     }
 
@@ -2589,7 +2594,7 @@ class ApprovalsController extends BaseController
         $data_user = $this->globalController->get_info_user($userId);
 
         if ($data_user['status'] == 500) {
-            return response()->json(['status' => 500, 'values' => $data_user['values']]);
+            return response()->json(['status' => 500, 'values' => array('status_process' => 'error', 'message' => $data_user['values'])]);
         }
         /*------------------------------------------------------------------*/
 
@@ -2611,17 +2616,20 @@ class ApprovalsController extends BaseController
                     $updated_apv->save();
 
                     $result_values['message'] = "Successfully processed!";
+                    $result_values['status_process'] = "success";
                 } catch (\Exception $error) {
-                    return response()->json(['status' => 200, 'values' => array('message' => $error)]);
+                    return response()->json(['status' => 200, 'values' => array('status_process' => 'error', 'message' => $error)]);
 
                 }
             }
         } else {
-            return response()->json(['status' => 200, 'values' => "No Data to Process", 'summary_values' => $summary_values]);
+            return response()->json(['status' => 200, 'values' => array('status_process' => 'error', 'message' => "No Data to Process")]);
         }
 
         $summary_values = $this->getSummaryMtc($data['approval_id']);
-        return response()->json(['status' => 200, 'values' => $result_values, 'summary_values' => $summary_values]);
+        $result_values['summary_values'] = $summary_values;
+
+        return response()->json(['status' => 200, 'values' => $result_values]);
     }
 
     public function cancelMtcTechnical(Request $request)
@@ -2646,7 +2654,7 @@ class ApprovalsController extends BaseController
         $data_user = $this->globalController->get_info_user($userId);
 
         if ($data_user['status'] == 500) {
-            return response()->json(['status' => 500, 'values' => $data_user['values']]);
+            return response()->json(['status' => 500, 'values' => array('status_process' => 'error', 'message' => $data_user['values'])]);
         }
         /*------------------------------------------------------------------*/
 
@@ -2718,18 +2726,21 @@ class ApprovalsController extends BaseController
                     $updated_apv->save();
 
                     $result_values['message'] = "Successfully processed!";
+                    $result_values['status_process'] = "success";
                 } catch (\Exception $error) {
-                    print_r($error);
-                    return response()->json(['status' => 200, 'values' => array('message' => 'Error Process Saving : ' . $error)]);
+                    // print_r($error);
+                    return response()->json(['status' => 200, 'values' => array('status_process' => 'error', 'message' => 'Error Process Saving : ' . $error)]);
 
                 }
             }
         } else {
-            return response()->json(['status' => 200, 'values' => "No Data to Process", 'summary_values' => $summary_values]);
+            return response()->json(['status' => 200, 'values' => array('status_process' => 'error', 'message' => "No Data to Process", 'summary_values' => $summary_values)]);
         }
 
         $summary_values = $this->getSummaryMtc($data['approval_id']);
-        return response()->json(['status' => 200, 'values' => $result_values, 'summary_values' => $summary_values]);
+        $result_values['summary_values'] = $summary_values;
+
+        return response()->json(['status' => 200, 'values' => $result_values]);
     }
 
     public function rejectCancelMtcTechnical(Request $request)
@@ -2754,7 +2765,7 @@ class ApprovalsController extends BaseController
         $data_user = $this->globalController->get_info_user($userId);
 
         if ($data_user['status'] == 500) {
-            return response()->json(['status' => 500, 'values' => $data_user['values']]);
+            return response()->json(['status' => 500, 'values' => array('status_process' => 'error', 'message' => $data_user['values'])]);
         }
         /*------------------------------------------------------------------*/
 
@@ -2775,17 +2786,20 @@ class ApprovalsController extends BaseController
                     $updated_apv->save();
 
                     $result_values['message'] = "Successfully processed!";
+                    $result_values['status_process'] = "success";
                 } catch (\Exception $error) {
-                    return response()->json(['status' => 200, 'values' => array('message' => $error)]);
+                    return response()->json(['status' => 200, 'values' => array('status_process' => 'error', 'message' => $error)]);
 
                 }
             }
         } else {
-            return response()->json(['status' => 200, 'values' => "No Data to Process", 'summary_values' => $summary_values]);
+            return response()->json(['status' => 200, 'values' => array('status_process' => 'error', 'message' => "No Data to Process")]);
         }
 
         $summary_values = $this->getSummaryMtc($data['approval_id']);
-        return response()->json(['status' => 200, 'values' => $result_values, 'summary_values' => $summary_values]);
+        $result_values['summary_values'] = $summary_values;
+
+        return response()->json(['status' => 200, 'values' => $result_values]);
     }
 
     public function summaryMtcTechDesktopApproval(Request $request)
