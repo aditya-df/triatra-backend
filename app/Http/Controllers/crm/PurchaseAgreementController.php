@@ -5343,16 +5343,16 @@ class PurchaseAgreementController extends Controller
         $whereByProgress = $query . " AND latest_status REGEXP '(^|[^a-zA-Z])progress([^a-zA-Z]|$)'";
     
         $data = [
-            "Outstanding:" => DB::connection("crm")->select($whereOutstanding)[0]->total ?? 0,
-            "Completed:" => DB::connection("crm")->select($whereCompleted)[0]->total ?? 0,
-            "Sales:" => DB::connection("crm")->select($whereBySales)[0]->total ?? 0,
-            "Finance:" => DB::connection("crm")->select($whereByFinance)[0]->total ?? 0,
-            "Legal:" => DB::connection("crm")->select($whereByLegal)[0]->total ?? 0,
-            "BOD:" => DB::connection("crm")->select($whereByBod)[0]->total ?? 0,
-            "Marketing:" => DB::connection("crm")->select($whereByMarketing)[0]->total ?? 0,
-            "Rejected:" => DB::connection("crm")->select($whereByRejected)[0]->total ?? 0,
-            "Approved:" => DB::connection("crm")->select($whereByFullApprove)[0]->total ?? 0,
-            "In Progress:" => DB::connection("crm")->select($whereByProgress)[0]->total ?? 0
+            "outstanding:" => DB::connection("crm")->select($whereOutstanding)[0]->total ?? 0,
+            "completed:" => DB::connection("crm")->select($whereCompleted)[0]->total ?? 0,
+            "sales:" => DB::connection("crm")->select($whereBySales)[0]->total ?? 0,
+            "finance:" => DB::connection("crm")->select($whereByFinance)[0]->total ?? 0,
+            "legal:" => DB::connection("crm")->select($whereByLegal)[0]->total ?? 0,
+            "bod:" => DB::connection("crm")->select($whereByBod)[0]->total ?? 0,
+            "marketing:" => DB::connection("crm")->select($whereByMarketing)[0]->total ?? 0,
+            "rejected:" => DB::connection("crm")->select($whereByRejected)[0]->total ?? 0,
+            "approved:" => DB::connection("crm")->select($whereByFullApprove)[0]->total ?? 0,
+            "inprogress:" => DB::connection("crm")->select($whereByProgress)[0]->total ?? 0
         ];
     
         return response()->json([
