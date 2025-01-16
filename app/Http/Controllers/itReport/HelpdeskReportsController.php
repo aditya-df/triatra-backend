@@ -75,10 +75,7 @@ class HelpdeskReportsController extends BaseController
                             ost_ticket.duedate as 'due_date', 
                             -- DATE_ADD(ost_ticket.created, INTERVAL ost_sla.grace_period HOUR) AS 'due_date',
                             ost_ticket.closed as 'closed_at',
-                            ost_ticket.ticket_id as 'object_id',
-
-                            ost_form_entry_values.value AS 'sub_class_system',
-                            ost_form_entry_values.value AS 'system_type'
+                            ost_ticket.ticket_id as 'object_id'
                             FROM
                                 `ost_ticket`
                             INNER JOIN ost_user ON ost_user.id = ost_ticket.user_id
@@ -88,8 +85,6 @@ class HelpdeskReportsController extends BaseController
                             INNER JOIN ost_staff ON ost_staff.staff_id = ost_ticket.staff_id
                             INNER JOIN ost_help_topic ON ost_help_topic.topic_id = ost_ticket.topic_id
                             INNER JOIN ost_sla ON ost_sla.id = ost_ticket.sla_id
-                            INNER JOIN ost_form_entry ON ost_form_entry.object_id = ost_ticket.object_id
-                            INNER JOIN ost_form_entry_values ON ost_form_entry_values.entry_id = ost_form_entry.id  
                             
                             WHERE
                             ost_ticket.created BETWEEN ? AND ?
@@ -114,9 +109,7 @@ class HelpdeskReportsController extends BaseController
                     "due_date",
                     "closed_at",
                     "status_due", // closed_at - created_at 
-                    "product_group",
-                    "sub_class_system",
-                    "system_type"
+                    "product_group"
                 );
             } else {
                 $query = "SELECT
@@ -134,9 +127,11 @@ class HelpdeskReportsController extends BaseController
                             ost_ticket__cdata.SUBJECT AS 'subject',
                             ost_sla.grace_period AS 'sla_plan',
                             ost_ticket.created as 'created_at',
-                            ost_ticket.est_duedate as 'due_date', 
+                            ost_ticket.duedate as 'due_date', 
                             -- DATE_ADD(ost_ticket.created, INTERVAL ost_sla.grace_period HOUR) AS 'due_date',
-                            ost_ticket.closed as 'closed_at'
+                            ost_ticket.closed as 'closed_at',
+                            ost_form_entry_values.value AS 'sub_class_system',
+                            ost_form_entry_values.value AS 'system_type'
                             FROM
                                 `ost_ticket`
                             INNER JOIN ost_user ON ost_user.id = ost_ticket.user_id
@@ -146,6 +141,9 @@ class HelpdeskReportsController extends BaseController
                             INNER JOIN ost_staff ON ost_staff.staff_id = ost_ticket.staff_id
                             INNER JOIN ost_help_topic ON ost_help_topic.topic_id = ost_ticket.topic_id
                             INNER JOIN ost_sla ON ost_sla.id = ost_ticket.sla_id
+                            INNER JOIN ost_form_entry ON ost_form_entry.object_id = ost_ticket.ticket_id
+                            INNER JOIN ost_form_entry_values ON ost_form_entry_values.entry_id = ost_form_entry.id  
+
                             WHERE
                             ost_ticket.created BETWEEN ? AND ?
                             AND
@@ -203,7 +201,6 @@ class HelpdeskReportsController extends BaseController
                         $status_due = 'Overdue';
                     }
 
-
                 }
 
                 $temp_data = array();
@@ -223,8 +220,10 @@ class HelpdeskReportsController extends BaseController
                 $temp_data[] = $iserve->closed_at;
                 $temp_data[] = $status_due;
 
-                $temp_data[] = $iserve->sub_class_syste;
-                $temp_data[] = $iserve->system_type;
+                if ($dept_id == 4) {
+                    $temp_data[] = $iserve->sub_class_system;
+                    $temp_data[] = $iserve->system_type;
+                }
 
                 if ($dept_id == 5) {
                     $query2 = "SELECT

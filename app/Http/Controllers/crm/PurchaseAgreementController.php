@@ -904,9 +904,8 @@ class PurchaseAgreementController extends Controller
 
         return response()->json([
             'status' => 200,  
-            'values' => [
+            'values' => 
                 $data 
-            ]
         ], 200);
     } 
       
@@ -5356,14 +5355,9 @@ class PurchaseAgreementController extends Controller
             "In Progress:" => DB::connection("crm")->select($whereByProgress)[0]->total ?? 0
         ];
     
-        $values = [
-            'status' => 200,
-            'values' => [
-                $data 
-            ]
-        ];
-        
-        return response()->json($values, 200);
+        return response()->json([
+            "data" => $data
+        ]);
     }
     
 

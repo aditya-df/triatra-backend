@@ -326,7 +326,7 @@ class WorkOrderLettersController extends Controller
         $flow = Flow::where('flow_name', $flowName)->first();
 
         if (!$flow) {
-            return ['status' => true, 'values' => '... contact IT now!', 'workflow' => 'Surat Perintah Kerja'];
+            return ['status' => false, 'values' => '... contact IT now!', 'workflow' => 'Surat Perintah Kerja'];
         }
 
         $workflowHead = Workflow::where(['flow_id' => $flow->id, 'work_location_id' => $locationId])
