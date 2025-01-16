@@ -904,9 +904,8 @@ class PurchaseAgreementController extends Controller
 
         return response()->json([
             'status' => 200,  
-            'values' => [
+            'values' => 
                 $data 
-            ]
         ], 200);
     } 
       
@@ -5358,9 +5357,7 @@ class PurchaseAgreementController extends Controller
     
         $values = [
             'status' => 200,
-            'values' => [
-                $data 
-            ]
+            'values' => $data 
         ];
         
         return response()->json($values, 200);
@@ -5508,12 +5505,14 @@ class PurchaseAgreementController extends Controller
 
             if ($totalCount > 0) {
                 return response()->json([
+                    'status' => 200,
                     'data' => $purchaseAgreement,
-                    'pagination' => $pagination,
+                    'pagination' => [$pagination],
                     'related' => $related,
                 ]);
             } else {
                 return response()->json([
+                    
                     'data' => null,
                     'pagination' => $paginationEmpty,
                     'related' => $related,
@@ -5579,12 +5578,14 @@ class PurchaseAgreementController extends Controller
 
             if ($totalCount > 0) {
                 return response()->json([
+                    'status' => 200,
                     'data' => $purchaseAgreement,
                     'pagination' => $pagination,
                     'related' => $related,
                 ]);
             } else {
                 return response()->json([
+                    'status' => 200,
                     'data' => null,
                     'pagination' => $paginationEmpty,
                     'related' => $related,
