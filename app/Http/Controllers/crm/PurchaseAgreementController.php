@@ -5352,7 +5352,7 @@ class PurchaseAgreementController extends Controller
             "Marketing:" => DB::connection("crm")->select($whereByMarketing)[0]->total ?? 0,
             "Rejected:" => DB::connection("crm")->select($whereByRejected)[0]->total ?? 0,
             "Approved:" => DB::connection("crm")->select($whereByFullApprove)[0]->total ?? 0,
-            "In Progress:" => DB::connection("crm")->select($whereByProgress)[0]->total ?? 0
+            "InProgress:" => DB::connection("crm")->select($whereByProgress)[0]->total ?? 0
         ];
     
         return response()->json([
