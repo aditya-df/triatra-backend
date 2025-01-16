@@ -72,7 +72,7 @@ class HelpdeskReportsController extends BaseController
                             ost_ticket__cdata.SUBJECT AS 'subject',
                             ost_sla.grace_period AS 'sla_plan',
                             ost_ticket.created as 'created_at',
-                            ost_ticket.est_duedate as 'due_date', 
+                            ost_ticket.duedate as 'due_date', 
                             -- DATE_ADD(ost_ticket.created, INTERVAL ost_sla.grace_period HOUR) AS 'due_date',
                             ost_ticket.closed as 'closed_at',
                             ost_ticket.ticket_id as 'object_id'
