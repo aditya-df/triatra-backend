@@ -5338,7 +5338,13 @@ class PurchaseAgreementController extends Controller
         $whereByLegal = $query . " AND latest_status REGEXP '(^|[^a-zA-Z])legal([^a-zA-Z]|$)'";
         $whereByBod = $query . " AND latest_status REGEXP '(^|[^a-zA-Z])bod([^a-zA-Z]|$)'";
         $whereByMarketing = $query . " AND latest_status REGEXP '(^|[^a-zA-Z])marketing([^a-zA-Z]|$)'";
-        $whereByRejected = $query . " AND latest_status REGEXP '(^|[^a-zA-Z])rejected([^a-zA-Z]|$)'";
+        $whereByRejected = "
+            SELECT COUNT(*) as total 
+            FROM trx_purchase_agreements 
+            WHERE YEAR(created_at) = $year 
+            AND MONTH(created_at) = $month 
+            AND latest_status = 'Rejected'
+        ";
         $whereByFullApprove = $query . " AND latest_status REGEXP '(^|[^a-zA-Z])approved([^a-zA-Z]|$)'";
         $whereByProgress = $query . " AND latest_status REGEXP '(^|[^a-zA-Z])progress([^a-zA-Z]|$)'";
     
