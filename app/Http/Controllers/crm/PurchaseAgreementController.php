@@ -895,11 +895,11 @@ class PurchaseAgreementController extends Controller
 
 
         $data = [
-            "Outstanding:" => $outstandingCount,
-            "Completed:" => $completedCount,
-            "In Progress:" => $inprogressCount,
-            "Pending approval" => $pendingCount,
-            "Rejected" => $rejectedCount,
+            "outstanding" => $outstandingCount,
+            "completed" => $completedCount,
+            "inprogress" => $inprogressCount,
+            "pendingapproval" => $pendingCount,
+            "rejected" => $rejectedCount,
         ];
 
         return response()->json([
@@ -5343,16 +5343,16 @@ class PurchaseAgreementController extends Controller
         $whereByProgress = $query . " AND latest_status REGEXP '(^|[^a-zA-Z])progress([^a-zA-Z]|$)'";
     
         $data = [
-            "outstanding:" => DB::connection("crm")->select($whereOutstanding)[0]->total ?? 0,
-            "completed:" => DB::connection("crm")->select($whereCompleted)[0]->total ?? 0,
-            "sales:" => DB::connection("crm")->select($whereBySales)[0]->total ?? 0,
-            "finance:" => DB::connection("crm")->select($whereByFinance)[0]->total ?? 0,
-            "legal:" => DB::connection("crm")->select($whereByLegal)[0]->total ?? 0,
-            "bod:" => DB::connection("crm")->select($whereByBod)[0]->total ?? 0,
-            "marketing:" => DB::connection("crm")->select($whereByMarketing)[0]->total ?? 0,
-            "rejected:" => DB::connection("crm")->select($whereByRejected)[0]->total ?? 0,
-            "approved:" => DB::connection("crm")->select($whereByFullApprove)[0]->total ?? 0,
-            "inprogress:" => DB::connection("crm")->select($whereByProgress)[0]->total ?? 0
+            "outstanding" => DB::connection("crm")->select($whereOutstanding)[0]->total ?? 0,
+            "completed" => DB::connection("crm")->select($whereCompleted)[0]->total ?? 0,
+            "sales" => DB::connection("crm")->select($whereBySales)[0]->total ?? 0,
+            "finance" => DB::connection("crm")->select($whereByFinance)[0]->total ?? 0,
+            "legal" => DB::connection("crm")->select($whereByLegal)[0]->total ?? 0,
+            "bod" => DB::connection("crm")->select($whereByBod)[0]->total ?? 0,
+            "marketing" => DB::connection("crm")->select($whereByMarketing)[0]->total ?? 0,
+            "rejected" => DB::connection("crm")->select($whereByRejected)[0]->total ?? 0,
+            "approved" => DB::connection("crm")->select($whereByFullApprove)[0]->total ?? 0,
+            "inprogress" => DB::connection("crm")->select($whereByProgress)[0]->total ?? 0
         ];
     
         return response()->json([
