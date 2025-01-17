@@ -5338,13 +5338,7 @@ class PurchaseAgreementController extends Controller
         $whereByLegal = $query . " AND latest_status REGEXP '(^|[^a-zA-Z])legal([^a-zA-Z]|$)'";
         $whereByBod = $query . " AND latest_status REGEXP '(^|[^a-zA-Z])bod([^a-zA-Z]|$)'";
         $whereByMarketing = $query . " AND latest_status REGEXP '(^|[^a-zA-Z])marketing([^a-zA-Z]|$)'";
-        $whereByRejected = "
-            SELECT COUNT(*) as total 
-            FROM trx_purchase_agreements 
-            WHERE YEAR(created_at) = $year 
-            AND MONTH(created_at) = $month 
-            AND latest_status = 'Rejected'
-        ";
+        $whereByRejected = $query . " AND latest_status REGEXP '(^|[^a-zA-Z])rejected([^a-zA-Z]|$)'";
         $whereByFullApprove = $query . " AND latest_status REGEXP '(^|[^a-zA-Z])approved([^a-zA-Z]|$)'";
         $whereByProgress = $query . " AND latest_status REGEXP '(^|[^a-zA-Z])progress([^a-zA-Z]|$)'";
     
@@ -5378,6 +5372,15 @@ class PurchaseAgreementController extends Controller
         $filters = $request->filters ?? null;
         $year = $request->year;
         $month = $request->month;
+        
+
+        if ($latest_status) {
+            $latest_status = strtolower($latest_status);
+            if (strpos($latest_status, 'rejected') !== false) {
+                $latest_status = 'rejected';
+            }
+        }
+
 
         switch ($sort_by) {
             case 'quote_id':
@@ -5449,9 +5452,17 @@ class PurchaseAgreementController extends Controller
 
         if ($status == 'outstanding') {
             if (!$latest_status) {
-                $specialWhere = "(trx_purchase_agreements.latest_status != 'Fully Approved' AND trx_purchase_agreements.latest_status != 'Completed' AND trx_purchase_agreements.latest_status != 'In Progress' AND trx_purchase_agreements.latest_status != 'Waiting to upload')";
+                $specialWhere = "(trx_purchase_agreements.latest_status != 'Fully Approved'  
+                              AND trx_purchase_agreements.latest_status != 'Completed' 
+                              AND trx_purchase_agreements.latest_status != 'In Progress' 
+                              AND trx_purchase_agreements.latest_status != 'Waiting to upload'  
+                              AND trx_purchase_agreements.latest_status NOT LIKE '%rejected%')";
             } else {
-                $specialWhere = "(trx_purchase_agreements.latest_status = '$latest_status')";
+                if ($latest_status == 'rejected') {
+                    $specialWhere = "(trx_purchase_agreements.latest_status LIKE '%rejected%')";
+                } else {
+                    $specialWhere = "(trx_purchase_agreements.latest_status = '$latest_status')";
+                }
             }
             if ($whereCondition || $specialWhere) {
                 $countQuery .= " WHERE ";
