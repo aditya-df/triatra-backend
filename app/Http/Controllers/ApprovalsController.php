@@ -2088,9 +2088,9 @@ class ApprovalsController extends BaseController
             $total_hours = 0;
             $count_data_approval = 0;
             $temp_aproval_id = '';
-            $order_number_id = '';
+            $order_number_id = array();
             foreach ($query_approvals as $key) {
-                $order_number_id = $key->order_number_id;
+                $order_number_id[] = $key->order_number_id;
 
                 $data_approvals[] = array(
                     'description' => $key->description,
@@ -2159,10 +2159,11 @@ class ApprovalsController extends BaseController
             $activity = array_values($activity);
             $cancelation_reason = array_values($cancelation_reason);
 
+            
             for ($i = 0; $i < count($activity); $i++) {
                 $get_status_final = MtcTechnicalDetail::select('trx_mtc_technical_details.id', 'cancellation_reason')
                     ->join('trx_mtc_technicals', 'trx_mtc_technical_details.mtc_technical_id', '=', 'trx_mtc_technicals.id')
-                    ->where('order_number_id', '=', $order_number_id)
+                    ->where('order_number_id', '=', $order_number_id[$i])
                     ->where('activity', '=', $activity[$i])
                     ->where('final_confirmation', '=', 'yes')
                     ->get();
@@ -2171,19 +2172,19 @@ class ApprovalsController extends BaseController
                     $list_activity[] = array(
                         'activity' => $activity[$i],
                         'status_acv' => 'Finish',
-                        'approval_id_actv' => implode(',', $apv_id_to_actv[$activity[$i] . $order_number_id]['apv_id']),
-                        'hour_total_actv' => $apv_id_to_actv[$activity[$i] . $order_number_id]['hour_total'],
-                        'date_start' => $apv_id_to_actv[$activity[$i] . $order_number_id]['date_start'],
-                        'date_finish' => $apv_id_to_actv[$activity[$i] . $order_number_id]['date_finish']
+                        'approval_id_actv' => implode(',', $apv_id_to_actv[$activity[$i] . $order_number_id[$i]]['apv_id']),
+                        'hour_total_actv' => $apv_id_to_actv[$activity[$i] . $order_number_id[$i]]['hour_total'],
+                        'date_start' => $apv_id_to_actv[$activity[$i] . $order_number_id[$i]]['date_start'],
+                        'date_finish' => $apv_id_to_actv[$activity[$i] . $order_number_id[$i]]['date_finish']
                     );
                 } else {
                     $list_activity[] = array(
                         'activity' => $activity[$i],
                         'status_acv' => 'Not Finish',
-                        'approval_id_actv' => implode(',', $apv_id_to_actv[$activity[$i] . $order_number_id]['apv_id']),
-                        'hour_total_actv' => $apv_id_to_actv[$activity[$i] . $order_number_id]['hour_total'],
-                        'date_start' => $apv_id_to_actv[$activity[$i] . $order_number_id]['date_start'],
-                        'date_finish' => $apv_id_to_actv[$activity[$i] . $order_number_id]['date_finish']
+                        'approval_id_actv' => implode(',', $apv_id_to_actv[$activity[$i] . $order_number_id[$i]]['apv_id']),
+                        'hour_total_actv' => $apv_id_to_actv[$activity[$i] . $order_number_id[$i]]['hour_total'],
+                        'date_start' => $apv_id_to_actv[$activity[$i] . $order_number_id[$i]]['date_start'],
+                        'date_finish' => $apv_id_to_actv[$activity[$i] . $order_number_id[$i]]['date_finish']
                     );
                 }
             }
