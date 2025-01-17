@@ -2351,8 +2351,6 @@ class ApprovalsController extends BaseController
                 $array_nrp_sap[$exp_nrp_sap[0]] = $exp_nrp_sap[1];
             }
 
-            return $array_nrp_sap;exit();
-
             $apv_id_to_summary = '';
 
             for ($k = 0; $k < count($data_to_save); $k++) {
