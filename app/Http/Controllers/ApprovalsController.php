@@ -2373,8 +2373,8 @@ class ApprovalsController extends BaseController
                 $operation_no = $exp_activity[0];
                 $created_at = date("Ymd", strtotime($result->actual_date));
 
-                if (isset($array_nrp_sap[$result->work_location_id])) {
-                    $personnel_number = $array_nrp_sap[$result->work_location_id];
+                if (isset($array_nrp_sap[$result->nrp])) {
+                    $personnel_number = $array_nrp_sap[$result->nrp];
                 } else {
                     return response()->json(['status' => 500, 'values' => array('status_process' => 'error', 'message' => 'Somethings error in NRP for SAP')]);
                 }
