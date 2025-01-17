@@ -2351,6 +2351,8 @@ class ApprovalsController extends BaseController
                 $array_nrp_sap[$exp_nrp_sap[0]] = $exp_nrp_sap[1];
             }
 
+            return $array_nrp_sap;exit();
+
             $apv_id_to_summary = '';
 
             for ($k = 0; $k < count($data_to_save); $k++) {
@@ -2373,8 +2375,8 @@ class ApprovalsController extends BaseController
                 $operation_no = $exp_activity[0];
                 $created_at = date("Ymd", strtotime($result->actual_date));
 
-                if (isset($array_nrp_sap[$result->nrp])) {
-                    $personnel_number = $array_nrp_sap[$result->nrp];
+                if (isset($array_nrp_sap[$result->work_location_id])) {
+                    $personnel_number = $array_nrp_sap[$result->work_location_id];
                 } else {
                     return response()->json(['status' => 500, 'values' => array('status_process' => 'error', 'message' => 'Somethings error in NRP for SAP')]);
                 }
@@ -2402,7 +2404,7 @@ class ApprovalsController extends BaseController
                     $c = new SapConnection($config, $options);
                     $f = $c->getFunction('BAPI_ALM_CONF_CREATE');
 
-                    if (substr($personnel_number, 0, 1) === "1") {
+                    if (substr($result->nrp, 0, 1) === "1") {
                         $hours_duration_labor = $hours_duration;
                         $hours_duration_subcont = 0;
                     } else {
