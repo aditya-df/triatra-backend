@@ -2560,7 +2560,7 @@ class ApprovalsController extends BaseController
             } else {
                 $result_values['message'] = "Successfully processed with error data!";
             }
-            
+
             $result_values['status_process'] = "warning";
             $result_values['warning_data'] = $data_for_error;
             return response()->json(['status' => 200, 'values' => $result_values]);
@@ -3775,7 +3775,7 @@ class ApprovalsController extends BaseController
         $existingData->updated_by = $userId;
         $existingDataPCR = PriceCalculationRequest::with(['approval.organization.position', 'quote.employee'])
             ->findOrFail($approvalData->trx_id);
-        
+
         $resultError = "Oops! There is an Error.";
         $errorMessage = 'Error Description: PCR ID ' . $existingDataPCR->pcr_header_id_crm . ' ';
 
@@ -4064,7 +4064,7 @@ class ApprovalsController extends BaseController
         $existingData->updated_by = $userId;
         $existingDataPCR = PriceCalculationRequest::with(['approval.organization.position', 'quote.employee'])
             ->findOrFail($approvalData->trx_id);
-        
+
         $resultError = "Oops! There is an Error.";
         $errorMessage = 'Error Description: PCR ID ' . $existingDataPCR->pcr_header_id_crm . ' ';
 
@@ -4670,13 +4670,10 @@ class ApprovalsController extends BaseController
             return $data;
         }
 
-        $approver = Employee::where('user_id', $existingDataSPK->approval->updated_by)->first();
-        $data_user = $this->globalController->get_info_user($existingDataSPK->approval->updated_by);
-        $positionId = $data_user['findOra']->position_id;
-        $approverPosition = Position::where('id', $positionId)->first();
+        $bodyMail = '';
 
-        $bodyMail = $existingDataSPK->quote->transaction_type == 'Ordinary' ?
-            "
+        if ($existingDataSPK->quote->transaction_type == 'Ordinary') {
+            $bodyMail = "
                 <div style='margin: 20px; font-family: Arial, sans-serif;'>
                     <p>Dear " . $existingDataSPK->quote->employee->full_name . ",</p>
                     <p>We are pleased to inform you that the service order (SPK) for the following ordinary transaction has been automatically approved by the system. The service order has also been successfully created in SAP.</p>
@@ -4752,8 +4749,14 @@ class ApprovalsController extends BaseController
                     <p>Thank you!</p>
                     <strong><p>Best regards,<br>Product Support Department<br>PT Triatra Sinergia Pratama</p></strong>
                 </div>
-                "
-            : "
+            ";
+        } else {
+            $approver = Employee::where('user_id', $existingDataSPK->approval->updated_by)->first();
+            $data_user = $this->globalController->get_info_user($existingDataSPK->approval->updated_by);
+            $positionId = $data_user['findOra']->position_id;
+            $approverPosition = Position::where('id', $positionId)->first();
+
+            $bodyMail = "
                 <div style='margin: 20px; font-family: Arial, sans-serif;'>
                     <p>Dear " . $existingDataSPK->quote->employee->full_name . ",</p>
                     <p>We are pleased to inform you that the service order (SPK) for the following transaction has been approved. The service order has also been successfully created in SAP.</p>
@@ -4833,7 +4836,8 @@ class ApprovalsController extends BaseController
                     <p>Thank you!</p>
                     <strong><p>Best regards,<br>Product Support Department<br>PT Triatra Sinergia Pratama</p></strong>
                 </div>
-                ";
+            ";
+        }
 
         $currentDateTime = date('Y-m-d H:i:s');
         $newMail = new EmailQueue;
@@ -4860,7 +4864,7 @@ class ApprovalsController extends BaseController
         $existingData->updated_by = $userId;
         $existingDataSPK = WorkOrderLetter::with(['approval.organization.position', 'quote.employee'])
             ->findOrFail($approvalData->trx_id);
-        
+
         $resultError = "Oops! There is an Error.";
         $errorMessage = 'Error Description: SPK ID ' . $existingDataSPK->spk_header_id_crm . ' ';
 

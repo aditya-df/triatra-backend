@@ -217,12 +217,15 @@ trait TransactionApprovalTrait
             switch ($type) {
                 case 'Presences':
                     $subject = 'Approval Presence Backdate';
+                    $status_send_email = true;
                     break;
                 case 'E-SPB':
                     $subject = 'Approval Form SPB';
+                    $status_send_email = true;
                     break;
                 case 'MTC TECHNICAL':
                     $subject = 'Approval Form MTC Technical';
+                    $status_send_email = false;
                     break;
                 case 'Sales Price ' .$Quote->transaction_type :
                     $QuoteNumber = $Quote->quote_number_id_crm;
@@ -232,26 +235,30 @@ trait TransactionApprovalTrait
                     $Type = $Quote->transaction_type;
                     
                     $subject = 'RequestApproval-SalesPrice-' .$QuoteNumber. '-' .$SalesName. '-' .$Type;
+                    $status_send_email = true;
                     break;
                 default:
                     $subject = '';
+                    $status_send_email = true;
                     break;
             }
             DB::commit();
 
             // send mail
-            $newMail = new EmailQueue;
-            $newMail->recipient_email = $approverData->office_email;
-            $newMail->subject = $subject;
-            $newMail->user_id_target = $approverData->user_id;
-            $newMail->email_body_custom = $bodyMail;
-            $newMail->action_from = 'approval';
-            $newMail->status_send = false;
-            $newMail->created_by = $userId;
-            $newMail->created_at = $currentDateTime;
-            $newMail->updated_at = $currentDateTime;
-            
-            $newMail->save();
+            if ($status_send_email) {
+                $newMail = new EmailQueue;
+                $newMail->recipient_email = $approverData->office_email;
+                $newMail->subject = $subject;
+                $newMail->user_id_target = $approverData->user_id;
+                $newMail->email_body_custom = $bodyMail;
+                $newMail->action_from = 'approval';
+                $newMail->status_send = false;
+                $newMail->created_by = $userId;
+                $newMail->created_at = $currentDateTime;
+                $newMail->updated_at = $currentDateTime;
+                
+                $newMail->save();
+            }
 
             return ['status' => true, 'finish' => false, 'values' => $newApproval, 'approverPosition' => $approverPosition];
         } catch (\Exception $e) {
