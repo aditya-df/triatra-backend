@@ -60,66 +60,121 @@ class WorkOrderLettersController extends Controller
 
                     if ($auth->nrp == 'E0000001' || $auth->nrp == 'EKT7A5XZ') {
                         if ($date_now < date('Ymd H:i:s', $date)) {
-                            $opportunity_id_crm = $parameter["opportunity_id_crm"];
-                            $quote_number_id_crm = $parameter["quote_number_id_crm"];
-                            $quote_id_crm = $parameter["quote_id_crm"];
-                            $quote_no_crm = $parameter["quote_no_crm"];
-                            $quote_name_crm = $parameter["quote_name_crm"];
-                            $quote_description = $parameter["quote_description"];
-                            $business_type = $parameter["business_type"];
-                            $transaction_type = $parameter["transaction_type"];
-                            $transaction_sub_type = $parameter["transaction_sub_type"];
-                            $service_category = $parameter["service_category"];
-                            $job_type = $parameter["job_type"];
-                            $topic = $parameter["topic"];
-                            $material_group = $parameter["material_group"];
-                            $currency = $parameter["currency"];
-                            $owner = $parameter["owner"];
-                            $sold_to_party = $parameter["sold_to_party"];
-                            $site = $parameter["site"];
-                            $approval_process_sales_price = $parameter["approval_process_sales_price"] ?? null;
-                            $quote_status_crm = $parameter["quote_status_crm"];
-                            $quote_status_reason_crm = $parameter["quote_status_reason_crm"];
+                            $requiredParameters = [
+                                "opportunity_id_crm",
+                                "quote_number_id_crm",
+                                "quote_id_crm",
+                                "quote_no_crm",
+                                "quote_name_crm",
+                                "quote_description",
+                                "business_type",
+                                "transaction_type",
+                                "transaction_sub_type",
+                                "service_category",
+                                "job_type",
+                                "topic",
+                                "material_group",
+                                "currency",
+                                "owner",
+                                "sold_to_party",
+                                "site",
+                                "quote_status_crm",
+                                "quote_status_reason_crm",
+                                "spk_header_id_crm",
+                                "spk_number_crm",
+                                "work_reference",
+                                "attachment_spk",
+                                "total_cogs",
+                                "total_standard_price",
+                                "total_sales_price",
+                                "total_tax",
+                                "total_extended_amount",
+                                "gp_margin_standard_price",
+                                "gp_margin_sales_price",
+                                "spk_description",
+                                "items"
+                            ];
 
-                            $spk_header_id_crm = $parameter["spk_header_id_crm"];
-                            $spk_number_crm = $parameter["spk_number_crm"];
-                            $work_reference = $parameter["work_reference"];
-                            $attachment_spk = $parameter["attachment_spk"];
-                            $total_cogs = $parameter["total_cogs"];
-                            $total_standard_price = $parameter["total_standard_price"];
-                            $total_sales_price = $parameter["total_sales_price"];
-                            $total_tax = $parameter["total_tax"];
-                            $total_extended_amount = $parameter["total_extended_amount"];
-                            $gp_margin_standard_price = $parameter["gp_margin_standard_price"];
-                            $gp_margin_sales_price = $parameter["gp_margin_sales_price"];
-                            $spk_description = $parameter["spk_description"];
+                            // Parameter yang hilang
+                            $missingParameters = "";
 
-                            $existingQuote = Quote::where("quote_number_id_crm", $quote_number_id_crm)->first();
+                            // Periksa setiap parameter
+                            foreach ($requiredParameters as $param) {
+                                if (!isset($parameter[$param])) {
+                                    $missingParameters .= " $param";
+                                }
+                            }
+
+                            $requiredItemParameters = [
+                                "spk_product_crm_id",
+                                "product_name",
+                                "part_number",
+                                "material_type",
+                                "storage_location",
+                                "material_group_product",
+                                "quote_product_id_crm",
+                                "quote_product_reference",
+                                "currency_product",
+                                "quantity",
+                                "customer_material_number",
+                                "product_description",
+                                "cogs",
+                                "bottom_price",
+                                "standard_price",
+                                "sales_price",
+                                "amount_standard_price",
+                                "amount_sales_price",
+                                "tax",
+                                "extended_amount",
+                                "gp_margin_standard_price",
+                                "gp_margin_sales_price",
+                                "discount",
+                                "pricing_date",
+                            ];
+
+                            // Periksa setiap parameter
+                            foreach ($parameter["items"] as $item) {
+                                foreach ($requiredItemParameters as $param) {
+                                    if (!isset($item[$param])) {
+                                        $missingParameters .= " $param";
+                                    }
+                                }
+                            }
+
+                            // Jika ada parameter yang hilang, kembalikan pesan error
+                            if (!empty($missingParameters)) {
+                                $data['result'] = 'error';
+                                $data['message'] = "Missing required parameters:$missingParameters";
+
+                                return response()->json(['data' => $data], 200);
+                            }
+
+                            $existingQuote = Quote::where("quote_number_id_crm", $parameter["quote_number_id_crm"])->first();
 
                             $save_quote = $existingQuote ?: new Quote;
 
                             if (!$existingQuote) {
-                                $save_quote->quote_number_id_crm = $quote_number_id_crm;
-                                $save_quote->quote_id_crm = $quote_id_crm;
-                                $save_quote->quote_no_crm = $quote_no_crm;
-                                $save_quote->quote_name_crm = $quote_name_crm;
-                                $save_quote->quote_description = $quote_description;
-                                $save_quote->business_type = $business_type;
-                                $save_quote->transaction_type = $transaction_type;
-                                $save_quote->transaction_sub_type = $transaction_sub_type;
-                                $save_quote->service_category = $service_category;
-                                $save_quote->job_type = $job_type;
-                                $save_quote->approval_process_sales_price = $approval_process_sales_price;
-                                $save_quote->opportunity_id_crm = $opportunity_id_crm;
-                                $save_quote->topic = $topic;
-                                $save_quote->quote_status_crm = $quote_status_crm;
-                                $save_quote->quote_status_reason_crm = $quote_status_reason_crm;
+                                $save_quote->quote_number_id_crm = $parameter["quote_number_id_crm"];
+                                $save_quote->quote_id_crm = $parameter["quote_id_crm"];
+                                $save_quote->quote_no_crm = $parameter["quote_no_crm"];
+                                $save_quote->quote_name_crm = $parameter["quote_name_crm"];
+                                $save_quote->quote_description = $parameter["quote_description"];
+                                $save_quote->business_type = $parameter["business_type"];
+                                $save_quote->transaction_type = $parameter["transaction_type"];
+                                $save_quote->transaction_sub_type = $parameter["transaction_sub_type"];
+                                $save_quote->service_category = $parameter["service_category"];
+                                $save_quote->job_type = $parameter["job_type"];
+                                $save_quote->approval_process_sales_price = $parameter["approval_process_sales_price"];
+                                $save_quote->opportunity_id_crm = $parameter["opportunity_id_crm"];
+                                $save_quote->topic = $parameter["topic"];
+                                $save_quote->quote_status_crm = $parameter["quote_status_crm"];
+                                $save_quote->quote_status_reason_crm = $parameter["quote_status_reason_crm"];
                                 $save_quote->latest_status = "Submitted by Sales";
-                                $save_quote->material_group = $material_group;
-                                $save_quote->currency = $currency;
+                                $save_quote->material_group = $parameter["material_group"];
+                                $save_quote->currency = $parameter["currency"];
                             }
 
-                            $get_emp = Employee::where('nrp', '=', $owner)->first();
+                            $get_emp = Employee::where('nrp', '=', $parameter["owner"])->first();
                             if ($get_emp) {
                                 $save_quote->employee_id = $get_emp->id;
                                 $save_quote->created_by = $get_emp->user_id;
@@ -130,7 +185,7 @@ class WorkOrderLettersController extends Controller
                                 return response()->json(['data' => $data], 200);
                             }
 
-                            $get_cus = Customer::where('code', '=', $sold_to_party)->first();
+                            $get_cus = Customer::where('code', '=', $parameter["sold_to_party"])->first();
                             if ($get_cus) {
                                 $save_quote->customer_id = $get_cus->id;
                             } else {
@@ -140,7 +195,7 @@ class WorkOrderLettersController extends Controller
                                 return response()->json(['data' => $data], 200);
                             }
 
-                            $get_work_loc = WorkLocation::where('sname', 'LIKE', $site . '%')->first();
+                            $get_work_loc = WorkLocation::where('sname', 'LIKE', $parameter["site"] . '%')->first();
                             if ($get_work_loc) {
                                 $save_quote->work_location_id = $get_work_loc->id;
                             } else {
@@ -152,18 +207,18 @@ class WorkOrderLettersController extends Controller
 
                             // Create SPK
                             $save_spk = new WorkOrderLetter();
-                            $save_spk->spk_header_id_crm = $spk_header_id_crm;
-                            $save_spk->spk_number_crm = $spk_number_crm;
-                            $save_spk->work_reference = $work_reference;
-                            $save_spk->attachment_spk = $attachment_spk;
-                            $save_spk->total_cogs = $total_cogs;
-                            $save_spk->total_standard_price = $total_standard_price;
-                            $save_spk->total_sales_price = $total_sales_price;
-                            $save_spk->total_tax = $total_tax;
-                            $save_spk->total_extended_amount = $total_extended_amount;
-                            $save_spk->gp_margin_standard_price = $gp_margin_standard_price;
-                            $save_spk->gp_margin_sales_price = $gp_margin_sales_price;
-                            $save_spk->spk_description = $spk_description;
+                            $save_spk->spk_header_id_crm = $parameter["spk_header_id_crm"];
+                            $save_spk->spk_number_crm = $parameter["spk_number_crm"];
+                            $save_spk->work_reference = $parameter["work_reference"];
+                            $save_spk->attachment_spk = $parameter["attachment_spk"];
+                            $save_spk->total_cogs = $parameter["total_cogs"];
+                            $save_spk->total_standard_price = $parameter["total_standard_price"];
+                            $save_spk->total_sales_price = $parameter["total_sales_price"];
+                            $save_spk->total_tax = $parameter["total_tax"];
+                            $save_spk->total_extended_amount = $parameter["total_extended_amount"];
+                            $save_spk->gp_margin_standard_price = $parameter["gp_margin_standard_price"];
+                            $save_spk->gp_margin_sales_price = $parameter["gp_margin_sales_price"];
+                            $save_spk->spk_description = $parameter["spk_description"];
                             $save_spk->created_by = $save_quote->created_by;
                             $save_spk->latest_status = "Submitted by Sales";
                             $save_spk->approval_id = 1;
@@ -755,10 +810,10 @@ class WorkOrderLettersController extends Controller
                               WHERE spks.latest_status = 'Submitted by Sales' 
                               AND workflow_details.position_id_included = $position 
                               AND quotes.transaction_type = '$transaction_type'" .
-                              ($workLocation != $seeAllDataLocation->value ? "AND quotes.work_location_id = $workLocation " : "") .
-                              (($month && $year) ?
-                              "AND MONTH(approvals.created_at) = " . $month . " AND YEAR(approvals.created_at) = " . $year :
-                              "");
+                        ($workLocation != $seeAllDataLocation->value ? "AND quotes.work_location_id = $workLocation " : "") .
+                        (($month && $year) ?
+                            "AND MONTH(approvals.created_at) = " . $month . " AND YEAR(approvals.created_at) = " . $year :
+                            "");
 
                     $count_data = DB::connection('main')->select($query);
 
