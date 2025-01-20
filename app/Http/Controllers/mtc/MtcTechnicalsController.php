@@ -1723,9 +1723,9 @@ class MtcTechnicalsController extends BaseController
                                     'nrp' => $nrp, 
                                     'activity_code' => $activity_code, 
                                     'activity_desc' => $activity_desc, 
-                                    'time_start' => $time_start, 
-                                    'time_stop' => $time_stop, 
                                     'work_date' => $work_date, 
+                                    'time_start' => $time_start, 
+                                    'time_finish' => $time_stop, 
                                     'system_note' => 'Order Number not syncronized yet'
                                 );
                             } else {
@@ -1745,9 +1745,9 @@ class MtcTechnicalsController extends BaseController
                                         'nrp' => $nrp, 
                                         'activity_code' => $activity_code, 
                                         'activity_desc' => $activity_desc, 
-                                        'time_start' => $time_start, 
-                                        'time_stop' => $time_stop, 
                                         'work_date' => $work_date, 
+                                        'time_start' => $time_start, 
+                                        'time_finish' => $time_stop, 
                                         'system_note' => 'Employee not yet set in choosen Site'
                                     );
                                 } else {
@@ -1767,9 +1767,9 @@ class MtcTechnicalsController extends BaseController
                                             'nrp' => $nrp, 
                                             'activity_code' => $activity_code, 
                                             'activity_desc' => $activity_desc, 
-                                            'time_start' => $time_start, 
-                                            'time_stop' => $time_stop, 
                                             'work_date' => $work_date, 
+                                            'time_start' => $time_start, 
+                                            'time_finish' => $time_stop, 
                                             'system_note' => "Work Hour doesn't set in choosen Site"
                                         );
                                     } else {
@@ -1936,9 +1936,9 @@ class MtcTechnicalsController extends BaseController
                                 'nrp' => $nrp, 
                                 'activity_code' => $activity_code, 
                                 'activity_desc' => $activity_desc, 
-                                'time_start' => $time_start, 
-                                'time_stop' => $time_stop, 
                                 'work_date' => $work_date, 
+                                'time_start' => $time_start, 
+                                'time_finish' => $time_stop, 
                                 'system_note' => 'Work Date is out of range permit from Head Office'
                             );
                             $errorCount++;
