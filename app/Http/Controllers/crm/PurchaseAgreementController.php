@@ -866,41 +866,48 @@ class PurchaseAgreementController extends Controller
         $month = $request->month;
         
         $query = "
-            SELECT COUNT(*) as total FROM trx_purchase_agreements 
-            LEFT JOIN trx_quotes ON trx_purchase_agreements.quote_id = trx_quotes.id 
-            WHERE YEAR(trx_purchase_agreements.created_at) = $year 
-            AND MONTH(trx_purchase_agreements.created_at) = $month
-            AND trx_quotes.employee_id = $get_emp->id"; 
-        
-        $whereOutstanding = $query . " AND (trx_purchase_agreements.latest_status != 'Fully Approved' 
-            AND trx_purchase_agreements.latest_status != 'Completed' 
-            AND trx_purchase_agreements.latest_status != 'Waiting to upload' 
-            AND trx_purchase_agreements.latest_status != 'In Progress')";
-        
-        $whereCompleted = $query . " AND (trx_purchase_agreements.latest_status = 'Completed' 
-            OR trx_purchase_agreements.latest_status = 'Fully Approved' 
-            OR trx_purchase_agreements.latest_status = 'Waiting to upload')";
-        
-        $whereProgress = $query . " AND (trx_purchase_agreements.latest_status = 'In Progress')";
+                    SELECT COUNT(*) as total
+                    FROM trx_purchase_agreements 
+                    LEFT JOIN trx_quotes ON trx_purchase_agreements.quote_id = trx_quotes.id
+                    WHERE trx_quotes.employee_id = $get_emp->id
+                    AND MONTH(trx_purchase_agreements.created_at) = $month
+                    AND YEAR(trx_purchase_agreements.created_at) = $year";
+          
+                    $whereOutstanding = $query . " AND trx_purchase_agreements.latest_status = 'Fully Approved' 
+                    AND trx_purchase_agreements.latest_status NOT LIKE '%Completed%' 
+                    AND trx_purchase_agreements.latest_status NOT LIKE '%Waiting%' 
+                    AND trx_purchase_agreements.latest_status NOT LIKE '%Pending%' 
+                    AND trx_purchase_agreements.latest_status NOT LIKE '%Rejected%' 
+                    AND trx_purchase_agreements.latest_status NOT LIKE '%Progress%'";
+                
+                    $whereCompleted = $query . " AND trx_purchase_agreements.latest_status = 'Completed'";
+                    
+                    $wherePending = $query . " AND trx_purchase_agreements.latest_status LIKE 'Pending%'";
+                    
+                    $whereRejected = $query . " AND trx_purchase_agreements.latest_status LIKE 'Rejected%'";
+                    
+                    $whereProgress = $query . " AND trx_purchase_agreements.latest_status = 'In Progress'";
 
-        $wherePending = $query . " AND (trx_purchase_agreements.latest_status = 'Pending approval')";
+                    $outstandingCount = DB::connection("crm")->select($query)[0]->total ?? 0;
+                    $completedCount = DB::connection("crm")->select($whereCompleted)[0]->total ?? 0;
+                    $inprogressCount = DB::connection("crm")->select($whereProgress)[0]->total ?? 0;
+                    $pendingCount = DB::connection("crm")->select($wherePending)[0]->total ?? 0;
+                    $rejectedCount = DB::connection("crm")->select($whereRejected)[0]->total ?? 0;
 
-        $whereRejected = $query . " AND (trx_purchase_agreements.latest_status = 'Rejected')";
+                    $validPending = ($pendingCount > 0); // Misalnya, hanya valid jika ada hasil
+                    $validCompleted = ($completedCount > 0);
+                    $validRejected = ($rejectedCount > 0);
+                    $validProgress = ($inprogressCount > 0);
 
-        $outstandingCount = DB::connection("crm")->select($whereOutstanding)[0]->total ?? 0;
-        $completedCount = DB::connection("crm")->select($whereCompleted)[0]->total ?? 0;
-        $inprogressCount = DB::connection("crm")->select($whereProgress)[0]->total ?? 0;
-        $pendingCount = DB::connection("crm")->select($wherePending)[0]->total ?? 0;
-        $rejectedCount = DB::connection("crm")->select($whereRejected)[0]->total ?? 0;
+                    $outstandingCount = DB::connection("crm")->select($query)[0]->total ?? 0;
 
-
-        $data = [
-            "outstanding" => $outstandingCount,
-            "completed" => $completedCount,
-            "inprogress" => $inprogressCount,
-            "pendingapproval" => $pendingCount,
-            "rejected" => $rejectedCount,
-        ];
+                    $data = [
+                        "outstanding" => $outstandingCount,
+                        "completed" => $validCompleted ? $completedCount : 0,  
+                        "inprogress" => $validProgress ? $inprogressCount : 0, 
+                        "pendingapproval" => $validPending ? $pendingCount : 0,
+                        "rejected" => $validRejected ? $rejectedCount : 0,
+                    ];
 
         return response()->json([
             'status' => 200,  
@@ -1016,7 +1023,7 @@ class PurchaseAgreementController extends Controller
             ";
 
         if ($status == 'active') {
-            $specialWhere = "(trx_purchase_agreements.latest_status = 'Fully Approved' OR trx_purchase_agreements.latest_status = 'Completed' OR trx_purchase_agreements.latest_status = 'Waiting to upload')";
+            $specialWhere = "(trx_purchase_agreements.latest_status = 'Fully Approved' OR trx_purchase_agreements.latest_status = 'Completed' OR trx_purchase_agreements.latest_status = 'Waiting to upload' OR  OR trx_purchase_agreements.latest_status LIKE 'Rejected%')";
             if ($whereCondition || $specialWhere) {
                 $countQuery .= " WHERE ";
                 $conditions = [];
@@ -1040,6 +1047,9 @@ class PurchaseAgreementController extends Controller
                 }
                 if ($specialWhere) {
                     $conditions[] = $specialWhere;
+                }
+                if ($year || $month) {
+                    $conditions[] = "(YEAR(trx_purchase_agreements.created_at) = $year AND MONTH(trx_purchase_agreements.created_at) = $month)";
                 }
                 $dataQuery .= implode(" AND ", $conditions);
             }
@@ -1095,6 +1105,9 @@ class PurchaseAgreementController extends Controller
                     }
                     if ($specialWhere) {
                         $conditions[] = $specialWhere;
+                    }
+                    if ($year || $month) {
+                        $conditions[] = "(YEAR(trx_purchase_agreements.created_at) = $year AND MONTH(trx_purchase_agreements.created_at) = $month)";
                     }
 
                     $countQuery .= implode(' AND ', $conditions);
@@ -1182,6 +1195,9 @@ class PurchaseAgreementController extends Controller
                     if ($specialWhere) {
                         $conditions[] = $specialWhere;
                     }
+                    if ($year || $month) {
+                        $conditions[] = "(YEAR(trx_purchase_agreements.created_at) = $year AND MONTH(trx_purchase_agreements.created_at) = $month)";
+                    }
 
                     $countQuery .= implode(' AND ', $conditions);
                 }
@@ -1212,6 +1228,9 @@ class PurchaseAgreementController extends Controller
                     if ($specialWhere) {
                         $conditions[] = $specialWhere;
                     }
+                    if ($year || $month) {
+                        $conditions[] = "(YEAR(trx_purchase_agreements.created_at) = $year AND MONTH(trx_purchase_agreements.created_at) = $month)";
+                    }   
                     $dataQuery .= implode(" AND ", $conditions);
                 }
 
@@ -5373,14 +5392,12 @@ class PurchaseAgreementController extends Controller
         $year = $request->year;
         $month = $request->month;
         
-
         if ($latest_status) {
             $latest_status = strtolower($latest_status);
             if (strpos($latest_status, 'rejected') !== false) {
                 $latest_status = 'rejected';
             }
         }
-
 
         switch ($sort_by) {
             case 'quote_id':
@@ -5452,14 +5469,11 @@ class PurchaseAgreementController extends Controller
 
         if ($status == 'outstanding') {
             if (!$latest_status) {
-                $specialWhere = "(trx_purchase_agreements.latest_status != 'Fully Approved'  
-                              AND trx_purchase_agreements.latest_status != 'Completed' 
-                              AND trx_purchase_agreements.latest_status != 'In Progress' 
-                              AND trx_purchase_agreements.latest_status != 'Waiting to upload'  
-                              AND trx_purchase_agreements.latest_status NOT LIKE '%rejected%')";
+                $specialWhere = "(trx_purchase_agreements.latest_status != 'Fully Approved'
+                             )";
             } else {
                 if ($latest_status == 'rejected') {
-                    $specialWhere = "(trx_purchase_agreements.latest_status LIKE '%rejected%')";
+                    $specialWhere = "(trx_purchase_agreements.latest_status LIKE '%Rejected%')";
                 } else {
                     $specialWhere = "(trx_purchase_agreements.latest_status = '$latest_status')";
                 }
@@ -5477,6 +5491,7 @@ class PurchaseAgreementController extends Controller
                     $conditions[] = "(YEAR(trx_purchase_agreements.created_at) = $year AND MONTH(trx_purchase_agreements.created_at) = $month)";
                 }
 
+                
                 $countQuery .= implode(' AND ', $conditions);
             }
             $countQuery .= ";";
@@ -5531,7 +5546,7 @@ class PurchaseAgreementController extends Controller
                 ]);
             }
         } else {
-            $specialWhere = "(trx_purchase_agreements.latest_status = 'Completed' OR trx_purchase_agreements.latest_status = 'Fully Approved' OR trx_purchase_agreements.latest_status = 'Waiting to upload')";
+            $specialWhere = "(trx_purchase_agreements.latest_status = 'Completed' OR trx_purchase_agreements.latest_status = 'Fully Approved' OR trx_purchase_agreements.latest_status = 'Waiting to upload' OR AND trx_purchase_agreements.latest_status NOT LIKE '%rejected%')";
             if ($whereCondition || $specialWhere) {
                 $countQuery .= " WHERE ";
                 $conditions = [];
