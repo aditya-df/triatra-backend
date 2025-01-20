@@ -1680,7 +1680,7 @@ class MtcTechnicalsController extends BaseController
             $finish_date_allow = date("Y-m-d", strtotime($get_data_token->finish_date));
 
             // return count($values); exit();
-            if (count($values) <= 401) {
+            if (count($values) <= 301) {
                 foreach (array_slice($values, 1) as $row) {
                     // return $row; exit();
                     
