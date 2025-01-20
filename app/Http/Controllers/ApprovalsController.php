@@ -2142,22 +2142,22 @@ class ApprovalsController extends BaseController
                     );
                 }
 
-                if (!isset($apv_id_to_actv[$key->activity . $key->order_number_id])) {
-                    $apv_id_to_actv[$key->activity . $key->order_number_id]['apv_id'] = [$key->approval_id];
-                    $apv_id_to_actv[$key->activity . $key->order_number_id]['hour_total'] = floatval($key->hours_duration);
-                    $apv_id_to_actv[$key->activity . $key->order_number_id]['date_start'] = date("Y-m-d", strtotime($key->actual_date));
-                    $apv_id_to_actv[$key->activity . $key->order_number_id]['date_finish'] = date("Y-m-d", strtotime($key->actual_date));
+                if (!isset($apv_id_to_actv[$key->approval_id])) {
+                    $apv_id_to_actv[$key->approval_id]['apv_id'] = [$key->approval_id];
+                    $apv_id_to_actv[$key->approval_id]['hour_total'] = floatval($key->hours_duration);
+                    $apv_id_to_actv[$key->approval_id]['date_start'] = date("Y-m-d", strtotime($key->actual_date));
+                    $apv_id_to_actv[$key->approval_id]['date_finish'] = date("Y-m-d", strtotime($key->actual_date));
                 } else {
-                    if (!in_array($key->approval_id, $apv_id_to_actv[$key->activity . $key->order_number_id]['apv_id'])) {
-                        $apv_id_to_actv[$key->activity . $key->order_number_id]['apv_id'][] = $key->approval_id;
-                        $apv_id_to_actv[$key->activity . $key->order_number_id]['hour_total'] = $apv_id_to_actv[$key->activity . $key->order_number_id]['hour_total'] + floatval($key->hours_duration);
+                    if (!in_array($key->approval_id, $apv_id_to_actv[$key->approval_id]['apv_id'])) {
+                        $apv_id_to_actv[$key->approval_id]['apv_id'][] = $key->approval_id;
+                        $apv_id_to_actv[$key->approval_id]['hour_total'] = $apv_id_to_actv[$key->approval_id]['hour_total'] + floatval($key->hours_duration);
 
-                        if (date("Y-m-d", strtotime($key->actual_date)) < $apv_id_to_actv[$key->activity . $key->order_number_id]['date_start']) {
-                            $apv_id_to_actv[$key->activity . $key->order_number_id]['date_start'] = date("Y-m-d", strtotime($key->actual_date));
+                        if (date("Y-m-d", strtotime($key->actual_date)) < $apv_id_to_actv[$key->approval_id]['date_start']) {
+                            $apv_id_to_actv[$key->approval_id]['date_start'] = date("Y-m-d", strtotime($key->actual_date));
                         }
 
-                        if (date("Y-m-d", strtotime($key->actual_date)) > $apv_id_to_actv[$key->activity . $key->order_number_id]['date_finish']) {
-                            $apv_id_to_actv[$key->activity . $key->order_number_id]['date_finish'] = date("Y-m-d", strtotime($key->actual_date));
+                        if (date("Y-m-d", strtotime($key->actual_date)) > $apv_id_to_actv[$key->approval_id]['date_finish']) {
+                            $apv_id_to_actv[$key->approval_id]['date_finish'] = date("Y-m-d", strtotime($key->actual_date));
                         }
                     }
                 }
@@ -2177,6 +2177,7 @@ class ApprovalsController extends BaseController
             $activity = array_values($activity);
             $cancelation_reason = array_values($cancelation_reason);
 
+            $approval_id_exp = explode(',', $array_approval_id);
             
             for ($i = 0; $i < count($activity); $i++) {
                 $get_status_final = MtcTechnicalDetail::select('trx_mtc_technical_details.id', 'cancellation_reason')
@@ -2190,19 +2191,19 @@ class ApprovalsController extends BaseController
                     $list_activity[] = array(
                         'activity' => $activity[$i],
                         'status_acv' => 'Finish',
-                        'approval_id_actv' => implode(',', $apv_id_to_actv[$activity[$i] . $order_number_id[$i]]['apv_id']),
-                        'hour_total_actv' => $apv_id_to_actv[$activity[$i] . $order_number_id[$i]]['hour_total'],
-                        'date_start' => $apv_id_to_actv[$activity[$i] . $order_number_id[$i]]['date_start'],
-                        'date_finish' => $apv_id_to_actv[$activity[$i] . $order_number_id[$i]]['date_finish']
+                        'approval_id_actv' => implode(',', $apv_id_to_actv[$approval_id_exp[$i]]['apv_id']),
+                        'hour_total_actv' => $apv_id_to_actv[$approval_id_exp[$i]]['hour_total'],
+                        'date_start' => $apv_id_to_actv[$approval_id_exp[$i]]['date_start'],
+                        'date_finish' => $apv_id_to_actv[$approval_id_exp[$i]]['date_finish']
                     );
                 } else {
                     $list_activity[] = array(
                         'activity' => $activity[$i],
                         'status_acv' => 'Not Finish',
-                        'approval_id_actv' => implode(',', $apv_id_to_actv[$activity[$i] . $order_number_id[$i]]['apv_id']),
-                        'hour_total_actv' => $apv_id_to_actv[$activity[$i] . $order_number_id[$i]]['hour_total'],
-                        'date_start' => $apv_id_to_actv[$activity[$i] . $order_number_id[$i]]['date_start'],
-                        'date_finish' => $apv_id_to_actv[$activity[$i] . $order_number_id[$i]]['date_finish']
+                        'approval_id_actv' => implode(',', $apv_id_to_actv[$approval_id_exp[$i]]['apv_id']),
+                        'hour_total_actv' => $apv_id_to_actv[$approval_id_exp[$i]]['hour_total'],
+                        'date_start' => $apv_id_to_actv[$approval_id_exp[$i]]['date_start'],
+                        'date_finish' => $apv_id_to_actv[$approval_id_exp[$i]]['date_finish']
                     );
                 }
             }
