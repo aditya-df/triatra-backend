@@ -1531,7 +1531,7 @@ class ApprovalsController extends BaseController
         // $userId = 2965;
 
         /*------------------------------------------------------------------*/
-        /* get info user login in Global
+        /* get info user login in Global 
             findNrp -> data from table user
             findEmp -> data from table Employee
             findOra -> data from table OrganizationAssignment
@@ -1548,7 +1548,7 @@ class ApprovalsController extends BaseController
 
         // Extract request data
         $requestData = $request->all();
-        $page = $requestData['page'] ? $requestData['page'] : 1;
+        $page = $requestData['page'] ?? 1;
         $pageSize = $requestData['pageSize'] ?? 10;
         $sortCol = $requestData['sortCol'] ?? 'order_number';
         $sortVal = $requestData['sortVal'] ?? 'desc';
@@ -1591,6 +1591,22 @@ class ApprovalsController extends BaseController
         } else {
             $status_data = 'Request Cancel';
         }
+
+        $countQuery = "
+            SELECT DISTINCT
+                ord_no.order_number, ord_no.order_type, ord_no.description, mtc_tech.id as mtc_tech_id, mtc_tech.order_number_id
+            FROM
+                trx_approvals
+            JOIN
+                `mtc-db`.trx_mtc_technical_details AS mtc_det ON trx_approvals.id = mtc_det.approval_id
+            JOIN
+                `mtc-db`.trx_mtc_technicals AS mtc_tech ON mtc_det.mtc_technical_id = mtc_tech.id
+            JOIN
+                `mtc-db`.trx_order_numbers AS ord_no ON mtc_tech.order_number_id = ord_no.id
+            WHERE 
+                mtc_det.status = '" . $status_data . "' AND trx_approvals.flow_name = 'MTC TECHNICAL' AND trx_approvals.processed = 'waiting' AND trx_approvals.ora_id = " . $ora_id . ($whereCondition ? ' AND ' . $whereCondition : '') . "
+        ";
+
         $dataQuery = "
             SELECT DISTINCT
                 ord_no.order_number, ord_no.order_type, ord_no.description, mtc_tech.id as mtc_tech_id, mtc_tech.order_number_id
@@ -1602,7 +1618,7 @@ class ApprovalsController extends BaseController
                 `mtc-db`.trx_mtc_technicals AS mtc_tech ON mtc_det.mtc_technical_id = mtc_tech.id
             JOIN
                 `mtc-db`.trx_order_numbers AS ord_no ON mtc_tech.order_number_id = ord_no.id
-            WHERE
+            WHERE 
                 mtc_det.status = '" . $status_data . "' AND trx_approvals.flow_name = 'MTC TECHNICAL' AND trx_approvals.processed = 'waiting' AND trx_approvals.ora_id = " . $ora_id . ($whereCondition ? ' AND ' . $whereCondition : '') . "
             ORDER BY
                 $sortCol $sortVal
@@ -1614,9 +1630,8 @@ class ApprovalsController extends BaseController
 
 
         // Get the total count of records that match the filter criteria
-        // $totalCount = count(DB::connection('main')->select($countQuery));
+        $totalCount = count(DB::connection('main')->select($countQuery));
 
-        // echo $findOra->id; exit();
         $data = DB::connection('main')->select($dataQuery);
 
         $data_mtc_tech = array();
@@ -1698,7 +1713,10 @@ class ApprovalsController extends BaseController
             );
         }
 
-        $totalCount = count($return_values);
+        // print_r($return_values); exit();
+        
+
+        // $totalCount = count($data);
 
 
         // $data harus dipecah dan disisipkan Work Start dan Work Stop

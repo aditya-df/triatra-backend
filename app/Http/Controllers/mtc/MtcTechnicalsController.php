@@ -1774,13 +1774,24 @@ class MtcTechnicalsController extends BaseController
                                             );
                                         } else {
                                             $check_mtc_tech_header = MtcTechnical::select('trx_mtc_technicals.*')
-                                                                                ->where('ora_id', '=', $check_emp[0]->ora_id)
                                                                                 ->where('order_number_id', '=', $check_ord_no[0]['id'])
                                                                                 ->get();
+                                            $check_header_data = array();
+                                            foreach ($check_mtc_tech_header as $key_header) {
+                                                $check_header_data[$key_header->ora_id] = array(
+                                                    'mtc_header_id' => $key_header->id
+                                                );
+                                            }
         
                                             $mtc_tech_header_id = '';
-                                            if(count($check_mtc_tech_header) > 0){
-                                                $mtc_tech_header_id = $check_mtc_tech_header[0]['id'];
+                                            if(isset($check_header_data[$check_emp[0]->ora_id])){
+                                                $mtc_tech_header_id = $check_header_data[$check_emp[0]->ora_id]['mtc_header_id'];
+
+                                                $update_mtc_tech = MtcTechnical::find($mtc_tech_header_id);
+                                                $update_mtc_tech->latest_status = 'On Process';
+                                                $update_mtc_tech->updated_by = $userId;
+                                                $update_mtc_tech->save();
+
                                             } else {
                                                 $new_mtc_tech = new MtcTechnical;
                                                 $new_mtc_tech->created_by = $userId;
