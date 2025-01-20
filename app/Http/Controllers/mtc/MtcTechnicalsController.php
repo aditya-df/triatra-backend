@@ -1653,7 +1653,7 @@ class MtcTechnicalsController extends BaseController
             $data_user = $this->globalController->get_info_user($userId);
 
             if ($data_user['status'] == 500) {
-                return response()->json(['status' => 500, 'values' => $data_user['values']]);
+                return response()->json(['status' => 500, 'values' => array('status_process' => 'error', 'message' => $data_user['values'])]);
             }
             /*------------------------------------------------------------------*/
 
@@ -1871,7 +1871,7 @@ class MtcTechnicalsController extends BaseController
                                                     MtcTechnical::find($mtc_tech_header_id)->delete();
                                                 }
                                 
-                                                return response()->json(['status' => 500, 'values' => 'Something error in Workflow, Please check Superior, Location, etc!']);
+                                                return response()->json(['status' => 500, 'values' => array('status_process' => 'error', 'message' => 'Something error in Workflow, Please check Superior, Location, etc!')]);
                                             }
                                 
                                             $existingData = MtcTechnicalDetail::findOrFail($new_detail_mtc_tech->id);
@@ -1891,7 +1891,7 @@ class MtcTechnicalsController extends BaseController
     
                                             $successCount++;
                                         } else {
-                                            return response()->json(['status' => 500, 'values' => 'Failed Created Header']);
+                                            return response()->json(['status' => 500, 'values' => array('status_process' => 'error', 'message' => 'Failed Created Header')]);
                                         }
                                     }
                                     
@@ -1921,7 +1921,7 @@ class MtcTechnicalsController extends BaseController
             $update_data_token->save();
 
             if ($errorCount === 0) {
-                return response()->json(['status' => 200, 'values' => "{$successCount} MTC Technical success uploaded."]);
+                return response()->json(['status' => 200, 'values' => array('status_process' => 'success', 'message' => "{$successCount} MTC Technical success uploaded.")]);
             } else {
 
                 // // Buat worksheet baru
@@ -1947,11 +1947,11 @@ class MtcTechnicalsController extends BaseController
                 // // Simpan ke PHP output untuk langsung didownload
                 // $writer->save('php://output');
 
-                return response()->json(['status' => 200, 'values' => "{$successCount} MTC Technical success uploaded.", 'error_data' => $errMsg]);
+                return response()->json(['status' => 200, 'values' => array('status_process' => 'warning', 'message' => "{$successCount} MTC Technical success uploaded.", 'warning_data' => $errMsg)]);
             }
         } catch (\Exception $error) {
             // Handle any errors that might occur during processing
-            return response()->json(['status' => 500, 'values' => 'Failed to process Excel file'.$error->getMessage()]);
+            return response()->json(['status' => 500, 'values' => array('status_process' => 'error', 'message' =>'Failed to process Excel file'.$error->getMessage())]);            
         }
     }
 /* -------- */
