@@ -1718,7 +1718,7 @@ class MtcTechnicalsController extends BaseController
                             if (count($check_ord_no) == 0) {
                                 $errorCount++;
                                 $errMsg[] = array(
-                                    'sro' => $order_no,
+                                    'order_no' => $order_no,
                                     'site' => $site_code,
                                     'nrp' => $nrp, 
                                     'activity_code' => $activity_code, 
@@ -1740,7 +1740,7 @@ class MtcTechnicalsController extends BaseController
                                 if (count($check_emp) == 0) {
                                     $errorCount++;
                                     $errMsg[] = array(
-                                        'sro' => $order_no,
+                                        'order_no' => $order_no,
                                         'site' => $site_code,
                                         'nrp' => $nrp, 
                                         'activity_code' => $activity_code, 
@@ -1762,7 +1762,7 @@ class MtcTechnicalsController extends BaseController
                                     if (count($check_work_hour) == 0) {
                                         $errorCount++;
                                         $errMsg[] = array(
-                                            'sro' => $order_no,
+                                            'order_no' => $order_no,
                                             'site' => $site_code,
                                             'nrp' => $nrp, 
                                             'activity_code' => $activity_code, 
@@ -1931,7 +1931,7 @@ class MtcTechnicalsController extends BaseController
                             
                         } else {
                             $errMsg[] = array(
-                                'sro' => $order_no,
+                                'order_no' => $order_no,
                                 'site' => $site_code,
                                 'nrp' => $nrp, 
                                 'activity_code' => $activity_code, 
