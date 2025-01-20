@@ -1158,12 +1158,14 @@ class MtcTechnicalsController extends BaseController
         $rules = $filterObj['rules'];
         $combinator = $filterObj['combinator'];
 
-        $conditions = collect($rules)->map(function ($rule) {
+        // return $filterObj; exit();
+        $conditions = collect($rules)->map(function ($rule) use ($fieldFilter){
             if (isset($rule['rules'])) {
                 // Handle nested rules
                 $nestedConditions = $this->buildCustomWhereClause($rule);
                 return "($nestedConditions)";
             } else {
+
                 $field = $rule['field'];
                 $value = $rule['value'];
                 $operator = $rule['operator'];
@@ -1190,23 +1192,53 @@ class MtcTechnicalsController extends BaseController
                         break;
                     case 'contains':
                         $operatorValue = 'LIKE';
-                        $condition = $fieldFilter[$field]." LIKE '%".$value."%'";
+                        if ($field == 'user_create') {
+                            $condition = "usr.sname LIKE '%".$value."%'";
+                        } else if ($field == 'site_name'){
+                            $condition = "workloc.sname LIKE '%".$value."%'";
+                        } else {
+                            $condition = $fieldFilter[$field]." LIKE '%".$value."%'";
+                        }
                         break;
                     case 'beginsWith':
                         $operatorValue = 'LIKE';
-                        $condition = $fieldFilter[$field]." LIKE '".$value."%'";
+                        if ($field == 'user_create') {
+                            $condition = "usr.sname LIKE '".$value."%'";
+                        } else if ($field == 'site_name'){
+                            $condition = "workloc.sname LIKE '".$value."%'";
+                        } else {
+                            $condition = $fieldFilter[$field]." LIKE '".$value."%'";
+                        }
                         break;
                     case 'endsWith':
                         $operatorValue = 'LIKE';
-                        $condition = $fieldFilter[$field]." LIKE '%".$value."'";
+                        if ($field == 'user_create') {
+                            $condition = "usr.sname LIKE '%".$value."'";
+                        } else if ($field == 'site_name'){
+                            $condition = "workloc.sname LIKE '%".$value."'";
+                        } else {
+                            $condition = $fieldFilter[$field]." LIKE '%".$value."'";
+                        }
                         break;
                     case 'null':
                         $operatorValue = 'IS';
-                        $condition = $fieldFilter[$field]." IS NULL";
+                        if ($field == 'user_create') {
+                            $condition = "usr.sname IS NULL";
+                        } else if ($field == 'site_name'){
+                            $condition = "workloc.sname IS NULL";
+                        } else {
+                            $condition = $fieldFilter[$field]." IS NULL";
+                        }
                         break;
                     case 'notNull':
                         $operatorValue = 'IS NOT';
-                        $condition = $fieldFilter[$field]." IS NOT NULL";
+                        if ($field == 'user_create') {
+                            $condition = "usr.sname LIKE '%".$value."'";
+                        } else if ($field == 'site_name'){
+                            $condition = "workloc.sname LIKE '%".$value."'";
+                        } else {
+                            $condition = $fieldFilter[$field]." IS NOT NULL";
+                        }
                         break;
                     // Add more cases for other operators as needed
                 }
@@ -1214,7 +1246,13 @@ class MtcTechnicalsController extends BaseController
                 if ($condition) {
                     return $condition;
                 } else {
-                    return $fieldFilter[$field]." ".$operatorValue." '".$value."'";
+                    if ($field == 'user_create') {
+                        return "usr.sname ".$operatorValue." '".$value."'";
+                    } else if ($field == 'site_name') {
+                        return "workloc.sname ".$operatorValue." '".$value."'";
+                    } else {
+                        return $fieldFilter[$field]." ".$operatorValue." '".$value."'";
+                    }
                 }
             }
         });
@@ -1272,11 +1310,20 @@ class MtcTechnicalsController extends BaseController
             'cancellation_reason' => null,
             'reject_reason' => null,
             'full_name' => null,
-            'nrp' => null
+            'nrp' => null,
+            'user_create' => null,
+            'site' => null
         ];
     
         $related = [
-            
+            [
+                'model' => 'users',
+                'fields' => ['user_create']
+            ],
+            [
+                'model' => 'sites',
+                'fields' => ['site_name']
+            ]
         ];
 
         $fieldFilter = [
@@ -1293,11 +1340,14 @@ class MtcTechnicalsController extends BaseController
             'cancellation_reason' => 'mtc_tech_det.cancellation_reason',
             'reject_reason' => 'mtc_tech_det.reject_reason',
             'full_name' => 'emp.full_name',
-            'nrp' => 'emp.nrp'
+            'nrp' => 'emp.nrp',
+            'user_create' => 'usr.sname',
+            'site_name' => 'workloc.sname'
         ];
-    
+
         $whereCondition = '';
-        if ($filters) {
+        // print_r($filters); exit();
+        if (isset($requestData['filters'])) {
             $filterObj = json_decode($filters, true);
             $whereCondition = $this->buildCustomWhereClause($filterObj, $fieldFilter);
         }
@@ -1314,7 +1364,15 @@ class MtcTechnicalsController extends BaseController
                             JOIN
                                 `mtc-db`.trx_order_numbers as ord_no
                                 ON
-                                    mtc_tech.order_number_id =  ord_no.id ";
+                                    mtc_tech.order_number_id =  ord_no.id
+                            LEFT JOIN
+                                `main-db`.ms_users as usr
+                                ON
+                                    mtc_tech_det.created_by = usr.id
+                            LEFT JOIN
+                                `main-db`.ms_work_locations as workloc
+                                ON
+                                    ord_no.work_location_id = workloc.id";
                 
             $dataQuery = "
                             SELECT 
@@ -1332,7 +1390,9 @@ class MtcTechnicalsController extends BaseController
                                 mtc_tech_det.reject_reason,
                                 mtc_tech_det.approval_id,
                                 emp.full_name,
-                                emp.nrp
+                                emp.nrp,
+                                usr.sname as user_create,
+                                workloc.sname as site_name
                             FROM
                                 `mtc-db`.trx_mtc_technical_details as mtc_tech_det
                             JOIN
@@ -1346,7 +1406,15 @@ class MtcTechnicalsController extends BaseController
                             JOIN
                                 `main-db`.ms_employees as emp
                                 ON
-                                    mtc_tech.employee_id =  emp.id";
+                                    mtc_tech.employee_id =  emp.id
+                            LEFT JOIN
+                                `main-db`.ms_users as usr
+                                ON
+                                    mtc_tech_det.created_by = usr.id
+                            LEFT JOIN
+                                `main-db`.ms_work_locations as workloc
+                                ON
+                                    ord_no.work_location_id = workloc.id";
         } else {
             $countQuery = "
                             SELECT COUNT(*) AS total
@@ -1360,6 +1428,14 @@ class MtcTechnicalsController extends BaseController
                                 `mtc-db`.trx_order_numbers as ord_no
                                 ON
                                     mtc_tech.order_number_id =  ord_no.id
+                            LEFT JOIN
+                                `main-db`.ms_users as usr
+                                ON
+                                    mtc_tech_det.created_by = usr.id
+                            LEFT JOIN
+                                `main-db`.ms_work_locations as workloc
+                                ON
+                                    ord_no.work_location_id = workloc.id
                             WHERE
                                 ord_no.work_location_id = ".$data_user['findOra']->work_location_id;
 
@@ -1379,7 +1455,9 @@ class MtcTechnicalsController extends BaseController
                                 mtc_tech_det.reject_reason,
                                 mtc_tech_det.approval_id,
                                 emp.full_name,
-                                emp.nrp
+                                emp.nrp,
+                                usr.sname as user_create,
+                                workloc.sname as site_name
                             FROM
                                 `mtc-db`.trx_mtc_technical_details as mtc_tech_det
                             JOIN
@@ -1394,6 +1472,14 @@ class MtcTechnicalsController extends BaseController
                                 `main-db`.ms_employees as emp
                                 ON
                                     mtc_tech.employee_id =  emp.id
+                            LEFT JOIN
+                                `main-db`.ms_users as usr
+                                ON
+                                    mtc_tech_det.created_by = usr.id
+                            LEFT JOIN
+                                `main-db`.ms_work_locations as workloc
+                                ON
+                                    ord_no.work_location_id = workloc.id
                             WHERE
                                 ord_no.work_location_id = ".$data_user['findOra']->work_location_id;
         }
@@ -1402,16 +1488,22 @@ class MtcTechnicalsController extends BaseController
         
     
         if ($whereCondition) {
-            $countQuery .= " WHERE $whereCondition";
+            $countQuery .= " AND $whereCondition";
+            // $dataQuery .= " WHERE $whereCondition";
+            // $dataQuery .= " ORDER BY $sortCol $sortVal LIMIT $pageSize OFFSET $offset;";
+            // $data_query = DB::connection('mtc')->select($dataQuery);
+
+            // return $dataQuery;
+
         }
-    
+        
         $totalCount = DB::connection('mtc')->select($countQuery)[0]->total;
-    
+        
         // Build the custom SQL query for data retrieval
         
-    
+        
         if ($whereCondition) {
-            $dataQuery .= " WHERE $whereCondition";
+            $dataQuery .= " AND $whereCondition";
         }
     
         $dataQuery .= " ORDER BY $sortCol $sortVal LIMIT $pageSize OFFSET $offset;";
@@ -1450,7 +1542,10 @@ class MtcTechnicalsController extends BaseController
                 "approval_id" => $key->approval_id,
                 "nrp" => $key->nrp,
                 "tagging_process" => $key->tagging_process,
-                "status" => $key->status
+                "status" => $key->status,
+                "user_create" => $key->user_create,
+                "site_name" => $key->site_name
+
             );
         }
     
@@ -1558,7 +1653,7 @@ class MtcTechnicalsController extends BaseController
             $data_user = $this->globalController->get_info_user($userId);
 
             if ($data_user['status'] == 500) {
-                return response()->json(['status' => 500, 'values' => $data_user['values']]);
+                return response()->json(['status' => 500, 'values' => array('status_process' => 'error', 'message' => $data_user['values'])]);
             }
             /*------------------------------------------------------------------*/
 
@@ -1776,7 +1871,7 @@ class MtcTechnicalsController extends BaseController
                                                     MtcTechnical::find($mtc_tech_header_id)->delete();
                                                 }
                                 
-                                                return response()->json(['status' => 500, 'values' => 'Something error in Workflow, Please check Superior, Location, etc!']);
+                                                return response()->json(['status' => 500, 'values' => array('status_process' => 'error', 'message' => 'Something error in Workflow, Please check Superior, Location, etc!')]);
                                             }
                                 
                                             $existingData = MtcTechnicalDetail::findOrFail($new_detail_mtc_tech->id);
@@ -1796,7 +1891,7 @@ class MtcTechnicalsController extends BaseController
     
                                             $successCount++;
                                         } else {
-                                            return response()->json(['status' => 500, 'values' => 'Failed Created Header']);
+                                            return response()->json(['status' => 500, 'values' => array('status_process' => 'error', 'message' => 'Failed Created Header')]);
                                         }
                                     }
                                     
@@ -1826,7 +1921,7 @@ class MtcTechnicalsController extends BaseController
             $update_data_token->save();
 
             if ($errorCount === 0) {
-                return response()->json(['status' => 200, 'values' => "{$successCount} MTC Technical success uploaded."]);
+                return response()->json(['status' => 200, 'values' => array('status_process' => 'success', 'message' => "{$successCount} MTC Technical success uploaded.")]);
             } else {
 
                 // // Buat worksheet baru
@@ -1852,11 +1947,11 @@ class MtcTechnicalsController extends BaseController
                 // // Simpan ke PHP output untuk langsung didownload
                 // $writer->save('php://output');
 
-                return response()->json(['status' => 200, 'values' => "{$successCount} MTC Technical success uploaded.", 'error_data' => $errMsg]);
+                return response()->json(['status' => 200, 'values' => array('status_process' => 'warning', 'message' => "{$successCount} MTC Technical success uploaded.", 'warning_data' => $errMsg)]);
             }
         } catch (\Exception $error) {
             // Handle any errors that might occur during processing
-            return response()->json(['status' => 500, 'values' => 'Failed to process Excel file'.$error->getMessage()]);
+            return response()->json(['status' => 500, 'values' => array('status_process' => 'error', 'message' =>'Failed to process Excel file'.$error->getMessage())]);            
         }
     }
 /* -------- */
