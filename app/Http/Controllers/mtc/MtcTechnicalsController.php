@@ -1717,7 +1717,17 @@ class MtcTechnicalsController extends BaseController
                             $check_ord_no = OrderNumber::where('order_number', '=', $order_no)->get();
                             if (count($check_ord_no) == 0) {
                                 $errorCount++;
-                                $errMsg[] = [$order_no, $site_code, $nrp, $activity_code, $work_date, 'Order Number not syncronized yet'];
+                                $errMsg[] = array(
+                                    'sro' => $order_no,
+                                    'site' => $site_code,
+                                    'nrp' => $nrp, 
+                                    'activity_code' => $activity_code, 
+                                    'activity_desc' => $activity_desc, 
+                                    'time_start' => $time_start, 
+                                    'time_stop' => $time_stop, 
+                                    'work_date' => $work_date, 
+                                    'system_note' => 'Order Number not syncronized yet'
+                                );
                             } else {
                                $check_emp = DB::connection('main')->select("
                                                             select `ms_employees`.`id` as `emp_id`, `ms_employees`.`full_name`, `trx_organization_assignments`.`id` as `ora_id`, `trx_organization_assignments`.`work_location_id`
@@ -1729,7 +1739,17 @@ class MtcTechnicalsController extends BaseController
                                 // return $check_emp; exit();
                                 if (count($check_emp) == 0) {
                                     $errorCount++;
-                                    $errMsg[] = [$order_no, $site_code, $nrp, $activity_code, $work_date, 'Employee not yet set in choosen Site'];
+                                    $errMsg[] = array(
+                                        'sro' => $order_no,
+                                        'site' => $site_code,
+                                        'nrp' => $nrp, 
+                                        'activity_code' => $activity_code, 
+                                        'activity_desc' => $activity_desc, 
+                                        'time_start' => $time_start, 
+                                        'time_stop' => $time_stop, 
+                                        'work_date' => $work_date, 
+                                        'system_note' => 'Employee not yet set in choosen Site'
+                                    );
                                 } else {
                                     $check_work_hour = WorkHour::join('trx_work_hour_details', 'ms_work_hours.id', '=', 'work_hour_id')
                                                                ->where('work_location_id', '=', $check_emp[0]->work_location_id)
@@ -1741,7 +1761,17 @@ class MtcTechnicalsController extends BaseController
     
                                     if (count($check_work_hour) == 0) {
                                         $errorCount++;
-                                        $errMsg[] = [$order_no, $site_code, $nrp, $activity_code, $work_date, "Work Hour doesn't set in choosen Site"];
+                                        $errMsg[] = array(
+                                            'sro' => $order_no,
+                                            'site' => $site_code,
+                                            'nrp' => $nrp, 
+                                            'activity_code' => $activity_code, 
+                                            'activity_desc' => $activity_desc, 
+                                            'time_start' => $time_start, 
+                                            'time_stop' => $time_stop, 
+                                            'work_date' => $work_date, 
+                                            'system_note' => "Work Hour doesn't set in choosen Site"
+                                        );
                                     } else {
                                         $check_mtc_tech_header = MtcTechnical::select('trx_mtc_technicals.*')
                                                                             ->where('ora_id', '=', $check_emp[0]->ora_id)
@@ -1900,7 +1930,17 @@ class MtcTechnicalsController extends BaseController
                             }
                             
                         } else {
-                            $errMsg[] = [$order_no, $site_code, $nrp, $activity_code, $work_date, 'Work Date is out of range permit from Head Office'];
+                            $errMsg[] = array(
+                                'sro' => $order_no,
+                                'site' => $site_code,
+                                'nrp' => $nrp, 
+                                'activity_code' => $activity_code, 
+                                'activity_desc' => $activity_desc, 
+                                'time_start' => $time_start, 
+                                'time_stop' => $time_stop, 
+                                'work_date' => $work_date, 
+                                'system_note' => 'Work Date is out of range permit from Head Office'
+                            );
                             $errorCount++;
                         }
 
