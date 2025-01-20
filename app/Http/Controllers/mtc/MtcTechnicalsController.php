@@ -1653,7 +1653,7 @@ class MtcTechnicalsController extends BaseController
             $data_user = $this->globalController->get_info_user($userId);
 
             if ($data_user['status'] == 500) {
-                return response()->json(['status' => 500, 'values' => array('status_process' => 'error', 'message' => $data_user['values'])]);
+                return response()->json(['status' => 500, 'values' => array('status_process' => 'error', 'message' => $data_user['values'], 'warning_data' => $errMsg)]);
             }
             /*------------------------------------------------------------------*/
 
@@ -1717,7 +1717,17 @@ class MtcTechnicalsController extends BaseController
                             $check_ord_no = OrderNumber::where('order_number', '=', $order_no)->get();
                             if (count($check_ord_no) == 0) {
                                 $errorCount++;
-                                $errMsg[] = [$order_no, $site_code, $nrp, $activity_code, $work_date, 'Order Number not syncronized yet'];
+                                $errMsg[] = array(
+                                    'order_no' => $order_no,
+                                    'site' => $site_code,
+                                    'nrp' => $nrp, 
+                                    'activity_code' => $activity_code, 
+                                    'activity_desc' => $activity_desc, 
+                                    'work_date' => $work_date, 
+                                    'time_start' => $time_start, 
+                                    'time_finish' => $time_stop, 
+                                    'system_note' => 'Order Number not syncronized yet'
+                                );
                             } else {
                                $check_emp = DB::connection('main')->select("
                                                             select `ms_employees`.`id` as `emp_id`, `ms_employees`.`full_name`, `trx_organization_assignments`.`id` as `ora_id`, `trx_organization_assignments`.`work_location_id`
@@ -1729,7 +1739,17 @@ class MtcTechnicalsController extends BaseController
                                 // return $check_emp; exit();
                                 if (count($check_emp) == 0) {
                                     $errorCount++;
-                                    $errMsg[] = [$order_no, $site_code, $nrp, $activity_code, $work_date, 'Employee not yet set in choosen Site'];
+                                    $errMsg[] = array(
+                                        'order_no' => $order_no,
+                                        'site' => $site_code,
+                                        'nrp' => $nrp, 
+                                        'activity_code' => $activity_code, 
+                                        'activity_desc' => $activity_desc, 
+                                        'work_date' => $work_date, 
+                                        'time_start' => $time_start, 
+                                        'time_finish' => $time_stop, 
+                                        'system_note' => 'Employee not yet set in choosen Site'
+                                    );
                                 } else {
                                     $check_work_hour = WorkHour::join('trx_work_hour_details', 'ms_work_hours.id', '=', 'work_hour_id')
                                                                ->where('work_location_id', '=', $check_emp[0]->work_location_id)
@@ -1741,7 +1761,17 @@ class MtcTechnicalsController extends BaseController
     
                                     if (count($check_work_hour) == 0) {
                                         $errorCount++;
-                                        $errMsg[] = [$order_no, $site_code, $nrp, $activity_code, $work_date, "Work Hour doesn't set in choosen Site"];
+                                        $errMsg[] = array(
+                                            'order_no' => $order_no,
+                                            'site' => $site_code,
+                                            'nrp' => $nrp, 
+                                            'activity_code' => $activity_code, 
+                                            'activity_desc' => $activity_desc, 
+                                            'work_date' => $work_date, 
+                                            'time_start' => $time_start, 
+                                            'time_finish' => $time_stop, 
+                                            'system_note' => "Work Hour doesn't set in choosen Site"
+                                        );
                                     } else {
                                         $check_mtc_tech_header = MtcTechnical::select('trx_mtc_technicals.*')
                                                                             ->where('ora_id', '=', $check_emp[0]->ora_id)
@@ -1871,7 +1901,7 @@ class MtcTechnicalsController extends BaseController
                                                     MtcTechnical::find($mtc_tech_header_id)->delete();
                                                 }
                                 
-                                                return response()->json(['status' => 500, 'values' => array('status_process' => 'error', 'message' => 'Something error in Workflow, Please check Superior, Location, etc!')]);
+                                                return response()->json(['status' => 500, 'values' => array('status_process' => 'error', 'message' => 'Something error in Workflow, Please check Superior, Location, etc!', 'warning_data' => $errMsg)]);
                                             }
                                 
                                             $existingData = MtcTechnicalDetail::findOrFail($new_detail_mtc_tech->id);
@@ -1891,7 +1921,7 @@ class MtcTechnicalsController extends BaseController
     
                                             $successCount++;
                                         } else {
-                                            return response()->json(['status' => 500, 'values' => array('status_process' => 'error', 'message' => 'Failed Created Header')]);
+                                            return response()->json(['status' => 500, 'values' => array('status_process' => 'error', 'message' => 'Failed Created Header', 'warning_data' => $errMsg)]);
                                         }
                                     }
                                     
@@ -1900,7 +1930,17 @@ class MtcTechnicalsController extends BaseController
                             }
                             
                         } else {
-                            $errMsg[] = [$order_no, $site_code, $nrp, $activity_code, $work_date, 'Work Date is out of range permit from Head Office'];
+                            $errMsg[] = array(
+                                'order_no' => $order_no,
+                                'site' => $site_code,
+                                'nrp' => $nrp, 
+                                'activity_code' => $activity_code, 
+                                'activity_desc' => $activity_desc, 
+                                'work_date' => $work_date, 
+                                'time_start' => $time_start, 
+                                'time_finish' => $time_stop, 
+                                'system_note' => 'Work Date is out of range permit from Head Office'
+                            );
                             $errorCount++;
                         }
 
@@ -1920,8 +1960,9 @@ class MtcTechnicalsController extends BaseController
             $update_data_token->updated_by = $userId ;
             $update_data_token->save();
 
+            $count_process = $successCount+$errorCount;
             if ($errorCount === 0) {
-                return response()->json(['status' => 200, 'values' => array('status_process' => 'success', 'message' => "{$successCount} MTC Technical success uploaded.")]);
+                return response()->json(['status' => 200, 'values' => array('status_process' => 'success', 'message' => $successCount." from " .$count_process. " MTC Technical success uploaded.", 'warning_data' => $errMsg)]);
             } else {
 
                 // // Buat worksheet baru
@@ -1947,11 +1988,11 @@ class MtcTechnicalsController extends BaseController
                 // // Simpan ke PHP output untuk langsung didownload
                 // $writer->save('php://output');
 
-                return response()->json(['status' => 200, 'values' => array('status_process' => 'warning', 'message' => "{$successCount} MTC Technical success uploaded.", 'warning_data' => $errMsg)]);
+                return response()->json(['status' => 200, 'values' => array('status_process' => 'warning', 'message' => $successCount." from " .$count_process. " MTC Technical success uploaded.", 'warning_data' => $errMsg)]);
             }
         } catch (\Exception $error) {
             // Handle any errors that might occur during processing
-            return response()->json(['status' => 500, 'values' => array('status_process' => 'error', 'message' =>'Failed to process Excel file'.$error->getMessage())]);            
+            return response()->json(['status' => 500, 'values' => array('status_process' => 'error', 'message' =>'Failed to process Excel file'.$error->getMessage(), 'warning_data' => $errMsg)]);            
         }
     }
 /* -------- */

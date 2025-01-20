@@ -5546,7 +5546,7 @@ class PurchaseAgreementController extends Controller
                 ]);
             }
         } else {
-            $specialWhere = "(trx_purchase_agreements.latest_status = 'Completed' OR trx_purchase_agreements.latest_status = 'Fully Approved' OR trx_purchase_agreements.latest_status = 'Waiting to upload' OR AND trx_purchase_agreements.latest_status NOT LIKE '%rejected%')";
+            $specialWhere = "(trx_purchase_agreements.latest_status = 'Completed' OR trx_purchase_agreements.latest_status = 'Fully Approved' OR trx_purchase_agreements.latest_status = 'Waiting to upload' OR trx_purchase_agreements.latest_status NOT LIKE '%rejected%')";
             if ($whereCondition || $specialWhere) {
                 $countQuery .= " WHERE ";
                 $conditions = [];
