@@ -1585,7 +1585,7 @@ class MtcTechnicalsController extends BaseController
         }
         /*------------------------------------------------------------------*/
 
-        $get_data_backdate = MtcTechnicalBackdate::where('work_location_id', '=', $data_user['findOra']->work_location_id)->where('status', '=', 'active')->first();
+        $get_data_backdate = MtcTechnicalBackdate::where('work_location_id', '=', $data_user['findOra']->work_location_id)->where('status', '=', 'active')->get();
 
         return response()->json(['status' => 200, 'values' => $get_data_backdate, 'message' => 'Successfully processed!']);
     }
