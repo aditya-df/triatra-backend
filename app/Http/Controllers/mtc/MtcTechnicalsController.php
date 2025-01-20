@@ -1920,8 +1920,9 @@ class MtcTechnicalsController extends BaseController
             $update_data_token->updated_by = $userId ;
             $update_data_token->save();
 
+            $count_process = $successCount+$errorCount;
             if ($errorCount === 0) {
-                return response()->json(['status' => 200, 'values' => array('status_process' => 'success', 'message' => "{$successCount} MTC Technical success uploaded.")]);
+                return response()->json(['status' => 200, 'values' => array('status_process' => 'success', 'message' => $successCount." from " .$count_process. " MTC Technical success uploaded.")]);
             } else {
 
                 // // Buat worksheet baru
@@ -1947,7 +1948,7 @@ class MtcTechnicalsController extends BaseController
                 // // Simpan ke PHP output untuk langsung didownload
                 // $writer->save('php://output');
 
-                return response()->json(['status' => 200, 'values' => array('status_process' => 'warning', 'message' => "{$successCount} MTC Technical success uploaded.", 'warning_data' => $errMsg)]);
+                return response()->json(['status' => 200, 'values' => array('status_process' => 'warning', 'message' => $successCount." from " .$count_process. " MTC Technical success uploaded.", 'warning_data' => $errMsg)]);
             }
         } catch (\Exception $error) {
             // Handle any errors that might occur during processing
