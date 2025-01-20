@@ -1615,8 +1615,11 @@ class MtcTechnicalsController extends BaseController
         $worksheetX = $workbook->createSheet();
         $worksheetX->setTitle('Explanation');
         $worksheetX->fromArray([
-            ['Period Month', 'Periode bulan, isi hanya angka.'],
-            ['Hour Meter', 'Isi hanya angka'],
+            ['Site Code', 'Diisi dengan kode masing-masing Site'],
+            ['NRP', 'Diisikan NRP Teknisi/Mekanik'],
+            ['Activity Code', 'Diisikan Nomor urut Activity/Operation di dalam SAP'],
+            ['Work Date', 'Diisikan Tanggal MTC dengan format dd/mm/yyyy'],
+            ['Time Start & Time Finish', 'Diisikan waktu MTC dengan kelipatan per 15 menit (ex: 00:00, 00:15, 16:30)']
         ]);
 
         try {
