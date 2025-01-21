@@ -1615,8 +1615,11 @@ class MtcTechnicalsController extends BaseController
         $worksheetX = $workbook->createSheet();
         $worksheetX->setTitle('Explanation');
         $worksheetX->fromArray([
-            ['Period Month', 'Periode bulan, isi hanya angka.'],
-            ['Hour Meter', 'Isi hanya angka'],
+            ['Site Code', 'Diisi dengan kode masing-masing Site'],
+            ['NRP', 'Diisikan NRP Teknisi/Mekanik'],
+            ['Activity Code', 'Diisikan Nomor urut Activity/Operation di dalam SAP'],
+            ['Work Date', 'Diisikan Tanggal MTC dengan format dd/mm/yyyy'],
+            ['Time Start & Time Finish', 'Diisikan waktu MTC dengan kelipatan per 15 menit (ex: 00:00, 00:15, 16:30)']
         ]);
 
         try {
@@ -1680,7 +1683,7 @@ class MtcTechnicalsController extends BaseController
             $finish_date_allow = date("Y-m-d", strtotime($get_data_token->finish_date));
 
             // return count($values); exit();
-            if (count($values) <= 401) {
+            if (count($values) <= 301) {
                 foreach (array_slice($values, 1) as $row) {
                     // return $row; exit();
                     
@@ -1774,13 +1777,24 @@ class MtcTechnicalsController extends BaseController
                                             );
                                         } else {
                                             $check_mtc_tech_header = MtcTechnical::select('trx_mtc_technicals.*')
-                                                                                ->where('ora_id', '=', $check_emp[0]->ora_id)
                                                                                 ->where('order_number_id', '=', $check_ord_no[0]['id'])
                                                                                 ->get();
+                                            $check_header_data = array();
+                                            foreach ($check_mtc_tech_header as $key_header) {
+                                                $check_header_data[$key_header->ora_id] = array(
+                                                    'mtc_header_id' => $key_header->id
+                                                );
+                                            }
         
                                             $mtc_tech_header_id = '';
-                                            if(count($check_mtc_tech_header) > 0){
-                                                $mtc_tech_header_id = $check_mtc_tech_header[0]['id'];
+                                            if(isset($check_header_data[$check_emp[0]->ora_id])){
+                                                $mtc_tech_header_id = $check_header_data[$check_emp[0]->ora_id]['mtc_header_id'];
+
+                                                $update_mtc_tech = MtcTechnical::find($mtc_tech_header_id);
+                                                $update_mtc_tech->latest_status = 'On Process';
+                                                $update_mtc_tech->updated_by = $userId;
+                                                $update_mtc_tech->save();
+
                                             } else {
                                                 $new_mtc_tech = new MtcTechnical;
                                                 $new_mtc_tech->created_by = $userId;
