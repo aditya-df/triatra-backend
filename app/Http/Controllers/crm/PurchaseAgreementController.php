@@ -864,7 +864,7 @@ class PurchaseAgreementController extends Controller
     
         $year = $request->year;
         $month = $request->month;
-        
+    
         $query = "
                     SELECT COUNT(*) as total
                     FROM trx_purchase_agreements 
@@ -873,48 +873,54 @@ class PurchaseAgreementController extends Controller
                     AND MONTH(trx_purchase_agreements.created_at) = $month
                     AND YEAR(trx_purchase_agreements.created_at) = $year";
           
-                    $whereOutstanding = $query . " AND trx_purchase_agreements.latest_status = 'Fully Approved' 
-                    AND trx_purchase_agreements.latest_status NOT LIKE '%Completed%' 
-                    AND trx_purchase_agreements.latest_status NOT LIKE '%Waiting%' 
-                    AND trx_purchase_agreements.latest_status NOT LIKE '%Pending%' 
-                    AND trx_purchase_agreements.latest_status NOT LIKE '%Rejected%' 
-                    AND trx_purchase_agreements.latest_status NOT LIKE '%Progress%'";
-                
-                    $whereCompleted = $query . " AND trx_purchase_agreements.latest_status = 'Completed'";
-                    
-                    $wherePending = $query . " AND trx_purchase_agreements.latest_status LIKE 'Pending%'";
-                    
-                    $whereRejected = $query . " AND trx_purchase_agreements.latest_status LIKE 'Rejected%'";
-                    
-                    $whereProgress = $query . " AND trx_purchase_agreements.latest_status = 'In Progress'";
+        $whereOutstanding = $query . " AND (
+                                  trx_purchase_agreements.latest_status REGEXP '(^|[^a-zA-Z])in([^a-zA-Z]|$)' 
+                        OR trx_purchase_agreements.latest_status REGEXP '(^|[^a-zA-Z])rejected([^a-zA-Z]|$)' 
+                        OR trx_purchase_agreements.latest_status REGEXP '(^|[^a-zA-Z])pending([^a-zA-Z]|$)'
+                       
+                    ) 
+                ";
+    
+        $whereCompleted = $query . " AND ( 
+                        trx_purchase_agreements.latest_status REGEXP '(^|[^a-zA-Z])fully([^a-zA-Z]|$)' 
+                        OR trx_purchase_agreements.latest_status REGEXP '(^|[^a-zA-Z])Completed([^a-zA-Z]|$)' 
+                        OR trx_purchase_agreements.latest_status REGEXP '(^|[^a-zA-Z])Waiting to upload([^a-zA-Z]|$)'
+                        ) 
+                        ";
+    
+        $wherePending = $query . " AND trx_purchase_agreements.latest_status LIKE 'Pending%'";
+    
+        $whereRejected = $query . " AND trx_purchase_agreements.latest_status LIKE 'Rejected%'";
+    
+        $whereProgress = $query . " AND trx_purchase_agreements.latest_status = 'In Progress%'";
+    
+        $outstandingCount = DB::connection("crm")->select($whereOutstanding)[0]->total ?? 0;
+        $completedCount = DB::connection("crm")->select($whereCompleted)[0]->total ?? 0;
+        $inprogressCount = DB::connection("crm")->select($whereProgress)[0]->total ?? 0;
+        $pendingCount = DB::connection("crm")->select($wherePending)[0]->total ?? 0;
+        $rejectedCount = DB::connection("crm")->select($whereRejected)[0]->total ?? 0;
+    
+        $validOutstanding = ($outstandingCount > 0);
+        $validPending = ($pendingCount > 0); 
+        $validCompleted = ($completedCount > 0);
+        $validRejected = ($rejectedCount > 0);
+        $validProgress = ($inprogressCount > 0);
+    
+        $data = [
 
-                    $outstandingCount = DB::connection("crm")->select($query)[0]->total ?? 0;
-                    $completedCount = DB::connection("crm")->select($whereCompleted)[0]->total ?? 0;
-                    $inprogressCount = DB::connection("crm")->select($whereProgress)[0]->total ?? 0;
-                    $pendingCount = DB::connection("crm")->select($wherePending)[0]->total ?? 0;
-                    $rejectedCount = DB::connection("crm")->select($whereRejected)[0]->total ?? 0;
-
-                    $validPending = ($pendingCount > 0); // Misalnya, hanya valid jika ada hasil
-                    $validCompleted = ($completedCount > 0);
-                    $validRejected = ($rejectedCount > 0);
-                    $validProgress = ($inprogressCount > 0);
-
-                    $outstandingCount = DB::connection("crm")->select($query)[0]->total ?? 0;
-
-                    $data = [
-                        "outstanding" => $outstandingCount,
-                        "completed" => $validCompleted ? $completedCount : 0,  
-                        "inprogress" => $validProgress ? $inprogressCount : 0, 
-                        "pendingapproval" => $validPending ? $pendingCount : 0,
-                        "rejected" => $validRejected ? $rejectedCount : 0,
-                    ];
-
+            "outstanding" => $validOutstanding ? $outstandingCount : 0,
+            "completed" => $validCompleted ? $completedCount : 0,  
+            "inprogress" => $validProgress ? $inprogressCount : 0, 
+            "pendingapproval" => $validPending ? $pendingCount : 0,
+            "rejected" => $validRejected ? $rejectedCount : 0,
+        ];
+    
         return response()->json([
             'status' => 200,  
-            'values' => 
-                $data 
+            'values' => $data
         ], 200);
-    } 
+    }
+    
       
     function purchaseAgreementList(Request $request): JsonResponse
     {
@@ -930,17 +936,15 @@ class PurchaseAgreementController extends Controller
                 "message" => 'Token Verification failed!'
             ], 401);
         }
-        
+
+
         $data_user = $this->globalController->get_info_user($auth->userId);
         $position_name = $data_user["findOra"]->position->sname;
-
-
         if ($position_name != 'BUSINESS CONSULTANT') {
             return response()->json([
                 'message' => 'You are not authorized to access this page, please contact your administrator!'
             ], 503);
         }
-        
         $userId = $auth->userId;
         $get_emp = Employee::where('user_id', $userId)->first();
 
@@ -952,8 +956,7 @@ class PurchaseAgreementController extends Controller
         $filters = $request->filters;
         $year = $request->year;
         $month = $request->month;
-
-        $conditions = [];
+        $latest_status = $request->latest_status;
 
         switch ($sort_by) {
             case 'quote_id':
@@ -974,10 +977,6 @@ class PurchaseAgreementController extends Controller
             default:
                 $sort_by = 'trx_purchase_agreements.created_at';
                 break;
-        }
-
-        if ($year || $month) {
-            $conditions[] = "(YEAR(trx_purchase_agreements.created_at) = $year AND MONTH(trx_purchase_agreements.created_at) = $month)";
         }
 
         $offset = ($page - 1) * $per_page;
@@ -1023,7 +1022,8 @@ class PurchaseAgreementController extends Controller
             ";
 
         if ($status == 'active') {
-            $specialWhere = "(trx_purchase_agreements.latest_status = 'Fully Approved' OR trx_purchase_agreements.latest_status = 'Completed' OR trx_purchase_agreements.latest_status = 'Waiting to upload')";
+            $specialWhere = "((trx_purchase_agreements.latest_status = 'Fully Approved' AND trx_quotes.employee_id = $get_emp->id ) OR (trx_purchase_agreements.latest_status = 'Completed' AND trx_quotes.employee_id = $get_emp->id ) OR (trx_purchase_agreements.latest_status = 'Waiting to upload' AND trx_quotes.employee_id = $get_emp->id ))";
+           
             if ($whereCondition || $specialWhere) {
                 $countQuery .= " WHERE ";
                 $conditions = [];
@@ -1032,6 +1032,9 @@ class PurchaseAgreementController extends Controller
                 }
                 if ($specialWhere) {
                     $conditions[] = $specialWhere;
+                }
+                if ($year || $month) {
+                    $conditions[] = "(YEAR(trx_purchase_agreements.created_at) = $year AND MONTH(trx_purchase_agreements.created_at) = $month)";
                 }
 
                 $countQuery .= implode(' AND ', $conditions);
@@ -1051,6 +1054,90 @@ class PurchaseAgreementController extends Controller
                 if ($year || $month) {
                     $conditions[] = "(YEAR(trx_purchase_agreements.created_at) = $year AND MONTH(trx_purchase_agreements.created_at) = $month)";
                 }
+
+                $dataQuery .= implode(" AND ", $conditions);
+            }
+
+            $dataQuery .= "
+                GROUP BY
+                    trx_purchase_agreements.id,
+                    trx_quotes.quote_number_id_crm,
+                    trx_purchase_agreements.agreement_number,
+                    trx_purchase_agreements.request_date,
+                    trx_purchase_agreements.latest_status,
+                    trx_purchase_agreements.pjb_type
+                ORDER BY
+                    CASE
+                        WHEN trx_purchase_agreements.latest_status = 'Fully Approved' THEN 1
+                        WHEN trx_purchase_agreements.latest_status = 'Waiting to upload' THEN 2
+                        ELSE 3
+                    END,
+                    $sort_by $sort_type
+                LIMIT $per_page OFFSET $offset;
+            ";
+
+            $purchaseAgreement = DB::connection('crm')->select($dataQuery);
+
+            $pagination = [
+                'currentPage' => $page,
+                'pageSize' => $per_page,
+                'totalPages' => ceil(($totalCount ? $totalCount : 1) / $per_page),
+                'totalRecord' => $totalCount,
+            ];
+
+            if ($totalCount > 0) {
+                return response()->json([
+                    'data' => $purchaseAgreement,
+                    'pagination' => $pagination,
+                    'related' => $related,
+                ]);
+            } else {
+                return response()->json([
+                    'data' => null,
+                    'pagination' => $paginationEmpty,
+                    'related' => $related,
+                ]);
+            }
+        } else if ($status == 'outstanding') {
+            $specialWhere = "(trx_purchase_agreements.latest_status = 'Fully Approved' OR trx_purchase_agreements.latest_status = 'Completed' OR trx_purchase_agreements.latest_status = 'Waiting to upload')";
+           
+            if (!$latest_status) {
+                $specialWhere = "((trx_purchase_agreements.latest_status LIKE 'In Progress%' AND trx_quotes.employee_id = $get_emp->id ) OR (trx_purchase_agreements.latest_status LIKE 'Pending%' AND trx_quotes.employee_id = $get_emp->id) OR (trx_purchase_agreements.latest_status LIKE 'Rejected%' AND trx_quotes.employee_id = $get_emp->id))";
+            } else {
+                $specialWhere = "(trx_purchase_agreements.latest_status LIKE '$latest_status%')";
+            }
+            
+            if ($whereCondition || $specialWhere) {
+                $countQuery .= " WHERE ";
+                $conditions = [];
+                if ($whereCondition) {
+                    $conditions[] = $whereCondition;
+                }
+                if ($specialWhere) {
+                    $conditions[] = $specialWhere;
+                }
+                if ($year || $month) {
+                    $conditions[] = "(YEAR(trx_purchase_agreements.created_at) = $year AND MONTH(trx_purchase_agreements.created_at) = $month)";
+                }
+
+                $countQuery .= implode(' AND ', $conditions);
+            }
+            $countQuery .= ";";
+            $totalCount = DB::connection('crm')->select($countQuery)[0]->total;
+
+            if ($whereCondition || $specialWhere) {
+                $dataQuery .= " WHERE ";
+                $conditions = [];
+                if ($whereCondition) {
+                    $conditions[] = $whereCondition;
+                }
+                if ($specialWhere) {
+                    $conditions[] = $specialWhere;
+                }
+                if ($year || $month) {
+                    $conditions[] = "(YEAR(trx_purchase_agreements.created_at) = $year AND MONTH(trx_purchase_agreements.created_at) = $month)";
+                }
+
                 $dataQuery .= implode(" AND ", $conditions);
             }
 
@@ -1106,9 +1193,6 @@ class PurchaseAgreementController extends Controller
                     }
                     if ($specialWhere) {
                         $conditions[] = $specialWhere;
-                    }
-                    if ($year || $month) {
-                        $conditions[] = "(YEAR(trx_purchase_agreements.created_at) = $year AND MONTH(trx_purchase_agreements.created_at) = $month)";
                     }
 
                     $countQuery .= implode(' AND ', $conditions);
@@ -1196,9 +1280,6 @@ class PurchaseAgreementController extends Controller
                     if ($specialWhere) {
                         $conditions[] = $specialWhere;
                     }
-                    if ($year || $month) {
-                        $conditions[] = "(YEAR(trx_purchase_agreements.created_at) = $year AND MONTH(trx_purchase_agreements.created_at) = $month)";
-                    }
 
                     $countQuery .= implode(' AND ', $conditions);
                 }
@@ -1229,9 +1310,6 @@ class PurchaseAgreementController extends Controller
                     if ($specialWhere) {
                         $conditions[] = $specialWhere;
                     }
-                    if ($year || $month) {
-                        $conditions[] = "(YEAR(trx_purchase_agreements.created_at) = $year AND MONTH(trx_purchase_agreements.created_at) = $month)";
-                    }   
                     $dataQuery .= implode(" AND ", $conditions);
                 }
 
@@ -1271,6 +1349,7 @@ class PurchaseAgreementController extends Controller
             }
         }
     }
+
 
     function countPurchaseAgreementAndAddendumList(Request $request) : JsonResponse {
         $bearerToken = $request->bearerToken();
@@ -5560,20 +5639,16 @@ class PurchaseAgreementController extends Controller
                         $conditions[] = $specialWhere;
                     }
                     
-                    // Filter berdasarkan tahun dan bulan
                     if ($year || $month) {
                         $conditions[] = "(YEAR(trx_purchase_agreements.created_at) = $year AND MONTH(trx_purchase_agreements.created_at) = $month)";
                     }
             
-                    // Gabungkan semua kondisi
                     $countQuery .= implode(' AND ', $conditions);
                 }
                 $countQuery .= ";";
                 
-                // Jalankan query untuk mendapatkan total count
                 $totalCount = DB::connection('crm')->select($countQuery)[0]->total;
             
-                // Menyusun query data
                 if ($whereCondition || $specialWhere) {
                     $dataQuery .= " WHERE ";
                     $conditions = [];
@@ -5584,16 +5659,13 @@ class PurchaseAgreementController extends Controller
                         $conditions[] = $specialWhere;
                     }
             
-                    // Filter berdasarkan tahun dan bulan
                     if ($year || $month) {
                         $conditions[] = "(YEAR(trx_purchase_agreements.created_at) = $year AND MONTH(trx_purchase_agreements.created_at) = $month)";
                     }
             
-                    // Gabungkan kondisi dan bentuk query
                     $dataQuery .= implode(" AND ", $conditions);
                 }
             
-                // Query untuk mengambil data
                 $dataQuery .= "
                     GROUP BY
                         trx_purchase_agreements.id,
@@ -5605,10 +5677,8 @@ class PurchaseAgreementController extends Controller
                         trx_purchase_agreements.file_pjb_sign_customer
                     ORDER BY $sort_by $sort_type LIMIT $per_page OFFSET $offset;
                 ";
-                // Ambil data hasil query
                 $purchaseAgreement = DB::connection('crm')->select($dataQuery);
             
-                // Pagination
                 $pagination = [
                     'currentPage' => $page,
                     'pageSize' => $per_page,
@@ -5616,7 +5686,6 @@ class PurchaseAgreementController extends Controller
                     'totalRecord' => $totalCount,
                 ];
             
-                // Cek apakah ada data dan return response
                 if ($totalCount > 0) {
                     return response()->json([
                         'data' => $purchaseAgreement,
