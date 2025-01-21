@@ -1567,7 +1567,7 @@ class ApprovalsController extends BaseController
             'order_number' => null,
             'description' => null,
             'order_type' => null,
-            'mtc_tech_id' => null,
+            'order_number_id' => null,
             'count_pending' => null,
             'sum_pending' => null,
             'count_posted' => null,
