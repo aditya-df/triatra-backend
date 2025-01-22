@@ -305,4 +305,4 @@ class HelpdeskReportsController extends BaseController
             return $th;
         }
     }
-}
+} 
