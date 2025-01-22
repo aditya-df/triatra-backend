@@ -1717,7 +1717,10 @@ class MtcTechnicalsController extends BaseController
                         } else {
                             // return $time_stop; exit();
                             if (date("Y-m-d", strtotime($work_date)) >= $start_date_allow && date("Y-m-d", strtotime($work_date)) <= $finish_date_allow) {
-                                $check_ord_no = OrderNumber::where('order_number', '=', $order_no)->get();
+                                $check_ord_no = OrderNumber::where('order_number', '=', $order_no)
+                                                           ->where('status', '=', 'REL')
+                                                           ->get();
+                                                           
                                 if (count($check_ord_no) == 0) {
                                     $errorCount++;
                                     $errMsg[] = array(

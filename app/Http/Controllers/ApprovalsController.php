@@ -1567,7 +1567,7 @@ class ApprovalsController extends BaseController
             'order_number' => null,
             'description' => null,
             'order_type' => null,
-            'mtc_tech_id' => null,
+            'order_number_id' => null,
             'count_pending' => null,
             'sum_pending' => null,
             'count_posted' => null,
@@ -1594,7 +1594,10 @@ class ApprovalsController extends BaseController
 
         $countQuery = "
             SELECT DISTINCT
-                ord_no.order_number, ord_no.order_type, ord_no.description, mtc_tech.id as mtc_tech_id, mtc_tech.order_number_id
+                ord_no.order_number,
+                ord_no.order_type,
+                ord_no.description,
+                mtc_tech.order_number_id
             FROM
                 trx_approvals
             JOIN
@@ -1609,7 +1612,10 @@ class ApprovalsController extends BaseController
 
         $dataQuery = "
             SELECT DISTINCT
-                ord_no.order_number, ord_no.order_type, ord_no.description, mtc_tech.id as mtc_tech_id, mtc_tech.order_number_id
+                ord_no.order_number,
+                ord_no.order_type,
+                ord_no.description,
+                mtc_tech.order_number_id
             FROM
                 trx_approvals
             JOIN
@@ -1671,25 +1677,20 @@ class ApprovalsController extends BaseController
                 $get_sum_canceled = $get_sum_canceled + $time->hours_duration;
             }
 
-            if (!isset($data_mtc_tech[$key->order_number])) {
-                $data_mtc_tech[$key->order_number][] = array(
-                    'order_number' => $key->order_number,
-                    'description' => $key->description,
-                    'order_type' => $key->order_type,
-                    'mtc_tech_id' => $key->mtc_tech_id,
-                    'count_pending' => count($get_data_pending),
-                    'sum_pending' => $get_sum_pending,
-                    'count_posted' => count($get_data_posted),
-                    'sum_posted' => $get_sum_posted,
-                    'count_rejected' => count($get_data_rejected),
-                    'sum_rejected' => $get_sum_rejected,
-                    'count_canceled' => count($get_data_canceled),
-                    'sum_canceled' => $get_sum_canceled
-                );
-            } else {
-                $data_mtc_tech[$key->order_number][0]['mtc_tech_id'] = $data_mtc_tech[$key->order_number][0]['mtc_tech_id'] . ',' . $key->mtc_tech_id;
-            }
-
+            $data_mtc_tech[$key->order_number][] = array(
+                'order_number' => $key->order_number,
+                'description' => $key->description,
+                'order_type' => $key->order_type,
+                'order_number_id' => $key->order_number_id,
+                'count_pending' => count($get_data_pending),
+                'sum_pending' => $get_sum_pending,
+                'count_posted' => count($get_data_posted),
+                'sum_posted' => $get_sum_posted,
+                'count_rejected' => count($get_data_rejected),
+                'sum_rejected' => $get_sum_rejected,
+                'count_canceled' => count($get_data_canceled),
+                'sum_canceled' => $get_sum_canceled
+            );
         }
 
 
@@ -1701,7 +1702,7 @@ class ApprovalsController extends BaseController
                 'order_number' => $data_mtc_tech[$i][0]['order_number'],
                 'description' => $data_mtc_tech[$i][0]['description'],
                 'order_type' => $data_mtc_tech[$i][0]['order_type'],
-                'mtc_tech_id' => $data_mtc_tech[$i][0]['mtc_tech_id'],
+                'order_number_id' => $data_mtc_tech[$i][0]['order_number_id'],
                 'count_pending' => $data_mtc_tech[$i][0]['count_pending'],
                 'sum_pending' => $data_mtc_tech[$i][0]['sum_pending'],
                 'count_posted' => $data_mtc_tech[$i][0]['count_posted'],
@@ -1820,7 +1821,7 @@ class ApprovalsController extends BaseController
             JOIN
                 `mtc-db`.trx_mtc_technical_work_hours as mtc_tech_hour on mtc_det.id = mtc_tech_hour.mtc_technical_detail_id
             WHERE
-                mtc_det.status = '" . $status_data . "' AND mtc_tech.id IN (" . $requestData['mtc_technical_id'] . ") AND apv.flow_name = 'MTC TECHNICAL' AND apv.processed = 'waiting' AND apv.ora_id = " . $ora_id . ($whereCondition ? ' AND ' . $whereCondition : '') . "
+                mtc_det.status = '" . $status_data . "' AND mtc_tech.order_number_id IN (" . $requestData['order_number_id'] . ") AND apv.flow_name = 'MTC TECHNICAL' AND apv.processed = 'waiting' AND apv.ora_id = " . $ora_id . ($whereCondition ? ' AND ' . $whereCondition : '') . "
             ORDER BY
                 $sortCol $sortVal;
         ";
