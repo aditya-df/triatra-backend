@@ -2416,7 +2416,7 @@ class ApprovalsController extends BaseController
         }
         /*------------------------------------------------------------------*/
 
-        $return_values = $this->getSummaryMtcActivity($data['approval_id']);
+        $return_values = $this->getSummaryMtc($data['approval_id']);
 
 
         if (count($return_values) > 0) {
@@ -3022,7 +3022,7 @@ class ApprovalsController extends BaseController
             for ($i = 0; $i < count($get_data_approval_id); $i++) {
                 $return_values[] = array(
                     'order_number' => $get_data_approval_id[$i]['order_number'],
-                    'data_item' => $this->getSummaryMtc($get_data_approval_id[$i]['approval_id'])
+                    'data_item' => $this->getSummaryMtcActivity($get_data_approval_id[$i]['approval_id'])
                 );
             }
         }
