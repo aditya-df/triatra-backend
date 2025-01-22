@@ -834,7 +834,7 @@ class PurchaseAgreementController extends Controller
         }
     }
 
-    public function purchaseAgreement(Request $request): JsonResponse
+   public function purchaseAgreement(Request $request): JsonResponse
     {
         $bearerToken = $request->bearerToken();
         
@@ -855,7 +855,7 @@ class PurchaseAgreementController extends Controller
         $userId = $auth->userId;
     
         $get_emp = Employee::where('user_id', $userId)->first();
-    
+        
         if (!$get_emp) {
             return response()->json([
                 'message' => 'Employee not found!'
@@ -919,7 +919,7 @@ class PurchaseAgreementController extends Controller
             'status' => 200,  
             'values' => $data
         ], 200);
-    }
+    } 
     
       
     function purchaseAgreementList(Request $request): JsonResponse
@@ -1351,52 +1351,72 @@ class PurchaseAgreementController extends Controller
     }
 
 
-    function countPurchaseAgreementAndAddendumList(Request $request) : JsonResponse {
+    public function countPurchaseAgreementAndAddendumList(Request $request) : JsonResponse {
         $bearerToken = $request->bearerToken();
+    
         if (!$bearerToken) {
             return response()->json([
                 'message' => 'Authentication required!'
             ], 401);
         }
+    
         $auth = (object) $this->globalController->auth($bearerToken);
+    
         if (isset($auth->original['error'])) {
             return response()->json([
                 "message" => 'Token Verification failed!'
             ], 401);
         }
-
+    
         $userId = $auth->userId;
+        
         $get_emp = Employee::where('user_id', $userId)->first();
-        $status = $request->status;
-
-        if ($status === "outstanding") {
-            $countQueryPurchaseAgreement = "SELECT COUNT(*) as total FROM trx_purchase_agreements LEFT JOIN trx_quotes ON trx_purchase_agreements.quote_id = trx_quotes.id WHERE trx_quotes.employee_id = $get_emp->id AND (trx_purchase_agreements.latest_status != 'Fully Approved' AND trx_purchase_agreements.latest_status != 'Completed' AND trx_purchase_agreements.latest_status != 'Waiting to upload')";
-            $countQueryAddendum = "SELECT COUNT(*) as total FROM trx_addendums LEFT JOIN trx_purchase_agreements ON trx_addendums.purchase_agreement_id = trx_purchase_agreements.id LEFT JOIN trx_quotes ON trx_purchase_agreements.quote_id = trx_quotes.id WHERE trx_quotes.employee_id = $get_emp->id AND (trx_addendums.latest_status != 'Fully Approved' AND trx_addendums.latest_status != 'Completed' AND trx_addendums.latest_status != 'Waiting to upload')";
-
-            $countPurchaseAgreement = DB::connection('crm')->select($countQueryPurchaseAgreement)[0]->total;
-            $countAddendum = DB::connection('crm')->select($countQueryAddendum)[0]->total;
-
+    
+        if (!$get_emp) {
             return response()->json([
-                'data' => [
-                    'totalPjb' => $countPurchaseAgreement,
-                    'totalAddendum' => $countAddendum
-                ]
-            ]);
-        } else {
-            $countActivePurchaseAgreement = "SELECT COUNT(*) as total FROM trx_purchase_agreements LEFT JOIN trx_quotes ON trx_purchase_agreements.quote_id = trx_quotes.id WHERE trx_quotes.employee_id = $get_emp->id AND (trx_purchase_agreements.latest_status = 'Fully Approved' OR trx_purchase_agreements.latest_status = 'Completed' OR trx_purchase_agreements.latest_status = 'Waiting to upload')";
-            $countQueryActiveAddendum = "SELECT COUNT(*) as total FROM trx_addendums LEFT JOIN trx_purchase_agreements ON trx_addendums.purchase_agreement_id = trx_purchase_agreements.id LEFT JOIN trx_quotes ON trx_purchase_agreements.quote_id = trx_quotes.id WHERE trx_quotes.employee_id = $get_emp->id AND (trx_addendums.latest_status = 'Fully Approved' OR trx_addendums.latest_status = 'Completed' OR trx_addendums.latest_status = 'Waiting to upload')";
-
-            $countActivePjb = DB::connection('crm')->select($countActivePurchaseAgreement)[0]->total;
-            $countActiveAddendum = DB::connection('crm')->select($countQueryActiveAddendum)[0]->total;
-
-            return response()->json([
-                'data' => [
-                    'totalPjb' => $countActivePjb,
-                    'totalAddendum' => $countActiveAddendum
-                ]
-            ]);
+                'message' => 'Employee not found!'
+            ], 404);
         }
+    
+        $year = $request->year; 
+        $month = $request->month; 
+    
+        $baseQueryPurchaseAgreement = "
+            SELECT COUNT(*) as total
+            FROM trx_purchase_agreements
+            LEFT JOIN trx_quotes ON trx_purchase_agreements.quote_id = trx_quotes.id
+            WHERE trx_quotes.employee_id = $get_emp->id
+        ";
+    
+        $baseQueryAddendum = "
+            SELECT COUNT(*) as total
+            FROM trx_addendums
+            LEFT JOIN trx_purchase_agreements ON trx_addendums.purchase_agreement_id = trx_purchase_agreements.id
+            LEFT JOIN trx_quotes ON trx_purchase_agreements.quote_id = trx_quotes.id
+            WHERE trx_quotes.employee_id = $get_emp->id
+        ";
+    
+        if ($year) {    
+            $baseQueryPurchaseAgreement .= " AND YEAR(trx_purchase_agreements.created_at) = $year";
+            $baseQueryAddendum .= " AND YEAR(trx_addendums.created_at) = $year";
+        }
+    
+        if ($month) {
+            $baseQueryPurchaseAgreement .= " AND MONTH(trx_purchase_agreements.created_at) = $month";
+            $baseQueryAddendum .= " AND MONTH(trx_addendums.created_at) = $month";
+        }
+    
+        $countPurchaseAgreement = DB::connection('crm')->select($baseQueryPurchaseAgreement)[0]->total;
+        $countAddendum = DB::connection('crm')->select($baseQueryAddendum)[0]->total;
+    
+        return response()->json([
+            'data' => [
+                'totalPjb' => $countPurchaseAgreement,
+                'totalAddendum' => $countAddendum
+            ]
+        ]);
     }
+    
 
     function purchaseAgreementDetail(Request $request, $id): JsonResponse
     {
@@ -5439,7 +5459,7 @@ class PurchaseAgreementController extends Controller
         AND latest_status NOT REGEXP 'fully approved'";
         
 
-        $whereCompleted = $query . " AND (latest_status = 'Completed')";
+        $whereCompleted = $query . " AND (trx_purchase_agreements.latest_status = 'Completed' OR trx_purchase_agreements.latest_status = 'Fully Approved')";
         $whereBySales = $query . " AND latest_status REGEXP '(^|[^a-zA-Z])sales([^a-zA-Z]|$)'";
         $whereByFinance = $query . " AND latest_status REGEXP '(^|[^a-zA-Z])finance([^a-zA-Z]|$)'";
         $whereByLegal = $query . " AND latest_status REGEXP '(^|[^a-zA-Z])legal([^a-zA-Z]|$)'";
@@ -5461,7 +5481,6 @@ class PurchaseAgreementController extends Controller
             "approved" => DB::connection("crm")->select($whereByFullApprove)[0]->total ?? 0,
             "inprogress" => DB::connection("crm")->select($whereByProgress)[0]->total ?? 0
         ];
-        
     
         return response()->json([
             "data" => $data
@@ -5625,10 +5644,8 @@ class PurchaseAgreementController extends Controller
                     ]);
                 }
            } else if ($status == 'active') {
-                // Filter berdasarkan status tertentu
                 $specialWhere = "(trx_purchase_agreements.latest_status = 'Completed' OR trx_purchase_agreements.latest_status = 'Fully Approved')";
                 
-                // Menyusun query COUNT
                 if ($whereCondition || $specialWhere) {
                     $countQuery .= " WHERE ";
                     $conditions = [];
@@ -5704,46 +5721,32 @@ class PurchaseAgreementController extends Controller
 
 
     public function countAllApprovalMonitoring(Request $request) {
-        $status = $request->status;
         $year = $request->year;
         $month = $request->month;
-
+    
         $queryPurchaseAgreement = "
-            SELECT COUNT(*) as total FROM trx_purchase_agreements WHERE YEAR(created_at) = $year AND MONTH(created_at) = $month
+            SELECT COUNT(*) as total 
+            FROM trx_purchase_agreements 
+            WHERE YEAR(created_at) = $year AND MONTH(created_at) = $month
         ";
+    
         $queryAddendum = "
-            SELECT COUNT(*) as total FROM trx_addendums WHERE YEAR(created_at) = $year AND MONTH(created_at) = $month
+            SELECT COUNT(*) as total 
+            FROM trx_addendums 
+            WHERE YEAR(created_at) = $year AND MONTH(created_at) = $month
         ";
-
-        if ($status === "outstanding") {
-            $countOtsPurchaseAgreement = $queryPurchaseAgreement. " AND (latest_status != 'Fully Approved' AND latest_status != 'Completed' AND latest_status != 'Waiting to upload' AND latest_status != 'In Progress') ";
-            $countOtsAddendum = $queryAddendum." AND (latest_status != 'Fully Approved' AND latest_status != 'Completed' AND latest_status != 'Waiting to upload' AND latest_status != 'In Progress')";
-
-            $countOtsPurchaseAgreementQuery = DB::connection('crm')->select($countOtsPurchaseAgreement)[0]->total;
-            $countOtsAddendumQuery = DB::connection('crm')->select($countOtsAddendum)[0]->total;
-
-            return response()->json([
-                "data" => [
-                    "totalPjb" => $countOtsPurchaseAgreementQuery,
-                    "totalAddendum" => $countOtsAddendumQuery
-                ]
-            ]);
-        } else {
-            $countActivePurchaseAgreement = $queryPurchaseAgreement." AND (latest_status = 'Completed' OR latest_status = 'Fully Approved' OR latest_status = 'Waiting to upload')";
-            $countActiveAddendum = $queryAddendum." AND (latest_status = 'Completed' OR latest_status = 'Fully Approved' OR latest_status = 'Waiting to upload')";
-
-            $countActivePurchaseAgreementQuery = DB::connection('crm')->select($countActivePurchaseAgreement)[0]->total;
-            $countActiveAddendumQuery = DB::connection('crm')->select($countActiveAddendum)[0]->total;
-
-            return response()->json([
-                "data" => [
-                    "totalPjb" => $countActivePurchaseAgreementQuery,
-                    "totalAddendum" => $countActiveAddendumQuery
-                ]
-            ]);
-        }
-
+        
+        $countPurchaseAgreement = DB::connection('crm')->select($queryPurchaseAgreement)[0]->total;
+        $countAddendum = DB::connection('crm')->select($queryAddendum)[0]->total;
+        
+        return response()->json([
+            "data" => [
+                "totalPjb" => $countPurchaseAgreement,
+                "totalAddendum" => $countAddendum
+            ]
+        ]);
     }
+    
 
     public function listNeedApproval(Request $request)
     {
