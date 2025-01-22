@@ -2229,6 +2229,7 @@ class ApprovalsController extends BaseController
     {
         $query = "SELECT
                         ord_no.description,
+                        ord_no.order_number,
                         apv.id as approval_id,
                         apv.created_at,
                         mtc_det.hours_duration,
@@ -2296,7 +2297,7 @@ class ApprovalsController extends BaseController
 
                 if (!isset($activity[$key->activity])) {
                     $activity[$key->activity] = $key->activity;
-                    $key_checked = $key->activity.$key->order_number_id;
+                    $key_checked = $key->activity.$key->order_number;
                 }
 
                 if (!isset($cancelation_reason[$key->mtc_det_id])) {
@@ -2347,30 +2348,33 @@ class ApprovalsController extends BaseController
             $approval_id_exp = explode(',', $array_approval_id);
             
             for ($i = 0; $i < count($activity); $i++) {
-                $get_status_final = MtcTechnicalDetail::select('trx_mtc_technical_details.id', 'cancellation_reason')
+                $get_status_final = MtcTechnicalDetail::select('trx_mtc_technical_details.id', 'cancellation_reason', 'order_number', 'activity', 'final_confirmation')
                     ->join('trx_mtc_technicals', 'trx_mtc_technical_details.mtc_technical_id', '=', 'trx_mtc_technicals.id')
+                    ->join('trx_order_numbers', 'trx_mtc_technicals.order_number_id', '=', 'trx_order_numbers.id')
                     ->where('order_number_id', '=', $order_number_id[$i])
                     ->where('activity', '=', $activity[$i])
-                    ->where('final_confirmation', '=', 'yes')
+                    // ->where('final_confirmation', '=', 'yes')
                     ->get();
+                
+                $var_check = $get_status_final[$i]->activity.$get_status_final[$i]->order_number;
 
-                if (count($get_status_final) > 0) {
+                if ($get_status_final[$i]->final_confirmation == 'yes') {
                     $list_activity[] = array(
                         'activity' => $activity[$i],
                         'status_acv' => 'Finish',
-                        'approval_id_actv' => implode(',', $apv_id_to_actv[$activity[$i].$order_number_id[$i]]['apv_id']),
-                        'hour_total_actv' => $apv_id_to_actv[$activity[$i].$order_number_id[$i]]['hour_total'],
-                        'date_start' => $apv_id_to_actv[$activity[$i].$order_number_id[$i]]['date_start'],
-                        'date_finish' => $apv_id_to_actv[$activity[$i].$order_number_id[$i]]['date_finish']
+                        'approval_id_actv' => implode(',', $apv_id_to_actv[$var_check]['apv_id']),
+                        'hour_total_actv' => $apv_id_to_actv[$var_check]['hour_total'],
+                        'date_start' => $apv_id_to_actv[$var_check]['date_start'],
+                        'date_finish' => $apv_id_to_actv[$var_check]['date_finish']
                     );
                 } else {
                     $list_activity[] = array(
                         'activity' => $activity[$i],
                         'status_acv' => 'Not Finish',
-                        'approval_id_actv' => implode(',', $apv_id_to_actv[$activity[$i].$order_number_id[$i]]['apv_id']),
-                        'hour_total_actv' => $apv_id_to_actv[$activity[$i].$order_number_id[$i]]['hour_total'],
-                        'date_start' => $apv_id_to_actv[$activity[$i].$order_number_id[$i]]['date_start'],
-                        'date_finish' => $apv_id_to_actv[$activity[$i].$order_number_id[$i]]['date_finish']
+                        'approval_id_actv' => implode(',', $apv_id_to_actv[$var_check]['apv_id']),
+                        'hour_total_actv' => $apv_id_to_actv[$var_check]['hour_total'],
+                        'date_start' => $apv_id_to_actv[$var_check]['date_start'],
+                        'date_finish' => $apv_id_to_actv[$var_check]['date_finish']
                     );
                 }
             }
@@ -2415,12 +2419,12 @@ class ApprovalsController extends BaseController
         $return_values = $this->getSummaryMtc($data['approval_id']);
 
 
-        if (count($return_values) > 0) {
+        // if (count($return_values) > 0) {
             return response()->json(['status' => 200, 'values' => $return_values]);
-        } else {
-            return response()->json(['status' => 200, 'values' => 'No Data Found!']);
+        // } else {
+        //     return response()->json(['status' => 200, 'values' => 'No Data Found!']);
 
-        }
+        // }
     }
 
     public function listSummaryActivityMtc(Request $request)
