@@ -2063,7 +2063,7 @@ class ApprovalsController extends BaseController
         return response()->json(['status' => 200, 'values' => $data_approvals]);
     }
 
-    function getSummaryMtc_old($array_approval_id)
+    function getSummaryMtc($array_approval_id)
     {
         $query = "SELECT
                         ord_no.description,
@@ -2225,7 +2225,7 @@ class ApprovalsController extends BaseController
         return $return_values;
     }
 
-    function getSummaryMtc($array_approval_id) // dipakai ketika proses approval desktop multiple SRO & Activity
+    function getSummaryMtcActivity($array_approval_id) // dipakai ketika proses approval desktop multiple SRO & Activity
     {
         $query = "SELECT
                         ord_no.description,
@@ -2416,15 +2416,14 @@ class ApprovalsController extends BaseController
         }
         /*------------------------------------------------------------------*/
 
-        $return_values = $this->getSummaryMtc($data['approval_id']);
+        $return_values = $this->getSummaryMtcActivity($data['approval_id']);
 
 
-        // if (count($return_values) > 0) {
+        if (count($return_values) > 0) {
             return response()->json(['status' => 200, 'values' => $return_values]);
-        // } else {
-        //     return response()->json(['status' => 200, 'values' => 'No Data Found!']);
-
-        // }
+        } else {
+            return response()->json(['status' => 200, 'values' => 'No Data Found!']);
+        }
     }
 
     public function listSummaryActivityMtc(Request $request)
