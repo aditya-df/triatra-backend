@@ -37,7 +37,7 @@ class HelpdeskReportsController extends BaseController
                     ost_department.id,
                     ost_department.name
                     FROM
-                        `ost_department`
+                        ost_department
                     ORDER BY
                         ost_department.id ASC");
 
@@ -77,10 +77,10 @@ class HelpdeskReportsController extends BaseController
                             ost_ticket.closed as 'closed_at',
                             ost_ticket.ticket_id as 'object_id'
                             FROM
-                                `ost_ticket`
+                                ost_ticket
                             INNER JOIN ost_user ON ost_user.id = ost_ticket.user_id
                             INNER JOIN ost_department ON ost_department.id = ost_ticket.dept_id
-                            INNER JOIN ost_ticket__cdata ON ost_ticket__cdata.ticket_id = ost_ticket.ticket_id
+                            INNER JOIN ost_ticket_cdata ON ost_ticket_cdata.ticket_id = ost_ticket.ticket_id
                             INNER JOIN ost_ticket_priority ON ost_ticket_priority.priority_id = ost_ticket__cdata.priority
                             INNER JOIN ost_staff ON ost_staff.staff_id = ost_ticket.staff_id
                             INNER JOIN ost_help_topic ON ost_help_topic.topic_id = ost_ticket.topic_id
@@ -140,10 +140,10 @@ class HelpdeskReportsController extends BaseController
                             AND ost_form_entry_values.field_id = 37) AS 'system_type'
                             
                             FROM
-                                `ost_ticket`
+                                ost_ticket
                             INNER JOIN ost_user ON ost_user.id = ost_ticket.user_id
                             INNER JOIN ost_department ON ost_department.id = ost_ticket.dept_id
-                            INNER JOIN ost_ticket__cdata ON ost_ticket__cdata.ticket_id = ost_ticket.ticket_id
+                            INNER JOIN ost_ticket_cdata ON ost_ticket_cdata.ticket_id = ost_ticket.ticket_id
                             INNER JOIN ost_ticket_priority ON ost_ticket_priority.priority_id = ost_ticket__cdata.priority
                             INNER JOIN ost_staff ON ost_staff.staff_id = ost_ticket.staff_id
                             INNER JOIN ost_help_topic ON ost_help_topic.topic_id = ost_ticket.topic_id
