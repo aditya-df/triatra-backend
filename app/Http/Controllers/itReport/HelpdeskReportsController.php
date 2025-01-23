@@ -109,6 +109,7 @@ class HelpdeskReportsController extends BaseController
                     "due_date",
                     "closed_at",
                     "status_due", // closed_at - created_at 
+                    "sla_days",
                     "product_group"
                 );
             } else {
@@ -133,10 +134,12 @@ class HelpdeskReportsController extends BaseController
 
                             (SELECT value FROM ost_form_entry_values 
                             WHERE ost_form_entry_values.entry_id = ost_form_entry.id 
-                            AND ost_form_entry_values.field_id = 36) AS 'sub_class_system',
+                            AND ost_form_entry_values.field_id = 36 
+                            LIMIT 1) AS 'sub_class_system',
                             (SELECT value FROM ost_form_entry_values 
                             WHERE ost_form_entry_values.entry_id = ost_form_entry.id 
-                            AND ost_form_entry_values.field_id = 37) AS 'system_type'
+                            AND ost_form_entry_values.field_id = 37 
+                            LIMIT 1) AS 'system_type'
                             
                             FROM
                                 `ost_ticket`
@@ -231,6 +234,7 @@ class HelpdeskReportsController extends BaseController
                 }
 
                 if ($dept_id == 5) {
+                    $temp_data[] = floatval($iserve->sla_plan)/8;
                     $query2 = "SELECT
                             ost_form_entry_values.value
                         FROM

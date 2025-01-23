@@ -254,53 +254,49 @@ class MtcTechnicalBackdatesController extends BaseController
         return implode('-', str_split($shortUuid, 4));
     }
 
-public function createBackdate(Request $request)
-{
-    $data = $request->all();
+    public function createBackdate(Request $request)
+    {
+        $data = $request->all();
     
-    $activeToken = MtcTechnicalBackdate::where('work_location_id', '=', $data['work_location_id'])
-        ->where('status', '=', 'active')
-        ->first();
+        try {
+            $this->validate($request, [
+                'work_location_id' => 'required|integer',
+                'start_date' => 'required|date',
+                'finish_date' => 'required|date',
+            ]);
+            
+            $userId = $request->attributes->get('userAuth');
+            $tokens = [];
+    
+    
+            $saveMTCBackdate = new MtcTechnicalBackdate;
+            $saveMTCBackdate->created_by = $userId;
+            $saveMTCBackdate->work_location_id = $data['work_location_id'];
+            $saveMTCBackdate->finish_date = date('Y-m-d', strtotime($data['finish_date']));
+            $saveMTCBackdate->start_date = date('Y-m-d', strtotime($data['start_date']));
+            $saveMTCBackdate->_token = $this->generateToken(15); 
+            $saveMTCBackdate->status = 'active'; 
+            $saveMTCBackdate->save();
 
-    if ($activeToken) {
-        $activeToken->status = 'inactive';
-        $activeToken->save();
+            $tokens[] = (object)[
+                'start_date' => $saveMTCBackdate->start_date,
+                'finish_date' => $saveMTCBackdate->finish_date,
+                'token' => $saveMTCBackdate->_token
+            ];
+    
+            return response()->json([
+                'status' => 200,
+                'values' => $tokens,
+                'message' => 'Data created successfully'
+            ], 200);
+        } catch (\Exception $e) {
+            return response()->json([
+                'status' => 500,
+                'values' => $e->getMessage(),
+                'message' => 'Something went wrong!',
+            ], 500);
+        }
     }
-
-    try {
-        $this->validate($request, [
-            'work_location_id' => 'required|integer',
-            'start_date' => 'required|date',
-            'finish_date' => 'required|date',
-        ]);
-        
-        $userId = $request->attributes->get('userAuth');
-
-        $saveMTCBackdate = new MtcTechnicalBackdate;
-        $saveMTCBackdate->created_by = $userId;
-        $saveMTCBackdate->work_location_id = $data['work_location_id'];
-        $saveMTCBackdate->finish_date = date('Y-m-d', strtotime($data['finish_date']));
-        $saveMTCBackdate->start_date = date('Y-m-d', strtotime($data['start_date']));
-        $saveMTCBackdate->_token = $this->generateToken(15);
-        $saveMTCBackdate->status = 'active';
-        $saveMTCBackdate->save();
-
-
-
-
-        return response()->json([
-            'status' => 200,
-            'values' => $saveMTCBackdate->_token,
-            'message' => 'Data created successfully'
-        ], 200);
-    } catch (\Exception $e) {
-        return response()->json([
-            'status' => 500,
-            'values' => $e->getMessage(),
-            'message' => 'Something went wrong!',
-        ], 500);
-    }
-}
-
+    
 
 }

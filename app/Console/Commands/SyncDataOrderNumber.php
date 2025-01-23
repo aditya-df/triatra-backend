@@ -89,6 +89,11 @@ class SyncDataOrderNumber extends Command
                                     [
                                         "SIGN" => "I",
                                         "OPTION" => "EQ",
+                                        "LOW" => "ZS03" 
+                                    ],
+                                    [
+                                        "SIGN" => "I",
+                                        "OPTION" => "EQ",
                                         "LOW" => "ZS04" 
                                     ],
                                     [
@@ -100,6 +105,11 @@ class SyncDataOrderNumber extends Command
                                         "SIGN" => "I",
                                         "OPTION" => "EQ",
                                         "LOW" => "ZS06" 
+                                    ],
+                                    [
+                                        "SIGN" => "I",
+                                        "OPTION" => "EQ",
+                                        "LOW" => "ZS08" 
                                     ]
                                 ],
                                 // 'ORDER_NUMBER_RANGE' => [

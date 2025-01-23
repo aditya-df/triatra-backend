@@ -1564,31 +1564,134 @@ class AddendumController extends Controller
         $month = $request->month;
 
         $query = "
-            SELECT COUNT(*) as total FROM trx_addendums WHERE
+            SELECT COUNT(*) as total FROM trx_addendums WHERE YEAR(created_at) = $year AND MONTH(created_at) = $month
         ";
 
-        if ($year || $month) {
-            $query = $query ." (YEAR(created_at) = $year AND MONTH(created_at) = $month) AND";
-        }
+        $whereOutstanding = $query . " AND (
+            latest_status REGEXP '(^|[^a-zA-Z])progress([^a-zA-Z]|$)' 
+            OR latest_status REGEXP '(^|[^a-zA-Z])rejected([^a-zA-Z]|$)' 
+            OR latest_status REGEXP '(^|[^a-zA-Z])pending([^a-zA-Z]|$)'
+        ) 
+        AND latest_status NOT REGEXP 'approved by'
+        AND latest_status NOT REGEXP 'fully approved'";
 
-        $whereOutstanding = $query." (latest_status != 'Fully Approved' AND latest_status != 'Completed' AND latest_status != 'Waiting to upload')";
-        $whereCompleted = $query." (latest_status = 'Fully Approved' OR latest_status = 'Completed' OR latest_status = 'Waiting to upload')";
-        $whereBySales = $query." latest_status REGEXP '(^|[^a-zA-Z])sales([^a-zA-Z]|$)'";
-        $whereByFinance = $query." latest_status REGEXP '(^|[^a-zA-Z])finance([^a-zA-Z]|$)'";
-        $whereByLegal = $query." latest_status REGEXP '(^|[^a-zA-Z])legal([^a-zA-Z]|$)'";
-        $whereByBod = $query." latest_status REGEXP '(^|[^a-zA-Z])bod([^a-zA-Z]|$)'";
+        $whereCompleted = $query . " AND trx_addendums.latest_status = 'Completed'";
+        $whereBySales = $query . " AND latest_status REGEXP '(^|[^a-zA-Z])sales([^a-zA-Z]|$)'";
+        $whereByFinance = $query . " AND latest_status REGEXP '(^|[^a-zA-Z])finance([^a-zA-Z]|$)'";
+        $whereByLegal = $query . " AND latest_status REGEXP '(^|[^a-zA-Z])legal([^a-zA-Z]|$)'";
+        $whereByBod = $query . " AND latest_status REGEXP '(^|[^a-zA-Z])bod([^a-zA-Z]|$)'";
+        $whereByMarketing = $query . " AND latest_status REGEXP '(^|[^a-zA-Z])marketing([^a-zA-Z]|$)'";
+        $whereByRejected = $query . " AND latest_status REGEXP '(^|[^a-zA-Z])rejected([^a-zA-Z]|$)'";
+        $whereByFullApprove = $query . " AND latest_status REGEXP '(^|[^a-zA-Z])fully([^a-zA-Z]|$)'";
+        $whereByProgress = $query . " AND latest_status REGEXP '(^|[^a-zA-Z])progress([^a-zA-Z]|$)'";
 
-        $data["outstanding"] = DB::connection("crm")->select($whereOutstanding)[0]->total;
-        $data["completed"] = DB::connection("crm")->select($whereCompleted)[0]->total;
-        $data['sales'] = DB::connection("crm")->select($whereBySales)[0]->total;
-        $data['finance'] = DB::connection("crm")->select($whereByFinance)[0]->total;
-        $data['legal'] = DB::connection("crm")->select($whereByLegal)[0]->total;
-        $data['bod'] = DB::connection("crm")->select($whereByBod)[0]->total;
+        $data = [
+            "outstanding" => DB::connection("crm")->select($whereOutstanding)[0]->total ?? 0,
+            "completed" => DB::connection("crm")->select($whereCompleted)[0]->total ?? 0,
+            "sales" => DB::connection("crm")->select($whereBySales)[0]->total ?? 0,
+            "finance" => DB::connection("crm")->select($whereByFinance)[0]->total ?? 0,
+            "legal" => DB::connection("crm")->select($whereByLegal)[0]->total ?? 0,
+            "bod" => DB::connection("crm")->select($whereByBod)[0]->total ?? 0,
+            "marketing" => DB::connection("crm")->select($whereByMarketing)[0]->total ?? 0,
+            "rejected" => DB::connection("crm")->select($whereByRejected)[0]->total ?? 0,
+            "approved" => DB::connection("crm")->select($whereByFullApprove)[0]->total ?? 0,
+            "inprogress" => DB::connection("crm")->select($whereByProgress)[0]->total ?? 0
+        ];
 
         return response()->json([
             "data" => $data
         ]);
     }
+
+
+    public function DashboardAddendum(Request $request): JsonResponse
+    {
+        $bearerToken = $request->bearerToken();
+        
+        if (!$bearerToken) {
+            return response()->json([
+                'message' => 'Authentication required!'
+            ], 401);
+        }
+        
+        $auth = (object) $this->globalController->auth($bearerToken);
+    
+        if (isset($auth->original['error'])) {
+            return response()->json([
+                "message" => 'Token Verification failed!'
+            ], 401);
+        }
+    
+        $userId = $auth->userId;
+    
+        $get_emp = Employee::where('user_id', $userId)->first();
+        
+        if (!$get_emp) {
+            return response()->json([
+                'message' => 'Employee not found!'
+            ], 404);
+        }
+    
+        $year = $request->year;
+        $month = $request->month;
+    
+        $query = "
+                      SELECT COUNT(*) as total
+                        FROM trx_addendums
+                        LEFT JOIN trx_purchase_agreements ON trx_addendums.purchase_agreement_id = trx_purchase_agreements.id
+                        LEFT JOIN trx_quotes ON trx_purchase_agreements.quote_id = trx_quotes.id
+                        WHERE trx_quotes.employee_id = $get_emp->id
+                        AND MONTH(trx_addendums.created_at) = $month
+                        AND YEAR(trx_addendums.created_at) = $year";
+          
+        $whereOutstanding = $query . " AND (
+                        trx_addendums.latest_status REGEXP '(^|[^a-zA-Z])in([^a-zA-Z]|$)' 
+                        OR trx_addendums.latest_status REGEXP '(^|[^a-zA-Z])rejected([^a-zA-Z]|$)' 
+                        OR trx_addendums.latest_status REGEXP '(^|[^a-zA-Z])pending([^a-zA-Z]|$)'
+                       
+                    ) 
+                ";
+    
+        $whereCompleted = $query . " AND ( 
+                        trx_addendums.latest_status REGEXP '(^|[^a-zA-Z])fully([^a-zA-Z]|$)' 
+                        OR trx_addendums.latest_status REGEXP '(^|[^a-zA-Z])Completed([^a-zA-Z]|$)' 
+                        OR trx_addendums.latest_status REGEXP '(^|[^a-zA-Z])Waiting to upload([^a-zA-Z]|$)'
+                        ) 
+                        ";
+    
+        $wherePending = $query . " AND trx_addendums.latest_status LIKE 'Pending%'";
+    
+        $whereRejected = $query . " AND trx_addendums.latest_status LIKE 'Rejected%'";
+    
+        $whereProgress = $query . " AND trx_addendums.latest_status = 'In Progress%'";
+    
+        $outstandingCount = DB::connection("crm")->select($whereOutstanding)[0]->total ?? 0;
+        $completedCount = DB::connection("crm")->select($whereCompleted)[0]->total ?? 0;
+        $inprogressCount = DB::connection("crm")->select($whereProgress)[0]->total ?? 0;
+        $pendingCount = DB::connection("crm")->select($wherePending)[0]->total ?? 0;
+        $rejectedCount = DB::connection("crm")->select($whereRejected)[0]->total ?? 0;
+    
+        $validOutstanding = ($outstandingCount > 0);
+        $validPending = ($pendingCount > 0); 
+        $validCompleted = ($completedCount > 0);
+        $validRejected = ($rejectedCount > 0);
+        $validProgress = ($inprogressCount > 0);
+    
+        $data = [
+
+            "outstanding" => $validOutstanding ? $outstandingCount : 0,
+            "completed" => $validCompleted ? $completedCount : 0,  
+            "inprogress" => $validProgress ? $inprogressCount : 0, 
+            "pendingapproval" => $validPending ? $pendingCount : 0,
+            "rejected" => $validRejected ? $rejectedCount : 0,
+        ];
+    
+        return response()->json([
+            'status' => 200,  
+            'values' => $data
+        ], 200);
+    }
+
 
     function approvalSummary(Request $request) : JsonResponse {
         $bearerToken = $request->bearerToken();
