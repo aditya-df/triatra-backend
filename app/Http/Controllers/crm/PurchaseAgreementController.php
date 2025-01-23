@@ -83,11 +83,7 @@ class PurchaseAgreementController extends Controller
                             $condition = "trx_quotes.quote_number_id_crm LIKE '%$value%'";
                         }
                         if ($field == 'latest_status') {
-                            if (strpos($value, 'Rejected') !== false) {
-                                $condition = "trx_purchase_agreements.latest_status LIKE '%Rejected%'";
-                            } else {
-                                $condition = "trx_purchase_agreements.latest_status LIKE '%$value%'";
-                            }
+                            $condition = "trx_purchase_agreements.latest_status LIKE '%$value%'";
                         }
                         if ($field == 'pjb_id') {
                             $condition = "trx_purchase_agreements.agreement_number LIKE '%$value%'";
@@ -118,13 +114,15 @@ class PurchaseAgreementController extends Controller
                         }
                         break;
                 }
-    
                 if ($condition) {
                     return $condition;
                 } else {
                     if ($field == 'quote_id') {
                         return "trx_quotes.quote_number_id_crm $operatorValue '$value'";
                     } elseif ($field == 'latest_status') {
+                        if (strpos($value, 'Rejected') !== false) {
+                            return "trx_purchase_agreements.latest_status LIKE '%Rejected%'";
+                        }
                         return "trx_purchase_agreements.latest_status $operatorValue '$value'";
                     } elseif ($field == 'pjb_id') {
                         return "trx_purchase_agreements.agreement_number $operatorValue '$value'";
@@ -5731,9 +5729,7 @@ class PurchaseAgreementController extends Controller
         $month = $request->month;
     
         $queryPurchaseAgreement = "
-            SELECT COUNT(*) as total 
-            FROM trx_purchase_agreements 
-            WHERE YEAR(created_at) = $year AND MONTH(created_at) = $month
+            SELECT COUNT(*) as total FROM trx_purchase_agreements WHERE YEAR(created_at) = $year AND MONTH(created_at) = $month
         ";
     
         $queryAddendum = "
