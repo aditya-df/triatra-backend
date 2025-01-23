@@ -208,9 +208,12 @@ class HelpdeskReportsController extends BaseController
                                         INNER JOIN ost_form_entry ON ost_form_entry_values.entry_id = ost_form_entry.id
                                         WHERE ost_form_entry.object_id = ? AND ost_form_entry_values.field_id = 36";
                 $sub_class_system_result = DB::connection('iserve')->select($query_sub_class_system, [$iserve->ticket_id]);
-                if (!empty($sub_class_system_result)) {
+                if (empty($sub_class_system_result)) {
+                    $sub_class_system = 'N/A';
+                } else {
                     $sub_class_system = $sub_class_system_result[0]->value;
                 }
+                
 
                 $system_type = '';
                 $query_system_type = "SELECT ost_form_entry_values.value
@@ -218,9 +221,13 @@ class HelpdeskReportsController extends BaseController
                                     INNER JOIN ost_form_entry ON ost_form_entry_values.entry_id = ost_form_entry.id
                                     WHERE ost_form_entry.object_id = ? AND ost_form_entry_values.field_id = 37";
                 $system_type_result = DB::connection('iserve')->select($query_system_type, [$iserve->ticket_id]);
-                if (!empty($system_type_result)) {
+                if (empty($system_type_result)) {
+                    $system_type = 'N/A';
+                } else {
                     $system_type = $system_type_result[0]->value;
-                }   
+                }
+                
+                
 
                 $temp_data = array();
                 $temp_data[] = $iserve->ticket_no;
