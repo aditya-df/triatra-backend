@@ -37,7 +37,7 @@ class HelpdeskReportsController extends BaseController
                     ost_department.id,
                     ost_department.name
                     FROM
-                        ost_department
+                        `ost_department`
                     ORDER BY
                         ost_department.id ASC");
 
@@ -56,7 +56,7 @@ class HelpdeskReportsController extends BaseController
 
         try {
 
-            if ($dept_id == 5) { // dipakai untuk Dept MKT Unit
+            if ($dept_id == 5) {
                 $query = "SELECT
                             ost_ticket.number AS 'ticket_no',
                             ost_ticket_priority.priority_desc AS 'priority',
@@ -77,10 +77,10 @@ class HelpdeskReportsController extends BaseController
                             ost_ticket.closed as 'closed_at',
                             ost_ticket.ticket_id as 'object_id'
                             FROM
-                                ost_ticket
+                                `ost_ticket`
                             INNER JOIN ost_user ON ost_user.id = ost_ticket.user_id
                             INNER JOIN ost_department ON ost_department.id = ost_ticket.dept_id
-                            INNER JOIN ost_ticket_cdata ON ost_ticket_cdata.ticket_id = ost_ticket.ticket_id
+                            INNER JOIN ost_ticket__cdata ON ost_ticket__cdata.ticket_id = ost_ticket.ticket_id
                             INNER JOIN ost_ticket_priority ON ost_ticket_priority.priority_id = ost_ticket__cdata.priority
                             INNER JOIN ost_staff ON ost_staff.staff_id = ost_ticket.staff_id
                             INNER JOIN ost_help_topic ON ost_help_topic.topic_id = ost_ticket.topic_id
@@ -109,7 +109,6 @@ class HelpdeskReportsController extends BaseController
                     "due_date",
                     "closed_at",
                     "status_due", // closed_at - created_at 
-                    "sla_days",
                     "product_group"
                 );
             } else {
@@ -131,25 +130,20 @@ class HelpdeskReportsController extends BaseController
                             ost_ticket.duedate as 'due_date', 
                             -- DATE_ADD(ost_ticket.created, INTERVAL ost_sla.grace_period HOUR) AS 'due_date',
                             ost_ticket.closed as 'closed_at',
-
-                            (SELECT value FROM ost_form_entry_values 
-                            WHERE ost_form_entry_values.entry_id = ost_form_entry.id 
-                            AND ost_form_entry_values.field_id = 36) AS 'sub_class_system',
-                            (SELECT value FROM ost_form_entry_values 
-                            WHERE ost_form_entry_values.entry_id = ost_form_entry.id 
-                            AND ost_form_entry_values.field_id = 37) AS 'system_type'
-                            
+                            ost_form_entry_values.value AS 'sub_class_system',
+                            ost_form_entry_values.value AS 'system_type'
                             FROM
-                                ost_ticket
+                                `ost_ticket`
                             INNER JOIN ost_user ON ost_user.id = ost_ticket.user_id
                             INNER JOIN ost_department ON ost_department.id = ost_ticket.dept_id
-                            INNER JOIN ost_ticket_cdata ON ost_ticket_cdata.ticket_id = ost_ticket.ticket_id
+                            INNER JOIN ost_ticket__cdata ON ost_ticket__cdata.ticket_id = ost_ticket.ticket_id
                             INNER JOIN ost_ticket_priority ON ost_ticket_priority.priority_id = ost_ticket__cdata.priority
                             INNER JOIN ost_staff ON ost_staff.staff_id = ost_ticket.staff_id
                             INNER JOIN ost_help_topic ON ost_help_topic.topic_id = ost_ticket.topic_id
                             INNER JOIN ost_sla ON ost_sla.id = ost_ticket.sla_id
                             INNER JOIN ost_form_entry ON ost_form_entry.object_id = ost_ticket.ticket_id
                             INNER JOIN ost_form_entry_values ON ost_form_entry_values.entry_id = ost_form_entry.id  
+
                             WHERE
                             ost_ticket.created BETWEEN ? AND ?
                             AND
@@ -206,8 +200,27 @@ class HelpdeskReportsController extends BaseController
                     } else {
                         $status_due = 'Overdue';
                     }
-
                 }
+
+                $sub_class_system = '';
+                $query_sub_class_system = "SELECT ost_form_entry_values.value
+                                        FROM ost_form_entry_values
+                                        INNER JOIN ost_form_entry ON ost_form_entry_values.entry_id = ost_form_entry.id
+                                        WHERE ost_form_entry.object_id = ? AND ost_form_entry_values.field_id = 36";
+                $sub_class_system_result = DB::connection('iserve')->select($query_sub_class_system, [$iserve->ticket_id]);
+                if (!empty($sub_class_system_result)) {
+                    $sub_class_system = $sub_class_system_result[0]->value;
+                }
+
+                $system_type = '';
+                $query_system_type = "SELECT ost_form_entry_values.value
+                                    FROM ost_form_entry_values
+                                    INNER JOIN ost_form_entry ON ost_form_entry_values.entry_id = ost_form_entry.id
+                                    WHERE ost_form_entry.object_id = ? AND ost_form_entry_values.field_id = 37";
+                $system_type_result = DB::connection('iserve')->select($query_system_type, [$iserve->ticket_id]);
+                if (!empty($system_type_result)) {
+                    $system_type = $system_type_result[0]->value;
+                }   
 
                 $temp_data = array();
                 $temp_data[] = $iserve->ticket_no;
@@ -225,14 +238,13 @@ class HelpdeskReportsController extends BaseController
                 $temp_data[] = $iserve->due_date;
                 $temp_data[] = $iserve->closed_at;
                 $temp_data[] = $status_due;
- 
+
                 if ($dept_id == 4) {
-                    $temp_data[] = $iserve->sub_class_system;
-                    $temp_data[] = $iserve->system_type;    
+                    $temp_data[] = $sub_class_system;
+                    $temp_data[] = $system_type;
                 }
 
                 if ($dept_id == 5) {
-                    $temp_data[] = floatval($iserve->sla_plan)/8;
                     $query2 = "SELECT
                             ost_form_entry_values.value
                         FROM
@@ -273,7 +285,7 @@ class HelpdeskReportsController extends BaseController
             }
 
             $worksheet->fromArray($dataRows);
-            
+
             $headerStyle = [
                 'font' => ['bold' => true],
                 'fill' => [
@@ -298,11 +310,9 @@ class HelpdeskReportsController extends BaseController
             return response($excelData);
 
             // return $iserves;
-
-            // test
             
         } catch (\Throwable $th) {
             return $th;
         }
     }
-} 
+}
