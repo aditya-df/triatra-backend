@@ -109,6 +109,7 @@ class HelpdeskReportsController extends BaseController
                     "due_date",
                     "closed_at",
                     "status_due", // closed_at - created_at 
+                    "sla_days",
                     "product_group"
                 );
             } else {
@@ -231,6 +232,7 @@ class HelpdeskReportsController extends BaseController
                 }
 
                 if ($dept_id == 5) {
+                    $temp_data[] = floatval($iserve->sla_plan)/8;
                     $query2 = "SELECT
                             ost_form_entry_values.value
                         FROM
