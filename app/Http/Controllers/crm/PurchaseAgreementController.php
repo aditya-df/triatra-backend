@@ -46,7 +46,7 @@ class PurchaseAgreementController extends Controller
     {
         $rules = $filterObj['filters']["rules"];
         $combinator = $filterObj['filters']["combinator"];
-
+    
         $conditions = collect($rules)->map(function ($rule) {
             if (isset($rule['rules'])) {
                 // Handle nested rules
@@ -57,7 +57,7 @@ class PurchaseAgreementController extends Controller
                 $value = $rule['value'];
                 $operator = $rule['operator'];
                 $condition = '';
-
+    
                 switch ($operator) {
                     case '=':
                         $operatorValue = '=';
@@ -83,7 +83,11 @@ class PurchaseAgreementController extends Controller
                             $condition = "trx_quotes.quote_number_id_crm LIKE '%$value%'";
                         }
                         if ($field == 'latest_status') {
-                            $condition = "trx_purchase_agreements.latest_status LIKE '%$value%'";
+                            if (strpos($value, 'Rejected') !== false) {
+                                $condition = "trx_purchase_agreements.latest_status LIKE '%Rejected%'";
+                            } else {
+                                $condition = "trx_purchase_agreements.latest_status LIKE '%$value%'";
+                            }
                         }
                         if ($field == 'pjb_id') {
                             $condition = "trx_purchase_agreements.agreement_number LIKE '%$value%'";
@@ -114,7 +118,7 @@ class PurchaseAgreementController extends Controller
                         }
                         break;
                 }
-
+    
                 if ($condition) {
                     return $condition;
                 } else {
@@ -132,9 +136,10 @@ class PurchaseAgreementController extends Controller
                 }
             }
         });
-
+    
         return $conditions->implode(" $combinator ");
     }
+    
 
     function filterDataArray($data, $parameter, $value)
     {
@@ -1387,7 +1392,7 @@ class PurchaseAgreementController extends Controller
             LEFT JOIN trx_quotes ON trx_purchase_agreements.quote_id = trx_quotes.id
             WHERE trx_quotes.employee_id = $get_emp->id
         ";
-    
+        
         $baseQueryAddendum = "
             SELECT COUNT(*) as total
             FROM trx_addendums
@@ -1395,20 +1400,20 @@ class PurchaseAgreementController extends Controller
             LEFT JOIN trx_quotes ON trx_purchase_agreements.quote_id = trx_quotes.id
             WHERE trx_quotes.employee_id = $get_emp->id
         ";
-    
+        
         if ($year) {    
             $baseQueryPurchaseAgreement .= " AND YEAR(trx_purchase_agreements.created_at) = $year";
             $baseQueryAddendum .= " AND YEAR(trx_addendums.created_at) = $year";
         }
-    
+        
         if ($month) {
             $baseQueryPurchaseAgreement .= " AND MONTH(trx_purchase_agreements.created_at) = $month";
             $baseQueryAddendum .= " AND MONTH(trx_addendums.created_at) = $month";
         }
-    
+        
         $countPurchaseAgreement = DB::connection('crm')->select($baseQueryPurchaseAgreement)[0]->total;
         $countAddendum = DB::connection('crm')->select($baseQueryAddendum)[0]->total;
-    
+        
         return response()->json([
             'data' => [
                 'totalPjb' => $countPurchaseAgreement,
@@ -5441,6 +5446,7 @@ class PurchaseAgreementController extends Controller
         return response()->json(['status' => 200, 'values' => 'Rejected Successfully!']);
     }
 
+
     public function approvalMonitoring(Request $request)
     {
         $year = $request->year;
@@ -5459,7 +5465,7 @@ class PurchaseAgreementController extends Controller
         AND latest_status NOT REGEXP 'fully approved'";
         
 
-        $whereCompleted = $query . " AND (trx_purchase_agreements.latest_status = 'Completed' OR trx_purchase_agreements.latest_status = 'Fully Approved')";
+        $whereCompleted = $query . " AND trx_purchase_agreements.latest_status = 'Completed'";
         $whereBySales = $query . " AND latest_status REGEXP '(^|[^a-zA-Z])sales([^a-zA-Z]|$)'";
         $whereByFinance = $query . " AND latest_status REGEXP '(^|[^a-zA-Z])finance([^a-zA-Z]|$)'";
         $whereByLegal = $query . " AND latest_status REGEXP '(^|[^a-zA-Z])legal([^a-zA-Z]|$)'";
