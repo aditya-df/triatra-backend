@@ -2618,7 +2618,7 @@ class ApprovalsController extends BaseController
                                         $apv_id_to_summary .= ',' . $update_mtc_det->approval_id;
                                     }
 
-                                    $result_values['message'] = "Successfully processed! | ".$count_process;
+                                    $result_values['message'] = "Successfully processed!";
                                     $result_values['status_process'] = "success";
                                 } else {
                                     return response()->json(['status' => 200, 'values' => array('status_process' => 'error', 'message' => 'Error to Save MTC')]);
