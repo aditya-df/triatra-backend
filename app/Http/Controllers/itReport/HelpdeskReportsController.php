@@ -130,8 +130,14 @@ class HelpdeskReportsController extends BaseController
                             ost_ticket.duedate as 'due_date', 
                             -- DATE_ADD(ost_ticket.created, INTERVAL ost_sla.grace_period HOUR) AS 'due_date',
                             ost_ticket.closed as 'closed_at',
-                            ost_form_entry_values.value AS 'sub_class_system',
-                            ost_form_entry_values.value AS 'system_type'
+
+                            (SELECT value FROM ost_form_entry_values 
+                            WHERE ost_form_entry_values.entry_id = ost_form_entry.id 
+                            AND ost_form_entry_values.field_id = 36) AS 'sub_class_system',
+                            (SELECT value FROM ost_form_entry_values 
+                            WHERE ost_form_entry_values.entry_id = ost_form_entry.id 
+                            AND ost_form_entry_values.field_id = 37) AS 'system_type'
+                            
                             FROM
                                 `ost_ticket`
                             INNER JOIN ost_user ON ost_user.id = ost_ticket.user_id
@@ -143,7 +149,6 @@ class HelpdeskReportsController extends BaseController
                             INNER JOIN ost_sla ON ost_sla.id = ost_ticket.sla_id
                             INNER JOIN ost_form_entry ON ost_form_entry.object_id = ost_ticket.ticket_id
                             INNER JOIN ost_form_entry_values ON ost_form_entry_values.entry_id = ost_form_entry.id  
-
                             WHERE
                             ost_ticket.created BETWEEN ? AND ?
                             AND
@@ -200,34 +205,8 @@ class HelpdeskReportsController extends BaseController
                     } else {
                         $status_due = 'Overdue';
                     }
-                }
 
-                $sub_class_system = '';
-                $query_sub_class_system = "SELECT ost_form_entry_values.value
-                                        FROM ost_form_entry_values
-                                        INNER JOIN ost_form_entry ON ost_form_entry_values.entry_id = ost_form_entry.id
-                                        WHERE ost_form_entry.object_id = ? AND ost_form_entry_values.field_id = 36";
-                $sub_class_system_result = DB::connection('iserve')->select($query_sub_class_system, [$iserve->ticket_id]);
-                if (empty($sub_class_system_result)) {
-                    $sub_class_system = 'N/A';
-                } else {
-                    $sub_class_system = $sub_class_system_result[0]->value;
                 }
-                
-
-                $system_type = '';
-                $query_system_type = "SELECT ost_form_entry_values.value
-                                    FROM ost_form_entry_values
-                                    INNER JOIN ost_form_entry ON ost_form_entry_values.entry_id = ost_form_entry.id
-                                    WHERE ost_form_entry.object_id = ? AND ost_form_entry_values.field_id = 37";
-                $system_type_result = DB::connection('iserve')->select($query_system_type, [$iserve->ticket_id]);
-                if (empty($system_type_result)) {
-                    $system_type = 'N/A';
-                } else {
-                    $system_type = $system_type_result[0]->value;
-                }
-                
-                
 
                 $temp_data = array();
                 $temp_data[] = $iserve->ticket_no;
@@ -245,10 +224,10 @@ class HelpdeskReportsController extends BaseController
                 $temp_data[] = $iserve->due_date;
                 $temp_data[] = $iserve->closed_at;
                 $temp_data[] = $status_due;
-
+ 
                 if ($dept_id == 4) {
-                    $temp_data[] = $sub_class_system;
-                    $temp_data[] = $system_type;
+                    $temp_data[] = $iserve->sub_class_system;
+                    $temp_data[] = $iserve->system_type;    
                 }
 
                 if ($dept_id == 5) {
@@ -292,7 +271,7 @@ class HelpdeskReportsController extends BaseController
             }
 
             $worksheet->fromArray($dataRows);
-
+            
             $headerStyle = [
                 'font' => ['bold' => true],
                 'fill' => [
