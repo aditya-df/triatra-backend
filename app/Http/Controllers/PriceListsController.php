@@ -221,6 +221,78 @@
                                     }
                                     break;
 
+                                    case 'PCPS':
+                                        try {
+                                            $options = [
+                                                'use_function_desc_cache' => false,
+                                            ];
+                                            $c = new SapConnection($config, $options);
+                        
+                                            $error_log = "error:access function SAP";
+                                            $f = $c->getFunction('RFC_READ_TABLE');
+                                            $result_query = $f->invoke([
+                                                'QUERY_TABLE' => 'A306',
+                                                'DELIMITER' => '|',
+                                                'OPTIONS' => [
+                                                    [
+                                                        "TEXT" => "DATAB <= '$price_date' AND DATBI >= '$price_date' "
+                                                    ],
+                                                    [
+                                                        "TEXT" => "AND MATNR = '$material' "
+                                                    ],
+                                                    [
+                                                        "TEXT" => "AND KSCHL = '$condition_type'"
+                                                    ]
+                                                ],
+                                                'FIELDS' => [
+                                                    [
+                                                        "FIELDNAME" => "KNUMH"
+                                                    ],
+                                                    [
+                                                        "FIELDNAME" => "MATNR"
+                                                    ],
+                                                    [
+                                                        "FIELDNAME" => "DATAB"
+                                                    ],
+                                                    [
+                                                        "FIELDNAME" => "DATBI"
+                                                    ]
+                                                ]
+                                            ]);
+                                            if (count($result_query['DATA']) > 0) {
+                                                $exp_result = explode('|',$result_query['DATA'][0]['WA']);
+                                                $f = $c->getFunction('RFC_READ_TABLE');
+                                                $result_query2 = $f->invoke([
+                                                    'QUERY_TABLE' => 'KONP',
+                                                    'DELIMITER' => '|',
+                                                    'OPTIONS' => [
+                                                        [
+                                                            "TEXT" => "KNUMH = '$exp_result[0]'"
+                                                        ]
+                                                    ],
+                                                    'FIELDS' => [
+                                                        [
+                                                            "FIELDNAME" => "KBETR"
+                                                        ],
+                                                        [
+                                                            "FIELDNAME" => "KNUMH"
+                                                        ]
+                                                    ]
+                                                ]);
+                                                $exp_result2 = explode('|',$result_query2['DATA'][0]['WA']);
+                                                $price = floatval($exp_result2[0]);
+                                                $data['result'] = $price*100;
+                                                $data['message'] = 'Successfully processed!';
+                                            } else {
+                                                $data['result'] = 'Cost Price Not Found';
+                                                $data['message'] = $error_log;
+                                            }
+                                        } catch(SapException $ex) {
+                                            $data['result'] = $error_log;
+                                            $data['message'] = $ex->getMessage();
+                                        }
+                                        break;
+                            
                                 default:
                                     $data['result'] = NULL;
                                     $data['message'] = 'Invalid Price List Type Parameter!';

@@ -2576,131 +2576,30 @@ class ApprovalsController extends BaseController
                     $final_confirmation = "X";
                 }
 
-                $config = [
-                    'ashost' => env('SAP_AHOST'),
-                    'sysnr' => env('SAP_SYSNR'),
-                    'client' => env('SAP_CLIENT'),
-                    'user' => env('SAP_USER'),
-                    'passwd' => env('SAP_PASSWORD'),
-                    'trace' => SapConnection::TRACE_LEVEL_OFF,
-                ];
-
                 try {
-                    $options = [
-                        'use_function_desc_cache' => false,
-                    ];
-                    $c = new SapConnection($config, $options);
-                    $f = $c->getFunction('BAPI_ALM_CONF_CREATE');
+                    
+                    $message = $this->approvalToSAP($result->nrp, $hours_duration, $work_order, $operation_no, $created_at, $personnel_number, $operation, $final_confirmation);
 
-                    if (substr($result->nrp, 0, 1) === "1") {
-                        $hours_duration_labor = $hours_duration;
-                        $hours_duration_subcont = 0;
-                    } else {
-                        $hours_duration_labor = 0;
-                        $hours_duration_subcont = $hours_duration;
+                    $count_process = 0;
+                    // return $message;
+                    while ($message['status'] == 'already' && $count_process <= 10) {
+                        $message = $this->approvalToSAP($result->nrp, $hours_duration, $work_order, $operation_no, $created_at, $personnel_number, $operation, $final_confirmation);
+                        $count_process++;
                     }
-
-                    $time_ticket = array(
-                        [
-                            "ORDERID" => $work_order,
-                            "OPERATION" => $operation_no,
-                            "POSTG_DATE" => date("Ymd"),
-                            "EXEC_START_DATE" => $created_at,
-                            "EXEC_FIN_DATE" => $created_at,
-                            "PERS_NO" => $personnel_number,
-                            "UN_WORK" => 'H',
-                            "CONF_TEXT" => $operation,
-                            "ACT_TYPE" => "1001", // labor
-                            "ACT_WORK" => round($hours_duration_labor, 2),
-                            "FIN_CONF" => $final_confirmation
-                        ],
-                        [
-                            "ORDERID" => $work_order,
-                            "OPERATION" => $operation_no,
-                            "POSTG_DATE" => date("Ymd"),
-                            "EXEC_START_DATE" => $created_at,
-                            "EXEC_FIN_DATE" => $created_at,
-                            "PERS_NO" => $personnel_number,
-                            "UN_WORK" => 'H',
-                            "CONF_TEXT" => $operation,
-                            "ACT_TYPE" => "1002", // subcont
-                            "ACT_WORK" => round($hours_duration_subcont, 2),
-                            "FIN_CONF" => $final_confirmation
-                        ],
-                        [
-                            "ORDERID" => $work_order,
-                            "OPERATION" => $operation_no,
-                            "POSTG_DATE" => date("Ymd"),
-                            "EXEC_START_DATE" => $created_at,
-                            "EXEC_FIN_DATE" => $created_at,
-                            "PERS_NO" => $personnel_number,
-                            "UN_WORK" => 'H',
-                            "CONF_TEXT" => $operation,
-                            "ACT_TYPE" => "1003", // DEPRE & AMORT
-                            "ACT_WORK" => round($hours_duration, 2),
-                            "FIN_CONF" => $final_confirmation
-                        ],
-                        [
-                            "ORDERID" => $work_order,
-                            "OPERATION" => $operation_no,
-                            "POSTG_DATE" => date("Ymd"),
-                            "EXEC_START_DATE" => $created_at,
-                            "EXEC_FIN_DATE" => $created_at,
-                            "PERS_NO" => $personnel_number,
-                            "UN_WORK" => 'H',
-                            "CONF_TEXT" => $operation,
-                            "ACT_TYPE" => "1004", // INDIRECT CONSUMABLE
-                            "ACT_WORK" => round($hours_duration, 2),
-                            "FIN_CONF" => $final_confirmation
-                        ],
-                        [
-                            "ORDERID" => $work_order,
-                            "OPERATION" => $operation_no,
-                            "POSTG_DATE" => date("Ymd"),
-                            "EXEC_START_DATE" => $created_at,
-                            "EXEC_FIN_DATE" => $created_at,
-                            "PERS_NO" => $personnel_number,
-                            "UN_WORK" => 'H',
-                            "CONF_TEXT" => $operation,
-                            "ACT_TYPE" => "1005", // OVERHEAD
-                            "ACT_WORK" => round($hours_duration, 2),
-                            "FIN_CONF" => $final_confirmation
-                        ]
-                    );
-
-                    $result_query = $f->invoke([
-                        'TESTRUN' => '',
-                        'POST_WRONG_ENTRIES' => '0',
-                        'TIMETICKETS' => $time_ticket
-                    ]);
-                    $message = $result_query['DETAIL_RETURN'];
-
-                    if (strpos($message[0]['MESSAGE'], 'saved') === false) {
-                        return response()->json(['status' => 200, 'values' => array('status_process' => 'error', 'message' => $message[0]['MESSAGE'])]);
+                    
+                    if ($message['status'] == 'failed' || $message['status'] == 'already') {
+                        return response()->json(['status' => 200, 'values' => array('status_process' => 'error', 'message' => $message['message'])]);
                     } else {
                         $get_data_final_conf = MtcTechnicalDetail::where('activity', '=', $result->activity)
                             ->where('mtc_technical_id', '=', $result->mtc_technical_id)
                             ->where('final_confirmation', '=', 'yes')
                             ->get();
-                        $confirmation_number = '0';
-                        $counter = '';
+
+                        $confirmation_number = $message['message']['confirm'];
+                        $counter = $message['message']['counter'];
 
                         if (count($get_data_final_conf) == 0) {
-                            if (substr($result->nrp, 0, 4) != 'PWST') {
-                                $f_commit = $c->getFunction("BAPI_TRANSACTION_COMMIT");
-                                $f_commit->invoke();
-
-                                $confirmation_number = $message[0]['CONF_NO'];
-                                for ($l = 0; $l < count($message); $l++) {
-                                    if (intval($message[$l]['CONF_NO'] != 0)) {
-                                        if ($counter == '') {
-                                            $counter .= $message[$l]['CONF_CNT'];
-                                        } else {
-                                            $counter .= ',' . $message[$l]['CONF_CNT'];
-                                        }
-                                    }
-                                }
-                            }
+                            
 
                             $update_approval = Approval::find($data_to_save[$k]['approval_id']);
                             $update_approval->processed = 'approved';
@@ -2734,7 +2633,7 @@ class ApprovalsController extends BaseController
                     }
 
                 } catch (\Throwable $th) {
-                    return response()->json(['status' => 200, 'values' => array('status_process' => 'error', 'message' => $th)]);
+                    return response()->json(['status' => 200, 'values' => array('status_process' => 'error', 'message' => 'Error process data : '.$th)]);
                     print_r($th);
                     exit();
 
@@ -2759,6 +2658,136 @@ class ApprovalsController extends BaseController
 
             return response()->json(['status' => 200, 'values' => $result_values]);
         }
+    }
+
+    function approvalToSAP($nrp, $hours_duration, $work_order, $operation_no, $created_at, $personnel_number, $operation, $final_confirmation) {
+        $config = [
+            'ashost' => env('SAP_AHOST'),
+            'sysnr' => env('SAP_SYSNR'),
+            'client' => env('SAP_CLIENT'),
+            'user' => env('SAP_USER'),
+            'passwd' => env('SAP_PASSWORD'),
+            'trace' => SapConnection::TRACE_LEVEL_OFF,
+        ];
+        
+        $options = [
+            'use_function_desc_cache' => false,
+        ];
+        $c = new SapConnection($config, $options);
+        $f = $c->getFunction('BAPI_ALM_CONF_CREATE');
+
+        if (substr($nrp, 0, 1) === "1") {
+            $hours_duration_labor = $hours_duration;
+            $hours_duration_subcont = 0;
+        } else {
+            $hours_duration_labor = 0;
+            $hours_duration_subcont = $hours_duration;
+        }
+
+        $time_ticket = array(
+            [
+                "ORDERID" => $work_order,
+                "OPERATION" => $operation_no,
+                "POSTG_DATE" => date("Ymd"),
+                "EXEC_START_DATE" => $created_at,
+                "EXEC_FIN_DATE" => $created_at,
+                "PERS_NO" => $personnel_number,
+                "UN_WORK" => 'H',
+                "CONF_TEXT" => $operation,
+                "ACT_TYPE" => "1001", // labor
+                "ACT_WORK" => round($hours_duration_labor, 2),
+                "FIN_CONF" => $final_confirmation
+            ],
+            [
+                "ORDERID" => $work_order,
+                "OPERATION" => $operation_no,
+                "POSTG_DATE" => date("Ymd"),
+                "EXEC_START_DATE" => $created_at,
+                "EXEC_FIN_DATE" => $created_at,
+                "PERS_NO" => $personnel_number,
+                "UN_WORK" => 'H',
+                "CONF_TEXT" => $operation,
+                "ACT_TYPE" => "1002", // subcont
+                "ACT_WORK" => round($hours_duration_subcont, 2),
+                "FIN_CONF" => $final_confirmation
+            ],
+            [
+                "ORDERID" => $work_order,
+                "OPERATION" => $operation_no,
+                "POSTG_DATE" => date("Ymd"),
+                "EXEC_START_DATE" => $created_at,
+                "EXEC_FIN_DATE" => $created_at,
+                "PERS_NO" => $personnel_number,
+                "UN_WORK" => 'H',
+                "CONF_TEXT" => $operation,
+                "ACT_TYPE" => "1003", // DEPRE & AMORT
+                "ACT_WORK" => round($hours_duration, 2),
+                "FIN_CONF" => $final_confirmation
+            ],
+            [
+                "ORDERID" => $work_order,
+                "OPERATION" => $operation_no,
+                "POSTG_DATE" => date("Ymd"),
+                "EXEC_START_DATE" => $created_at,
+                "EXEC_FIN_DATE" => $created_at,
+                "PERS_NO" => $personnel_number,
+                "UN_WORK" => 'H',
+                "CONF_TEXT" => $operation,
+                "ACT_TYPE" => "1004", // INDIRECT CONSUMABLE
+                "ACT_WORK" => round($hours_duration, 2),
+                "FIN_CONF" => $final_confirmation
+            ],
+            [
+                "ORDERID" => $work_order,
+                "OPERATION" => $operation_no,
+                "POSTG_DATE" => date("Ymd"),
+                "EXEC_START_DATE" => $created_at,
+                "EXEC_FIN_DATE" => $created_at,
+                "PERS_NO" => $personnel_number,
+                "UN_WORK" => 'H',
+                "CONF_TEXT" => $operation,
+                "ACT_TYPE" => "1005", // OVERHEAD
+                "ACT_WORK" => round($hours_duration, 2),
+                "FIN_CONF" => $final_confirmation
+            ]
+        );
+
+        $result_query = $f->invoke([
+            'TESTRUN' => '',
+            'POST_WRONG_ENTRIES' => '0',
+            'TIMETICKETS' => $time_ticket
+        ]);
+
+        $message = $result_query['DETAIL_RETURN'][0]['MESSAGE'];
+        // return $message;
+        if (strpos($message, 'already') !== false) {
+            return array('status' => "already", 'message' => $message);
+        } else {
+            if (strpos($message, 'saved') !== false) {
+                $counter = '';
+
+                if (substr($nrp, 0, 4) != 'PWST') {
+                    $f_commit = $c->getFunction("BAPI_TRANSACTION_COMMIT");
+                    $f_commit->invoke();
+
+                    $confirmation_number = $result_query['DETAIL_RETURN'][0]['CONF_NO'];
+                    for ($l = 0; $l < count($result_query['DETAIL_RETURN']); $l++) {
+                        if (intval($result_query['DETAIL_RETURN'][$l]['CONF_NO'] != 0)) {
+                            if ($counter == '') {
+                                $counter .= $result_query['DETAIL_RETURN'][$l]['CONF_CNT'];
+                            } else {
+                                $counter .= ',' . $result_query['DETAIL_RETURN'][$l]['CONF_CNT'];
+                            }
+                        }
+                    }
+                }
+
+                return array('status' => "success", 'message' => array('counter' => $counter, 'confirm' => $confirmation_number));
+            } else {
+                return array('status' => "failed", 'message' => $message);
+            }
+        }
+        
     }
 
     public function rejectMtcTechnical(Request $request)
