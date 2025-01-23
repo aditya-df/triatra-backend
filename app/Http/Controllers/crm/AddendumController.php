@@ -1575,7 +1575,7 @@ class AddendumController extends Controller
         AND latest_status NOT REGEXP 'approved by'
         AND latest_status NOT REGEXP 'fully approved'";
 
-        $whereCompleted = $query . " AND trx_purchase_agreements.latest_status = 'Completed'";
+        $whereCompleted = $query . " AND trx_addendums.latest_status = 'Completed'";
         $whereBySales = $query . " AND latest_status REGEXP '(^|[^a-zA-Z])sales([^a-zA-Z]|$)'";
         $whereByFinance = $query . " AND latest_status REGEXP '(^|[^a-zA-Z])finance([^a-zA-Z]|$)'";
         $whereByLegal = $query . " AND latest_status REGEXP '(^|[^a-zA-Z])legal([^a-zA-Z]|$)'";
