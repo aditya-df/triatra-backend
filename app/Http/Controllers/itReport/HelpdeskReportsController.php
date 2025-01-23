@@ -56,7 +56,7 @@ class HelpdeskReportsController extends BaseController
 
         try {
 
-            if ($dept_id == 5) {
+            if ($dept_id == 5) { // dipakai untuk Dept MKT Unit
                 $query = "SELECT
                             ost_ticket.number AS 'ticket_no',
                             ost_ticket_priority.priority_desc AS 'priority',

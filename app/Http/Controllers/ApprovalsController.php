@@ -2225,6 +2225,176 @@ class ApprovalsController extends BaseController
         return $return_values;
     }
 
+    function getSummaryMtcActivity($array_approval_id) // dipakai ketika proses approval desktop multiple SRO & Activity
+    {
+        $query = "SELECT
+                        ord_no.description,
+                        ord_no.order_number,
+                        apv.id as approval_id,
+                        apv.created_at,
+                        mtc_det.hours_duration,
+                        work_hour_det.time_start,
+                        work_hour_det.time_stop,
+                        mtc_work_hour.actual_date,
+                        emp.full_name,
+                        mtc_det.activity,
+                        mtc_det.final_confirmation,
+                        mtc_tech.order_number_id,
+                        mtc_det.id as mtc_det_id,
+                        mtc_det.cancellation_reason
+                    FROM `main-db`.trx_approvals as apv
+                    JOIN `mtc-db`.trx_mtc_technical_details as mtc_det ON apv.trx_id = mtc_det.id
+                    JOIN `mtc-db`.trx_mtc_technicals as mtc_tech ON mtc_det.mtc_technical_id = mtc_tech.id
+                    JOIN `mtc-db`.trx_order_numbers as ord_no ON mtc_tech.order_number_id = ord_no.id
+                    JOIN `mtc-db`.trx_mtc_technical_work_hours as mtc_work_hour ON mtc_det.id = mtc_work_hour.mtc_technical_detail_id
+                    JOIN `main-db`.trx_work_hour_details as work_hour_det ON mtc_work_hour.work_hour_detail_id = work_hour_det.id
+                    JOIN `main-db`.ms_employees as emp ON mtc_tech.employee_id = emp.id
+                    WHERE apv.id IN (" . $array_approval_id . ")
+                    ORDER BY approval_id ASC";
+
+        $query_approvals = DB::connection('main')->select($query);
+        $count_query_approval = count($query_approvals);
+
+        $return_values = array();
+        $submitters = array();
+        $list_activity = array();
+        $activity = array();
+        $cancelation_reason = array();
+
+        $apv_id_to_actv = array();
+        $hour_to_actv = array();
+
+        if ($count_query_approval > 0) {
+
+            $data_approvals = array();
+            $total_hours = 0;
+            $count_data_approval = 0;
+            $temp_aproval_id = '';
+            $order_number_id = array();
+            foreach ($query_approvals as $key) {
+                $order_number_id[] = $key->order_number_id;
+
+                $data_approvals[] = array(
+                    'description' => $key->description,
+                    'approval_id' => $key->approval_id,
+                    'created_at' => $key->created_at,
+                    'hours_duration' => $key->hours_duration,
+                    'time_start' => $key->time_start,
+                    'time_stop' => $key->time_stop,
+                    'actual_date' => $key->actual_date
+                );
+
+                if ($temp_aproval_id == '' || $temp_aproval_id != $key->approval_id) {
+                    $total_hours = $total_hours + floatval($key->hours_duration);
+                    $count_data_approval++;
+                }
+
+                $temp_aproval_id = $key->approval_id;
+
+                if (!isset($submitters[$key->full_name])) {
+                    $submitters[$key->full_name] = $key->full_name;
+                }
+
+                if (!isset($activity[$key->activity])) {
+                    $activity[$key->activity] = $key->activity;
+                    $key_checked = $key->activity.$key->order_number;
+                }
+
+                if (!isset($cancelation_reason[$key->mtc_det_id])) {
+                    $cancelation_reason[$key->mtc_det_id] = array(
+                        'mtc_id' => 'MTC ID : ' . $key->mtc_det_id,
+                        'cancelation_reason' => $key->cancellation_reason
+                    );
+                }
+
+                if (!isset($apv_id_to_actv[$key_checked])) {
+                    if (isset($apv_id_to_actv[$key_checked]['apv_id'])) {
+                        array_push($apv_id_to_actv[$key_checked]['apv_id'],$key->approval_id);
+                    } else {
+                        $apv_id_to_actv[$key_checked]['apv_id'] = [$key->approval_id];
+                    }
+                    $apv_id_to_actv[$key_checked]['hour_total'] = floatval($key->hours_duration);
+                    $apv_id_to_actv[$key_checked]['date_start'] = date("Y-m-d", strtotime($key->actual_date));
+                    $apv_id_to_actv[$key_checked]['date_finish'] = date("Y-m-d", strtotime($key->actual_date));
+                } else {
+                    if (!in_array($key->approval_id, $apv_id_to_actv[$key_checked]['apv_id'])) {
+                        $apv_id_to_actv[$key_checked]['apv_id'][] = $key->approval_id;
+                        $apv_id_to_actv[$key_checked]['hour_total'] = $apv_id_to_actv[$key_checked]['hour_total'] + floatval($key->hours_duration);
+
+                        if (date("Y-m-d", strtotime($key->actual_date)) < $apv_id_to_actv[$key_checked]['date_start']) {
+                            $apv_id_to_actv[$key_checked]['date_start'] = date("Y-m-d", strtotime($key->actual_date));
+                        }
+
+                        if (date("Y-m-d", strtotime($key->actual_date)) > $apv_id_to_actv[$key_checked]['date_finish']) {
+                            $apv_id_to_actv[$key_checked]['date_finish'] = date("Y-m-d", strtotime($key->actual_date));
+                        }
+                    }
+                }
+            }
+
+            usort($data_approvals, function ($a, $b) {
+                $datetimeA = $a['actual_date'] . ' ' . $a['time_start'];
+                $datetimeB = $b['actual_date'] . ' ' . $b['time_start'];
+                return strtotime($datetimeA) - strtotime($datetimeB);
+            });
+
+            $earliest = $data_approvals[0];
+            $latest = $data_approvals[$count_query_approval - 1];
+
+            $submitters = array_values($submitters);
+            $activity = array_values($activity);
+            $cancelation_reason = array_values($cancelation_reason);
+
+            $approval_id_exp = explode(',', $array_approval_id);
+            
+            for ($i = 0; $i < count($activity); $i++) {
+                $get_status_final = MtcTechnicalDetail::select('trx_mtc_technical_details.id', 'cancellation_reason', 'order_number', 'activity', 'final_confirmation')
+                    ->join('trx_mtc_technicals', 'trx_mtc_technical_details.mtc_technical_id', '=', 'trx_mtc_technicals.id')
+                    ->join('trx_order_numbers', 'trx_mtc_technicals.order_number_id', '=', 'trx_order_numbers.id')
+                    ->where('order_number_id', '=', $order_number_id[$i])
+                    ->where('activity', '=', $activity[$i])
+                    // ->where('final_confirmation', '=', 'yes')
+                    ->get();
+                
+                $var_check = $get_status_final[$i]->activity.$get_status_final[$i]->order_number;
+
+                if ($get_status_final[$i]->final_confirmation == 'yes') {
+                    $list_activity[] = array(
+                        'activity' => $activity[$i],
+                        'status_acv' => 'Finish',
+                        'approval_id_actv' => implode(',', $apv_id_to_actv[$var_check]['apv_id']),
+                        'hour_total_actv' => $apv_id_to_actv[$var_check]['hour_total'],
+                        'date_start' => $apv_id_to_actv[$var_check]['date_start'],
+                        'date_finish' => $apv_id_to_actv[$var_check]['date_finish']
+                    );
+                } else {
+                    $list_activity[] = array(
+                        'activity' => $activity[$i],
+                        'status_acv' => 'Not Finish',
+                        'approval_id_actv' => implode(',', $apv_id_to_actv[$var_check]['apv_id']),
+                        'hour_total_actv' => $apv_id_to_actv[$var_check]['hour_total'],
+                        'date_start' => $apv_id_to_actv[$var_check]['date_start'],
+                        'date_finish' => $apv_id_to_actv[$var_check]['date_finish']
+                    );
+                }
+            }
+
+            $return_values = array(
+                'approval_id' => $array_approval_id,
+                'description' => $earliest['description'],
+                'start' => $earliest['actual_date'] . ' - ' . $earliest['time_start'],
+                'stop' => $latest['actual_date'] . ' - ' . $latest['time_start'],
+                'mtc_count' => $count_data_approval,
+                'duration' => $total_hours,
+                'submitters' => $submitters,
+                'list_activity' => $list_activity,
+                'cancelation_reason' => $cancelation_reason
+            );
+        }
+
+        return $return_values;
+    }
+
     public function listSummaryApprovalMtc(Request $request)
     {
         $data = $request->all();
@@ -2253,7 +2423,6 @@ class ApprovalsController extends BaseController
             return response()->json(['status' => 200, 'values' => $return_values]);
         } else {
             return response()->json(['status' => 200, 'values' => 'No Data Found!']);
-
         }
     }
 
@@ -2853,7 +3022,7 @@ class ApprovalsController extends BaseController
             for ($i = 0; $i < count($get_data_approval_id); $i++) {
                 $return_values[] = array(
                     'order_number' => $get_data_approval_id[$i]['order_number'],
-                    'data_item' => $this->getSummaryMtc($get_data_approval_id[$i]['approval_id'])
+                    'data_item' => $this->getSummaryMtcActivity($get_data_approval_id[$i]['approval_id'])
                 );
             }
         }
