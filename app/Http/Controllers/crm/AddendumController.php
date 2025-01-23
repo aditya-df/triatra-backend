@@ -1575,11 +1575,11 @@ class AddendumController extends Controller
         AND latest_status NOT REGEXP 'approved by'
         AND latest_status NOT REGEXP 'fully approved'";
 
-        $whereCompleted = $query." AND (latest_status = 'Fully Approved' OR latest_status = 'Completed' OR latest_status = 'Waiting to upload')";
-        $whereBySales = $query." AND latest_status REGEXP '(^|[^a-zA-Z])sales([^a-zA-Z]|$)'";
-        $whereByFinance = $query." AND latest_status REGEXP '(^|[^a-zA-Z])finance([^a-zA-Z]|$)'";
-        $whereByLegal = $query." AND latest_status REGEXP '(^|[^a-zA-Z])legal([^a-zA-Z]|$)'";
-        $whereByBod = $query." AND latest_status REGEXP '(^|[^a-zA-Z])bod([^a-zA-Z]|$)'";
+        $whereCompleted = $query . " AND trx_purchase_agreements.latest_status = 'Completed'";
+        $whereBySales = $query . " AND latest_status REGEXP '(^|[^a-zA-Z])sales([^a-zA-Z]|$)'";
+        $whereByFinance = $query . " AND latest_status REGEXP '(^|[^a-zA-Z])finance([^a-zA-Z]|$)'";
+        $whereByLegal = $query . " AND latest_status REGEXP '(^|[^a-zA-Z])legal([^a-zA-Z]|$)'";
+        $whereByBod = $query . " AND latest_status REGEXP '(^|[^a-zA-Z])bod([^a-zA-Z]|$)'";
         $whereByMarketing = $query . " AND latest_status REGEXP '(^|[^a-zA-Z])marketing([^a-zA-Z]|$)'";
         $whereByRejected = $query . " AND latest_status REGEXP '(^|[^a-zA-Z])rejected([^a-zA-Z]|$)'";
         $whereByFullApprove = $query . " AND latest_status REGEXP '(^|[^a-zA-Z])fully([^a-zA-Z]|$)'";
