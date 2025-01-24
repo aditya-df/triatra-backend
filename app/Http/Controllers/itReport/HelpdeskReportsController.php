@@ -132,14 +132,13 @@ class HelpdeskReportsController extends BaseController
                             -- DATE_ADD(ost_ticket.created, INTERVAL ost_sla.grace_period HOUR) AS 'due_date',
                             ost_ticket.closed as 'closed_at',
 
-                            (SELECT value FROM ost_form_entry_values 
+                           (SELECT DISTINCT value FROM ost_form_entry_values 
                             WHERE ost_form_entry_values.entry_id = ost_form_entry.id 
-                            AND ost_form_entry_values.field_id = 36 
-                            LIMIT 1) AS 'sub_class_system',
-                            (SELECT value FROM ost_form_entry_values 
+                            AND ost_form_entry_values.field_id = 36 LIMIT 1) AS 'sub_class_system',
+                            (SELECT DISTINCT value FROM ost_form_entry_values 
                             WHERE ost_form_entry_values.entry_id = ost_form_entry.id 
-                            AND ost_form_entry_values.field_id = 37 
-                            LIMIT 1) AS 'system_type'
+                            AND ost_form_entry_values.field_id = 37 LIMIT 1) AS 'system_type'
+
                             
                             FROM
                                 `ost_ticket`
@@ -182,8 +181,6 @@ class HelpdeskReportsController extends BaseController
 
             
             $iserves = DB::connection('iserve')->select($query, array($start_date, $end_date));
-            
-            
 
             $workbook = new Spreadsheet();
             $worksheet = $workbook->getActiveSheet();
