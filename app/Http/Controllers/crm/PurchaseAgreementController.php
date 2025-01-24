@@ -120,10 +120,7 @@ class PurchaseAgreementController extends Controller
                     if ($field == 'quote_id') {
                         return "trx_quotes.quote_number_id_crm $operatorValue '$value'";
                     } elseif ($field == 'latest_status') {
-                        if (strpos($value, 'Rejected') !== false) {
-                            return "trx_purchase_agreements.latest_status LIKE '%Rejected%'";
-                        }
-                        return "trx_purchase_agreements.latest_status $operatorValue '$value'";
+                        return "trx_purchase_agreements.latest_status LIKE '%$value%'";
                     } elseif ($field == 'pjb_id') {
                         return "trx_purchase_agreements.agreement_number $operatorValue '$value'";
                     } else if ($field == 'pjb_type') {
