@@ -231,7 +231,7 @@
                                             $error_log = "error:access function SAP";
                                             $f = $c->getFunction('RFC_READ_TABLE');
                                             $result_query = $f->invoke([
-                                                'QUERY_TABLE' => 'A306',
+                                                'QUERY_TABLE' => 'A305',
                                                 'DELIMITER' => '|',
                                                 'OPTIONS' => [
                                                     [
