@@ -624,7 +624,7 @@ class WorkOrderLettersController extends Controller
                     <br>
                     <p>We appreciate your prompt approval to ensure the smooth continuation of the service order process.</p>
                     <br>
-                    <p>You can view the detailed request in the Dikantor Apps.</p>
+                    <p>You can view the detailed request in the <a href='" . $urlMobile->value . "'>Dikantor Mobile</a> & <a href='$urlDesktop'>Dikantor Desktop</a>.</p>
                     <br>
                     <a href='https://dikantor-desktop.triatra.co.id'></a>
                     <br>
