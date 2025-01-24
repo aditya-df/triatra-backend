@@ -949,14 +949,14 @@ class PurchaseAgreementController extends Controller
         $userId = $auth->userId;
         $get_emp = Employee::where('user_id', $userId)->first();
 
+        $year = $request->year;
+        $month = $request->month;
         $status = $request->status;
         $per_page = $request->per_page;
         $page = $request->page;
         $sort_by = $request->sort_by ?? 'created_at';
         $sort_type = $request->sort_type ?? 'desc';
         $filters = $request->filters;
-        $year = $request->year;
-        $month = $request->month;
         $latest_status = $request->latest_status;
 
         switch ($sort_by) {
@@ -1023,8 +1023,11 @@ class PurchaseAgreementController extends Controller
             ";
 
         if ($status == 'active') {
-            $specialWhere = "((trx_purchase_agreements.latest_status = 'Fully Approved' AND trx_quotes.employee_id = $get_emp->id ) OR (trx_purchase_agreements.latest_status = 'Completed' AND trx_quotes.employee_id = $get_emp->id ) OR (trx_purchase_agreements.latest_status = 'Waiting to upload' AND trx_quotes.employee_id = $get_emp->id ))";
-           
+            if (!$latest_status) {
+                $specialWhere = "((trx_purchase_agreements.latest_status = 'Fully Approved' AND trx_quotes.employee_id = $get_emp->id ) OR (trx_purchase_agreements.latest_status = 'Completed' AND trx_quotes.employee_id = $get_emp->id ) OR (trx_purchase_agreements.latest_status = 'Waiting to upload' AND trx_quotes.employee_id = $get_emp->id ))";
+            } else {
+                $specialWhere = "(trx_purchase_agreements.latest_status LIKE '%$latest_status%')";
+            }
             if ($whereCondition || $specialWhere) {
                 $countQuery .= " WHERE ";
                 $conditions = [];
@@ -1105,7 +1108,7 @@ class PurchaseAgreementController extends Controller
             if (!$latest_status) {
                 $specialWhere = "((trx_purchase_agreements.latest_status LIKE 'In Progress%' AND trx_quotes.employee_id = $get_emp->id ) OR (trx_purchase_agreements.latest_status LIKE 'Pending%' AND trx_quotes.employee_id = $get_emp->id) OR (trx_purchase_agreements.latest_status LIKE 'Rejected%' AND trx_quotes.employee_id = $get_emp->id))";
             } else {
-                $specialWhere = "(trx_purchase_agreements.latest_status LIKE '$latest_status%')";
+                $specialWhere = "(trx_purchase_agreements.latest_status LIKE '%$latest_status%')";
             }
             
             if ($whereCondition || $specialWhere) {
@@ -1185,7 +1188,12 @@ class PurchaseAgreementController extends Controller
         
         } else {
             if ($position_name === "BUSINESS CONSULTANT") {
-                $specialWhere = "(trx_purchase_agreements.latest_status != 'Fully Approved' AND trx_purchase_agreements.latest_status != 'Completed' AND trx_purchase_agreements.latest_status != 'Waiting to upload') AND (trx_quotes.employee_id = $get_emp->id)";
+                if (!$latest_status) {
+                    $specialWhere = "(trx_purchase_agreements.latest_status != 'Fully Approved' AND trx_purchase_agreements.latest_status != 'Completed' AND trx_purchase_agreements.latest_status != 'Waiting to upload') AND (trx_quotes.employee_id = $get_emp->id)";
+                } else {
+                    $specialWhere = "(trx_purchase_agreements.latest_status LIKE '%$latest_status%')";
+                }
+
                 if ($whereCondition || $specialWhere) {
                     $countQuery .= " WHERE ";
                     $conditions = [];
@@ -1194,6 +1202,9 @@ class PurchaseAgreementController extends Controller
                     }
                     if ($specialWhere) {
                         $conditions[] = $specialWhere;
+                    }
+                    if ($year || $month) {
+                        $conditions[] = "(YEAR(trx_purchase_agreements.created_at) = $year AND MONTH(trx_purchase_agreements.created_at) = $month)";
                     }
 
                     $countQuery .= implode(' AND ', $conditions);
@@ -1209,6 +1220,10 @@ class PurchaseAgreementController extends Controller
                     if ($specialWhere) {
                         $conditions[] = $specialWhere;
                     }
+                    if ($year || $month) {
+                        $conditions[] = "(YEAR(trx_purchase_agreements.created_at) = $year AND MONTH(trx_purchase_agreements.created_at) = $month)";
+                    }
+
                     $dataQuery .= implode(" AND ", $conditions);
                 }
 
@@ -1281,6 +1296,9 @@ class PurchaseAgreementController extends Controller
                     if ($specialWhere) {
                         $conditions[] = $specialWhere;
                     }
+                    if ($year || $month) {
+                        $conditions[] = "(YEAR(trx_purchase_agreements.created_at) = $year AND MONTH(trx_purchase_agreements.created_at) = $month)";
+                    }
 
                     $countQuery .= implode(' AND ', $conditions);
                 }
@@ -1311,6 +1329,10 @@ class PurchaseAgreementController extends Controller
                     if ($specialWhere) {
                         $conditions[] = $specialWhere;
                     }
+                    if ($year || $month) {
+                        $conditions[] = "(YEAR(trx_purchase_agreements.created_at) = $year AND MONTH(trx_purchase_agreements.created_at) = $month)";
+                    }
+
                     $dataQuery .= implode(" AND ", $conditions);
                 }
 
