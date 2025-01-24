@@ -46,7 +46,7 @@ class PurchaseAgreementController extends Controller
     {
         $rules = $filterObj['filters']["rules"];
         $combinator = $filterObj['filters']["combinator"];
-    
+
         $conditions = collect($rules)->map(function ($rule) {
             if (isset($rule['rules'])) {
                 // Handle nested rules
@@ -57,7 +57,7 @@ class PurchaseAgreementController extends Controller
                 $value = $rule['value'];
                 $operator = $rule['operator'];
                 $condition = '';
-    
+
                 switch ($operator) {
                     case '=':
                         $operatorValue = '=';
@@ -114,13 +114,14 @@ class PurchaseAgreementController extends Controller
                         }
                         break;
                 }
+
                 if ($condition) {
                     return $condition;
                 } else {
                     if ($field == 'quote_id') {
                         return "trx_quotes.quote_number_id_crm $operatorValue '$value'";
                     } elseif ($field == 'latest_status') {
-                        return "trx_purchase_agreements.latest_status LIKE '%$value%'";
+                        return "trx_purchase_agreements.latest_status $operatorValue '$value'";
                     } elseif ($field == 'pjb_id') {
                         return "trx_purchase_agreements.agreement_number $operatorValue '$value'";
                     } else if ($field == 'pjb_type') {
@@ -131,7 +132,7 @@ class PurchaseAgreementController extends Controller
                 }
             }
         });
-    
+
         return $conditions->implode(" $combinator ");
     }
     
@@ -4903,7 +4904,7 @@ class PurchaseAgreementController extends Controller
                         if ($type === "approval-pjb") {
                             $number_pjb = $trxData->agreement_number;
                             $pjb_id = $trxData->id;
-                            $trxdataID = $trxdata->id;
+                            $trxdataID = $trxData->id;
                             $transaction_type = "pjb_generated";
 
                             $recipients = explode(',', env('EMAIL_APPROVAL'));
@@ -4969,7 +4970,7 @@ class PurchaseAgreementController extends Controller
 
                             $number_pjb = $trxData->agreement_number;
                             $pjb_id = $trxData->id;
-                            $trxdataID = $trxdata->id;
+                            $trxdataID = $trxData->id;
                             $transaction_type = "pjb_addendum";
 
                             $recipients = explode(',', env('EMAIL_APPROVAL'));
@@ -5574,7 +5575,7 @@ class PurchaseAgreementController extends Controller
                 if (!$latest_status) {
                     $specialWhere = "(trx_purchase_agreements.latest_status LIKE 'Rejected%' OR trx_purchase_agreements.latest_status LIKE 'Pending%' OR trx_purchase_agreements.latest_status LIKE 'In Progress%')";
                 } else {
-                    $specialWhere = "(trx_purchase_agreements.latest_status LIKE '$latest_status%')";
+                    $specialWhere = "(trx_purchase_agreements.latest_status LIKE '%$latest_status%')";
                 }
             
                 if ($whereCondition || $specialWhere) {
@@ -5645,8 +5646,12 @@ class PurchaseAgreementController extends Controller
                     ]);
                 }
            } else if ($status == 'active') {
-                $specialWhere = "(trx_purchase_agreements.latest_status = 'Completed' OR trx_purchase_agreements.latest_status = 'Fully Approved')";
-                
+                if (!$latest_status) {  
+                    $specialWhere = "(trx_purchase_agreements.latest_status = 'Completed' OR trx_purchase_agreements.latest_status = 'Fully Approved')";
+                } else {
+                    $specialWhere = "(trx_purchase_agreements.latest_status LIKE '%$latest_status%')";
+                }
+
                 if ($whereCondition || $specialWhere) {
                     $countQuery .= " WHERE ";
                     $conditions = [];
