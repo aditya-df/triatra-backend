@@ -64,7 +64,7 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     $router->put('/addendum/request/{id}', 'crm\AddendumController@requestAddendum');
     $router->put('/addendum/edit/{id}', 'crm\AddendumController@editAddendum');
     $router->get('/addendum/approval/approval-monitoring', 'crm\AddendumController@approvalMonitoringSummary');
-    $router->get('/addendum/approval/dashboard/addendum', 'crm\AddendumController@DashboardAddendum');
+    $router->get('/addendum/approval/dashboard', 'crm\AddendumController@DashboardAddendum');
     $router->get('/addendum/approval/approval-summary', 'crm\AddendumController@approvalSummary');
     $router->get('/addendum/approval/list-approval-monitoring', 'crm\AddendumController@listApprovalMonitoring');
     $router->get('/addendum/approval/list-need-approval', 'crm\AddendumController@listNeedApproval');
