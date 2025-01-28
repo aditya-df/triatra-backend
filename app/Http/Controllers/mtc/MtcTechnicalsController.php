@@ -2009,7 +2009,7 @@ class MtcTechnicalsController extends BaseController
             
             } else {
                 unlink($filePath);
-                return response()->json(['status' => 200, 'values' => array('status_process' => 'error', 'message' => "Please submit data Max 400 data(s) only", 'warning_data' => $errMsg)]);
+                return response()->json(['status' => 200, 'values' => array('status_process' => 'error', 'message' => "Please submit data Max 300 data(s) only", 'warning_data' => $errMsg)]);
 
             }
 
