@@ -221,8 +221,8 @@
                                     }
                                     break;
 
-                                    case 'PCPS':
-                                        try {
+                                case 'PCPS':
+                                    try {
                                             $options = [
                                                 'use_function_desc_cache' => false,
                                             ];
@@ -287,14 +287,14 @@
                                                 $data['result'] = 'Cost Price Not Found';
                                                 $data['message'] = $error_log;
                                             }
-                                        } catch(SapException $ex) {
+                                    } catch(SapException $ex) {
                                             $data['result'] = $error_log;
                                             $data['message'] = $ex->getMessage();
-                                        }
-                                        break;
+                                    }
+                                    break;
 
-                                        case 'PPAS':
-                                            try {
+                                case 'PPAS':
+                                    try {
                                                 $options = [
                                                     'use_function_desc_cache' => false,
                                                 ];
@@ -359,11 +359,11 @@
                                                     $data['result'] = 'Cost Price Not Found';
                                                     $data['message'] = $error_log;
                                                 }
-                                            } catch(SapException $ex) {
+                                    } catch(SapException $ex) {
                                                 $data['result'] = $error_log;
                                                 $data['message'] = $ex->getMessage();
-                                            }
-                                            break;
+                                    }
+                                    break;
                             
                                 default:
                                     $data['result'] = NULL;
