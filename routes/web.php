@@ -1050,6 +1050,11 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
         'uses' => 'mtc\MtcTechnicalsController@uploadFile',
     ]);
 
+    $router->post('/mtc/mtc-history/export-data', [
+        'middleware' => 'access:HISTORY MTC - INDEX',
+        'uses' => 'mtc\MtcTechnicalsController@exportDataExcel',
+    ]);
+
     $router->post('/mtc/mtc-technicals/get-activity-list', 'mtc\MtcTechnicalsController@getActivityMtc');
     $router->get('/mtc/mtc-technicals/download-template', 'mtc\MtcTechnicalsController@downloadTemplate', );
     $router->get('/mtc/mtc-technicals/check-status-to-cancel', 'mtc\MtcTechnicalsController@checkStatusToCancel', );

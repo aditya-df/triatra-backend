@@ -2038,5 +2038,343 @@ class MtcTechnicalsController extends BaseController
             return response()->json(['status' => 500, 'values' => array('status_process' => 'error', 'message' =>'Failed to process Excel file'.$error->getMessage(), 'warning_data' => $errMsg)]);            
         }
     }
+
+    public function exportDataExcel(Request $request) {
+        $userId = $request->attributes->get('userAuth');
+        $requestData = $request->all();
+        $page = $requestData['page'] ?? 1;
+        $pageSize = $requestData['pageSize'] ?? 10;
+        $sortCol = $requestData['sortCol'] ?? 'id';
+        $sortVal = $requestData['sortVal'] ?? 'asc';
+        $filters = $requestData['filters'] ?? null;
+
+        $userId = $request->attributes->get('userAuth');
+        // $userId = 434;
+        
+        /*------------------------------------------------------------------*/
+        /* get info user login in Global 
+            findNrp -> data from table user
+            findEmp -> data from table Employee
+            findOra -> data from table OrganizationAssignment
+            findEwt -> data from table EmployeeWorktime
+            to call data : $data_user['findEmp']->id
+        */
+        $data_user = $this->globalController->get_info_user($userId);
+
+        if ($data_user['status'] == 500) {
+            return response()->json(['status' => 500, 'values' => $data_user['values']]);
+        }
+        /*------------------------------------------------------------------*/
+        
+        $offset = ($page - 1) * $pageSize;
+    
+        $paginationEmpty = [
+            'currentPage' => (int)$page,
+            'pageSize' => (int)$pageSize,
+            'totalPages' => 1,
+            'totalRecord' => 0,
+        ];
+    
+        $dataNull = [
+            'id' => null,
+            'order_number' => null,
+            'work_date' => null,
+            'description' => null,
+            'activity' => null,
+            'hours_duration' => null,
+            'created_at' => null,
+            'employee_id' => null,
+            'tagging_process' => null,
+            'status' => null,
+            'cancellation_reason' => null,
+            'reject_reason' => null,
+            'full_name' => null,
+            'nrp' => null,
+            'user_create' => null,
+            'site' => null
+        ];
+    
+        $related = [
+            [
+                'model' => 'users',
+                'fields' => ['user_create']
+            ],
+            [
+                'model' => 'sites',
+                'fields' => ['site_name']
+            ]
+        ];
+
+        $fieldFilter = [
+            'id' => 'mtc_tech_det.id',
+            'order_number' => 'ord_no.order_number',
+            'work_date' => 'mtc_tech_det.work_date',
+            'description' => 'ord_no.description',
+            'activity' => 'mtc_tech_det.activity',
+            'hours_duration' => 'mtc_tech_det.hours_duration',
+            'created_at' => 'mtc_tech_det.created_at',
+            'employee_id' => 'mtc_tech.employee_id',
+            'tagging_process' => 'mtc_tech_det.tagging_process',
+            'status' => 'mtc_tech_det.status',
+            'cancellation_reason' => 'mtc_tech_det.cancellation_reason',
+            'reject_reason' => 'mtc_tech_det.reject_reason',
+            'full_name' => 'emp.full_name',
+            'nrp' => 'emp.nrp',
+            'user_create' => 'usr.sname',
+            'site_name' => 'workloc.sname'
+        ];
+
+        $whereCondition = '';
+        // print_r($filters); exit();
+        if (isset($requestData['filters'])) {
+            $filterObj = json_decode($filters, true);
+            $whereCondition = $this->buildCustomWhereClause($filterObj, $fieldFilter);
+        }
+
+        if ($data_user['findOra']->work_location_id == 25) {
+            $countQuery = "
+                            SELECT COUNT(*) AS total
+                            FROM
+                                `mtc-db`.trx_mtc_technical_details as mtc_tech_det
+                            JOIN
+                                `mtc-db`.trx_mtc_technicals as mtc_tech
+                                ON
+                                    mtc_tech_det.mtc_technical_id = mtc_tech.id
+                            JOIN
+                                `mtc-db`.trx_order_numbers as ord_no
+                                ON
+                                    mtc_tech.order_number_id =  ord_no.id
+                            LEFT JOIN
+                                `main-db`.ms_users as usr
+                                ON
+                                    mtc_tech_det.created_by = usr.id
+                            LEFT JOIN
+                                `main-db`.ms_work_locations as workloc
+                                ON
+                                    ord_no.work_location_id = workloc.id";
+                
+            $dataQuery = "
+                            SELECT 
+                                mtc_tech_det.id,
+                                ord_no.order_number,
+                                mtc_tech_det.work_date,
+                                ord_no.description,
+                                mtc_tech_det.activity,
+                                mtc_tech_det.hours_duration,
+                                mtc_tech_det.created_at,
+                                mtc_tech.employee_id,
+                                mtc_tech_det.tagging_process,
+                                mtc_tech_det.status,
+                                mtc_tech_det.cancellation_reason,
+                                mtc_tech_det.reject_reason,
+                                mtc_tech_det.approval_id,
+                                emp.full_name,
+                                emp.nrp,
+                                usr.sname as user_create,
+                                workloc.sname as site_name
+                            FROM
+                                `mtc-db`.trx_mtc_technical_details as mtc_tech_det
+                            JOIN
+                                `mtc-db`.trx_mtc_technicals as mtc_tech
+                                ON
+                                    mtc_tech_det.mtc_technical_id = mtc_tech.id
+                            JOIN
+                                `mtc-db`.trx_order_numbers as ord_no
+                                ON
+                                    mtc_tech.order_number_id =  ord_no.id
+                            JOIN
+                                `main-db`.ms_employees as emp
+                                ON
+                                    mtc_tech.employee_id =  emp.id
+                            LEFT JOIN
+                                `main-db`.ms_users as usr
+                                ON
+                                    mtc_tech_det.created_by = usr.id
+                            LEFT JOIN
+                                `main-db`.ms_work_locations as workloc
+                                ON
+                                    ord_no.work_location_id = workloc.id";
+        } else {
+            $countQuery = "
+                            SELECT COUNT(*) AS total
+                            FROM
+                                `mtc-db`.trx_mtc_technical_details as mtc_tech_det
+                            JOIN
+                                `mtc-db`.trx_mtc_technicals as mtc_tech
+                                ON
+                                    mtc_tech_det.mtc_technical_id = mtc_tech.id
+                            JOIN
+                                `mtc-db`.trx_order_numbers as ord_no
+                                ON
+                                    mtc_tech.order_number_id =  ord_no.id
+                            LEFT JOIN
+                                `main-db`.ms_users as usr
+                                ON
+                                    mtc_tech_det.created_by = usr.id
+                            LEFT JOIN
+                                `main-db`.ms_work_locations as workloc
+                                ON
+                                    ord_no.work_location_id = workloc.id
+                            WHERE
+                                ord_no.work_location_id = ".$data_user['findOra']->work_location_id;
+
+            $dataQuery = "
+                            SELECT 
+                                mtc_tech_det.id,
+                                ord_no.order_number,
+                                mtc_tech_det.work_date,
+                                ord_no.description,
+                                mtc_tech_det.activity,
+                                mtc_tech_det.hours_duration,
+                                mtc_tech_det.created_at,
+                                mtc_tech.employee_id,
+                                mtc_tech_det.tagging_process,
+                                mtc_tech_det.status,
+                                mtc_tech_det.cancellation_reason,
+                                mtc_tech_det.reject_reason,
+                                mtc_tech_det.approval_id,
+                                emp.full_name,
+                                emp.nrp,
+                                usr.sname as user_create,
+                                workloc.sname as site_name
+                            FROM
+                                `mtc-db`.trx_mtc_technical_details as mtc_tech_det
+                            JOIN
+                                `mtc-db`.trx_mtc_technicals as mtc_tech
+                                ON
+                                    mtc_tech_det.mtc_technical_id = mtc_tech.id
+                            JOIN
+                                `mtc-db`.trx_order_numbers as ord_no
+                                ON
+                                    mtc_tech.order_number_id =  ord_no.id
+                            JOIN
+                                `main-db`.ms_employees as emp
+                                ON
+                                    mtc_tech.employee_id =  emp.id
+                            LEFT JOIN
+                                `main-db`.ms_users as usr
+                                ON
+                                    mtc_tech_det.created_by = usr.id
+                            LEFT JOIN
+                                `main-db`.ms_work_locations as workloc
+                                ON
+                                    ord_no.work_location_id = workloc.id
+                            WHERE
+                                ord_no.work_location_id = ".$data_user['findOra']->work_location_id;
+        }
+        
+        // Build the custom SQL query for count
+        
+    
+        if ($whereCondition) {
+            $countQuery .= " AND $whereCondition";
+            // $dataQuery .= " WHERE $whereCondition";
+            // $dataQuery .= " ORDER BY $sortCol $sortVal LIMIT $pageSize OFFSET $offset;";
+            // $data_query = DB::connection('mtc')->select($dataQuery);
+
+            // return $dataQuery;
+
+        }
+        
+        $totalCount = DB::connection('mtc')->select($countQuery)[0]->total;
+        
+        // Build the custom SQL query for data retrieval
+        
+        
+        if ($whereCondition) {
+            $dataQuery .= " AND $whereCondition";
+        }
+    
+        $dataQuery .= " ORDER BY $sortCol $sortVal LIMIT $pageSize OFFSET $offset;";
+    
+        $data_query = DB::connection('mtc')->select($dataQuery);
+        $data = array();
+
+        foreach ($data_query as $key) {
+            $get_time_start = DB::connection('mtc')->select('SELECT `trx_work_hour_details`.`time_start`, `trx_mtc_technical_work_hours`.`actual_date`
+                                                            FROM `mtc-db`.`trx_mtc_technical_work_hours`
+                                                            JOIN `main-db`.`trx_work_hour_details` on `trx_mtc_technical_work_hours`.`work_hour_detail_id` = `trx_work_hour_details`.`id`
+                                                            WHERE `mtc_technical_detail_id` = '. $key->id .'
+                                                            ORDER BY `actual_date`, `time_start` asc
+                                                            limit 1'
+                                                        );
+
+            $get_time_stop = DB::connection('mtc')->select('SELECT `trx_work_hour_details`.`time_stop`, `trx_mtc_technical_work_hours`.`actual_date`
+                                                            FROM `mtc-db`.`trx_mtc_technical_work_hours`
+                                                            JOIN `main-db`.`trx_work_hour_details` on `trx_mtc_technical_work_hours`.`work_hour_detail_id` = `trx_work_hour_details`.`id`
+                                                            WHERE `mtc_technical_detail_id` = '. $key->id .'
+                                                            ORDER BY `actual_date`, `time_start` desc
+                                                            limit 1'
+                                                        );
+            $data[] = array(
+                "id" => $key->id,
+                "order_number" => $key->order_number,
+                "work_date" => $key->work_date,
+                "description" => $key->description,
+                "activity" => $key->activity,
+                "hours_duration" => $key->hours_duration,
+                "time_start" => $get_time_start[0]->time_start,
+                "time_stop" => $get_time_stop[0]->time_stop,
+                "created_at" => $key->created_at,
+                "employee_id" => $key->employee_id,
+                "full_name" => $key->full_name,
+                "approval_id" => $key->approval_id,
+                "nrp" => $key->nrp,
+                "tagging_process" => $key->tagging_process,
+                "status" => $key->status,
+                "user_create" => $key->user_create,
+                "site_name" => $key->site_name
+
+            );
+        }
+
+        $workbook = new Spreadsheet();
+        $worksheet = $workbook->getActiveSheet();
+
+        // Add data to the worksheet
+        $worksheet->fromArray([
+            [
+                "id",
+                "order_number",
+                "work_date",
+                "description",
+                "activity",
+                "hours_duration",
+                "time_start",
+                "time_stop",
+                "created_at",
+                "employee_id",
+                "full_name",
+                "approval_id",
+                "nrp",
+                "tagging_process",
+                "status",
+                "user_create",
+                "site_name"],
+            ...$data,
+        ]);
+
+        // Apply styles to the first row (header row)
+        $headerStyle = [
+            'font' => ['bold' => true],
+            'fill' => [
+                'fillType' => 'solid',
+                'startColor' => ['argb' => '87CEEB'], // Sky background color
+            ],
+        ];
+        $worksheet->getStyle('A1:G1')->applyFromArray($headerStyle);
+
+        $writer = new Xlsx($workbook);  
+
+        // Set headers to force download the Excel file
+        header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        header('Content-Disposition: attachment;filename=Employee Worktime Template.xlsx');
+        header('Cache-Control: max-age=0');
+
+        $writer->save('php://output');
+        exit;
+        
+        return $data; 
+    }
 /* -------- */
 }
