@@ -1329,7 +1329,8 @@ class MtcTechnicalsController extends BaseController
             'full_name' => null,
             'nrp' => null,
             'user_create' => null,
-            'site' => null
+            'site' => null,
+            'approver_by' => null
         ];
     
         $related = [
@@ -1544,6 +1545,12 @@ class MtcTechnicalsController extends BaseController
                                                             ORDER BY `actual_date`, `time_start` desc
                                                             limit 1'
                                                         );
+
+            $data_approver = Approval::select('full_name')
+                                    ->join('ms_employees', 'employee_id', '=', 'ms_employees.id')
+                                    ->where('trx_approvals.id', '=', $key->approval_id)
+                                    ->first();
+                                    
             $data[] = array(
                 "id" => $key->id,
                 "order_number" => $key->order_number,
@@ -1561,7 +1568,8 @@ class MtcTechnicalsController extends BaseController
                 "tagging_process" => $key->tagging_process,
                 "status" => $key->status,
                 "user_create" => $key->user_create,
-                "site_name" => $key->site_name
+                "site_name" => $key->site_name,
+                "approver_by" => $data_approver->full_name
 
             );
         }
@@ -2306,6 +2314,11 @@ class MtcTechnicalsController extends BaseController
                                                             ORDER BY `actual_date`, `time_start` desc
                                                             limit 1'
                                                         );
+
+            $data_approver = Approval::select('full_name')
+                                     ->join('ms_employees', 'employee_id', '=', 'ms_employees.id')
+                                     ->where('trx_approvals.id', '=', $key->approval_id)
+                                     ->first();
             $data[] = array(
                 "id" => $key->id,
                 "order_number" => $key->order_number,
@@ -2323,8 +2336,8 @@ class MtcTechnicalsController extends BaseController
                 "tagging_process" => $key->tagging_process,
                 "status" => $key->status,
                 "user_create" => $key->user_create,
-                "site_name" => $key->site_name
-
+                "site_name" => $key->site_name,
+                "approver_by" => $data_approver->full_name
             );
         }
 
@@ -2362,7 +2375,7 @@ class MtcTechnicalsController extends BaseController
                 'startColor' => ['argb' => '87CEEB'], // Sky background color
             ],
         ];
-        $worksheet->getStyle('A1:G1')->applyFromArray($headerStyle);
+        $worksheet->getStyle('A1:R1')->applyFromArray($headerStyle);
 
         $writer = new Xlsx($workbook);  
 
