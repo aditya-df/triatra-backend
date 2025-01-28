@@ -679,6 +679,23 @@ class MtcTechnicalsController extends BaseController
         }
     }
 
+    public function checkStatusToCancel(Request $request) {
+        $requestData = $request->all();
+        $array_mtc_det_id = explode(',', $requestData['mtc_detail_id']);
+        $get_data_status = MtcTechnicalDetail::select('status')->distinct()
+                                             ->whereIn('id', $array_mtc_det_id)
+                                             ->get();
+        if (count($get_data_status) == 1) {
+            if ($get_data_status[0]->status == 'Approved') {
+                return response()->json(['status' => 200, 'values' => array('status_process' => 'success', 'message' => 'Can be process')]);
+            } else {
+                return response()->json(['status' => 200, 'values' => array('status_process' => 'error', 'message' => 'Sorry, Please select MTC with status Approved')]);
+            }
+        } else {
+            return response()->json(['status' => 200, 'values' => array('status_process' => 'error', 'message' => 'Sorry, Please select MTC with status Approved')]);
+        }
+    }
+
     public function cancelMtcTech(Request $request) {
         $data = $request->all();
         $userId = $request->attributes->get('userAuth');
