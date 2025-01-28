@@ -327,7 +327,8 @@
                                         'sales_unit'=>$list_item[$i]['target_qu'],
                                         'partner_role'=>'SP',
                                         'partner_number'=>$response['sold_to_party'],
-                                        'condition_type'=>$list_item[$i]['cond_type_2']
+                                        'condition_type'=>$list_item[$i]['cond_type_2'],
+                                        'price_list_type'=>$list_item[$i]['price_list_type']
                                     );
                                     $return_price_list = $this->getPriceList($array_data);
                                     
