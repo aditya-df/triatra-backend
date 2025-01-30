@@ -113,7 +113,7 @@ class HelpdeskReportsController extends BaseController
                     "product_group"
                 );
             } else {
-                $query = "SELECT
+                $query = "SELECT DISTINCT
                             ost_ticket.number AS 'ticket_no',
                             ost_ticket_priority.priority_desc AS 'priority',
                             IF (ost_ticket.status_id = '1', 'Open', 'Closed') AS 'current_status',
@@ -136,7 +136,7 @@ class HelpdeskReportsController extends BaseController
                             WHERE ost_form_entry_values.entry_id = ost_form_entry.id 
                             AND ost_form_entry_values.field_id = 36 LIMIT 1) AS 'sub_class_system',
                             (SELECT DISTINCT value FROM ost_form_entry_values 
-                            WHERE ost_form_entry_values.entry_id = ost_form_entry.id 
+                            WHERE ost_form_entry_values.entry_id = ost_form_entry.id
                             AND ost_form_entry_values.field_id = 37 LIMIT 1) AS 'system_type'
 
                             
