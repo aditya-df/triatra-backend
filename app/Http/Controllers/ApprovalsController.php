@@ -2356,9 +2356,9 @@ class ApprovalsController extends BaseController
                     // ->where('final_confirmation', '=', 'yes')
                     ->get();
                 
-                $var_check = $get_status_final[$i]->activity.$get_status_final[$i]->order_number;
+                $var_check = $get_status_final[0]->activity.$get_status_final[0]->order_number;
 
-                if ($get_status_final[$i]->final_confirmation == 'yes') {
+                if ($get_status_final[0]->final_confirmation == 'yes') {
                     $list_activity[] = array(
                         'activity' => $activity[$i],
                         'status_acv' => 'Finish',
@@ -2765,7 +2765,8 @@ class ApprovalsController extends BaseController
         } else {
             if (strpos($message, 'saved') !== false) {
                 $counter = '';
-
+                $confirmation_number = '';
+                
                 if (substr($nrp, 0, 4) != 'PWST') {
                     $f_commit = $c->getFunction("BAPI_TRANSACTION_COMMIT");
                     $f_commit->invoke();
