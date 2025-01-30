@@ -712,49 +712,69 @@ class MtcTechnicalsController extends BaseController
         $data_user = $this->globalController->get_info_user($userId);
 
         if ($data_user['status'] == 500) {
-            return response()->json(['status' => 500, 'values' => $data_user['values']]);
+            return response()->json(['status' => 500, 'values' => array('status_process' => 'error', 'message' => $data_user['values'])]);
+
         }
         /*------------------------------------------------------------------*/
-        $update_mtc_tech_detail = MtcTechnicalDetail::findOrFail($data['mtc_detail_id']);
-        $update_mtc_tech_detail->status = 'Request Cancel';
-        $update_mtc_tech_detail->cancellation_reason = $data['cancellation_reason'];
-        $update_mtc_tech_detail->updated_by = $userId;
-        $update_mtc_tech_detail->save();
-        
-        $update_mtc_tech = MtcTechnical::findOrFail($update_mtc_tech_detail->mtc_technical_id);
-        $update_mtc_tech->latest_status = 'On Process';
-        $update_mtc_tech->updated_by = $userId;
-        $update_mtc_tech->save();
-        // print_r($check_mtc_tech_header->toArray()); exit();
 
-        $get_order_no = OrderNumber::where('id', '=', $update_mtc_tech->order_number_id)->first();
+        $mtc_detail_id = explode(',', $data['mtc_detail_id']);
+        $data_error = array();
+        $success_count = 0;
 
-        $bodyMail = "
-                <div " . 'style="margin: 20px"' . ">
-                Dengan hormat,
-                <br>
-                <br>
-                <strong>".$data_user['findEmp']->full_name." </strong> telah mengajukan permintaan pembatalan MTC Technical <strong>".$get_order_no->order_number." | ".$update_mtc_tech_detail->activity."</strong> untuk tanggal <strong>".date('d F Y', strtotime($update_mtc_tech_detail->work_date))."</strong>
-                </p>
-                <br>
-                <br> 
-                Terima kasih dan Salam Hormat,
-                <br>
-                </div>
-            ";
-
-        $san = $this->addnewApproval('MTC TECHNICAL', $userId, $data_user['findOra']->id,  $data_user['findEmp']->id, $data_user['findOra']->work_location_id, date('Y-m-d'), $update_mtc_tech_detail->id, 1, $bodyMail);
-        
-        if (!$san['status']) {
-            return response()->json(['status' => 500, 'values' => 'Something error in Workflow, Please check Superior, Location, etc!']);
+        for ($i=0; $i < count($mtc_detail_id); $i++) { 
+            $update_mtc_tech_detail = MtcTechnicalDetail::find($mtc_detail_id[$i]);
+            $update_mtc_tech_detail->status = 'Request Cancel';
+            $update_mtc_tech_detail->cancellation_reason = $data['cancellation_reason'];
+            $update_mtc_tech_detail->updated_by = $userId;
+            
+            $update_mtc_tech = MtcTechnical::find($update_mtc_tech_detail->mtc_technical_id);
+            $update_mtc_tech->latest_status = 'On Process';
+            $update_mtc_tech->updated_by = $userId;
+            // print_r($check_mtc_tech_header->toArray()); exit();
+    
+            $get_order_no = OrderNumber::where('id', '=', $update_mtc_tech->order_number_id)->first();
+    
+            $bodyMail = "
+                    <div " . 'style="margin: 20px"' . ">
+                    Dengan hormat,
+                    <br>
+                    <br>
+                    <strong>".$data_user['findEmp']->full_name." </strong> telah mengajukan permintaan pembatalan MTC Technical <strong>".$get_order_no->order_number." | ".$update_mtc_tech_detail->activity."</strong> untuk tanggal <strong>".date('d F Y', strtotime($update_mtc_tech_detail->work_date))."</strong>
+                    </p>
+                    <br>
+                    <br> 
+                    Terima kasih dan Salam Hormat,
+                    <br>
+                    </div>
+                ";
+    
+            $san = $this->addnewApproval('MTC TECHNICAL', $userId, $data_user['findOra']->id,  $data_user['findEmp']->id, $data_user['findOra']->work_location_id, date('Y-m-d'), $update_mtc_tech_detail->id, 1, $bodyMail);
+            
+            if (!$san['status']) {
+                $data_error[] = 'MTC ID : '.$mtc_detail_id[$i].' = Something error in Workflow, Please check Superior, Location, etc!';
+                // return response()->json(['status' => 500, 'values' => array('status_process' => 'error', 'message' => )]);
+            } else {
+                $update_mtc_tech_detail->save();
+                $update_mtc_tech->save();
+    
+                $existingData = MtcTechnicalDetail::findOrFail($update_mtc_tech_detail->id);
+                $existingData->approval_id = $san['values']->id;
+                $existingData->save();
+                $success_count++;
+            }
+    
         }
 
-        $existingData = MtcTechnicalDetail::findOrFail($update_mtc_tech_detail->id);
-        $existingData->approval_id = $san['values']->id;
-        $existingData->save();
 
-        return response()->json(['status' => 200, 'values' => 'Success Updated!']);
-        
+        if ($success_count == 0) {
+            return response()->json(['status' => 200, 'values' => array('status_process' => 'error', 'message' => 'Somethings error to execute process!')]);
+        } else {
+            if(count($data_error) > 0){
+                return response()->json(['status' => 200, 'values' => array('status_process' => 'warning', 'message' => 'Success with error!', 'warning_data' => $data_error)]);
+            } else {
+                return response()->json(['status' => 200, 'values' => array('status_process' => 'success', 'message' => 'Success Updated!')]);
+            }
+        }
     }
 
     public function countPendingMtcTech(Request $request) {
@@ -1330,7 +1350,7 @@ class MtcTechnicalsController extends BaseController
             'nrp' => null,
             'user_create' => null,
             'site' => null,
-            'approver_by' => null
+            'approver' => null
         ];
     
         $related = [
@@ -1550,7 +1570,7 @@ class MtcTechnicalsController extends BaseController
                                     ->join('ms_employees', 'employee_id', '=', 'ms_employees.id')
                                     ->where('trx_approvals.id', '=', $key->approval_id)
                                     ->first();
-                                    
+
             $data[] = array(
                 "id" => $key->id,
                 "order_number" => $key->order_number,
@@ -1569,7 +1589,7 @@ class MtcTechnicalsController extends BaseController
                 "status" => $key->status,
                 "user_create" => $key->user_create,
                 "site_name" => $key->site_name,
-                "approver_by" => $data_approver->full_name
+                "approver" => $data_approver->full_name
 
             );
         }
@@ -2337,7 +2357,7 @@ class MtcTechnicalsController extends BaseController
                 "status" => $key->status,
                 "user_create" => $key->user_create,
                 "site_name" => $key->site_name,
-                "approver_by" => $data_approver->full_name
+                "approver" => $data_approver->full_name
             );
         }
 
@@ -2363,7 +2383,8 @@ class MtcTechnicalsController extends BaseController
                 "tagging_process",
                 "status",
                 "user_create",
-                "site_name"],
+                "site_name",
+                "approver"],
             ...$data,
         ]);
 
