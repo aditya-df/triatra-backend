@@ -2069,7 +2069,7 @@ class MtcTechnicalsController extends BaseController
 
     public function exportDataExcel(Request $request) {
         $userId = $request->attributes->get('userAuth');
-        $requestData = $request->all();
+        $requestData = $request->input('pagination');
         $page = $requestData['page'] ?? 1;
         $pageSize = $requestData['pageSize'] ?? 10;
         $sortCol = $requestData['sortCol'] ?? 'id';
@@ -2095,43 +2095,6 @@ class MtcTechnicalsController extends BaseController
         /*------------------------------------------------------------------*/
         
         $offset = ($page - 1) * $pageSize;
-    
-        $paginationEmpty = [
-            'currentPage' => (int)$page,
-            'pageSize' => (int)$pageSize,
-            'totalPages' => 1,
-            'totalRecord' => 0,
-        ];
-    
-        $dataNull = [
-            'id' => null,
-            'order_number' => null,
-            'work_date' => null,
-            'description' => null,
-            'activity' => null,
-            'hours_duration' => null,
-            'created_at' => null,
-            'employee_id' => null,
-            'tagging_process' => null,
-            'status' => null,
-            'cancellation_reason' => null,
-            'reject_reason' => null,
-            'full_name' => null,
-            'nrp' => null,
-            'user_create' => null,
-            'site' => null
-        ];
-    
-        $related = [
-            [
-                'model' => 'users',
-                'fields' => ['user_create']
-            ],
-            [
-                'model' => 'sites',
-                'fields' => ['site_name']
-            ]
-        ];
 
         $fieldFilter = [
             'id' => 'mtc_tech_det.id',
@@ -2159,28 +2122,9 @@ class MtcTechnicalsController extends BaseController
             $whereCondition = $this->buildCustomWhereClause($filterObj, $fieldFilter);
         }
 
+        // return $requestData['filters'];
+
         if ($data_user['findOra']->work_location_id == 25) {
-            $countQuery = "
-                            SELECT COUNT(*) AS total
-                            FROM
-                                `mtc-db`.trx_mtc_technical_details as mtc_tech_det
-                            JOIN
-                                `mtc-db`.trx_mtc_technicals as mtc_tech
-                                ON
-                                    mtc_tech_det.mtc_technical_id = mtc_tech.id
-                            JOIN
-                                `mtc-db`.trx_order_numbers as ord_no
-                                ON
-                                    mtc_tech.order_number_id =  ord_no.id
-                            LEFT JOIN
-                                `main-db`.ms_users as usr
-                                ON
-                                    mtc_tech_det.created_by = usr.id
-                            LEFT JOIN
-                                `main-db`.ms_work_locations as workloc
-                                ON
-                                    ord_no.work_location_id = workloc.id";
-                
             $dataQuery = "
                             SELECT 
                                 mtc_tech_det.id,
@@ -2222,9 +2166,29 @@ class MtcTechnicalsController extends BaseController
                                 `main-db`.ms_work_locations as workloc
                                 ON
                                     ord_no.work_location_id = workloc.id";
+            if ($whereCondition) {
+                $dataQuery .= " WHERE $whereCondition";
+            }
         } else {
-            $countQuery = "
-                            SELECT COUNT(*) AS total
+            $dataQuery = "
+                            SELECT 
+                                mtc_tech_det.id,
+                                ord_no.order_number,
+                                mtc_tech_det.work_date,
+                                ord_no.description,
+                                mtc_tech_det.activity,
+                                mtc_tech_det.hours_duration,
+                                mtc_tech_det.created_at,
+                                mtc_tech.employee_id,
+                                mtc_tech_det.tagging_process,
+                                mtc_tech_det.status,
+                                mtc_tech_det.cancellation_reason,
+                                mtc_tech_det.reject_reason,
+                                mtc_tech_det.approval_id,
+                                emp.full_name,
+                                emp.nrp,
+                                usr.sname as user_create,
+                                workloc.sname as site_name
                             FROM
                                 `mtc-db`.trx_mtc_technical_details as mtc_tech_det
                             JOIN
@@ -2235,6 +2199,10 @@ class MtcTechnicalsController extends BaseController
                                 `mtc-db`.trx_order_numbers as ord_no
                                 ON
                                     mtc_tech.order_number_id =  ord_no.id
+                            JOIN
+                                `main-db`.ms_employees as emp
+                                ON
+                                    mtc_tech.employee_id =  emp.id
                             LEFT JOIN
                                 `main-db`.ms_users as usr
                                 ON
@@ -2246,74 +2214,19 @@ class MtcTechnicalsController extends BaseController
                             WHERE
                                 ord_no.work_location_id = ".$data_user['findOra']->work_location_id;
 
-            $dataQuery = "
-                            SELECT 
-                                mtc_tech_det.id,
-                                ord_no.order_number,
-                                mtc_tech_det.work_date,
-                                ord_no.description,
-                                mtc_tech_det.activity,
-                                mtc_tech_det.hours_duration,
-                                mtc_tech_det.created_at,
-                                mtc_tech.employee_id,
-                                mtc_tech_det.tagging_process,
-                                mtc_tech_det.status,
-                                mtc_tech_det.cancellation_reason,
-                                mtc_tech_det.reject_reason,
-                                mtc_tech_det.approval_id,
-                                emp.full_name,
-                                emp.nrp,
-                                usr.sname as user_create,
-                                workloc.sname as site_name
-                            FROM
-                                `mtc-db`.trx_mtc_technical_details as mtc_tech_det
-                            JOIN
-                                `mtc-db`.trx_mtc_technicals as mtc_tech
-                                ON
-                                    mtc_tech_det.mtc_technical_id = mtc_tech.id
-                            JOIN
-                                `mtc-db`.trx_order_numbers as ord_no
-                                ON
-                                    mtc_tech.order_number_id =  ord_no.id
-                            JOIN
-                                `main-db`.ms_employees as emp
-                                ON
-                                    mtc_tech.employee_id =  emp.id
-                            LEFT JOIN
-                                `main-db`.ms_users as usr
-                                ON
-                                    mtc_tech_det.created_by = usr.id
-                            LEFT JOIN
-                                `main-db`.ms_work_locations as workloc
-                                ON
-                                    ord_no.work_location_id = workloc.id
-                            WHERE
-                                ord_no.work_location_id = ".$data_user['findOra']->work_location_id;
+            if ($whereCondition) {
+                $dataQuery .= " AND $whereCondition";
+            }
         }
         
         // Build the custom SQL query for count
         
+        
+        
     
-        if ($whereCondition) {
-            $countQuery .= " AND $whereCondition";
-            // $dataQuery .= " WHERE $whereCondition";
-            // $dataQuery .= " ORDER BY $sortCol $sortVal LIMIT $pageSize OFFSET $offset;";
-            // $data_query = DB::connection('mtc')->select($dataQuery);
-
-            // return $dataQuery;
-
-        }
-        
-        $totalCount = DB::connection('mtc')->select($countQuery)[0]->total;
-        
-        // Build the custom SQL query for data retrieval
-        
-        
-        if ($whereCondition) {
-            $dataQuery .= " AND $whereCondition";
-        }
-    
-        $dataQuery .= " ORDER BY $sortCol $sortVal LIMIT $pageSize OFFSET $offset;";
+        // $dataQuery .= " ORDER BY $sortCol $sortVal LIMIT $pageSize OFFSET $offset;";
+        $dataQuery .= " ORDER BY $sortCol $sortVal;";
+        // return $dataQuery;
     
         $data_query = DB::connection('mtc')->select($dataQuery);
         $data = array();
