@@ -113,7 +113,7 @@ class HelpdeskReportsController extends BaseController
                     "product_group"
                 );
             } else {
-                $query = "SELECT DISTINCT
+                $query = "SELECT
                             ost_ticket.number AS 'ticket_no',
                             ost_ticket_priority.priority_desc AS 'priority',
                             IF (ost_ticket.status_id = '1', 'Open', 'Closed') AS 'current_status',
@@ -151,12 +151,14 @@ class HelpdeskReportsController extends BaseController
                             INNER JOIN ost_sla ON ost_sla.id = ost_ticket.sla_id
                             INNER JOIN ost_form_entry ON ost_form_entry.object_id = ost_ticket.ticket_id
                             INNER JOIN ost_form_entry_values ON ost_form_entry_values.entry_id = ost_form_entry.id  
+                            
                             WHERE
                             ost_ticket.created BETWEEN ? AND ?
                             AND
                             ost_department.id = $dept_id
-                            ORDER BY
-                                ost_ticket.created ASC";
+                            GROUP BY ost_ticket.ticket_id
+                            ORDER BY   
+                             ost_ticket.created ASC";
 
                 $columns = array(
                     "ticket_no",
