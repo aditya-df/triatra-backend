@@ -552,99 +552,11 @@ class AddendumController extends Controller
                     'related' => $related,
                 ]);
             }
-
-            if ($status == 'outstanding') {
-                if (!$latest_status) {
-                    $specialWhere = "((trx_addendums.latest_status LIKE 'In Progress%' AND trx_quotes.employee_id = $get_emp->id ) OR (trx_addendums.latest_status LIKE 'Pending%' AND trx_quotes.employee_id = $get_emp->id) OR (trx_addendums.latest_status LIKE 'Rejected%' AND trx_quotes.employee_id = $get_emp->id))";
-                } else {
-                    $specialWhere = "(trx_addendums.latest_status LIKE '%$latest_status%')";
-                }
-               
-                if ($whereCondition || $specialWhere) {
-                    $countQuery .= " WHERE ";
-                    $conditions = [];
-                    if ($whereCondition) {
-                        $conditions[] = $whereCondition;
-                    }
-                    if ($specialWhere) {
-                        $conditions[] = $specialWhere;
-                    }
-                    if ($year || $month) {
-                        $conditions[] = "(YEAR(trx_addendums.created_at) = $year AND MONTH(trx_addendums.created_at) = $month)";
-                    }
-    
-                    $countQuery .= implode(' AND ', $conditions);
-                }
-                $countQuery .= ";";
-                $totalCount = DB::connection('crm')->select($countQuery)[0]->total;
-    
-                if ($whereCondition || $specialWhere) {
-                    $dataQuery .= " WHERE ";
-                    $conditions = [];
-                    if ($whereCondition) {
-                        $conditions[] = $whereCondition;
-                    }
-                    if ($specialWhere) {
-                        $conditions[] = $specialWhere;
-                    }
-                    if ($year || $month) {
-                        $conditions[] = "(YEAR(trx_addendums.created_at) = $year AND MONTH(trx_addendums.created_at) = $month)";
-                    }
-
-                    $dataQuery .= implode(" AND ", $conditions);
-                }
-    
-                $dataQuery .= "
-                    GROUP BY
-                        trx_addendums.id,
-                        trx_quotes.quote_number_id_crm,
-                        trx_purchase_agreements.agreement_number,
-                        trx_addendums.request_date,
-                        trx_addendums.latest_status,
-                        trx_purchase_agreements.pjb_type,
-                        trx_addendums.file_pjb_sign_customer,
-                        trx_addendums.reject_reason
-                    ORDER BY
-                        CASE
-                            WHEN trx_addendums.latest_status = 'Fully Approved' THEN 1
-                            WHEN trx_addendums.latest_status = 'Waiting to upload' THEN 2
-                            ELSE 3
-                        END,
-                        $sort_by $sort_type
-                    LIMIT $per_page OFFSET $offset;
-                ";
-                $purchaseAgreement = DB::connection('crm')->select($dataQuery);
-    
-                $pagination = [
-                    'currentPage' => $page,
-                    'pageSize' => $per_page,
-                    'totalPages' => ceil(($totalCount ? $totalCount : 1) / $per_page),
-                    'totalRecord' => $totalCount,
-                ];
-    
-                if ($totalCount > 0) {
-                    return response()->json([
-                        'data' => $purchaseAgreement,
-                        'pagination' => $pagination,
-                        'related' => $related,
-                    ]);
-                } else {
-                    return response()->json([
-                        'data' => null,
-                        'pagination' => $paginationEmpty,
-                        'related' => $related,
-                    ]);
-                }
-            }
                 
         } else {
+            $position_name = $data_user["findOra"]->position->sname;
             if ($position_name === "BUSINESS CONSULTANT") {
-                if (!$latest_status) {
-                    $specialWhere = "((trx_addendums.latest_status = 'Fully Approved' AND trx_quotes.employee_id = $get_emp->id ) OR (trx_addendums.latest_status = 'Completed' AND trx_quotes.employee_id = $get_emp->id ) OR (trx_addendums.latest_status = 'Waiting to upload' AND trx_quotes.employee_id = $get_emp->id ))";
-                } else {
-                    $specialWhere = "(trx_addendums.latest_status LIKE '%$latest_status%')";
-                }
-                
+                $specialWhere = "(trx_addendums.latest_status != 'Fully Approved' AND trx_addendums.latest_status != 'Completed' AND trx_addendums.latest_status != 'Waiting to upload') AND (trx_quotes.employee_id = $get_emp->id)";
                 if ($whereCondition || $specialWhere) {
                     $countQuery .= " WHERE ";
                     $conditions = [];
@@ -674,7 +586,7 @@ class AddendumController extends Controller
                     if ($year || $month) {
                         $conditions[] = "(YEAR(trx_addendums.created_at) = $year AND MONTH(trx_addendums.created_at) = $month)";
                     }
-
+                    
                     $dataQuery .= implode(" AND ", $conditions);
                 }
 
@@ -788,7 +700,7 @@ class AddendumController extends Controller
                     if ($year || $month) {
                         $conditions[] = "(YEAR(trx_addendums.created_at) = $year AND MONTH(trx_addendums.created_at) = $month)";
                     }
-                    
+
                     $dataQuery .= implode(" AND ", $conditions);
                 }
 
