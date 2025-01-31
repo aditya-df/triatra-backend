@@ -2544,7 +2544,7 @@ class ApprovalsController extends BaseController
             $apv_id_to_summary = '';
 
             for ($k = 0; $k < count($data_to_save); $k++) {
-                $query = "SELECT ord_no.order_number, mtc_det.activity, apv.created_at, mtc_det.hours_duration, mtc_det.mtc_technical_id, mtc_work_hour.actual_date, emp.nrp, ord_no.work_location_id
+                $query = "SELECT ord_no.order_number, mtc_det.activity, mtc_det.confirmation_number, apv.created_at, mtc_det.hours_duration, mtc_det.mtc_technical_id, mtc_work_hour.actual_date, emp.nrp, ord_no.work_location_id
                         FROM `main-db`.trx_approvals as apv
                         JOIN `mtc-db`.trx_mtc_technical_details as mtc_det ON apv.trx_id = mtc_det.id
                         JOIN `mtc-db`.trx_mtc_technicals as mtc_tech ON mtc_det.mtc_technical_id = mtc_tech.id
@@ -2559,86 +2559,87 @@ class ApprovalsController extends BaseController
                 $result = $query_approvals[0];
                 $exp_activity = explode(' - ', $result->activity);
 
-                $work_order = str_pad($result->order_number, 12, "0", STR_PAD_LEFT);
-                $operation_no = $exp_activity[0];
-                $created_at = date("Ymd", strtotime($result->actual_date));
+                if ($result->confirmation_number == 0) {
+                    $work_order = str_pad($result->order_number, 12, "0", STR_PAD_LEFT);
+                    $operation_no = $exp_activity[0];
+                    $created_at = date("Ymd", strtotime($result->actual_date));
 
-                if (isset($array_nrp_sap[$result->work_location_id])) {
-                    $personnel_number = $array_nrp_sap[$result->work_location_id];
-                } else {
-                    return response()->json(['status' => 500, 'values' => array('status_process' => 'error', 'message' => 'Somethings error in NRP for SAP')]);
-                }
-
-                $operation = $exp_activity[1];
-                $hours_duration = $result->hours_duration;
-                $final_confirmation = "";
-                if ($data_to_save[$k]['final_confirmation'] == "yes") {
-                    $final_confirmation = "X";
-                }
-
-                try {
-                    
-                    $message = $this->approvalToSAP($result->nrp, $hours_duration, $work_order, $operation_no, $created_at, $personnel_number, $operation, $final_confirmation);
-
-                    $count_process = 0;
-                    // return $message;
-                    while ($message['status'] == 'already' && $count_process <= 10) {
-                        $message = $this->approvalToSAP($result->nrp, $hours_duration, $work_order, $operation_no, $created_at, $personnel_number, $operation, $final_confirmation);
-                        $count_process++;
-                    }
-                    
-                    if ($message['status'] == 'failed' || $message['status'] == 'already') {
-                        return response()->json(['status' => 200, 'values' => array('status_process' => 'error', 'message' => $message['message'])]);
+                    if (isset($array_nrp_sap[$result->work_location_id])) {
+                        $personnel_number = $array_nrp_sap[$result->work_location_id];
                     } else {
-                        $get_data_final_conf = MtcTechnicalDetail::where('activity', '=', $result->activity)
-                            ->where('mtc_technical_id', '=', $result->mtc_technical_id)
-                            ->where('final_confirmation', '=', 'yes')
-                            ->get();
+                        return response()->json(['status' => 500, 'values' => array('status_process' => 'error', 'message' => 'Somethings error in NRP for SAP')]);
+                    }
 
-                        $confirmation_number = $message['message']['confirm'];
-                        $counter = $message['message']['counter'];
+                    $operation = $exp_activity[1];
+                    $hours_duration = $result->hours_duration;
+                    $final_confirmation = "";
+                    if ($data_to_save[$k]['final_confirmation'] == "yes") {
+                        $final_confirmation = "X";
+                    }
 
-                        if (count($get_data_final_conf) == 0) {
-                            
+                    try {
+                        
+                        $message = $this->approvalToSAP($result->nrp, $hours_duration, $work_order, $operation_no, $created_at, $personnel_number, $operation, $final_confirmation);
 
-                            $update_approval = Approval::find($data_to_save[$k]['approval_id']);
-                            $update_approval->processed = 'approved';
-                            $update_approval->updated_by = $userId;
-                            if ($update_approval->save()) {
-                                $update_mtc_det = MtcTechnicalDetail::find($update_approval->trx_id);
-                                $update_mtc_det->status = 'Approved';
-                                $update_mtc_det->final_confirmation = $data_to_save[$k]['final_confirmation'];
-                                $update_mtc_det->confirmation_number = $confirmation_number;
-                                $update_mtc_det->counter = $counter;
-                                $update_mtc_det->updated_by = $userId;
-                                if ($update_mtc_det->save()) {
-                                    if ($apv_id_to_summary == '') {
-                                        $apv_id_to_summary .= $update_mtc_det->approval_id;
+                        $count_process = 0;
+                        // return $message;
+                        while ($message['status'] == 'already' && $count_process <= 10) {
+                            $message = $this->approvalToSAP($result->nrp, $hours_duration, $work_order, $operation_no, $created_at, $personnel_number, $operation, $final_confirmation);
+                            $count_process++;
+                        }
+                        
+                        if ($message['status'] == 'failed' || $message['status'] == 'already') {
+                            return response()->json(['status' => 200, 'values' => array('status_process' => 'error', 'message' => $message['message'])]);
+                        } else {
+                            $get_data_final_conf = MtcTechnicalDetail::where('activity', '=', $result->activity)
+                                ->where('mtc_technical_id', '=', $result->mtc_technical_id)
+                                ->where('final_confirmation', '=', 'yes')
+                                ->get();
+
+                            $confirmation_number = $message['message']['confirm'];
+                            $counter = $message['message']['counter'];
+
+                            if (count($get_data_final_conf) == 0) {
+                                
+
+                                $update_approval = Approval::find($data_to_save[$k]['approval_id']);
+                                $update_approval->processed = 'approved';
+                                $update_approval->updated_by = $userId;
+                                if ($update_approval->save()) {
+                                    $update_mtc_det = MtcTechnicalDetail::find($update_approval->trx_id);
+                                    $update_mtc_det->status = 'Approved';
+                                    $update_mtc_det->final_confirmation = $data_to_save[$k]['final_confirmation'];
+                                    $update_mtc_det->confirmation_number = $confirmation_number;
+                                    $update_mtc_det->counter = $counter;
+                                    $update_mtc_det->updated_by = $userId;
+                                    if ($update_mtc_det->save()) {
+                                        if ($apv_id_to_summary == '') {
+                                            $apv_id_to_summary .= $update_mtc_det->approval_id;
+                                        } else {
+                                            $apv_id_to_summary .= ',' . $update_mtc_det->approval_id;
+                                        }
+
+                                        $result_values['message'] = "Successfully processed!";
+                                        $result_values['status_process'] = "success";
                                     } else {
-                                        $apv_id_to_summary .= ',' . $update_mtc_det->approval_id;
+                                        return response()->json(['status' => 200, 'values' => array('status_process' => 'error', 'message' => 'Error to Save MTC')]);
                                     }
-
-                                    $result_values['message'] = "Successfully processed!";
-                                    $result_values['status_process'] = "success";
                                 } else {
-                                    return response()->json(['status' => 200, 'values' => array('status_process' => 'error', 'message' => 'Error to Save MTC')]);
+                                    return response()->json(['status' => 200, 'values' => array('status_process' => 'error', 'message' => 'Error to Save Approval')]);
                                 }
                             } else {
-                                return response()->json(['status' => 200, 'values' => array('status_process' => 'error', 'message' => 'Error to Save Approval')]);
+                                $data_for_error[] = $result->activity;
                             }
-                        } else {
-                            $data_for_error[] = $result->activity;
+
                         }
 
+                    } catch (\Throwable $th) {
+                        return response()->json(['status' => 200, 'values' => array('status_process' => 'error', 'message' => 'Error process data : '.$th)]);
+                        print_r($th);
+                        exit();
+
                     }
-
-                } catch (\Throwable $th) {
-                    return response()->json(['status' => 200, 'values' => array('status_process' => 'error', 'message' => 'Error process data : '.$th)]);
-                    print_r($th);
-                    exit();
-
                 }
-
             }
         }
 
