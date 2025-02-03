@@ -4,7 +4,7 @@ namespace App\Http\Models;
 use Illuminate\database\Eloquent\Model;
 use App\Http\Models\Crm\QuoteProduct;
 
-class PriceCalculationRequestProduct extends Model
+class ContractProduct extends Model
 {
     // Define your model properties and relationships here.
 
