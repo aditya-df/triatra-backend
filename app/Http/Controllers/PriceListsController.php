@@ -284,7 +284,7 @@
                                                             "FIELDNAME" => "KNUMH"
                                                         ]
                                                     ]
-                                                ]);
+                                                ]); 
                                                 $exp_result2 = explode('|',$result_query2['DATA'][0]['WA']);
                                                 $price = floatval($exp_result2[0]);
                                                 $data['result'] = $price*100;
