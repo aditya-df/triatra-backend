@@ -220,11 +220,12 @@
                                         $data['message'] = $ex->getMessage();
                                     }
                                     break;
-                                    
+
                                 default:
                                     $data['result'] = NULL;
                                     $data['message'] = 'Invalid Price List Type Parameter!';
-                                    break; 
+                                    break;       
+                            }
             
                         } else {
                             $data['result'] = NULL;
@@ -242,6 +243,7 @@
                 $data['result'] = NULL;
                 $data['message'] = 'Authorization Required!';
             }
+            
             
 
             return response()->json([
