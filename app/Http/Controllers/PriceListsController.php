@@ -245,6 +245,9 @@
                                                     ],
                                                     [
                                                         "TEXT" => "AND KONDA = '$price_group'"
+                                                    ],
+                                                    [
+                                                        "TEXT" => "AND AUART_SD = '$document_type'"
                                                     ]
                                                 ],
                                                 'FIELDS' => [
@@ -262,6 +265,9 @@
                                                     ],
                                                     [
                                                         "FIELDNAME" => "KONDA"
+                                                    ],
+                                                    [
+                                                        "FIELDNAME" => "AUART_SD"
                                                     ]
                                                 ]
                                             ]);
