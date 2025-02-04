@@ -818,6 +818,7 @@ class PurchaseAgreementController extends Controller
                 $newMail->updated_at = $currentDateTime;
 
                 $newMail->save();
+
             }
 
             DB::commit();
@@ -1022,6 +1023,86 @@ class PurchaseAgreementController extends Controller
             ";
 
         if ($status == 'active') {
+            if (!$latest_status) {
+                $specialWhere = "((trx_purchase_agreements.latest_status = 'Fully Approved' AND trx_quotes.employee_id = $get_emp->id ) OR (trx_purchase_agreements.latest_status = 'Completed' AND trx_quotes.employee_id = $get_emp->id ) OR (trx_purchase_agreements.latest_status = 'Waiting to upload' AND trx_quotes.employee_id = $get_emp->id ))";
+            } else {
+                $specialWhere = "(trx_purchase_agreements.latest_status LIKE '%$latest_status%')";
+            }
+            if ($whereCondition || $specialWhere) {
+                $countQuery .= " WHERE ";
+                $conditions = [];
+                if ($whereCondition) {
+                    $conditions[] = $whereCondition;
+                }
+                if ($specialWhere) {
+                    $conditions[] = $specialWhere;
+                }
+                if ($year || $month) {
+                    $conditions[] = "(YEAR(trx_purchase_agreements.created_at) = $year AND MONTH(trx_purchase_agreements.created_at) = $month)";
+                }
+
+                $countQuery .= implode(' AND ', $conditions);
+            }
+            $countQuery .= ";";
+            $totalCount = DB::connection('crm')->select($countQuery)[0]->total;
+
+            if ($whereCondition || $specialWhere) {
+                $dataQuery .= " WHERE ";
+                $conditions = [];
+                if ($whereCondition) {
+                    $conditions[] = $whereCondition;
+                }
+                if ($specialWhere) {
+                    $conditions[] = $specialWhere;
+                }
+                if ($year || $month) {
+                    $conditions[] = "(YEAR(trx_purchase_agreements.created_at) = $year AND MONTH(trx_purchase_agreements.created_at) = $month)";
+                }
+
+                $dataQuery .= implode(" AND ", $conditions);
+            }
+
+            $dataQuery .= "
+                GROUP BY
+                    trx_purchase_agreements.id,
+                    trx_quotes.quote_number_id_crm,
+                    trx_purchase_agreements.agreement_number,
+                    trx_purchase_agreements.request_date,
+                    trx_purchase_agreements.latest_status,
+                    trx_purchase_agreements.pjb_type
+                ORDER BY
+                    CASE
+                        WHEN trx_purchase_agreements.latest_status = 'Fully Approved' THEN 1
+                        WHEN trx_purchase_agreements.latest_status = 'Waiting to upload' THEN 2
+                        ELSE 3
+                    END,
+                    $sort_by $sort_type
+                LIMIT $per_page OFFSET $offset;
+            ";
+
+            $purchaseAgreement = DB::connection('crm')->select($dataQuery);
+
+            $pagination = [
+                'currentPage' => $page,
+                'pageSize' => $per_page,
+                'totalPages' => ceil(($totalCount ? $totalCount : 1) / $per_page),
+                'totalRecord' => $totalCount,
+            ];
+
+            if ($totalCount > 0) {
+                return response()->json([
+                    'data' => $purchaseAgreement,
+                    'pagination' => $pagination,
+                    'related' => $related,
+                ]);
+            } else {
+                return response()->json([
+                    'data' => null,
+                    'pagination' => $paginationEmpty,
+                    'related' => $related,
+                ]);
+            }
+        } else if ($status == 'outstanding') {
             $specialWhere = "(trx_purchase_agreements.latest_status = 'Fully Approved' OR trx_purchase_agreements.latest_status = 'Completed' OR trx_purchase_agreements.latest_status = 'Waiting to upload')";
 
             if (!$latest_status) {
@@ -1039,6 +1120,9 @@ class PurchaseAgreementController extends Controller
                 if ($specialWhere) {
                     $conditions[] = $specialWhere;
                 }
+                if ($year || $month) {
+                    $conditions[] = "(YEAR(trx_purchase_agreements.created_at) = $year AND MONTH(trx_purchase_agreements.created_at) = $month)";
+                }
 
                 $countQuery .= implode(' AND ', $conditions);
             }
@@ -1054,6 +1138,10 @@ class PurchaseAgreementController extends Controller
                 if ($specialWhere) {
                     $conditions[] = $specialWhere;
                 }
+                if ($year || $month) {
+                    $conditions[] = "(YEAR(trx_purchase_agreements.created_at) = $year AND MONTH(trx_purchase_agreements.created_at) = $month)";
+                }
+
                 $dataQuery .= implode(" AND ", $conditions);
             }
 
@@ -1100,7 +1188,12 @@ class PurchaseAgreementController extends Controller
 
         } else {
             if ($position_name === "BUSINESS CONSULTANT") {
-                $specialWhere = "(trx_purchase_agreements.latest_status != 'Fully Approved' AND trx_purchase_agreements.latest_status != 'Completed' AND trx_purchase_agreements.latest_status != 'Waiting to upload') AND (trx_quotes.employee_id = $get_emp->id)";
+                if (!$latest_status) {
+                    $specialWhere = "(trx_purchase_agreements.latest_status != 'Fully Approved' AND trx_purchase_agreements.latest_status != 'Completed' AND trx_purchase_agreements.latest_status != 'Waiting to upload') AND (trx_quotes.employee_id = $get_emp->id)";
+                } else {
+                    $specialWhere = "(trx_purchase_agreements.latest_status LIKE '%$latest_status%')";
+                }
+
                 if ($whereCondition || $specialWhere) {
                     $countQuery .= " WHERE ";
                     $conditions = [];
@@ -1109,6 +1202,9 @@ class PurchaseAgreementController extends Controller
                     }
                     if ($specialWhere) {
                         $conditions[] = $specialWhere;
+                    }
+                    if ($year || $month) {
+                        $conditions[] = "(YEAR(trx_purchase_agreements.created_at) = $year AND MONTH(trx_purchase_agreements.created_at) = $month)";
                     }
 
                     $countQuery .= implode(' AND ', $conditions);
@@ -1124,6 +1220,10 @@ class PurchaseAgreementController extends Controller
                     if ($specialWhere) {
                         $conditions[] = $specialWhere;
                     }
+                    if ($year || $month) {
+                        $conditions[] = "(YEAR(trx_purchase_agreements.created_at) = $year AND MONTH(trx_purchase_agreements.created_at) = $month)";
+                    }
+
                     $dataQuery .= implode(" AND ", $conditions);
                 }
 
@@ -1196,6 +1296,9 @@ class PurchaseAgreementController extends Controller
                     if ($specialWhere) {
                         $conditions[] = $specialWhere;
                     }
+                    if ($year || $month) {
+                        $conditions[] = "(YEAR(trx_purchase_agreements.created_at) = $year AND MONTH(trx_purchase_agreements.created_at) = $month)";
+                    }
 
                     $countQuery .= implode(' AND ', $conditions);
                 }
@@ -1226,6 +1329,10 @@ class PurchaseAgreementController extends Controller
                     if ($specialWhere) {
                         $conditions[] = $specialWhere;
                     }
+                    if ($year || $month) {
+                        $conditions[] = "(YEAR(trx_purchase_agreements.created_at) = $year AND MONTH(trx_purchase_agreements.created_at) = $month)";
+                    }
+
                     $dataQuery .= implode(" AND ", $conditions);
                 }
 
@@ -1266,7 +1373,8 @@ class PurchaseAgreementController extends Controller
         }
     }
 
-    function countPurchaseAgreementAndAddendumList(Request $request) : JsonResponse {
+
+    public function countPurchaseAgreementAndAddendumList(Request $request) : JsonResponse {
         $bearerToken = $request->bearerToken();
 
         if (!$bearerToken) {
@@ -1289,8 +1397,8 @@ class PurchaseAgreementController extends Controller
 
         if (!$get_emp) {
             return response()->json([
-                'message' => 'You are not authorized to access this page, please contact your administrator!'
-            ], 503);
+                'message' => 'Employee not found!'
+            ], 404);
         }
 
         $year = $request->year;
@@ -1464,15 +1572,16 @@ class PurchaseAgreementController extends Controller
 
                     // Email notif approve (bc)
 
-                    $emailApprovalList = explode(',', env('EMAIL_APPROVAL', ''));
-
                     $bodNames = [];
-                    foreach ($emailApprovalList as $approval) {
-                        list(, $name) = explode(':', $approval);
+                    $bodApprovers = config('approval.bod_approvers', []);
+
+                    foreach ($bodApprovers as $email => $name) {
                         $bodNames[] = $name;
                     }
 
                     $bodNameString = implode(', ', $bodNames);
+
+
 
                     $pjb_id = $purchaseAgreement->id;
                     $transaction_type = "pjb";
@@ -3446,7 +3555,7 @@ class PurchaseAgreementController extends Controller
 
                             ';
 
-                            if ($totalUnit > 1) {
+                            if ($totalUnit >= 1) {
                                 $html .= '
                                     <div class="page-break"></div>
 
@@ -4727,7 +4836,7 @@ class PurchaseAgreementController extends Controller
                                     </div>
                             ';
 
-                            if ($totalUnit > 1) {
+                            if ($totalUnit >= 1) {
                                 $html .= '
                                     <div class="page-break"></div>
 
@@ -4821,14 +4930,11 @@ class PurchaseAgreementController extends Controller
                             $trxdataID = $trxData->id;
                             $transaction_type = "pjb_generated";
 
-                            $recipients = explode(',', env('EMAIL_APPROVAL'));
+                            $bodApprovers = config('approval.bod_approvers', []);
 
                             $bc_name = $trxData->quote->employee->full_name;
 
-                            foreach ($recipients as $recipient) {
-                                [$email, $name] = explode(':', $recipient);
-
-
+                            foreach ($bodApprovers as $email => $name) {
                             $bodyMail = "
                                 <div style='margin: 20px; font-family: Arial, sans-serif; color: #333; max-width: 600px;'>
                                     <strong><p>Dear Mr. ".$name.",</p></strong>
@@ -4882,69 +4988,67 @@ class PurchaseAgreementController extends Controller
 
                         } else {
 
-                            $number_pjb = $trxData->agreement_number;
-                            $pjb_id = $trxData->id;
-                            $trxdataID = $trxData->id;
-                            $transaction_type = "pjb_addendum";
+                                $number_pjb = $trxData->agreement_number;
+                                $pjb_id = $trxData->id;
+                                $trxdataID = $trxData->id;
+                                $transaction_type = "pjb_addendum";
 
-                            $recipients = explode(',', env('EMAIL_APPROVAL'));
+                                $recipients = config('approval.bod_approvers', []);
 
-                            foreach ($recipients as $recipient) {
-                                [$email, $name] = explode(':', $recipient);
+                                foreach ($recipients as $email => $name) {
+                                $bc_name = $trxData->quote->employee->full_name;
 
-                            $bc_name = $trxData->quote->employee->full_name;
-
-                            $bodyMail = "
-                                <div style='margin: 20px; font-family: Arial, sans-serif; color: #333; max-width: 600px;'>
-                                    <strong><p>Dear Mr. ".$name.",</p></strong>
-                                    <p>Please review and approve the PJB Addendum. Please ensure all data is accurate and correct.</p>
-                                    <div style='display: flex; align-items: center; margin-bottom: 20px;'>
-                                        <img src='https://ui-avatars.com/api/?name=" . $bc_name . "&background=A0A2CE&color=fff'
-                                            alt='" . $bc_name . "'
-                                            style='border-radius: 50%; width: 48px; height: 48px; margin-right: 10px;'>
-                                        <div>
-                                            <strong style='display: block;'>" . $bc_name . "</strong>
-                                            <span style='color: #888;'>Requester</span>
+                                $bodyMail = "
+                                    <div style='margin: 20px; font-family: Arial, sans-serif; color: #333; max-width: 600px;'>
+                                        <strong><p>Dear Mr. ".$name.",</p></strong>
+                                        <p>Please review and approve the PJB Addendum. Please ensure all data is accurate and correct.</p>
+                                        <div style='display: flex; align-items: center; margin-bottom: 20px;'>
+                                            <img src='https://ui-avatars.com/api/?name=" . $bc_name . "&background=A0A2CE&color=fff'
+                                                alt='" . $bc_name . "'
+                                                style='border-radius: 50%; width: 48px; height: 48px; margin-right: 10px;'>
+                                            <div>
+                                                <strong style='display: block;'>" . $bc_name . "</strong>
+                                                <span style='color: #888;'>Requester</span>
+                                            </div>
                                         </div>
-                                    </div>
 
-                                    <div style='text-align: center; background-color: #FFFFFF; border-radius: 10px; padding: 20px; border: 1px solid #e0e0e0;'>
-                                        <p>Is sending you a request to approve this PJB</p>
-                                        <h3 style='margin-top: 0; font-size: 18px; padding-bottom: 10px;'>" . $number_pjb . "</h3>
-                                        <!-- Approval Button -->
-                                        <div style='margin-top: 20px; align-item: center;'>
-                                            <a href='" . env('API2') . "/purchase-agreement/attachment/preview/" . $trxdataID . "?type=" . $transaction_type . "' target='_blank'
-                                                style='display: inline-block; padding: 12px 24px; font-size: 16px; color: white; background-color: #FB7B70; border-radius: 5px; text-decoration: none;'>
-                                                Review
-                                            </a>
+                                        <div style='text-align: center; background-color: #FFFFFF; border-radius: 10px; padding: 20px; border: 1px solid #e0e0e0;'>
+                                            <p>Is sending you a request to approve this PJB</p>
+                                            <h3 style='margin-top: 0; font-size: 18px; padding-bottom: 10px;'>" . $number_pjb . "</h3>
+                                            <!-- Approval Button -->
+                                            <div style='margin-top: 20px; align-item: center;'>
+                                                <a href='" . env('API2') . "/purchase-agreement/attachment/preview/" . $trxdataID . "?type=" . $transaction_type . "' target='_blank'
+                                                    style='display: inline-block; padding: 12px 24px; font-size: 16px; color: white; background-color: #FB7B70; border-radius: 5px; text-decoration: none;'>
+                                                    Review
+                                                </a>
+                                            </div>
                                         </div>
+
+                                        <p style='margin-top: 20px;'>Approval is required before proceeding. Thank you for your prompt attention to this matter. Thank you!</p>
+                                        <p>Best regards,</p>
+                                        <strong>
+                                            <br>Sales Division<br>PT Triatra Sinergia Pratama
+                                        </strong>
                                     </div>
+                                ";
 
-                                    <p style='margin-top: 20px;'>Approval is required before proceeding. Thank you for your prompt attention to this matter. Thank you!</p>
-                                    <p>Best regards,</p>
-                                    <strong>
-                                        <br>Sales Division<br>PT Triatra Sinergia Pratama
-                                    </strong>
-                                </div>
-                            ";
+                                // Tanggal dan waktu saat ini
+                                $currentDateTime = date('Y-m-d H:i:s');
 
-                            // Tanggal dan waktu saat ini
-                            $currentDateTime = date('Y-m-d H:i:s');
+                                // Simpan email ke queue
+                                $newMail = new EmailQueue;
+                                $newMail->recipient_email = $email;
+                                $newMail->user_id_target = $trxData->approval->employee->user_id;
+                                $newMail->subject = 'Request Approval ' . $number_pjb;
+                                $newMail->email_type = 'dikantor';
+                                $newMail->email_body_custom = $bodyMail;
+                                $newMail->action_from = 'Request Approval PJB';
+                                $newMail->status_send = false;
+                                $newMail->created_by = $userId;
+                                $newMail->created_at = $currentDateTime;
+                                $newMail->updated_at = $currentDateTime;
 
-                            // Simpan email ke queue
-                            $newMail = new EmailQueue;
-                            $newMail->recipient_email = $email;
-                            $newMail->user_id_target = $trxData->approval->employee->user_id;
-                            $newMail->subject = 'Request Approval ' . $number_pjb;
-                            $newMail->email_type = 'dikantor';
-                            $newMail->email_body_custom = $bodyMail;
-                            $newMail->action_from = 'Request Approval PJB';
-                            $newMail->status_send = false;
-                            $newMail->created_by = $userId;
-                            $newMail->created_at = $currentDateTime;
-                            $newMail->updated_at = $currentDateTime;
-
-                            $newMail->save();
+                                $newMail->save();
                             }
                         }
 
@@ -5356,6 +5460,7 @@ class PurchaseAgreementController extends Controller
         return response()->json(['status' => 200, 'values' => 'Rejected Successfully!']);
     }
 
+
     public function approvalMonitoring(Request $request)
     {
         $year = $request->year;
@@ -5638,8 +5743,8 @@ class PurchaseAgreementController extends Controller
             }
     }
 
+
     public function countAllApprovalMonitoring(Request $request) {
-        $status = $request->status;
         $year = $request->year;
         $month = $request->month;
 
@@ -7486,7 +7591,7 @@ class PurchaseAgreementController extends Controller
         ';
 
 
-        if ($totalUnit > 1) {
+        if ($totalUnit >= 1) {
             $html .= '
                 <div class="page-break"></div>
 

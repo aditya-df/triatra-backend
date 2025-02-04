@@ -68,58 +68,104 @@ class PriceCalculationRequestsController extends Controller
 
                     if ($auth->nrp == 'E0000001' || $auth->nrp == 'EKT7A5XZ') {
                         if ($date_now < date('Ymd H:i:s', $date)) {
-                            $opportunity_id_crm = $parameter["opportunity_id_crm"];
-                            $quote_number_id_crm = $parameter["quote_number_id_crm"];
-                            $quote_id_crm = $parameter["quote_id_crm"];
-                            $quote_no_crm = $parameter["quote_no_crm"];
-                            $quote_name_crm = $parameter["quote_name_crm"];
-                            $quote_description = $parameter["quote_description"];
-                            $business_type = $parameter["business_type"];
-                            $transaction_type = $parameter["transaction_type"];
-                            $transaction_sub_type = $parameter["transaction_sub_type"];
-                            $service_category = $parameter["service_category"];
-                            $job_type = $parameter["job_type"];
-                            $topic = $parameter["topic"];
-                            $material_group = $parameter["material_group"];
-                            $currency = $parameter["currency"];
-                            $serial_number = $parameter["serial_number"];
-                            $owner = $parameter["owner"];
-                            $sold_to_party = $parameter["sold_to_party"];
-                            $site = $parameter["site"];
-                            $quote_status_crm = $parameter["quote_status_crm"];
-                            $quote_status_reason_crm = $parameter["quote_status_reason_crm"];
+                            $requiredParameters = [
+                                "opportunity_id_crm",
+                                "quote_number_id_crm",
+                                "quote_id_crm",
+                                "quote_no_crm",
+                                "quote_name_crm",
+                                "quote_description",
+                                "business_type",
+                                "transaction_type",
+                                "transaction_sub_type",
+                                "service_category",
+                                "job_type",
+                                "topic",
+                                "material_group",
+                                "currency",
+                                "serial_number",
+                                "owner",
+                                "sold_to_party",
+                                "site",
+                                "quote_status_crm",
+                                "quote_status_reason_crm",
+                                "pcr_header_id_crm",
+                                "pcr_description",
+                                "attachment_pcr",
+                                "need_support_ho",
+                                "items"
+                            ];
 
-                            $pcr_header_id_crm = $parameter["pcr_header_id_crm"];
-                            $pcr_description = $parameter["pcr_description"];
-                            $attachment_pcr = $parameter["attachment_pcr"];
-                            $need_support_ho = $parameter["need_support_ho"];
+                            // Parameter yang hilang
+                            $missingParameters = "";
 
-                            $existingQuote = Quote::where("quote_number_id_crm", $quote_number_id_crm)->first();
+                            // Periksa setiap parameter
+                            foreach ($requiredParameters as $param) {
+                                if (!isset($parameter[$param])) {
+                                    $missingParameters .= " $param";
+                                }
+                            }
+
+                            $requiredItemParameters = [
+                                "product_name",
+                                "part_number",
+                                "material_type",
+                                "storage_location",
+                                "part_number_component",
+                                "product_description",
+                                "quote_product_id_crm",
+                                "quote_product_reference",
+                                "quantity",
+                                "material_group_product",
+                                "currency_product",
+                                "pcr_product_id_crm",
+                                "serial_number_product",
+                                "uom"
+                            ];
+
+                            // Periksa setiap parameter
+                            foreach ($parameter["items"] as $item) {
+                                foreach ($requiredItemParameters as $param) {
+                                    if (!isset($item[$param])) {
+                                        $missingParameters .= " $param";
+                                    }
+                                }
+                            }
+
+                            // Jika ada parameter yang hilang, kembalikan pesan error
+                            if (!empty($missingParameters)) {
+                                $data['result'] = 'error';
+                                $data['message'] = "Missing required parameters:$missingParameters";
+
+                                return response()->json(['data' => $data], 200);
+                            }
+
+                            $existingQuote = Quote::where("quote_number_id_crm", $parameter["quote_number_id_crm"])->first();
 
                             $save_quote = $existingQuote ?: new Quote;
 
                             if (!$existingQuote) {
-                                $save_quote->quote_number_id_crm = $quote_number_id_crm;
-                                $save_quote->quote_id_crm = $quote_id_crm;
-                                $save_quote->quote_no_crm = $quote_no_crm;
-                                $save_quote->quote_name_crm = $quote_name_crm;
-                                $save_quote->quote_description = $quote_description;
-                                $save_quote->business_type = $business_type;
-                                $save_quote->transaction_type = $transaction_type;
-                                $save_quote->transaction_sub_type = $transaction_sub_type;
-                                $save_quote->job_type = $job_type;
-                                $save_quote->service_category = $service_category;
-                                $save_quote->opportunity_id_crm = $opportunity_id_crm;
-                                $save_quote->topic = $topic;
-                                $save_quote->quote_status_crm = $quote_status_crm;
-                                $save_quote->quote_status_reason_crm = $quote_status_reason_crm;
+                                $save_quote->quote_number_id_crm = $parameter["quote_number_id_crm"];
+                                $save_quote->quote_id_crm = $parameter["quote_id_crm"];
+                                $save_quote->quote_no_crm = $parameter["quote_no_crm"];
+                                $save_quote->quote_name_crm = $parameter["quote_name_crm"];
+                                $save_quote->quote_description = $parameter["quote_description"];
+                                $save_quote->business_type = $parameter["business_type"];
+                                $save_quote->transaction_type = $parameter["transaction_type"];
+                                $save_quote->transaction_sub_type = $parameter["transaction_sub_type"];
+                                $save_quote->job_type = $parameter["job_type"];
+                                $save_quote->service_category = $parameter["service_category"];
+                                $save_quote->opportunity_id_crm = $parameter["opportunity_id_crm"];
+                                $save_quote->topic = $parameter["topic"];
+                                $save_quote->quote_status_crm = $parameter["quote_status_crm"];
+                                $save_quote->quote_status_reason_crm = $parameter["quote_status_reason_crm"];
                                 $save_quote->latest_status = "Submitted by Sales";
-                                $save_quote->material_group = $material_group;
-                                $save_quote->currency = $currency;
-                                $save_quote->serial_number = $serial_number;
+                                $save_quote->material_group = $parameter["material_group"];
+                                $save_quote->currency = $parameter["currency"];
+                                $save_quote->serial_number = $parameter["serial_number"];
                             }
 
-                            $get_emp = Employee::where('nrp', '=', $owner)->first();
+                            $get_emp = Employee::where('nrp', '=', $parameter["owner"])->first();
                             if ($get_emp) {
                                 $save_quote->employee_id = $get_emp->id;
                                 $save_quote->created_by = $get_emp->user_id;
@@ -130,7 +176,7 @@ class PriceCalculationRequestsController extends Controller
                                 return response()->json(['data' => $data], 200);
                             }
 
-                            $get_cus = Customer::where('code', '=', $sold_to_party)->first();
+                            $get_cus = Customer::where('code', '=', $parameter["sold_to_party"])->first();
                             if ($get_cus) {
                                 $save_quote->customer_id = $get_cus->id;
                             } else {
@@ -140,7 +186,7 @@ class PriceCalculationRequestsController extends Controller
                                 return response()->json(['data' => $data], 200);
                             }
 
-                            $get_work_loc = WorkLocation::where('sname', 'LIKE', $site . '%')->first();
+                            $get_work_loc = WorkLocation::where('sname', 'LIKE', $parameter["site"] . '%')->first();
                             if ($get_work_loc) {
                                 $save_quote->work_location_id = $get_work_loc->id;
                             } else {
@@ -152,10 +198,10 @@ class PriceCalculationRequestsController extends Controller
 
                             // Create PCR
                             $save_pcr = new PriceCalculationRequest();
-                            $save_pcr->pcr_header_id_crm = $pcr_header_id_crm;
-                            $save_pcr->pcr_description = $pcr_description;
-                            $save_pcr->attachment_pcr = $attachment_pcr;
-                            $save_pcr->need_support_ho = $need_support_ho;
+                            $save_pcr->pcr_header_id_crm = $parameter["pcr_header_id_crm"];
+                            $save_pcr->pcr_description = $parameter["pcr_description"];
+                            $save_pcr->attachment_pcr = $parameter["attachment_pcr"];
+                            $save_pcr->need_support_ho = $parameter["need_support_ho"];
                             $save_pcr->created_by = $save_quote->created_by;
                             $save_pcr->latest_status = "Submitted by Sales";
 
@@ -166,7 +212,11 @@ class PriceCalculationRequestsController extends Controller
                                 $san = $this->addnewApproval($save_quote, $save_pcr, $get_emp->user_id, $get_emp->user_id, $get_emp->id, $get_work_loc->id, date('Y-m-d'), $save_pcr->id, 1);
                                 if (!$san['status']) {
                                     PriceCalculationRequest::find($save_pcr->id)->delete();
-                                    Quote::find($save_quote->id)->delete();
+                                    $existingPCR = PriceCalculationRequest::where('quote_id', $save_quote->id)->first();
+
+                                    if (!$existingPCR) {
+                                        Quote::find($save_quote->id)->delete();
+                                    }
 
                                     $data['result'] = 'error';
                                     $data['message'] = $san['values'];
@@ -282,7 +332,7 @@ class PriceCalculationRequestsController extends Controller
         $flow = Flow::where('flow_name', $flowName)->first();
 
         if (!$flow) {
-            return ['status' => true, 'values' => '... contact IT now!', 'workflow' => $flowName];
+            return ['status' => false, 'values' => '... contact IT now!', 'workflow' => $flowName];
         }
 
         $workflowHead = Workflow::where(['flow_id' => $flow->id, 'work_location_id' => $locationId])
@@ -486,6 +536,10 @@ class PriceCalculationRequestsController extends Controller
                                 <td style='border: 1px solid #ddd; padding: 8px;'>" . $savedPCR->pcr_header_id_crm . "</td>
                             </tr>
                             <tr>
+                                <th style='text-align: left; padding: 8px;'>PCR Description</th>
+                                <td style='border: 1px solid #ddd; padding: 8px;'>" . $savedPCR->pcr_description . "</td>
+                            </tr>
+                            <tr>
                                 <th style='text-align: left; padding: 8px;'>Requester</th>
                                 <td style='border: 1px solid #ddd; padding: 8px;'>" . $savedQuote->employee->full_name . "</td>
                             </tr>
@@ -512,10 +566,6 @@ class PriceCalculationRequestsController extends Controller
                             <tr>
                                 <th style='text-align: left; padding: 8px;'>Attachment PCR</th>
                                 <td style='border: 1px solid #ddd; padding: 8px;'><a href='" . $savedPCR->attachment_pcr . "'>Link Attachment PCR</a></td>
-                            </tr>
-                            <tr>
-                                <th style='text-align: left; padding: 8px;'>PCR Description</th>
-                                <td style='border: 1px solid #ddd; padding: 8px;'>" . $savedPCR->pcr_description . "</td>
                             </tr>
                         </table>
                         <br>
@@ -1314,7 +1364,7 @@ class PriceCalculationRequestsController extends Controller
                         return response()->json(['data' => $data], 404);
                     }
 
-                    $fileName = $pcrData->pcr_header_id_crm . ' - ' . date("Ymd") . '_' . uniqid() . '.' . $file->getClientOriginalExtension();
+                    $fileName = $pcrData->pcr_header_id_crm . ' - ' . $pcrData->quote->quote_number_id_crm . ' - ' . date("Ymd") . '_' . uniqid() . '.' . $file->getClientOriginalExtension();
 
                     if ($workLocation != $pcrData->quote->work_location_id && $workLocation != $seeAllDataLocation->value) {
                         $data['result'] = NULL;
@@ -1815,7 +1865,7 @@ class PriceCalculationRequestsController extends Controller
 
             $dompdf->render();
 
-            $fileName = 'Attachment Quote Lembar 2 - ' . $pcr->pcr_header_id_crm . ' - ' . date('Ymd') . '_' . uniqid() . '.pdf';
+            $fileName = 'Attachment Quote Lembar 2 - ' . $pcr->pcr_header_id_crm . ' - ' . $pcr->quote->quote_number_id_crm . ' - ' . date('Ymd') . '_' . uniqid() . '.pdf';
             $filePath = app()->basePath('public/uploads/pcr/' . $fileName);
 
             $oldFilePath = app()->basePath('public/uploads/pcr/') . str_replace("%20", " ", basename($pcr->attachment_quote_lembar_2)) . '.pdf';

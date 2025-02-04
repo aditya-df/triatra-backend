@@ -385,6 +385,12 @@ class AddendumController extends Controller
             ],401);
         }
         $data_user = $this->globalController->get_info_user($auth->userId);
+        $position_name = $data_user["findOra"]->position->sname;
+        if ($position_name != 'BUSINESS CONSULTANT') {
+            return response()->json([
+                'message' => 'You are not authorized to access this page, please contact your administrator!'
+            ], 503);
+        }
         $userId = $auth->userId;
         $get_emp = Employee::where('user_id', $userId)->first();
 
@@ -397,6 +403,7 @@ class AddendumController extends Controller
         $sort_type = $request->sort_type ?? 'desc';
         $filters = $request->filters;
         $latest_status = $request->latest_status;
+
 
         switch ($sort_by) {
             case 'quote_id':
@@ -479,6 +486,9 @@ class AddendumController extends Controller
                 if ($specialWhere) {
                     $conditions[] = $specialWhere;
                 }
+                if ($year || $month) {
+                    $conditions[] = "(YEAR(trx_addendums.created_at) = $year AND MONTH(trx_addendums.created_at) = $month)";
+                }
 
                 $countQuery .= implode(' AND ', $conditions);
             }
@@ -494,6 +504,10 @@ class AddendumController extends Controller
                 if ($specialWhere) {
                     $conditions[] = $specialWhere;
                 }
+                if ($year || $month) {
+                    $conditions[] = "(YEAR(trx_addendums.created_at) = $year AND MONTH(trx_addendums.created_at) = $month)";
+                }
+
                 $dataQuery .= implode(" AND ", $conditions);
             }
 
@@ -551,6 +565,9 @@ class AddendumController extends Controller
                     }
                     if ($specialWhere) {
                         $conditions[] = $specialWhere;
+                    }
+                    if ($year || $month) {
+                        $conditions[] = "(YEAR(trx_addendums.created_at) = $year AND MONTH(trx_addendums.created_at) = $month)";
                     }
 
                     $countQuery .= implode(' AND ', $conditions);
@@ -644,6 +661,9 @@ class AddendumController extends Controller
                     if ($specialWhere) {
                         $conditions[] = $specialWhere;
                     }
+                    if ($year || $month) {
+                        $conditions[] = "(YEAR(trx_addendums.created_at) = $year AND MONTH(trx_addendums.created_at) = $month)";
+                    }
 
                     $countQuery .= implode(' AND ', $conditions);
                 }
@@ -677,6 +697,10 @@ class AddendumController extends Controller
                     if ($specialWhere) {
                         $conditions[] = $specialWhere;
                     }
+                    if ($year || $month) {
+                        $conditions[] = "(YEAR(trx_addendums.created_at) = $year AND MONTH(trx_addendums.created_at) = $month)";
+                    }
+
                     $dataQuery .= implode(" AND ", $conditions);
                 }
 
@@ -863,16 +887,14 @@ class AddendumController extends Controller
 
             // Email Create addendum
 
-            $recipients = explode(',', env('EMAIL_APPROVAL'));
-
-            foreach ($recipients as $recipient) {
-                [$email, $name] = explode(':', $recipient);
+            $bodApprovers = config('approval.bod_approvers', []);
 
             $number_pjb_addendum = $newAddendum->agreement_number;
             $pjb_id_addendum = $newAddendum;
             $transaction_type_addendum = "addendum";
             $bc_name = $addendum->purchaseAgreement->quote->employee->full_name;
 
+            foreach ($bodApprovers as $email => $name) {
             $bodyMailAddendum = "
             <div style='margin: 20px; font-family: Arial, sans-serif; color: #333; max-width: 600px;'>
                     <p><strong>Dear ".$bc_name.",</strong></p>
@@ -920,7 +942,6 @@ class AddendumController extends Controller
             $number_pjb = $newAddendum->agreement_number;
             $pjb_id = $newAddendum;
             $transaction_type = "addendum";
-
             $get_user = User::where('id', $userId)->first();
 
             $bodyMail = "
@@ -1307,11 +1328,10 @@ class AddendumController extends Controller
 
                     // Email notif approve addendum (bc)
 
-                    $emailApprovalList = explode(',', env('EMAIL_APPROVAL', ''));
-
                     $bodNames = [];
-                    foreach ($emailApprovalList as $approval) {
-                        list(, $name) = explode(':', $approval);
+                    $bodApprovers = config('approval.bod_approvers', []);
+
+                    foreach ($bodApprovers as $email => $name) {
                         $bodNames[] = $name;
                     }
 
@@ -1385,7 +1405,6 @@ class AddendumController extends Controller
                                                 <p>
                                                 Has Been Fully Approved!
                                                 </p>
-
 
                                             <!-- Approval Button -->
                                         <div style=' margin-top: 20px; align-item: center;'>
@@ -1513,15 +1532,15 @@ class AddendumController extends Controller
 
                                                         </div>
 
-                                                    <!-- Footer -->
-                                                <p style='margin-top: 20px;'>The PJB Addendum process has reached this point. Thank you!</p>
-                                                <p>Best regards,
-                                        <strong>
-                                        <br>Sales  Division<br>PT Triatra Sinergia Pratama</p>
-                                    </strong>
-                                </div>
-                        </div>
-                        ";
+                                                 <!-- Footer -->
+                                             <p style='margin-top: 20px;'>The PJB Addendum process has reached this point. Thank you!</p>
+                                              <p>Best regards,
+                                       <strong>
+                                      <br>Sales Division<br>PT Triatra Sinergia Pratama</p>
+                                 </strong>
+                              </div>
+                      </div>
+                    ";
 
                         $currentDateTime = date('Y-m-d H:i:s');
 
@@ -1581,12 +1600,8 @@ class AddendumController extends Controller
         $month = $request->month;
 
         $query = "
-            SELECT COUNT(*) as total FROM trx_addendums WHERE
+            SELECT COUNT(*) as total FROM trx_addendums WHERE YEAR(created_at) = $year AND MONTH(created_at) = $month
         ";
-
-        if ($year || $month) {
-            $query = $query ." (YEAR(created_at) = $year AND MONTH(created_at) = $month) AND";
-        }
 
         $whereOutstanding = $query . " AND (
             latest_status REGEXP '(^|[^a-zA-Z])progress([^a-zA-Z]|$)'
@@ -1606,12 +1621,18 @@ class AddendumController extends Controller
         $whereByFullApprove = $query . " AND latest_status REGEXP '(^|[^a-zA-Z])fully([^a-zA-Z]|$)'";
         $whereByProgress = $query . " AND latest_status REGEXP '(^|[^a-zA-Z])progress([^a-zA-Z]|$)'";
 
-        $data["outstanding"] = DB::connection("crm")->select($whereOutstanding)[0]->total;
-        $data["completed"] = DB::connection("crm")->select($whereCompleted)[0]->total;
-        $data['sales'] = DB::connection("crm")->select($whereBySales)[0]->total;
-        $data['finance'] = DB::connection("crm")->select($whereByFinance)[0]->total;
-        $data['legal'] = DB::connection("crm")->select($whereByLegal)[0]->total;
-        $data['bod'] = DB::connection("crm")->select($whereByBod)[0]->total;
+        $data = [
+            "outstanding" => DB::connection("crm")->select($whereOutstanding)[0]->total ?? 0,
+            "completed" => DB::connection("crm")->select($whereCompleted)[0]->total ?? 0,
+            "sales" => DB::connection("crm")->select($whereBySales)[0]->total ?? 0,
+            "finance" => DB::connection("crm")->select($whereByFinance)[0]->total ?? 0,
+            "legal" => DB::connection("crm")->select($whereByLegal)[0]->total ?? 0,
+            "bod" => DB::connection("crm")->select($whereByBod)[0]->total ?? 0,
+            "marketing" => DB::connection("crm")->select($whereByMarketing)[0]->total ?? 0,
+            "rejected" => DB::connection("crm")->select($whereByRejected)[0]->total ?? 0,
+            "approved" => DB::connection("crm")->select($whereByFullApprove)[0]->total ?? 0,
+            "inprogress" => DB::connection("crm")->select($whereByProgress)[0]->total ?? 0
+        ];
 
         return response()->json([
             "data" => $data

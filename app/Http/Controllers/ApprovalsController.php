@@ -17,6 +17,7 @@ use Illuminate\Pagination\LengthAwarePaginator;
 use Intervention\Image\ImageManagerStatic as Image;
 use App\Http\Models\Presence;
 use App\Http\Models\Employee;
+use App\Http\Models\Customer;
 use App\Http\Models\OrganizationAssignment;
 use App\Http\Models\Position;
 use App\Http\Models\SystemConfig;
@@ -296,7 +297,7 @@ class ApprovalsController extends BaseController
         $outstandingApprovalPjb = 0;
         if ($findOra->position->sname) {
             $purchaseAgreementController = new PurchaseAgreementController($this->globalController);
-            $outstandingApprovalPjb = $purchaseAgreementController->countApprovalOutstanding($findEmployee->id,$findOra->position->sname);
+            $outstandingApprovalPjb = $purchaseAgreementController->countApprovalOutstanding($findEmployee->id, $findOra->position->sname);
         }
 
         // query total data of each flow
@@ -1530,7 +1531,7 @@ class ApprovalsController extends BaseController
         // $userId = 2965;
 
         /*------------------------------------------------------------------*/
-        /* get info user login in Global
+        /* get info user login in Global 
             findNrp -> data from table user
             findEmp -> data from table Employee
             findOra -> data from table OrganizationAssignment
@@ -1547,7 +1548,7 @@ class ApprovalsController extends BaseController
 
         // Extract request data
         $requestData = $request->all();
-        $page = $requestData['page'] ? $requestData['page'] : 1;
+        $page = $requestData['page'] ?? 1;
         $pageSize = $requestData['pageSize'] ?? 10;
         $sortCol = $requestData['sortCol'] ?? 'order_number';
         $sortVal = $requestData['sortVal'] ?? 'desc';
@@ -1566,7 +1567,7 @@ class ApprovalsController extends BaseController
             'order_number' => null,
             'description' => null,
             'order_type' => null,
-            'mtc_tech_id' => null,
+            'order_number_id' => null,
             'count_pending' => null,
             'sum_pending' => null,
             'count_posted' => null,
@@ -1590,9 +1591,13 @@ class ApprovalsController extends BaseController
         } else {
             $status_data = 'Request Cancel';
         }
-        $dataQuery = "
+
+        $countQuery = "
             SELECT DISTINCT
-                ord_no.order_number, ord_no.order_type, ord_no.description, mtc_tech.id as mtc_tech_id, mtc_tech.order_number_id
+                ord_no.order_number,
+                ord_no.order_type,
+                ord_no.description,
+                mtc_tech.order_number_id
             FROM
                 trx_approvals
             JOIN
@@ -1601,7 +1606,25 @@ class ApprovalsController extends BaseController
                 `mtc-db`.trx_mtc_technicals AS mtc_tech ON mtc_det.mtc_technical_id = mtc_tech.id
             JOIN
                 `mtc-db`.trx_order_numbers AS ord_no ON mtc_tech.order_number_id = ord_no.id
-            WHERE
+            WHERE 
+                mtc_det.status = '" . $status_data . "' AND trx_approvals.flow_name = 'MTC TECHNICAL' AND trx_approvals.processed = 'waiting' AND trx_approvals.ora_id = " . $ora_id . ($whereCondition ? ' AND ' . $whereCondition : '') . "
+        ";
+
+        $dataQuery = "
+            SELECT DISTINCT
+                ord_no.order_number,
+                ord_no.order_type,
+                ord_no.description,
+                mtc_tech.order_number_id
+            FROM
+                trx_approvals
+            JOIN
+                `mtc-db`.trx_mtc_technical_details AS mtc_det ON trx_approvals.id = mtc_det.approval_id
+            JOIN
+                `mtc-db`.trx_mtc_technicals AS mtc_tech ON mtc_det.mtc_technical_id = mtc_tech.id
+            JOIN
+                `mtc-db`.trx_order_numbers AS ord_no ON mtc_tech.order_number_id = ord_no.id
+            WHERE 
                 mtc_det.status = '" . $status_data . "' AND trx_approvals.flow_name = 'MTC TECHNICAL' AND trx_approvals.processed = 'waiting' AND trx_approvals.ora_id = " . $ora_id . ($whereCondition ? ' AND ' . $whereCondition : '') . "
             ORDER BY
                 $sortCol $sortVal
@@ -1613,9 +1636,8 @@ class ApprovalsController extends BaseController
 
 
         // Get the total count of records that match the filter criteria
-        // $totalCount = count(DB::connection('main')->select($countQuery));
+        $totalCount = count(DB::connection('main')->select($countQuery));
 
-        // echo $findOra->id; exit();
         $data = DB::connection('main')->select($dataQuery);
 
         $data_mtc_tech = array();
@@ -1655,25 +1677,20 @@ class ApprovalsController extends BaseController
                 $get_sum_canceled = $get_sum_canceled + $time->hours_duration;
             }
 
-            if (!isset($data_mtc_tech[$key->order_number])) {
-                $data_mtc_tech[$key->order_number][] = array(
-                    'order_number' => $key->order_number,
-                    'description' => $key->description,
-                    'order_type' => $key->order_type,
-                    'mtc_tech_id' => $key->mtc_tech_id,
-                    'count_pending' => count($get_data_pending),
-                    'sum_pending' => $get_sum_pending,
-                    'count_posted' => count($get_data_posted),
-                    'sum_posted' => $get_sum_posted,
-                    'count_rejected' => count($get_data_rejected),
-                    'sum_rejected' => $get_sum_rejected,
-                    'count_canceled' => count($get_data_canceled),
-                    'sum_canceled' => $get_sum_canceled
-                );
-            } else {
-                $data_mtc_tech[$key->order_number][0]['mtc_tech_id'] = $data_mtc_tech[$key->order_number][0]['mtc_tech_id'] . ',' . $key->mtc_tech_id;
-            }
-
+            $data_mtc_tech[$key->order_number][] = array(
+                'order_number' => $key->order_number,
+                'description' => $key->description,
+                'order_type' => $key->order_type,
+                'order_number_id' => $key->order_number_id,
+                'count_pending' => count($get_data_pending),
+                'sum_pending' => $get_sum_pending,
+                'count_posted' => count($get_data_posted),
+                'sum_posted' => $get_sum_posted,
+                'count_rejected' => count($get_data_rejected),
+                'sum_rejected' => $get_sum_rejected,
+                'count_canceled' => count($get_data_canceled),
+                'sum_canceled' => $get_sum_canceled
+            );
         }
 
 
@@ -1685,7 +1702,7 @@ class ApprovalsController extends BaseController
                 'order_number' => $data_mtc_tech[$i][0]['order_number'],
                 'description' => $data_mtc_tech[$i][0]['description'],
                 'order_type' => $data_mtc_tech[$i][0]['order_type'],
-                'mtc_tech_id' => $data_mtc_tech[$i][0]['mtc_tech_id'],
+                'order_number_id' => $data_mtc_tech[$i][0]['order_number_id'],
                 'count_pending' => $data_mtc_tech[$i][0]['count_pending'],
                 'sum_pending' => $data_mtc_tech[$i][0]['sum_pending'],
                 'count_posted' => $data_mtc_tech[$i][0]['count_posted'],
@@ -1697,7 +1714,10 @@ class ApprovalsController extends BaseController
             );
         }
 
-        $totalCount = count($return_values);
+        // print_r($return_values); exit();
+        
+
+        // $totalCount = count($data);
 
 
         // $data harus dipecah dan disisipkan Work Start dan Work Stop
@@ -1801,7 +1821,7 @@ class ApprovalsController extends BaseController
             JOIN
                 `mtc-db`.trx_mtc_technical_work_hours as mtc_tech_hour on mtc_det.id = mtc_tech_hour.mtc_technical_detail_id
             WHERE
-                mtc_det.status = '" . $status_data . "' AND mtc_tech.id IN (" . $requestData['mtc_technical_id'] . ") AND apv.flow_name = 'MTC TECHNICAL' AND apv.processed = 'waiting' AND apv.ora_id = " . $ora_id . ($whereCondition ? ' AND ' . $whereCondition : '') . "
+                mtc_det.status = '" . $status_data . "' AND mtc_tech.order_number_id IN (" . $requestData['order_number_id'] . ") AND apv.flow_name = 'MTC TECHNICAL' AND apv.processed = 'waiting' AND apv.ora_id = " . $ora_id . ($whereCondition ? ' AND ' . $whereCondition : '') . "
             ORDER BY
                 $sortCol $sortVal;
         ";
@@ -2087,9 +2107,9 @@ class ApprovalsController extends BaseController
             $total_hours = 0;
             $count_data_approval = 0;
             $temp_aproval_id = '';
-            $order_number_id = '';
+            $order_number_id = array();
             foreach ($query_approvals as $key) {
-                $order_number_id = $key->order_number_id;
+                $order_number_id[] = $key->order_number_id;
 
                 $data_approvals[] = array(
                     'description' => $key->description,
@@ -2123,22 +2143,22 @@ class ApprovalsController extends BaseController
                     );
                 }
 
-                if (!isset($apv_id_to_actv[$key->activity . $key->order_number_id])) {
-                    $apv_id_to_actv[$key->activity . $key->order_number_id]['apv_id'] = [$key->approval_id];
-                    $apv_id_to_actv[$key->activity . $key->order_number_id]['hour_total'] = floatval($key->hours_duration);
-                    $apv_id_to_actv[$key->activity . $key->order_number_id]['date_start'] = date("Y-m-d", strtotime($key->actual_date));
-                    $apv_id_to_actv[$key->activity . $key->order_number_id]['date_finish'] = date("Y-m-d", strtotime($key->actual_date));
+                if (!isset($apv_id_to_actv[$key->approval_id])) {
+                    $apv_id_to_actv[$key->approval_id]['apv_id'] = [$key->approval_id];
+                    $apv_id_to_actv[$key->approval_id]['hour_total'] = floatval($key->hours_duration);
+                    $apv_id_to_actv[$key->approval_id]['date_start'] = date("Y-m-d", strtotime($key->actual_date));
+                    $apv_id_to_actv[$key->approval_id]['date_finish'] = date("Y-m-d", strtotime($key->actual_date));
                 } else {
-                    if (!in_array($key->approval_id, $apv_id_to_actv[$key->activity . $key->order_number_id]['apv_id'])) {
-                        $apv_id_to_actv[$key->activity . $key->order_number_id]['apv_id'][] = $key->approval_id;
-                        $apv_id_to_actv[$key->activity . $key->order_number_id]['hour_total'] = $apv_id_to_actv[$key->activity . $key->order_number_id]['hour_total'] + floatval($key->hours_duration);
+                    if (!in_array($key->approval_id, $apv_id_to_actv[$key->approval_id]['apv_id'])) {
+                        $apv_id_to_actv[$key->approval_id]['apv_id'][] = $key->approval_id;
+                        $apv_id_to_actv[$key->approval_id]['hour_total'] = $apv_id_to_actv[$key->approval_id]['hour_total'] + floatval($key->hours_duration);
 
-                        if (date("Y-m-d", strtotime($key->actual_date)) < $apv_id_to_actv[$key->activity . $key->order_number_id]['date_start']) {
-                            $apv_id_to_actv[$key->activity . $key->order_number_id]['date_start'] = date("Y-m-d", strtotime($key->actual_date));
+                        if (date("Y-m-d", strtotime($key->actual_date)) < $apv_id_to_actv[$key->approval_id]['date_start']) {
+                            $apv_id_to_actv[$key->approval_id]['date_start'] = date("Y-m-d", strtotime($key->actual_date));
                         }
 
-                        if (date("Y-m-d", strtotime($key->actual_date)) > $apv_id_to_actv[$key->activity . $key->order_number_id]['date_finish']) {
-                            $apv_id_to_actv[$key->activity . $key->order_number_id]['date_finish'] = date("Y-m-d", strtotime($key->actual_date));
+                        if (date("Y-m-d", strtotime($key->actual_date)) > $apv_id_to_actv[$key->approval_id]['date_finish']) {
+                            $apv_id_to_actv[$key->approval_id]['date_finish'] = date("Y-m-d", strtotime($key->actual_date));
                         }
                     }
                 }
@@ -2158,10 +2178,12 @@ class ApprovalsController extends BaseController
             $activity = array_values($activity);
             $cancelation_reason = array_values($cancelation_reason);
 
+            $approval_id_exp = explode(',', $array_approval_id);
+            
             for ($i = 0; $i < count($activity); $i++) {
                 $get_status_final = MtcTechnicalDetail::select('trx_mtc_technical_details.id', 'cancellation_reason')
                     ->join('trx_mtc_technicals', 'trx_mtc_technical_details.mtc_technical_id', '=', 'trx_mtc_technicals.id')
-                    ->where('order_number_id', '=', $order_number_id)
+                    ->where('order_number_id', '=', $order_number_id[$i])
                     ->where('activity', '=', $activity[$i])
                     ->where('final_confirmation', '=', 'yes')
                     ->get();
@@ -2170,19 +2192,189 @@ class ApprovalsController extends BaseController
                     $list_activity[] = array(
                         'activity' => $activity[$i],
                         'status_acv' => 'Finish',
-                        'approval_id_actv' => implode(',', $apv_id_to_actv[$activity[$i] . $order_number_id]['apv_id']),
-                        'hour_total_actv' => $apv_id_to_actv[$activity[$i] . $order_number_id]['hour_total'],
-                        'date_start' => $apv_id_to_actv[$activity[$i] . $order_number_id]['date_start'],
-                        'date_finish' => $apv_id_to_actv[$activity[$i] . $order_number_id]['date_finish']
+                        'approval_id_actv' => implode(',', $apv_id_to_actv[$approval_id_exp[$i]]['apv_id']),
+                        'hour_total_actv' => $apv_id_to_actv[$approval_id_exp[$i]]['hour_total'],
+                        'date_start' => $apv_id_to_actv[$approval_id_exp[$i]]['date_start'],
+                        'date_finish' => $apv_id_to_actv[$approval_id_exp[$i]]['date_finish']
                     );
                 } else {
                     $list_activity[] = array(
                         'activity' => $activity[$i],
                         'status_acv' => 'Not Finish',
-                        'approval_id_actv' => implode(',', $apv_id_to_actv[$activity[$i] . $order_number_id]['apv_id']),
-                        'hour_total_actv' => $apv_id_to_actv[$activity[$i] . $order_number_id]['hour_total'],
-                        'date_start' => $apv_id_to_actv[$activity[$i] . $order_number_id]['date_start'],
-                        'date_finish' => $apv_id_to_actv[$activity[$i] . $order_number_id]['date_finish']
+                        'approval_id_actv' => implode(',', $apv_id_to_actv[$approval_id_exp[$i]]['apv_id']),
+                        'hour_total_actv' => $apv_id_to_actv[$approval_id_exp[$i]]['hour_total'],
+                        'date_start' => $apv_id_to_actv[$approval_id_exp[$i]]['date_start'],
+                        'date_finish' => $apv_id_to_actv[$approval_id_exp[$i]]['date_finish']
+                    );
+                }
+            }
+
+            $return_values = array(
+                'approval_id' => $array_approval_id,
+                'description' => $earliest['description'],
+                'start' => $earliest['actual_date'] . ' - ' . $earliest['time_start'],
+                'stop' => $latest['actual_date'] . ' - ' . $latest['time_start'],
+                'mtc_count' => $count_data_approval,
+                'duration' => $total_hours,
+                'submitters' => $submitters,
+                'list_activity' => $list_activity,
+                'cancelation_reason' => $cancelation_reason
+            );
+        }
+
+        return $return_values;
+    }
+
+    function getSummaryMtcActivity($array_approval_id) // dipakai ketika proses approval desktop multiple SRO & Activity
+    {
+        $query = "SELECT
+                        ord_no.description,
+                        ord_no.order_number,
+                        apv.id as approval_id,
+                        apv.created_at,
+                        mtc_det.hours_duration,
+                        work_hour_det.time_start,
+                        work_hour_det.time_stop,
+                        mtc_work_hour.actual_date,
+                        emp.full_name,
+                        mtc_det.activity,
+                        mtc_det.final_confirmation,
+                        mtc_tech.order_number_id,
+                        mtc_det.id as mtc_det_id,
+                        mtc_det.cancellation_reason
+                    FROM `main-db`.trx_approvals as apv
+                    JOIN `mtc-db`.trx_mtc_technical_details as mtc_det ON apv.trx_id = mtc_det.id
+                    JOIN `mtc-db`.trx_mtc_technicals as mtc_tech ON mtc_det.mtc_technical_id = mtc_tech.id
+                    JOIN `mtc-db`.trx_order_numbers as ord_no ON mtc_tech.order_number_id = ord_no.id
+                    JOIN `mtc-db`.trx_mtc_technical_work_hours as mtc_work_hour ON mtc_det.id = mtc_work_hour.mtc_technical_detail_id
+                    JOIN `main-db`.trx_work_hour_details as work_hour_det ON mtc_work_hour.work_hour_detail_id = work_hour_det.id
+                    JOIN `main-db`.ms_employees as emp ON mtc_tech.employee_id = emp.id
+                    WHERE apv.id IN (" . $array_approval_id . ")
+                    ORDER BY approval_id ASC";
+
+        $query_approvals = DB::connection('main')->select($query);
+        $count_query_approval = count($query_approvals);
+
+        $return_values = array();
+        $submitters = array();
+        $list_activity = array();
+        $activity = array();
+        $cancelation_reason = array();
+
+        $apv_id_to_actv = array();
+        $hour_to_actv = array();
+
+        if ($count_query_approval > 0) {
+
+            $data_approvals = array();
+            $total_hours = 0;
+            $count_data_approval = 0;
+            $temp_aproval_id = '';
+            $order_number_id = array();
+            foreach ($query_approvals as $key) {
+                $order_number_id[] = $key->order_number_id;
+
+                $data_approvals[] = array(
+                    'description' => $key->description,
+                    'approval_id' => $key->approval_id,
+                    'created_at' => $key->created_at,
+                    'hours_duration' => $key->hours_duration,
+                    'time_start' => $key->time_start,
+                    'time_stop' => $key->time_stop,
+                    'actual_date' => $key->actual_date
+                );
+
+                if ($temp_aproval_id == '' || $temp_aproval_id != $key->approval_id) {
+                    $total_hours = $total_hours + floatval($key->hours_duration);
+                    $count_data_approval++;
+                }
+
+                $temp_aproval_id = $key->approval_id;
+
+                if (!isset($submitters[$key->full_name])) {
+                    $submitters[$key->full_name] = $key->full_name;
+                }
+
+                if (!isset($activity[$key->activity])) {
+                    $activity[$key->activity] = $key->activity;
+                    $key_checked = $key->activity.$key->order_number;
+                }
+
+                if (!isset($cancelation_reason[$key->mtc_det_id])) {
+                    $cancelation_reason[$key->mtc_det_id] = array(
+                        'mtc_id' => 'MTC ID : ' . $key->mtc_det_id,
+                        'cancelation_reason' => $key->cancellation_reason
+                    );
+                }
+
+                if (!isset($apv_id_to_actv[$key_checked])) {
+                    if (isset($apv_id_to_actv[$key_checked]['apv_id'])) {
+                        array_push($apv_id_to_actv[$key_checked]['apv_id'],$key->approval_id);
+                    } else {
+                        $apv_id_to_actv[$key_checked]['apv_id'] = [$key->approval_id];
+                    }
+                    $apv_id_to_actv[$key_checked]['hour_total'] = floatval($key->hours_duration);
+                    $apv_id_to_actv[$key_checked]['date_start'] = date("Y-m-d", strtotime($key->actual_date));
+                    $apv_id_to_actv[$key_checked]['date_finish'] = date("Y-m-d", strtotime($key->actual_date));
+                } else {
+                    if (!in_array($key->approval_id, $apv_id_to_actv[$key_checked]['apv_id'])) {
+                        $apv_id_to_actv[$key_checked]['apv_id'][] = $key->approval_id;
+                        $apv_id_to_actv[$key_checked]['hour_total'] = $apv_id_to_actv[$key_checked]['hour_total'] + floatval($key->hours_duration);
+
+                        if (date("Y-m-d", strtotime($key->actual_date)) < $apv_id_to_actv[$key_checked]['date_start']) {
+                            $apv_id_to_actv[$key_checked]['date_start'] = date("Y-m-d", strtotime($key->actual_date));
+                        }
+
+                        if (date("Y-m-d", strtotime($key->actual_date)) > $apv_id_to_actv[$key_checked]['date_finish']) {
+                            $apv_id_to_actv[$key_checked]['date_finish'] = date("Y-m-d", strtotime($key->actual_date));
+                        }
+                    }
+                }
+            }
+
+            usort($data_approvals, function ($a, $b) {
+                $datetimeA = $a['actual_date'] . ' ' . $a['time_start'];
+                $datetimeB = $b['actual_date'] . ' ' . $b['time_start'];
+                return strtotime($datetimeA) - strtotime($datetimeB);
+            });
+
+            $earliest = $data_approvals[0];
+            $latest = $data_approvals[$count_query_approval - 1];
+
+            $submitters = array_values($submitters);
+            $activity = array_values($activity);
+            $cancelation_reason = array_values($cancelation_reason);
+
+            $approval_id_exp = explode(',', $array_approval_id);
+            
+            for ($i = 0; $i < count($activity); $i++) {
+                $get_status_final = MtcTechnicalDetail::select('trx_mtc_technical_details.id', 'cancellation_reason', 'order_number', 'activity', 'final_confirmation')
+                    ->join('trx_mtc_technicals', 'trx_mtc_technical_details.mtc_technical_id', '=', 'trx_mtc_technicals.id')
+                    ->join('trx_order_numbers', 'trx_mtc_technicals.order_number_id', '=', 'trx_order_numbers.id')
+                    ->where('order_number_id', '=', $order_number_id[$i])
+                    ->where('activity', '=', $activity[$i])
+                    // ->where('final_confirmation', '=', 'yes')
+                    ->get();
+                
+                $var_check = $get_status_final[0]->activity.$get_status_final[0]->order_number;
+
+                if ($get_status_final[0]->final_confirmation == 'yes') {
+                    $list_activity[] = array(
+                        'activity' => $activity[$i],
+                        'status_acv' => 'Finish',
+                        'approval_id_actv' => implode(',', $apv_id_to_actv[$var_check]['apv_id']),
+                        'hour_total_actv' => $apv_id_to_actv[$var_check]['hour_total'],
+                        'date_start' => $apv_id_to_actv[$var_check]['date_start'],
+                        'date_finish' => $apv_id_to_actv[$var_check]['date_finish']
+                    );
+                } else {
+                    $list_activity[] = array(
+                        'activity' => $activity[$i],
+                        'status_acv' => 'Not Finish',
+                        'approval_id_actv' => implode(',', $apv_id_to_actv[$var_check]['apv_id']),
+                        'hour_total_actv' => $apv_id_to_actv[$var_check]['hour_total'],
+                        'date_start' => $apv_id_to_actv[$var_check]['date_start'],
+                        'date_finish' => $apv_id_to_actv[$var_check]['date_finish']
                     );
                 }
             }
@@ -2231,7 +2423,6 @@ class ApprovalsController extends BaseController
             return response()->json(['status' => 200, 'values' => $return_values]);
         } else {
             return response()->json(['status' => 200, 'values' => 'No Data Found!']);
-
         }
     }
 
@@ -2309,7 +2500,7 @@ class ApprovalsController extends BaseController
         $data_user = $this->globalController->get_info_user($userId);
 
         if ($data_user['status'] == 500) {
-            return response()->json(['status' => 500, 'values' => $data_user['values']]);
+            return response()->json(['status' => 500, 'values' => array('status_process' => 'error', 'message' => $data_user['values'])]);
         }
         /*------------------------------------------------------------------*/
 
@@ -2353,7 +2544,7 @@ class ApprovalsController extends BaseController
             $apv_id_to_summary = '';
 
             for ($k = 0; $k < count($data_to_save); $k++) {
-                $query = "SELECT ord_no.order_number, mtc_det.activity, apv.created_at, mtc_det.hours_duration, mtc_det.mtc_technical_id, mtc_work_hour.actual_date, emp.nrp, ord_no.work_location_id
+                $query = "SELECT ord_no.order_number, mtc_det.activity, mtc_det.confirmation_number, apv.created_at, mtc_det.hours_duration, mtc_det.mtc_technical_id, mtc_work_hour.actual_date, emp.nrp, ord_no.work_location_id
                         FROM `main-db`.trx_approvals as apv
                         JOIN `mtc-db`.trx_mtc_technical_details as mtc_det ON apv.trx_id = mtc_det.id
                         JOIN `mtc-db`.trx_mtc_technicals as mtc_tech ON mtc_det.mtc_technical_id = mtc_tech.id
@@ -2368,178 +2559,87 @@ class ApprovalsController extends BaseController
                 $result = $query_approvals[0];
                 $exp_activity = explode(' - ', $result->activity);
 
-                $work_order = str_pad($result->order_number, 12, "0", STR_PAD_LEFT);
-                $operation_no = $exp_activity[0];
-                $created_at = date("Ymd", strtotime($result->actual_date));
+                if ($result->confirmation_number == 0) {
+                    $work_order = str_pad($result->order_number, 12, "0", STR_PAD_LEFT);
+                    $operation_no = $exp_activity[0];
+                    $created_at = date("Ymd", strtotime($result->actual_date));
 
-                if (isset($array_nrp_sap[$result->work_location_id])) {
-                    $personnel_number = $array_nrp_sap[$result->work_location_id];
-                } else {
-                    return response()->json(['status' => 500, 'values' => 'Somethings error in NRP for SAP']);
-                }
-
-                $operation = $exp_activity[1];
-                $hours_duration = $result->hours_duration;
-                $final_confirmation = "";
-                if ($data_to_save[$k]['final_confirmation'] == "yes") {
-                    $final_confirmation = "X";
-                }
-
-                $config = [
-                    'ashost' => env('SAP_AHOST'),
-                    'sysnr' => env('SAP_SYSNR'),
-                    'client' => env('SAP_CLIENT'),
-                    'user' => env('SAP_USER'),
-                    'passwd' => env('SAP_PASSWORD'),
-                    'trace' => SapConnection::TRACE_LEVEL_OFF,
-                ];
-
-                try {
-                    $options = [
-                        'use_function_desc_cache' => false,
-                    ];
-                    $c = new SapConnection($config, $options);
-                    $f = $c->getFunction('BAPI_ALM_CONF_CREATE');
-
-                    $time_ticket = array(
-                        [
-                            "ORDERID" => $work_order,
-                            "OPERATION" => $operation_no,
-                            "POSTG_DATE" => date("Ymd"),
-                            "EXEC_START_DATE" => $created_at,
-                            "EXEC_FIN_DATE" => $created_at,
-                            "PERS_NO" => $personnel_number,
-                            "UN_WORK" => 'H',
-                            "CONF_TEXT" => $operation,
-                            "ACT_TYPE" => "1001",
-                            "ACT_WORK" => round($hours_duration, 2),
-                            "FIN_CONF" => $final_confirmation
-                        ],
-                        [
-                            "ORDERID" => $work_order,
-                            "OPERATION" => $operation_no,
-                            "POSTG_DATE" => date("Ymd"),
-                            "EXEC_START_DATE" => $created_at,
-                            "EXEC_FIN_DATE" => $created_at,
-                            "PERS_NO" => $personnel_number,
-                            "UN_WORK" => 'H',
-                            "CONF_TEXT" => $operation,
-                            "ACT_TYPE" => "1002",
-                            "ACT_WORK" => round($hours_duration, 2),
-                            "FIN_CONF" => $final_confirmation
-                        ],
-                        [
-                            "ORDERID" => $work_order,
-                            "OPERATION" => $operation_no,
-                            "POSTG_DATE" => date("Ymd"),
-                            "EXEC_START_DATE" => $created_at,
-                            "EXEC_FIN_DATE" => $created_at,
-                            "PERS_NO" => $personnel_number,
-                            "UN_WORK" => 'H',
-                            "CONF_TEXT" => $operation,
-                            "ACT_TYPE" => "1003",
-                            "ACT_WORK" => round($hours_duration, 2),
-                            "FIN_CONF" => $final_confirmation
-                        ],
-                        [
-                            "ORDERID" => $work_order,
-                            "OPERATION" => $operation_no,
-                            "POSTG_DATE" => date("Ymd"),
-                            "EXEC_START_DATE" => $created_at,
-                            "EXEC_FIN_DATE" => $created_at,
-                            "PERS_NO" => $personnel_number,
-                            "UN_WORK" => 'H',
-                            "CONF_TEXT" => $operation,
-                            "ACT_TYPE" => "1004",
-                            "ACT_WORK" => round($hours_duration, 2),
-                            "FIN_CONF" => $final_confirmation
-                        ],
-                        [
-                            "ORDERID" => $work_order,
-                            "OPERATION" => $operation_no,
-                            "POSTG_DATE" => date("Ymd"),
-                            "EXEC_START_DATE" => $created_at,
-                            "EXEC_FIN_DATE" => $created_at,
-                            "PERS_NO" => $personnel_number,
-                            "UN_WORK" => 'H',
-                            "CONF_TEXT" => $operation,
-                            "ACT_TYPE" => "1005",
-                            "ACT_WORK" => round($hours_duration, 2),
-                            "FIN_CONF" => $final_confirmation
-                        ]
-                    );
-
-                    $result_query = $f->invoke([
-                        'TESTRUN' => '',
-                        'POST_WRONG_ENTRIES' => '0',
-                        'TIMETICKETS' => $time_ticket
-                    ]);
-                    $message = $result_query['DETAIL_RETURN'];
-
-                    if (strpos($message[0]['MESSAGE'], 'saved') === false) {
-                        return response()->json(['status' => 200, 'values' => array('message' => $message[0]['MESSAGE'])]);
+                    if (isset($array_nrp_sap[$result->work_location_id])) {
+                        $personnel_number = $array_nrp_sap[$result->work_location_id];
                     } else {
-                        $get_data_final_conf = MtcTechnicalDetail::where('activity', '=', $result->activity)
-                            ->where('mtc_technical_id', '=', $result->mtc_technical_id)
-                            ->where('final_confirmation', '=', 'yes')
-                            ->get();
-                        $confirmation_number = '0';
-                        $counter = '';
-
-                        if (count($get_data_final_conf) == 0) {
-                            if (substr($result->nrp, 0, 4) != 'PWST') {
-                                $f_commit = $c->getFunction("BAPI_TRANSACTION_COMMIT");
-                                $f_commit->invoke();
-
-                                $confirmation_number = $message[0]['CONF_NO'];
-                                for ($l = 0; $l < count($message); $l++) {
-                                    if (intval($message[$l]['CONF_NO'] != 0)) {
-                                        if ($counter == '') {
-                                            $counter .= $message[$l]['CONF_CNT'];
-                                        } else {
-                                            $counter .= ',' . $message[$l]['CONF_CNT'];
-                                        }
-                                    }
-                                }
-                            }
-
-                            $update_approval = Approval::find($data_to_save[$k]['approval_id']);
-                            $update_approval->processed = 'approved';
-                            $update_approval->updated_by = $userId;
-                            if ($update_approval->save()) {
-                                $update_mtc_det = MtcTechnicalDetail::find($update_approval->trx_id);
-                                $update_mtc_det->status = 'Approved';
-                                $update_mtc_det->final_confirmation = $data_to_save[$k]['final_confirmation'];
-                                $update_mtc_det->confirmation_number = $confirmation_number;
-                                $update_mtc_det->counter = $counter;
-                                $update_mtc_det->updated_by = $userId;
-                                if ($update_mtc_det->save()) {
-                                    if ($apv_id_to_summary == '') {
-                                        $apv_id_to_summary .= $update_mtc_det->approval_id;
-                                    } else {
-                                        $apv_id_to_summary .= ',' . $update_mtc_det->approval_id;
-                                    }
-
-                                    $result_values['message'] = "Successfully processed!";
-                                } else {
-                                    return response()->json(['status' => 200, 'values' => array('message' => 'Error to Save MTC')]);
-                                }
-                            } else {
-                                return response()->json(['status' => 200, 'values' => array('message' => 'Error to Save Approval')]);
-                            }
-                        } else {
-                            $data_for_error[] = $result->activity;
-                        }
-
+                        return response()->json(['status' => 500, 'values' => array('status_process' => 'error', 'message' => 'Somethings error in NRP for SAP')]);
                     }
 
-                } catch (\Throwable $th) {
-                    print_r($th);
-                    exit();
-                    return response()->json(['status' => 200, 'values' => array('message' => $th)]);
+                    $operation = $exp_activity[1];
+                    $hours_duration = $result->hours_duration;
+                    $final_confirmation = "";
+                    if ($data_to_save[$k]['final_confirmation'] == "yes") {
+                        $final_confirmation = "X";
+                    }
 
+                    try {
+                        
+                        $message = $this->approvalToSAP($result->nrp, $hours_duration, $work_order, $operation_no, $created_at, $personnel_number, $operation, $final_confirmation);
+
+                        $count_process = 0;
+                        // return $message;
+                        while ($message['status'] == 'already' && $count_process <= 10) {
+                            $message = $this->approvalToSAP($result->nrp, $hours_duration, $work_order, $operation_no, $created_at, $personnel_number, $operation, $final_confirmation);
+                            $count_process++;
+                        }
+                        
+                        if ($message['status'] == 'failed' || $message['status'] == 'already') {
+                            return response()->json(['status' => 200, 'values' => array('status_process' => 'error', 'message' => $message['message'])]);
+                        } else {
+                            $get_data_final_conf = MtcTechnicalDetail::where('activity', '=', $result->activity)
+                                ->where('mtc_technical_id', '=', $result->mtc_technical_id)
+                                ->where('final_confirmation', '=', 'yes')
+                                ->get();
+
+                            $confirmation_number = $message['message']['confirm'];
+                            $counter = $message['message']['counter'];
+
+                            if (count($get_data_final_conf) == 0) {
+                                
+
+                                $update_approval = Approval::find($data_to_save[$k]['approval_id']);
+                                $update_approval->processed = 'approved';
+                                $update_approval->updated_by = $userId;
+                                if ($update_approval->save()) {
+                                    $update_mtc_det = MtcTechnicalDetail::find($update_approval->trx_id);
+                                    $update_mtc_det->status = 'Approved';
+                                    $update_mtc_det->final_confirmation = $data_to_save[$k]['final_confirmation'];
+                                    $update_mtc_det->confirmation_number = $confirmation_number;
+                                    $update_mtc_det->counter = $counter;
+                                    $update_mtc_det->updated_by = $userId;
+                                    if ($update_mtc_det->save()) {
+                                        if ($apv_id_to_summary == '') {
+                                            $apv_id_to_summary .= $update_mtc_det->approval_id;
+                                        } else {
+                                            $apv_id_to_summary .= ',' . $update_mtc_det->approval_id;
+                                        }
+
+                                        $result_values['message'] = "Successfully processed!";
+                                        $result_values['status_process'] = "success";
+                                    } else {
+                                        return response()->json(['status' => 200, 'values' => array('status_process' => 'error', 'message' => 'Error to Save MTC')]);
+                                    }
+                                } else {
+                                    return response()->json(['status' => 200, 'values' => array('status_process' => 'error', 'message' => 'Error to Save Approval')]);
+                                }
+                            } else {
+                                $data_for_error[] = $result->activity;
+                            }
+
+                        }
+
+                    } catch (\Throwable $th) {
+                        return response()->json(['status' => 200, 'values' => array('status_process' => 'error', 'message' => 'Error process data : '.$th)]);
+                        print_r($th);
+                        exit();
+
+                    }
                 }
-
             }
         }
 
@@ -2550,11 +2650,146 @@ class ApprovalsController extends BaseController
                 $result_values['message'] = "Successfully processed with error data!";
             }
 
-            return response()->json(['status' => 200, 'values' => $result_values, 'error_data' => $data_for_error]);
+            $result_values['status_process'] = "warning";
+            $result_values['warning_data'] = $data_for_error;
+            return response()->json(['status' => 200, 'values' => $result_values]);
         } else {
             $summary_values = $this->getSummaryMtc($apv_id_to_summary);
-            return response()->json(['status' => 200, 'values' => $result_values, 'summary_values' => $summary_values]);
+            $result_values['summary_values'] = $summary_values;
+
+            return response()->json(['status' => 200, 'values' => $result_values]);
         }
+    }
+
+    function approvalToSAP($nrp, $hours_duration, $work_order, $operation_no, $created_at, $personnel_number, $operation, $final_confirmation) {
+        $config = [
+            'ashost' => env('SAP_AHOST'),
+            'sysnr' => env('SAP_SYSNR'),
+            'client' => env('SAP_CLIENT'),
+            'user' => env('SAP_USER'),
+            'passwd' => env('SAP_PASSWORD'),
+            'trace' => SapConnection::TRACE_LEVEL_OFF,
+        ];
+        
+        $options = [
+            'use_function_desc_cache' => false,
+        ];
+        $c = new SapConnection($config, $options);
+        $f = $c->getFunction('BAPI_ALM_CONF_CREATE');
+
+        if (substr($nrp, 0, 1) === "1") {
+            $hours_duration_labor = $hours_duration;
+            $hours_duration_subcont = 0;
+        } else {
+            $hours_duration_labor = 0;
+            $hours_duration_subcont = $hours_duration;
+        }
+
+        $time_ticket = array(
+            [
+                "ORDERID" => $work_order,
+                "OPERATION" => $operation_no,
+                "POSTG_DATE" => date("Ymd"),
+                "EXEC_START_DATE" => $created_at,
+                "EXEC_FIN_DATE" => $created_at,
+                "PERS_NO" => $personnel_number,
+                "UN_WORK" => 'H',
+                "CONF_TEXT" => $operation,
+                "ACT_TYPE" => "1001", // labor
+                "ACT_WORK" => round($hours_duration_labor, 2),
+                "FIN_CONF" => $final_confirmation
+            ],
+            [
+                "ORDERID" => $work_order,
+                "OPERATION" => $operation_no,
+                "POSTG_DATE" => date("Ymd"),
+                "EXEC_START_DATE" => $created_at,
+                "EXEC_FIN_DATE" => $created_at,
+                "PERS_NO" => $personnel_number,
+                "UN_WORK" => 'H',
+                "CONF_TEXT" => $operation,
+                "ACT_TYPE" => "1002", // subcont
+                "ACT_WORK" => round($hours_duration_subcont, 2),
+                "FIN_CONF" => $final_confirmation
+            ],
+            [
+                "ORDERID" => $work_order,
+                "OPERATION" => $operation_no,
+                "POSTG_DATE" => date("Ymd"),
+                "EXEC_START_DATE" => $created_at,
+                "EXEC_FIN_DATE" => $created_at,
+                "PERS_NO" => $personnel_number,
+                "UN_WORK" => 'H',
+                "CONF_TEXT" => $operation,
+                "ACT_TYPE" => "1003", // DEPRE & AMORT
+                "ACT_WORK" => round($hours_duration, 2),
+                "FIN_CONF" => $final_confirmation
+            ],
+            [
+                "ORDERID" => $work_order,
+                "OPERATION" => $operation_no,
+                "POSTG_DATE" => date("Ymd"),
+                "EXEC_START_DATE" => $created_at,
+                "EXEC_FIN_DATE" => $created_at,
+                "PERS_NO" => $personnel_number,
+                "UN_WORK" => 'H',
+                "CONF_TEXT" => $operation,
+                "ACT_TYPE" => "1004", // INDIRECT CONSUMABLE
+                "ACT_WORK" => round($hours_duration, 2),
+                "FIN_CONF" => $final_confirmation
+            ],
+            [
+                "ORDERID" => $work_order,
+                "OPERATION" => $operation_no,
+                "POSTG_DATE" => date("Ymd"),
+                "EXEC_START_DATE" => $created_at,
+                "EXEC_FIN_DATE" => $created_at,
+                "PERS_NO" => $personnel_number,
+                "UN_WORK" => 'H',
+                "CONF_TEXT" => $operation,
+                "ACT_TYPE" => "1005", // OVERHEAD
+                "ACT_WORK" => round($hours_duration, 2),
+                "FIN_CONF" => $final_confirmation
+            ]
+        );
+
+        $result_query = $f->invoke([
+            'TESTRUN' => '',
+            'POST_WRONG_ENTRIES' => '0',
+            'TIMETICKETS' => $time_ticket
+        ]);
+
+        $message = $result_query['DETAIL_RETURN'][0]['MESSAGE'];
+        // return $message;
+        if (strpos($message, 'already') !== false) {
+            return array('status' => "already", 'message' => $message);
+        } else {
+            if (strpos($message, 'saved') !== false) {
+                $counter = '';
+                $confirmation_number = '';
+                
+                if (substr($nrp, 0, 4) != 'PWST') {
+                    $f_commit = $c->getFunction("BAPI_TRANSACTION_COMMIT");
+                    $f_commit->invoke();
+
+                    $confirmation_number = $result_query['DETAIL_RETURN'][0]['CONF_NO'];
+                    for ($l = 0; $l < count($result_query['DETAIL_RETURN']); $l++) {
+                        if (intval($result_query['DETAIL_RETURN'][$l]['CONF_NO'] != 0)) {
+                            if ($counter == '') {
+                                $counter .= $result_query['DETAIL_RETURN'][$l]['CONF_CNT'];
+                            } else {
+                                $counter .= ',' . $result_query['DETAIL_RETURN'][$l]['CONF_CNT'];
+                            }
+                        }
+                    }
+                }
+
+                return array('status' => "success", 'message' => array('counter' => $counter, 'confirm' => $confirmation_number));
+            } else {
+                return array('status' => "failed", 'message' => $message);
+            }
+        }
+        
     }
 
     public function rejectMtcTechnical(Request $request)
@@ -2580,7 +2815,7 @@ class ApprovalsController extends BaseController
         $data_user = $this->globalController->get_info_user($userId);
 
         if ($data_user['status'] == 500) {
-            return response()->json(['status' => 500, 'values' => $data_user['values']]);
+            return response()->json(['status' => 500, 'values' => array('status_process' => 'error', 'message' => $data_user['values'])]);
         }
         /*------------------------------------------------------------------*/
 
@@ -2602,17 +2837,20 @@ class ApprovalsController extends BaseController
                     $updated_apv->save();
 
                     $result_values['message'] = "Successfully processed!";
+                    $result_values['status_process'] = "success";
                 } catch (\Exception $error) {
-                    return response()->json(['status' => 200, 'values' => array('message' => $error)]);
+                    return response()->json(['status' => 200, 'values' => array('status_process' => 'error', 'message' => $error)]);
 
                 }
             }
         } else {
-            return response()->json(['status' => 200, 'values' => "No Data to Process", 'summary_values' => $summary_values]);
+            return response()->json(['status' => 200, 'values' => array('status_process' => 'error', 'message' => "No Data to Process")]);
         }
 
         $summary_values = $this->getSummaryMtc($data['approval_id']);
-        return response()->json(['status' => 200, 'values' => $result_values, 'summary_values' => $summary_values]);
+        $result_values['summary_values'] = $summary_values;
+
+        return response()->json(['status' => 200, 'values' => $result_values]);
     }
 
     public function cancelMtcTechnical(Request $request)
@@ -2637,7 +2875,7 @@ class ApprovalsController extends BaseController
         $data_user = $this->globalController->get_info_user($userId);
 
         if ($data_user['status'] == 500) {
-            return response()->json(['status' => 500, 'values' => $data_user['values']]);
+            return response()->json(['status' => 500, 'values' => array('status_process' => 'error', 'message' => $data_user['values'])]);
         }
         /*------------------------------------------------------------------*/
 
@@ -2709,18 +2947,21 @@ class ApprovalsController extends BaseController
                     $updated_apv->save();
 
                     $result_values['message'] = "Successfully processed!";
+                    $result_values['status_process'] = "success";
                 } catch (\Exception $error) {
-                    print_r($error);
-                    return response()->json(['status' => 200, 'values' => array('message' => 'Error Process Saving : ' . $error)]);
+                    // print_r($error);
+                    return response()->json(['status' => 200, 'values' => array('status_process' => 'error', 'message' => 'Error Process Saving : ' . $error)]);
 
                 }
             }
         } else {
-            return response()->json(['status' => 200, 'values' => "No Data to Process", 'summary_values' => $summary_values]);
+            return response()->json(['status' => 200, 'values' => array('status_process' => 'error', 'message' => "No Data to Process", 'summary_values' => $summary_values)]);
         }
 
         $summary_values = $this->getSummaryMtc($data['approval_id']);
-        return response()->json(['status' => 200, 'values' => $result_values, 'summary_values' => $summary_values]);
+        $result_values['summary_values'] = $summary_values;
+
+        return response()->json(['status' => 200, 'values' => $result_values]);
     }
 
     public function rejectCancelMtcTechnical(Request $request)
@@ -2745,7 +2986,7 @@ class ApprovalsController extends BaseController
         $data_user = $this->globalController->get_info_user($userId);
 
         if ($data_user['status'] == 500) {
-            return response()->json(['status' => 500, 'values' => $data_user['values']]);
+            return response()->json(['status' => 500, 'values' => array('status_process' => 'error', 'message' => $data_user['values'])]);
         }
         /*------------------------------------------------------------------*/
 
@@ -2766,17 +3007,20 @@ class ApprovalsController extends BaseController
                     $updated_apv->save();
 
                     $result_values['message'] = "Successfully processed!";
+                    $result_values['status_process'] = "success";
                 } catch (\Exception $error) {
-                    return response()->json(['status' => 200, 'values' => array('message' => $error)]);
+                    return response()->json(['status' => 200, 'values' => array('status_process' => 'error', 'message' => $error)]);
 
                 }
             }
         } else {
-            return response()->json(['status' => 200, 'values' => "No Data to Process", 'summary_values' => $summary_values]);
+            return response()->json(['status' => 200, 'values' => array('status_process' => 'error', 'message' => "No Data to Process")]);
         }
 
         $summary_values = $this->getSummaryMtc($data['approval_id']);
-        return response()->json(['status' => 200, 'values' => $result_values, 'summary_values' => $summary_values]);
+        $result_values['summary_values'] = $summary_values;
+
+        return response()->json(['status' => 200, 'values' => $result_values]);
     }
 
     public function summaryMtcTechDesktopApproval(Request $request)
@@ -2809,7 +3053,7 @@ class ApprovalsController extends BaseController
             for ($i = 0; $i < count($get_data_approval_id); $i++) {
                 $return_values[] = array(
                     'order_number' => $get_data_approval_id[$i]['order_number'],
-                    'data_item' => $this->getSummaryMtc($get_data_approval_id[$i]['approval_id'])
+                    'data_item' => $this->getSummaryMtcActivity($get_data_approval_id[$i]['approval_id'])
                 );
             }
         }
@@ -3048,7 +3292,7 @@ class ApprovalsController extends BaseController
                                             </div>
                 ";
 
-                $san = $this->addnewApproval('Sales Price '.$data_sales_price->transaction_type, $data_sales_price->created_by, $data_sales_price->created_by, $data_sales_price->employee_id, 25, date('Y-m-d'), $data_sales_price->id, $level_apv_ho, $bodyMail);
+                $san = $this->addnewApproval('Sales Price ' . $data_sales_price->transaction_type, $data_sales_price->created_by, $data_sales_price->created_by, $data_sales_price->employee_id, 25, date('Y-m-d'), $data_sales_price->id, $level_apv_ho, $bodyMail);
 
                 if (!$san['status']) {
                     return response()->json(['status' => 500, 'values' => $san]);
@@ -3056,6 +3300,19 @@ class ApprovalsController extends BaseController
 
                 $existingData = Quote::findOrFail($data_sales_price->id);
                 $existingData->approval_id = $san['values']->id;
+
+                $QuoteNumber = $existingData->quote_number_id_crm;
+                $SalesName = $existingData->employee->full_name;
+                $nameExplode = explode(' ', $SalesName);
+                $SalesName = $nameExplode[0];
+                $Type = $existingData->transaction_type;
+                $subject = 'RequestApproval-SalesPrice-' . $QuoteNumber . '-' . $SalesName . '-' . $Type;
+
+                $userId = $existingData->approval->employee->user->id;
+                $message = $subject;
+                $url = '/approval-sales-price';
+
+                $this->addNotification($userId, $message, $url);
 
                 $existingData->save();
             }
@@ -3073,7 +3330,7 @@ class ApprovalsController extends BaseController
 
                     // --------------------------------------------
                     $bodyMail = "
-                     <div style='margin: 20px; font-family: Arial, sans-serif; color: #333; max-width: 600px;'>
+                    <div style='margin: 20px; font-family: Arial, sans-serif; color: #333; max-width: 600px;'>
                         <p>Dear " . $data_sales_price->employee->full_name . ",</p>
                         <p>We are pleased to inform you that the sales price for the following quote has been approved:</p>
 
@@ -3094,9 +3351,7 @@ class ApprovalsController extends BaseController
                             </tr>
                             </table>
                         </div>
-
-                        <br>
-
+                    <br>
                      <div style='background-color: #FFFFFF; border-radius: 10px; padding: 20px; border: 1px solid #e0e0e0;'>
                               <h3 style='margin-top: 0; font-size: 18px; padding-bottom: 10px;'>Request Detail:</h3>
                         <table style='width: 100%; border-collapse: collapse; background-color: #FFFFFF; border-radius: 8px; overflow: hidden;'>
@@ -3154,12 +3409,21 @@ class ApprovalsController extends BaseController
                     $newMail->recipient_email = $findEmployee->office_email;
                     $newMail->user_id_target = $findEmployee->user_id;
                     $newMail->subject = 'Approval-SalesPrice-' . $Quote . '-' . $name . '-' . $type;
+                    $newMail->email_type = 'dikantor';
                     $newMail->email_body_custom = $bodyMail;
                     $newMail->action_from = 'approval';
+
                     $newMail->status_send = false;
                     $newMail->created_by = $userId;
                     $newMail->created_at = $currentDateTime;
                     $newMail->updated_at = $currentDateTime;
+
+
+                    $userId = $data_sales_price->approval->employee->user->id;
+                    $message = $subject;
+                    $url = '/approval-sales-price';
+
+                    $this->addNotification($userId, $message, $url);
 
                     $newMail->save();
 
@@ -3271,6 +3535,42 @@ class ApprovalsController extends BaseController
             return response()->json(['status' => 200, 'count_error' => $count_error, 'values' => $data_result['success_process']]);
         }
     }
+
+    public function addNotification($userId, $message, $url)
+    {
+        // URL API untuk mengirim notifikasi
+        $notificationApiUrl = env('API1') . '/notifications';
+        // Body request
+        $dataNotification = [
+            'userId' => $userId,
+            'message' => $message,
+            'url' => $url,
+        ];
+
+        // Kirim data dengan cURL
+        $ch = curl_init();
+        curl_setopt($ch, CURLOPT_URL, $notificationApiUrl);
+        curl_setopt($ch, CURLOPT_POST, true);
+        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+        curl_setopt($ch, CURLOPT_HTTPHEADER, [
+            'Content-Type: application/json'
+        ]);
+        curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($dataNotification));
+
+        $responseNotification = curl_exec($ch);
+
+        if (curl_errno($ch)) {
+            Log::error('cURL error (notification): ' . curl_error($ch));
+            curl_close($ch);
+            return response()->json(['error' => 'Failed to send notification'], 500);
+        }
+
+        curl_close($ch);
+
+        // Kembalikan respons dari API
+        return response()->json(['message' => 'Notification sent successfully', 'response' => json_decode($responseNotification)], 200);
+    }
+
 
     // Fungsi untuk mengirim notifikasi FCM
     private function sendFCMNotification($token, $message, $title = 'Approval Request', $data = [])
@@ -3537,6 +3837,13 @@ class ApprovalsController extends BaseController
             $newMail->created_at = $currentDateTime;
             $newMail->updated_at = $currentDateTime;
 
+
+            $userId = $data_sales_price->approval->employee->user->id;
+            $message = $subject;
+            $url = '/approval-sales-price';
+
+            $this->addNotification($userId, $message, $url);
+
             $newMail->save();
 
 
@@ -3689,7 +3996,13 @@ class ApprovalsController extends BaseController
         $existingDataPCR = PriceCalculationRequest::with(['approval.organization.position', 'quote.employee'])
             ->findOrFail($approvalData->trx_id);
 
+        $resultError = "Oops! There is an Error.";
+        $errorMessage = 'Error Description: PCR ID ' . $existingDataPCR->pcr_header_id_crm . ' ';
+
         if ($existingDataPCR->latest_status != "Submitted by Sales") {
+            $existingData->processed = 'waiting';
+            $existingData->save();
+
             $data['status'] = 400;
             $data['result'] = $resultError;
             $data['message'] = $errorMessage . 'PCR is not in the correct status!';
@@ -3708,6 +4021,9 @@ class ApprovalsController extends BaseController
         }
 
         if ($status_token != 'finish') {
+            $existingData->processed = 'waiting';
+            $existingData->save();
+
             $data['status'] = 500;
             $data['result'] = $resultError;
             $data['message'] = $errorMessage . 'Failed to get crm token!';
@@ -3746,6 +4062,7 @@ class ApprovalsController extends BaseController
         if (curl_errno($ch)) {
             $existingData->processed = 'waiting';
             $existingData->save();
+
             $data['status'] = 500;
             $data['result'] = $resultError;
             $data['message'] = $errorMessage . 'cURL CRM Update PCR error: ' . curl_error($ch);
@@ -3780,6 +4097,9 @@ class ApprovalsController extends BaseController
         if (isset($positionMappings[$position])) {
             $latest_status .= $positionMappings[$position];
         } else {
+            $existingData->processed = 'waiting';
+            $existingData->save();
+
             $data['status'] = 400;
             $data['result'] = $resultError;
             $data['message'] = $errorMessage . 'You are not allowed to approve this data';
@@ -3816,6 +4136,9 @@ class ApprovalsController extends BaseController
 
         $response3 = curl_exec($ch);
         if (curl_errno($ch)) {
+            $existingData->processed = 'waiting';
+            $existingData->save();
+
             $data['status'] = 500;
             $data['result'] = $resultError;
             $data['message'] = $errorMessage . 'cURL Create Annotation error: ' . curl_error($ch);
@@ -3831,6 +4154,9 @@ class ApprovalsController extends BaseController
                 'updated_by' => $userId,
                 'integration_status' => 'fail to crm',
             ]);
+
+            $existingData->processed = 'waiting';
+            $existingData->save();
 
             $data['status'] = 500;
             $data['result'] = $resultError;
@@ -3897,6 +4223,10 @@ class ApprovalsController extends BaseController
                                     <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->pcr_header_id_crm . "</td>
                                 </tr>
                                 <tr>
+                                    <th style='text-align: left; padding: 8px;'>PCR Description</th>
+                                    <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->pcr_description . "</td>
+                                </tr>
+                                <tr>
                                     <th style='text-align: left; padding: 8px;'>Requester</th>
                                     <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->quote->employee->full_name . "</td>
                                 </tr>
@@ -3951,13 +4281,17 @@ class ApprovalsController extends BaseController
 
     private function rejectPCR($existingData, $userId, $approvalData, $remarks)
     {
-        $resultError = "Oops! There is an Error.";
-        $errorMessage = 'Error Description: ';
         $existingData->updated_by = $userId;
         $existingDataPCR = PriceCalculationRequest::with(['approval.organization.position', 'quote.employee'])
             ->findOrFail($approvalData->trx_id);
 
+        $resultError = "Oops! There is an Error.";
+        $errorMessage = 'Error Description: PCR ID ' . $existingDataPCR->pcr_header_id_crm . ' ';
+
         if ($existingDataPCR->latest_status != "Submitted by Sales") {
+            $existingData->processed = 'waiting';
+            $existingData->save();
+
             $data['status'] = 400;
             $data['result'] = $resultError;
             $data['message'] = $errorMessage . 'PCR is not in the correct status!';
@@ -3976,6 +4310,9 @@ class ApprovalsController extends BaseController
         }
 
         if ($status_token != 'finish') {
+            $existingData->processed = 'waiting';
+            $existingData->save();
+
             $data['status'] = 500;
             $data['result'] = $resultError;
             $data['message'] = $errorMessage . 'Failed to get crm token!';
@@ -4013,6 +4350,7 @@ class ApprovalsController extends BaseController
         if (curl_errno($ch)) {
             $existingData->processed = 'waiting';
             $existingData->save();
+
             $data['status'] = 500;
             $data['result'] = $resultError;
             $data['message'] = $errorMessage . 'cURL CRM Update PCR error: ' . curl_error($ch);
@@ -4046,6 +4384,9 @@ class ApprovalsController extends BaseController
         if (isset($positionMappings[$position])) {
             $latest_status .= $positionMappings[$position];
         } else {
+            $existingData->processed = 'waiting';
+            $existingData->save();
+
             $data['status'] = 400;
             $data['result'] = $resultError;
             $data['message'] = $errorMessage . 'You are not allowed to approve this data';
@@ -4082,6 +4423,9 @@ class ApprovalsController extends BaseController
 
         $response3 = curl_exec($ch);
         if (curl_errno($ch)) {
+            $existingData->processed = 'waiting';
+            $existingData->save();
+
             $data['status'] = 500;
             $data['result'] = $resultError;
             $data['message'] = $errorMessage . 'cURL Create Annotation error: ' . curl_error($ch);
@@ -4092,11 +4436,8 @@ class ApprovalsController extends BaseController
         $decode3 = json_decode($response3);
 
         if (isset($decode3->error)) {
-            $existingDataPCR->update([
-                'updated_at' => Carbon::now(),
-                'updated_by' => $userId,
-                'integration_status' => 'fail to crm',
-            ]);
+            $existingData->processed = 'waiting';
+            $existingData->save();
 
             $data['status'] = 500;
             $data['result'] = $resultError;
@@ -4160,6 +4501,10 @@ class ApprovalsController extends BaseController
                                 <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->pcr_header_id_crm . "</td>
                             </tr>
                             <tr>
+                                <th style='text-align: left; padding: 8px;'>PCR Description</th>
+                                <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->pcr_description . "</td>
+                            </tr>
+                            <tr>
                                 <th style='text-align: left; padding: 8px;'>Requester</th>
                                 <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->quote->employee->full_name . "</td>
                             </tr>
@@ -4218,14 +4563,18 @@ class ApprovalsController extends BaseController
 
     public function approveSPK($existingData, $userId, $approvalData, $remarks)
     {
-        $resultError = "Oops! There is an Error.";
-        $errorMessage = 'Error Description: ';
         $existingData->updated_by = $userId;
         $existingDataSPK = WorkOrderLetter::with(['approval.organization.position', 'quote.quoteProduct', 'quote.employee'])
             ->findOrFail($approvalData->trx_id);
         $latest_status = $existingDataSPK->quote->transaction_type == "Ordinary" ? "Approved by system" : "Approved by PSDH";
 
+        $resultError = "Oops! There is an Error.";
+        $errorMessage = 'Error Description: SPK ID ' . $existingDataSPK->spk_header_id_crm . ' ';
+
         if ($existingDataSPK->latest_status != "Submitted by Sales") {
+            $existingData->processed = 'waiting';
+            $existingData->save();
+
             $data['status'] = 400;
             $data['result'] = $resultError;
             $data['message'] = $errorMessage . 'SPK is not in the correct status!';
@@ -4247,6 +4596,9 @@ class ApprovalsController extends BaseController
             $existingDataSPK->integration_status = "fail to crm";
             $existingDataSPK->updated_by = $userId;
             $existingDataSPK->save();
+
+            $existingData->processed = 'waiting';
+            $existingData->save();
 
             $data['status'] = 500;
             $data['result'] = $resultError;
@@ -4354,6 +4706,8 @@ class ApprovalsController extends BaseController
             return $data;
         }
 
+        $customer = Customer::where("id", $existingDataSPK->quote->customer_id)->first();
+
         $payload = array(
             "order_type" => $orderType,
             "planning_plant" => explode(" - ", $workLocation->sname)[0],
@@ -4370,7 +4724,9 @@ class ApprovalsController extends BaseController
             "cogs_from_crm" => $existingDataSPK->total_cogs,
             "crm_order" => $existingDataSPK->spk_header_id_crm,
             "inquiry_number" => $existingDataSPK->quote->opportunity_id_crm,
-            "cust_ref" => $existingDataSPK->work_reference
+            "cust_ref" => $existingDataSPK->work_reference,
+            "sro_description" => $existingDataSPK->quote->topic,
+            "cust_code" => $customer->code
         );
         $payload = json_encode($payload);
 
@@ -4405,18 +4761,24 @@ class ApprovalsController extends BaseController
             return $data;
         }
 
-        if ($decode3 && isset($decode3->data->result) && is_string($decode3->data->result) && explode(":", $decode3->data->result)[0] == "error") {
-            $existingData->processed = 'waiting';
-            $existingData->save();
+        if ($decode3 && isset($decode3->data->result) && is_string($decode3->data->result)) {
+            $resultPrefix = explode(":", $decode3->data->result)[0] ?? null;
+            $messagePrefix = explode(":", $decode3->data->message)[0] ?? null;
 
-            $existingDataSPK->integration_status = "fail to sap";
-            $existingDataSPK->updated_by = $userId;
-            $existingDataSPK->save();
+            if ($resultPrefix == "error" || $messagePrefix == "error") {
+                $existingData->processed = 'waiting';
+                $existingData->save();
 
-            $data['status'] = 500;
-            $data['result'] = $resultError;
-            $data['message'] = $errorMessage . "error sap : " . $decode3->data->message;
-            return $data;
+                $existingDataSPK->integration_status = "fail to sap";
+                $existingDataSPK->updated_by = $userId;
+                $existingDataSPK->save();
+
+                $data['status'] = 500;
+                $data['result'] = $resultError;
+                $data['message'] = $errorMessage . "error sap : "
+                    . ($resultPrefix == "error" ? $decode3->data->message : $decode3->data->result);
+                return $data;
+            }
         }
 
         if (!$response3 && $decode3->status != '200') {
@@ -4527,14 +4889,11 @@ class ApprovalsController extends BaseController
             $data['message'] = $errorMessage . 'No employee found!';
             return $data;
         }
-        
-        $approver = Employee::where('user_id', $existingDataSPK->approval->updated_by)->first();
-        $data_user = $this->globalController->get_info_user($existingDataSPK->approval->updated_by);
-        $positionId = $data_user['findOra']->position_id;
-        $approverPosition = Position::where('id', $positionId)->first();
 
-        $bodyMail = $existingDataSPK->quote->transaction_type == 'Ordinary' ?
-            "
+        $bodyMail = '';
+
+        if ($existingDataSPK->quote->transaction_type == 'Ordinary') {
+            $bodyMail = "
                 <div style='margin: 20px; font-family: Arial, sans-serif;'>
                     <p>Dear " . $existingDataSPK->quote->employee->full_name . ",</p>
                     <p>We are pleased to inform you that the service order (SPK) for the following ordinary transaction has been automatically approved by the system. The service order has also been successfully created in SAP.</p>
@@ -4568,8 +4927,12 @@ class ApprovalsController extends BaseController
                     <h3>Request Detail:</h3>
                     <table style='width: 100%; border-collapse: collapse;'>
                         <tr>
-                            <th style='text-align: left; padding: 8px;'>SPK</th>
+                            <th style='text-align: left; padding: 8px;'>SPK ID</th>
                             <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataSPK->spk_header_id_crm . "</td>
+                        </tr>
+                        <tr>
+                            <th style='text-align: left; padding: 8px;'>SPK Description</th>
+                            <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataSPK->spk_description . "</td>
                         </tr>
                         <tr>
                             <th style='text-align: left; padding: 8px;'>Quote</th>
@@ -4580,24 +4943,24 @@ class ApprovalsController extends BaseController
                             <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataSPK->quote->employee->full_name . "</td>
                         </tr>
                         <tr>
-                        <th style='text-align: left; padding: 8px;'>Datetime</th>
-                        <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataSPK->quote->created_at . "</td>
+                            <th style='text-align: left; padding: 8px;'>Datetime</th>
+                            <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataSPK->quote->created_at . "</td>
                         </tr>
                         <tr>
-                        <th style='text-align: left; padding: 8px;'>Business Type</th>
-                        <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataSPK->quote->business_type . "</td>
+                            <th style='text-align: left; padding: 8px;'>Business Type</th>
+                            <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataSPK->quote->business_type . "</td>
                         </tr>
                         <tr>
-                        <th style='text-align: left; padding: 8px;'>Transaction Type</th>
-                        <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataSPK->quote->transaction_type . "</td>
+                            <th style='text-align: left; padding: 8px;'>Transaction Type</th>
+                            <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataSPK->quote->transaction_type . "</td>
                         </tr>
                         <tr>
                             <th style='text-align: left; padding: 8px;'>Opportunity Topic</th>
                             <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataSPK->quote->topic . "</td>
                         </tr>
                         <tr>
-                        <th style='text-align: left; padding: 8px;'>Site Triatra</th>
-                        <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataSPK->quote->workLocation->sname . "</td>
+                            <th style='text-align: left; padding: 8px;'>Site Triatra</th>
+                            <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataSPK->quote->workLocation->sname . "</td>
                         </tr>
                     </table>
                     <br>
@@ -4606,8 +4969,14 @@ class ApprovalsController extends BaseController
                     <p>Thank you!</p>
                     <strong><p>Best regards,<br>Product Support Department<br>PT Triatra Sinergia Pratama</p></strong>
                 </div>
-                "
-            : "
+            ";
+        } else {
+            $approver = Employee::where('user_id', $existingDataSPK->approval->updated_by)->first();
+            $data_user = $this->globalController->get_info_user($existingDataSPK->approval->updated_by);
+            $positionId = $data_user['findOra']->position_id;
+            $approverPosition = Position::where('id', $positionId)->first();
+
+            $bodyMail = "
                 <div style='margin: 20px; font-family: Arial, sans-serif;'>
                     <p>Dear " . $existingDataSPK->quote->employee->full_name . ",</p>
                     <p>We are pleased to inform you that the service order (SPK) for the following transaction has been approved. The service order has also been successfully created in SAP.</p>
@@ -4649,32 +5018,36 @@ class ApprovalsController extends BaseController
                             <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataSPK->quote->quote_no_crm . "</td>
                         </tr>
                         <tr>
-                            <th style='text-align: left; padding: 8px;'>SPK</th>
+                            <th style='text-align: left; padding: 8px;'>SPK ID</th>
                             <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataSPK->spk_header_id_crm . "</td>
+                        </tr>
+                        <tr>
+                            <th style='text-align: left; padding: 8px;'>SPK Description</th>
+                            <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataSPK->spk_description . "</td>
                         </tr>
                         <tr>
                             <th style='text-align: left; padding: 8px;'>Requester</th>
                             <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataSPK->quote->employee->full_name . "</td>
                         </tr>
                         <tr>
-                        <th style='text-align: left; padding: 8px;'>Datetime</th>
-                        <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataSPK->quote->created_at . "</td>
+                            <th style='text-align: left; padding: 8px;'>Datetime</th>
+                            <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataSPK->quote->created_at . "</td>
                         </tr>
                         <tr>
-                        <th style='text-align: left; padding: 8px;'>Business Type</th>
-                        <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataSPK->quote->business_type . "</td>
+                            <th style='text-align: left; padding: 8px;'>Business Type</th>
+                            <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataSPK->quote->business_type . "</td>
                         </tr>
                         <tr>
-                        <th style='text-align: left; padding: 8px;'>Transaction Type</th>
-                        <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataSPK->quote->transaction_type . "</td>
+                            <th style='text-align: left; padding: 8px;'>Transaction Type</th>
+                            <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataSPK->quote->transaction_type . "</td>
                         </tr>
                         <tr>
                             <th style='text-align: left; padding: 8px;'>Opportunity Topic</th>
                             <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataSPK->quote->topic . "</td>
                         </tr>
                         <tr>
-                        <th style='text-align: left; padding: 8px;'>Site Triatra</th>
-                        <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataSPK->quote->workLocation->sname . "</td>
+                            <th style='text-align: left; padding: 8px;'>Site Triatra</th>
+                            <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataSPK->quote->workLocation->sname . "</td>
                         </tr>
                     </table>
                     <br>
@@ -4683,7 +5056,8 @@ class ApprovalsController extends BaseController
                     <p>Thank you!</p>
                     <strong><p>Best regards,<br>Product Support Department<br>PT Triatra Sinergia Pratama</p></strong>
                 </div>
-                ";
+            ";
+        }
 
         $currentDateTime = date('Y-m-d H:i:s');
         $newMail = new EmailQueue;
@@ -4707,11 +5081,16 @@ class ApprovalsController extends BaseController
 
     private function rejectSPK($existingData, $userId, $approvalData, $remarks)
     {
-        $resultError = "Oops! There is an Error.";
-        $errorMessage = 'Error Description: ';
         $existingData->updated_by = $userId;
         $existingDataSPK = WorkOrderLetter::with(['approval.organization.position', 'quote.employee'])
             ->findOrFail($approvalData->trx_id);
+
+        $resultError = "Oops! There is an Error.";
+        $errorMessage = 'Error Description: SPK ID ' . $existingDataSPK->spk_header_id_crm . ' ';
+
+        if (is_string($existingDataSPK->integration_status) && str_contains($existingDataSPK->integration_status, "fail to")) {
+            $existingDataSPK->integration_status = "rejected after approval failed";
+        }
 
         if ($existingDataSPK->latest_status != "Submitted by Sales") {
             $data['status'] = 400;
@@ -4735,6 +5114,9 @@ class ApprovalsController extends BaseController
             $existingDataSPK->integration_status = "fail to crm";
             $existingDataSPK->updated_by = $userId;
             $existingDataSPK->save();
+
+            $existingData->processed = 'waiting';
+            $existingData->save();
 
             $data['status'] = 500;
             $data['result'] = $resultError;
@@ -4861,7 +5243,7 @@ class ApprovalsController extends BaseController
                                     <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataSPK->quote->quote_no_crm . "</td>
                                 </tr>
                                 <tr>
-                                    <th style='text-align: left; padding: 8px;'>SPK</th>
+                                    <th style='text-align: left; padding: 8px;'>SPK ID</th>
                                     <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataSPK->spk_header_id_crm . "</td>
                                 </tr>
                                 <tr>
@@ -4900,7 +5282,7 @@ class ApprovalsController extends BaseController
         $currentDateTime = date('Y-m-d H:i:s');
         $newMail = new EmailQueue;
         $newMail->recipient_email = $findEmployee->office_email;
-        $newMail->subject = "Rejected-SPK-". $existingDataSPK->quote->transaction_type . '-' . $existingDataSPK->spk_header_id_crm . "-" . $existingDataSPK->quote->employee->full_name;
+        $newMail->subject = "Rejected-SPK-" . $existingDataSPK->quote->transaction_type . '-' . $existingDataSPK->spk_header_id_crm . "-" . $existingDataSPK->quote->employee->full_name;
         $newMail->user_id_target = $findEmployee->user_id;
         $newMail->email_body_custom = $bodyMail;
         $newMail->action_from = 'approval';
