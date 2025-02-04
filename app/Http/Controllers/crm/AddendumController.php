@@ -385,15 +385,25 @@ class AddendumController extends Controller
             ],401);
         }
         $data_user = $this->globalController->get_info_user($auth->userId);
+        $position_name = $data_user["findOra"]->position->sname;
+        if ($position_name != 'BUSINESS CONSULTANT') {
+            return response()->json([
+                'message' => 'You are not authorized to access this page, please contact your administrator!'
+            ], 503);
+        }
         $userId = $auth->userId;
         $get_emp = Employee::where('user_id', $userId)->first();
 
+        $year = $request->year;
+        $month = $request->month;
         $status = $request->status;
         $per_page = $request->per_page;
         $page = $request->page;
         $sort_by = $request->sort_by ?? 'created_at';
         $sort_type = $request->sort_type ?? 'desc';
         $filters = $request->filters;
+        $latest_status = $request->latest_status;
+
 
         switch ($sort_by) {
             case 'quote_id':
@@ -461,7 +471,12 @@ class AddendumController extends Controller
             ";
 
         if ($status == 'active') {
-            $specialWhere = "(trx_addendums.latest_status = 'Fully Approved' OR trx_addendums.latest_status = 'Completed' OR trx_addendums.latest_status = 'Waiting to upload')";
+            if (!$latest_status) {
+                $specialWhere = "((trx_addendums.latest_status = 'Fully Approved' AND trx_quotes.employee_id = $get_emp->id ) OR (trx_addendums.latest_status = 'Completed' AND trx_quotes.employee_id = $get_emp->id ) OR (trx_addendums.latest_status = 'Waiting to upload' AND trx_quotes.employee_id = $get_emp->id ))";
+            } else {
+                $specialWhere = "(trx_addendums.latest_status LIKE '%$latest_status%')";
+            }
+
             if ($whereCondition || $specialWhere) {
                 $countQuery .= " WHERE ";
                 $conditions = [];
@@ -470,6 +485,9 @@ class AddendumController extends Controller
                 }
                 if ($specialWhere) {
                     $conditions[] = $specialWhere;
+                }
+                if ($year || $month) {
+                    $conditions[] = "(YEAR(trx_addendums.created_at) = $year AND MONTH(trx_addendums.created_at) = $month)";
                 }
 
                 $countQuery .= implode(' AND ', $conditions);
@@ -486,6 +504,10 @@ class AddendumController extends Controller
                 if ($specialWhere) {
                     $conditions[] = $specialWhere;
                 }
+                if ($year || $month) {
+                    $conditions[] = "(YEAR(trx_addendums.created_at) = $year AND MONTH(trx_addendums.created_at) = $month)";
+                }
+
                 $dataQuery .= implode(" AND ", $conditions);
             }
 
@@ -530,6 +552,7 @@ class AddendumController extends Controller
                     'related' => $related,
                 ]);
             }
+
         } else {
             $position_name = $data_user["findOra"]->position->sname;
             if ($position_name === "BUSINESS CONSULTANT") {
@@ -542,6 +565,9 @@ class AddendumController extends Controller
                     }
                     if ($specialWhere) {
                         $conditions[] = $specialWhere;
+                    }
+                    if ($year || $month) {
+                        $conditions[] = "(YEAR(trx_addendums.created_at) = $year AND MONTH(trx_addendums.created_at) = $month)";
                     }
 
                     $countQuery .= implode(' AND ', $conditions);
@@ -557,6 +583,10 @@ class AddendumController extends Controller
                     if ($specialWhere) {
                         $conditions[] = $specialWhere;
                     }
+                    if ($year || $month) {
+                        $conditions[] = "(YEAR(trx_addendums.created_at) = $year AND MONTH(trx_addendums.created_at) = $month)";
+                    }
+
                     $dataQuery .= implode(" AND ", $conditions);
                 }
 
@@ -631,6 +661,9 @@ class AddendumController extends Controller
                     if ($specialWhere) {
                         $conditions[] = $specialWhere;
                     }
+                    if ($year || $month) {
+                        $conditions[] = "(YEAR(trx_addendums.created_at) = $year AND MONTH(trx_addendums.created_at) = $month)";
+                    }
 
                     $countQuery .= implode(' AND ', $conditions);
                 }
@@ -664,6 +697,10 @@ class AddendumController extends Controller
                     if ($specialWhere) {
                         $conditions[] = $specialWhere;
                     }
+                    if ($year || $month) {
+                        $conditions[] = "(YEAR(trx_addendums.created_at) = $year AND MONTH(trx_addendums.created_at) = $month)";
+                    }
+
                     $dataQuery .= implode(" AND ", $conditions);
                 }
 
@@ -710,10 +747,6 @@ class AddendumController extends Controller
         }
 
         $addendumData = Addendum::with("revAddm.purchaseAgreement.quote.employee.organizationAssignments.position","purchaseAgreement.quote.employee.organizationAssignments.position",'addendumProduct.quoteProduct','purchaseAgreement.products.quoteProduct','customer','revAddm.customer','purchaseAgreement.customer','revAddm.addendumProduct.quoteProduct')->where("id",$id)->first();
-        $term_condition = SystemConfig::where("id", 85)->first();
-        $warranty = SystemConfig::where("id",89)->first();
-        $addendumData->term_condition = $this->convertWeeksToWorkdays($addendumData->leadtime_production)." ".$term_condition->value;
-        $addendumData->warranty = $warranty->value;
         return response()->json([
             'message' => 'Purchase Agreement Detail',
             'data' => $addendumData
@@ -758,7 +791,14 @@ class AddendumController extends Controller
             'addendum_product.*.incoterm' => 'required',
             "leadtime_production" => "required",
             "addm_type" => "required",
-            "total_quantity" => "required"
+            'type_payment' => 'required',
+            'down_payment' => 'required',
+            'term_of_payment' => 'required',
+            'warranty' => 'required',
+            'total_payment' => 'required',
+            // 'payment_terms' => 'required',
+            'is_down_payment' => 'required',
+            'type_warranty' => 'required',
         ]);
 
         DB::beginTransaction();
@@ -789,6 +829,12 @@ class AddendumController extends Controller
             $newAddendum->sign_customer_2 = $request->sign_customer_2;
             $newAddendum->customer_position_1 = $request->customer_position_1;
             $newAddendum->customer_position_2 = $request->customer_position_2;
+            $newAddendum->warranty = str_replace("\n", ",", $request->warranty);
+            $newAddendum->total_payment = $request->total_payment;
+            $newAddendum->type_payment_detail = $request->type_payment_detail;
+            $newAddendum->payment_terms = str_replace("\n", ",", $request->payment_terms);
+            $newAddendum->is_down_payment = $request->is_down_payment;
+            $newAddendum->type_warranty = $request->type_warranty;
 
             if ($request->addm_type === "from_pjb") {
                 $purchaseAgreement = PurchaseAgreement::where("id",$id)->first();
@@ -839,11 +885,63 @@ class AddendumController extends Controller
             $newAddendum->latest_status = "Pending approval by Sales Manager";
             $newAddendum->save();
 
+            // Email Create addendum
+
+            $bodApprovers = config('approval.bod_approvers', []);
+
+            $number_pjb_addendum = $newAddendum->agreement_number;
+            $pjb_id_addendum = $newAddendum;
+            $transaction_type_addendum = "addendum";
+            $bc_name = $addendum->purchaseAgreement->quote->employee->full_name;
+
+            foreach ($bodApprovers as $email => $name) {
+            $bodyMailAddendum = "
+            <div style='margin: 20px; font-family: Arial, sans-serif; color: #333; max-width: 600px;'>
+                    <p><strong>Dear ".$bc_name.",</strong></p>
+                    <p>We’re pleased to inform you that your PJB has been successfully updated to an addendum.</p>
+                    <div style='text-align: center; background-color: #FFFFFF; border-radius: 10px; padding: 20px; border: 1px solid #e0e0e0;'>
+                        <h3 style='margin-top: 0; font-size: 18px; padding-bottom: 10px;'>". $number_pjb_addendum ."</h3>
+                    <!-- Approval Button -->
+                    <div style=' margin-top: 20px; align-item: center;'>
+                        <a href='" . env('URL_DESKTOP') . " /#/hc/employee-management/approval-monitoring/203?id=".$pjb_id_addendum."&type=".$transaction_type_addendum."' target='_blank'
+                            style='display: inline-block; padding: 12px 24px; font-size: 16px; color: white; background-color: #FB7B70; border-radius: 5px; text-decoration: none;'>
+                            Click here to access
+                        </a>
+                    </div>
+
+                    </div>
+                    <!-- Footer -->
+                    <p style='margin-top: 20px;'>Please review the latest document in our system for more information.Thank you!</p>
+                        <p>Best regards,
+                    <strong>
+                        <br>Dikantor Team<br>PT Triatra Sinergia Pratama</p>
+                    </strong>
+                </div>
+            </div>
+            ";
+
+            $currentDateTime = date('Y-m-d H:i:s');
+
+            // send mail
+            $newMailAddendum = new EmailQueue;
+            $newMailAddendum->recipient_email = $email;
+            $newMailAddendum->user_id_target = $newAddendum->approval->employee->user_id;
+            $newMailAddendum->subject = 'Success Create Addendum' . $number_pjb_addendum;
+            $newMailAddendum->email_type = 'dikantor';
+            $newMailAddendum->email_body_custom = $bodyMailAddendum;
+            $newMailAddendum->action_from = 'approval';
+            $newMailAddendum->status_send = false;
+            $newMailAddendum->created_by = $userId;
+            $newMailAddendum->created_at = $currentDateTime;
+            $newMailAddendum->updated_at = $currentDateTime;
+            $newMailAddendum->save();
+
+            }
+
             // Email Addendum req approval
             $number_pjb = $newAddendum->agreement_number;
             $pjb_id = $newAddendum;
             $transaction_type = "addendum";
-
             $get_user = User::where('id', $userId)->first();
 
             $bodyMail = "
@@ -908,6 +1006,8 @@ class AddendumController extends Controller
                 'data' => $newAddendum
             ],201);
         } catch (\Exception $e) {
+            $newAddendum->addendumProduct()->delete();
+            $newAddendum->delete();
             DB::rollBack();
             return response()->json([
                 'message' => 'Failed to request addendum',
@@ -984,6 +1084,12 @@ class AddendumController extends Controller
             $addendum->sign_customer_2 = $request->sign_customer_2;
             $addendum->customer_position_1 = $request->customer_position_1;
             $addendum->customer_position_2 = $request->customer_position_2;
+            $addendum->warranty = $request->warranty;
+            $addendum->total_payment = $request->total_payment;
+            $addendum->type_payment_detail = $request->type_payment_detail;
+            $addendum->payment_terms = $request->payment_terms;
+            $addendum->is_down_payment = $request->is_down_payment;
+            $addendum->type_warranty = $request->type_warranty;
 
             foreach ($request->addendum_product as $product) {
                 try {
@@ -1124,6 +1230,21 @@ class AddendumController extends Controller
             $file = file_get_contents($path);
             $type = mime_content_type($path);
             return response($file)->header('Content-Type', $type);
+        } else if ($file_type === "purchase_order") {
+            $path = app()->basePath("public/uploads/addendum/" . $addendum->file_purchase_order);
+            $file = file_get_contents($path);
+            $type = mime_content_type($path);
+            return response($file)->header('Content-Type', $type);
+        } else if ($file_type === "prelim") {
+            $path = app()->basePath("public/uploads/addendum/" . $addendum->file_prelim);
+            $file = file_get_contents($path);
+            $type = mime_content_type($path);
+            return response($file)->header('Content-Type', $type);
+        } else if ($file_type === "quotation") {
+            $path = app()->basePath("public/uploads/addendum/" . $addendum->file_quotation);
+            $file = file_get_contents($path);
+            $type = mime_content_type($path);
+            return response($file)->header('Content-Type', $type);
         } else {
             if ($addendum->latest_status === "Fully Approved" || $addendum->latest_status === "Waiting to upload") {
                 $path = app()->basePath("public/uploads/addendum/".$addendum->file_pjb_sign_bod);
@@ -1187,6 +1308,7 @@ class AddendumController extends Controller
 
         $filename = "";
         $isReupload = $request->is_reupload;
+        $type = $request->type;
         if ($request->hasFile("attachment")) {
             $file = $request->file("attachment");
             $filename = $userId . '-' . time() . '_' . uniqid() . '.' . $file->getClientOriginalExtension();
@@ -1194,91 +1316,208 @@ class AddendumController extends Controller
             $request['attachment_pjb_by_customer'] = $filename;
         }
 
-        if ($isReupload) {
-            $path = app()->basePath("public/uploads/addendum/".$addendum->file_pjb_sign_customer);
-            unlink($path);
-            $addendum->file_pjb_sign_customer = $filename;
-        } else {
-            if ($addendum->latest_status === "Pending approval by BOD") {
-                $addendum->file_pjb_sign_bod = $filename;
-                $addendum->latest_status = "Fully Approved";
-
-                // Email full approve addendum
-
-                $pjb_id = $addendum->id;
-                $transaction_type = "addendum";
-                $bc_name = $addendum->purchaseAgreement->quote->employee->full_name;
-                $number_pjb = $addendum->agreement_number;
-
-                $bodyMail = "
-
-                <div style='margin: 20px; font-family: Arial, sans-serif; color: #333; max-width: 600px;'>
-                                <p><strong>Dear ".$bc_name.",</strong></p>
-                                            <p>The PJB Addendum has been fully approved, please complete it by obtaining the customer's signature as soon as possible.</p>
-                                                  <div style='text-align: center; background-color: #FFFFFF; border-radius: 10px; padding: 20px; border: 1px solid #e0e0e0;'>
-                                        <img src='https://ik.imagekit.io/5axns476ml/WORK/PJB/PNG/signing.png?updatedAt=1732509011819' alt='Dikantor' width='50'>
-                                            <h3 style='margin-top: 0; font-size: 18px; padding: 10px;'>". $number_pjb ."</h3>
-                                            <p>
-                                              Has Been Fully Approved!
-                                            </p>
-
-
-                                        <!-- Approval Button -->
-                                    <div style=' margin-top: 20px; align-item: center;'>
-                                        <a href='" . env('URL_DESKTOP') . "/#/sales/business-consultant/pjb/259?id=".$pjb_id."&status=active&type=".$transaction_type."' target='_blank'
-                                        style='display: inline-block; padding: 12px 24px; font-size: 16px; color: white; background-color: #FB7B70; border-radius: 5px; text-decoration: none;'>
-                                    View Document & Upload
-                                    </a>
-                                </div>
-
-                                </div>
-
-                                <!-- Footer -->
-                                <p style='margin-top: 20px;'>After the customer signs, please upload the document to proceed with the PJB Addendum process. Thank you!</p>
-                                <p>Best regards,
-                                <strong>
-                                        <br>Legal<br>PT Triatra Sinergia Pratama</p>
-                            </strong>
-                                </div>
-                </div>
-                ";
-                $currentDateTime = date('Y-m-d H:i:s');
-
-                $findEmployee = Employee::where('id', $addendum->purchaseAgreement->quote->employee_id)->first();
-                // send mail
-                $newMail = new EmailQueue;
-                $newMail->recipient_email = $findEmployee->office_email;
-                $newMail->user_id_target = $findEmployee->user_id;
-                $newMail->subject = 'Good News! Your PJB Addendum ' . $number_pjb . ' has been fully approved!';
-                $newMail->email_type = 'dikantor';
-                $newMail->email_body_custom = $bodyMail;
-                $newMail->action_from = 'full approved pjb (addendum)';
-                $newMail->status_send = false;
-                $newMail->created_by = $userId;
-                $newMail->created_at = $currentDateTime;
-                $newMail->updated_at = $currentDateTime;
-
-                $newMail->save();
-
-            } else if ($addendum->latest_status === "Waiting to upload") {
+        if (!$type) {
+            if ($isReupload) {
+                $path = app()->basePath("public/uploads/addendum/".$addendum->file_pjb_sign_customer);
+                unlink($path);
                 $addendum->file_pjb_sign_customer = $filename;
-                $addendum->latest_status = "Completed";
+            } else {
+                if ($addendum->latest_status === "Pending approval by BOD") {
+                    $addendum->file_pjb_sign_bod = $filename;
+                    $addendum->latest_status = "Fully Approved";
 
-                // Email Complated addendum to bc
+                    // Email notif approve addendum (bc)
 
-                    $file_pjb = $addendum->file_pjb_sign_customer;
-                    $number_pjb = $addendum->agreement_number;
+                    $bodNames = [];
+                    $bodApprovers = config('approval.bod_approvers', []);
+
+                    foreach ($bodApprovers as $email => $name) {
+                        $bodNames[] = $name;
+                    }
+
+                    $bodNameString = implode(', ', $bodNames);
+
                     $bc_name = $addendum->purchaseAgreement->quote->employee->full_name;
+                    $number_pjb = $addendum->agreement_number;
+                    $nameApproverData = Employee::where('user_id', $userId)->first();
+                    $name_approver = $nameApproverData->full_name;
+
+                    $bodyMailBC = "
+                    <div style='margin: 20px; font-family: Arial, sans-serif; color: #333; max-width: 600px;'>
+                        <p>Dear " . $bc_name . ",</p>
+                        <p>The Addendum has been approved by ". $name_approver ." </p>
+                        <div style='text-align: center; background-color: #FFFFFF; border-radius: 10px; padding: 20px; border: 1px solid #e0e0e0;'>
+                            <img src='https://ik.imagekit.io/5axns476ml/WORK/PJB/PNG/Approved.png?updatedAt=1732509011955' alt='Dikantor' width='50'>
+                            <h3 style='margin-top: 0; font-size: 18px; padding: 10px;'>". $number_pjb ."</h3>
+                            <p> Has Been Approved - by <strong>".$bodNameString."</strong></p>
+                            <!-- Approval Button -->
+                            <div style=' margin-top: 20px; align-item: center;'>
+                            <a href='" . env('URL_DESKTOP') . "/#/sales/business-consultant/pjb/259' target='_blank'
+                                style='display: inline-block; padding: 12px 24px; font-size: 16px; color: white; background-color: #FB7B70; border-radius: 5px; text-decoration: none;'>
+                                View PJB
+                            </a>
+                            </div>
+                        </div>
+                        <!-- Footer -->
+                        <p style='margin-top: 20px;'>The Addendum will proceed to the next stage of the process. Thank you!</p>
+                        <p>Best regards,
+                            <strong>
+                            <br>".$bodNameString."<br>PT Triatra Sinergia Pratama
+                            </strong>
+                        </p>
+                    </div>
+                    ";
+
+                    $currentDateTime = date('Y-m-d H:i:s');
+                    $findEmployee = Employee::where('id', $addendum->purchaseAgreement->quote->employee_id)->first();
+
+                    // send mail
+                    $newMailBC = new EmailQueue;
+                    $newMailBC->recipient_email = $findEmployee->office_email;
+                    $newMailBC->user_id_target = $findEmployee->user_id;
+                    $newMailBC->subject = 'Yeay! Your Addendum ' . $number_pjb . ' Has Been Approved';
+                    $newMailBC->email_type = 'dikantor';
+                    $newMailBC->email_body_custom = $bodyMailBC;
+                    $newMailBC->action_from = 'PJB Approved Addendum';
+                    $newMailBC->status_send = false;
+                    $newMailBC->created_by = $userId;
+                    $newMailBC->created_at = $currentDateTime;
+                    $newMailBC->updated_at = $currentDateTime;
+
+                    $newMailBC->save();
+
+
+                    // Email full approve addendum
+
                     $pjb_id = $addendum->id;
                     $transaction_type = "addendum";
+                    $bc_name = $addendum->purchaseAgreement->quote->employee->full_name;
+                    $number_pjb = $addendum->agreement_number;
 
                     $bodyMail = "
 
                     <div style='margin: 20px; font-family: Arial, sans-serif; color: #333; max-width: 600px;'>
+                                    <p><strong>Dear ".$bc_name.",</strong></p>
+                                                <p>The PJB Addendum has been fully approved, please complete it by obtaining the customer's signature as soon as possible.</p>
+                                                    <div style='text-align: center; background-color: #FFFFFF; border-radius: 10px; padding: 20px; border: 1px solid #e0e0e0;'>
+                                            <img src='https://ik.imagekit.io/5axns476ml/WORK/PJB/PNG/signing.png?updatedAt=1732509011819' alt='Dikantor' width='50'>
+                                                <h3 style='margin-top: 0; font-size: 18px; padding: 10px;'>". $number_pjb ."</h3>
+                                                <p>
+                                                Has Been Fully Approved!
+                                                </p>
+
+                                            <!-- Approval Button -->
+                                        <div style=' margin-top: 20px; align-item: center;'>
+                                            <a href='" . env('URL_DESKTOP') . "/#/sales/business-consultant/pjb/259?id=".$pjb_id."&status=active&type=".$transaction_type."' target='_blank'
+                                            style='display: inline-block; padding: 12px 24px; font-size: 16px; color: white; background-color: #FB7B70; border-radius: 5px; text-decoration: none;'>
+                                        View Document & Upload
+                                        </a>
+                                    </div>
+
+                                    </div>
+
+                                    <!-- Footer -->
+                                    <p style='margin-top: 20px;'>After the customer signs, please upload the document to proceed with the PJB Addendum process. Thank you!</p>
+                                    <p>Best regards,
+                                    <strong>
+                                            <br>Legal<br>PT Triatra Sinergia Pratama</p>
+                                </strong>
+                                    </div>
+                    </div>
+                    ";
+                    $currentDateTime = date('Y-m-d H:i:s');
+
+                    $findEmployee = Employee::where('id', $addendum->purchaseAgreement->quote->employee_id)->first();
+                    // send mail
+                    $newMail = new EmailQueue;
+                    $newMail->recipient_email = $findEmployee->office_email;
+                    $newMail->user_id_target = $findEmployee->user_id;
+                    $newMail->subject = 'Good News! Your PJB Addendum ' . $number_pjb . ' has been fully approved!';
+                    $newMail->email_type = 'dikantor';
+                    $newMail->email_body_custom = $bodyMail;
+                    $newMail->action_from = 'full approved pjb (addendum)';
+                    $newMail->status_send = false;
+                    $newMail->created_by = $userId;
+                    $newMail->created_at = $currentDateTime;
+                    $newMail->updated_at = $currentDateTime;
+
+                    $newMail->save();
+
+                } else if ($addendum->latest_status === "Waiting to upload") {
+                    $addendum->file_pjb_sign_customer = $filename;
+                    $addendum->latest_status = "Completed";
+
+                    // Email Complated addendum to bc
+
+                        $file_pjb = $addendum->file_pjb_sign_customer;
+                        $number_pjb = $addendum->agreement_number;
+                        $bc_name = $addendum->purchaseAgreement->quote->employee->full_name;
+                        $pjb_id = $addendum->id;
+                        $transaction_type = "addendum";
+
+                        $bodyMail = "
+
+                        <div style='margin: 20px; font-family: Arial, sans-serif; color: #333; max-width: 600px;'>
+                                            <p><strong>Dear ".$bc_name.",</strong></p>
+                                                <p>The PJB Addendum has been completed, you can review the document below.</p>
+
+                                                <div style='text-align: center; background-color: #FFFFFF; border-radius: 10px; padding: 20px; border: 1px solid #e0e0e0;'>
+                                                            <img src='https://ik.imagekit.io/5axns476ml/WORK/PJB/PNG/signed.png?updatedAt=1732509011572' alt='Dikantor' width='50'>
+                                                            <h3 style='margin-top: 0; font-size: 18px; padding-top: 10px;'>".$number_pjb."</h3>
+                                                            <p>Has Been Completed!</p>
+
+                                                        <!-- Approval Button -->
+                                                            <div style=' margin-top: 20px; align-item: center;'>
+                                                                    <a href='". env('URL_DESKTOP') ."/#/sales/business-consultant/pjb/259?id=".$pjb_id."&status=active&type=".$transaction_type."' target='_blank'
+                                                            style='display: inline-block; padding: 12px 24px; font-size: 16px; color: white; background-color: #FB7B70; border-radius: 5px; text-decoration: none;'>
+                                                            View Document
+                                                                    </a>
+                                                                </div>
+
+                                                            </div>
+
+                                                        <!-- Footer -->
+                                                    <p style='margin-top: 20px;'>The PJB Addendum process has reached this point. Thank you!</p>
+                                                    <p>Best regards,
+                                            <strong>
+                                            <br>Sales  Division<br>PT Triatra Sinergia Pratama</p>
+                                        </strong>
+                                    </div>
+                            </div>
+                        ";
+
+                        $currentDateTime = date('Y-m-d H:i:s');
+
+                        $findEmployee = Employee::where('id', $addendum->purchaseAgreement->quote->employee_id)->first();
+                        // send mail
+                        $newMail = new EmailQueue;
+                        $newMail->recipient_email = $findEmployee->office_email;
+                        $newMail->user_id_target = $findEmployee->user_id;
+                        $newMail->subject = 'Awesome! Your PJB ' . $number_pjb . 'has been Completed!';
+                        $newMail->email_type = 'dikantor';
+                        $newMail->email_body_custom = $bodyMail;
+                        $newMail->action_from = 'Complated PJB (Addendum)';
+                        $newMail->status_send = false;
+                        $newMail->created_by = $userId;
+                        $newMail->created_at = $currentDateTime;
+                        $newMail->updated_at = $currentDateTime;
+
+                        $newMail->save();
+
+                        //    Email TO Legal
+                        $file_pjb = $addendum->file_pjb_sign_customer;
+                        $number_pjb = $addendum->agreement_number;
+                        $bc_name = $addendum->purchaseAgreement->quote->employee->full_name;
+                        $pjb_id = $addendum->id;
+                        $transaction_type = "addendum";
+
+                        $bodyMail = "
+
+                        <div style='margin: 20px; font-family: Arial, sans-serif; color: #333; max-width: 600px;'>
                                         <p><strong>Dear ".$bc_name.",</strong></p>
                                             <p>The PJB Addendum has been completed, you can review the document below.</p>
 
-                                             <div style='text-align: center; background-color: #FFFFFF; border-radius: 10px; padding: 20px; border: 1px solid #e0e0e0;'>
+                                                <div style='text-align: center; background-color: #FFFFFF; border-radius: 10px; padding: 20px; border: 1px solid #e0e0e0;'>
                                                         <img src='https://ik.imagekit.io/5axns476ml/WORK/PJB/PNG/signed.png?updatedAt=1732509011572' alt='Dikantor' width='50'>
                                                         <h3 style='margin-top: 0; font-size: 18px; padding-top: 10px;'>".$number_pjb."</h3>
                                                         <p>Has Been Completed!</p>
@@ -1293,89 +1532,60 @@ class AddendumController extends Controller
 
                                                         </div>
 
-                                                    <!-- Footer -->
-                                                <p style='margin-top: 20px;'>The PJB Addendum process has reached this point. Thank you!</p>
-                                                <p>Best regards,
-                                        <strong>
-                                        <br>Sales  Division<br>PT Triatra Sinergia Pratama</p>
-                                    </strong>
-                                </div>
-                        </div>
-                    ";
-
-                    $currentDateTime = date('Y-m-d H:i:s');
-
-                    $findEmployee = Employee::where('id', $addendum->purchaseAgreement->quote->employee_id)->first();
-                    // send mail
-                    $newMail = new EmailQueue;
-                    $newMail->recipient_email = $findEmployee->office_email;
-                    $newMail->user_id_target = $findEmployee->user_id;
-                    $newMail->subject = 'Awesome! Your PJB ' . $number_pjb . 'has been Completed!';
-                    $newMail->email_type = 'dikantor';
-                    $newMail->email_body_custom = $bodyMail;
-                    $newMail->action_from = 'Complated PJB (Addendum)';
-                    $newMail->status_send = false;
-                    $newMail->created_by = $userId;
-                    $newMail->created_at = $currentDateTime;
-                    $newMail->updated_at = $currentDateTime;
-
-                    $newMail->save();
-
-                    //    Email TO Legal
-                    $file_pjb = $addendum->file_pjb_sign_customer;
-                    $number_pjb = $addendum->agreement_number;
-                    $bc_name = $addendum->purchaseAgreement->quote->employee->full_name;
-                    $pjb_id = $addendum->id;
-                    $transaction_type = "addendum";
-
-                    $bodyMail = "
-
-                      <div style='margin: 20px; font-family: Arial, sans-serif; color: #333; max-width: 600px;'>
-                                      <p><strong>Dear ".$bc_name.",</strong></p>
-                                        <p>The PJB Addendum has been completed, you can review the document below.</p>
-
-                                            <div style='text-align: center; background-color: #FFFFFF; border-radius: 10px; padding: 20px; border: 1px solid #e0e0e0;'>
-                                                    <img src='https://ik.imagekit.io/5axns476ml/WORK/PJB/PNG/signed.png?updatedAt=1732509011572' alt='Dikantor' width='50'>
-                                                    <h3 style='margin-top: 0; font-size: 18px; padding-top: 10px;'>".$number_pjb."</h3>
-                                                    <p>Has Been Completed!</p>
-
-                                                <!-- Approval Button -->
-                                                       <div style=' margin-top: 20px; align-item: center;'>
-                                                              <a href='". env('URL_DESKTOP') ."/#/sales/business-consultant/pjb/259?id=".$pjb_id."&status=active&type=".$transaction_type."' target='_blank'
-                                                    style='display: inline-block; padding: 12px 24px; font-size: 16px; color: white; background-color: #FB7B70; border-radius: 5px; text-decoration: none;'>
-                                                    View Document
-                                                               </a>
-                                                           </div>
-
-                                                       </div>
-
                                                  <!-- Footer -->
                                              <p style='margin-top: 20px;'>The PJB Addendum process has reached this point. Thank you!</p>
                                               <p>Best regards,
                                        <strong>
-                                      <br>Sales  Division<br>PT Triatra Sinergia Pratama</p>
+                                      <br>Sales Division<br>PT Triatra Sinergia Pratama</p>
                                  </strong>
                               </div>
                       </div>
                     ";
 
-                    $currentDateTime = date('Y-m-d H:i:s');
+                        $currentDateTime = date('Y-m-d H:i:s');
 
-                    $findEmployee = Employee::where('id', $addendum->purchaseAgreement->quote->employee_id)->first();
-                    // send mail
-                    $newMail = new EmailQueue;
-                    $newMail->recipient_email = $findEmployee->office_email;
-                    $newMail->user_id_target = $findEmployee->user_id;
-                    $newMail->subject = 'Awesome! Your PJB ' . $number_pjb . ' has been Completed!';
-                    $newMail->email_type = 'dikantor';
-                    $newMail->email_body_custom = $bodyMail;
-                    $newMail->action_from = 'Complated PJB Legal (Addendum)';
-                    $newMail->status_send = false;
-                    $newMail->created_by = $userId;
-                    $newMail->created_at = $currentDateTime;
-                    $newMail->updated_at = $currentDateTime;
+                        $findEmployee = Employee::where('id', $addendum->purchaseAgreement->quote->employee_id)->first();
+                        // send mail
+                        $newMail = new EmailQueue;
+                        $newMail->recipient_email = $findEmployee->office_email;
+                        $newMail->user_id_target = $findEmployee->user_id;
+                        $newMail->subject = 'Awesome! Your PJB ' . $number_pjb . ' has been Completed!';
+                        $newMail->email_type = 'dikantor';
+                        $newMail->email_body_custom = $bodyMail;
+                        $newMail->action_from = 'Complated PJB Legal (Addendum)';
+                        $newMail->status_send = false;
+                        $newMail->created_by = $userId;
+                        $newMail->created_at = $currentDateTime;
+                        $newMail->updated_at = $currentDateTime;
 
-                    $newMail->save();
+                        $newMail->save();
+                }
+            }
+        } else {
+            if ($type === "purchase_order") {
+                if ($isReupload) {
+                    $currentFile = app()->basePath("public/uploads/addendum/" . $addendum->file_purchase_order);
+                    if (file_exists($currentFile)) {
+                        unlink($currentFile);
+                    }
+                }
+                $addendum->file_purchase_order = $filename;
+            } else if($type === "prelim") {
+                if ($isReupload) {
+                    $currentFile = app()->basePath("public/uploads/addendum/" . $addendum->file_prelim);
+                    if (file_exists($currentFile)) {
+                        unlink($currentFile);
+                    }
+                }
+                $addendum->file_prelim = $filename;
+            } else if ($type === "quotation") {
+                if ($isReupload) {
+                    $currentFile = app()->basePath("public/uploads/addendum/" . $addendum->file_quotation);
+                    if (file_exists($currentFile)) {
+                        unlink($currentFile);
+                    }
+                }
+                $addendum->file_quotation = $filename;
             }
         }
         $addendum->save();
@@ -1390,31 +1600,134 @@ class AddendumController extends Controller
         $month = $request->month;
 
         $query = "
-            SELECT COUNT(*) as total FROM trx_addendums WHERE
+            SELECT COUNT(*) as total FROM trx_addendums WHERE YEAR(created_at) = $year AND MONTH(created_at) = $month
         ";
 
-        if ($year || $month) {
-            $query = $query ." (YEAR(created_at) = $year AND MONTH(created_at) = $month) AND";
-        }
+        $whereOutstanding = $query . " AND (
+            latest_status REGEXP '(^|[^a-zA-Z])progress([^a-zA-Z]|$)'
+            OR latest_status REGEXP '(^|[^a-zA-Z])rejected([^a-zA-Z]|$)'
+            OR latest_status REGEXP '(^|[^a-zA-Z])pending([^a-zA-Z]|$)'
+        )
+        AND latest_status NOT REGEXP 'approved by'
+        AND latest_status NOT REGEXP 'fully approved'";
 
-        $whereOutstanding = $query." (latest_status != 'Fully Approved' AND latest_status != 'Completed' AND latest_status != 'Waiting to upload')";
-        $whereCompleted = $query." (latest_status = 'Fully Approved' OR latest_status = 'Completed' OR latest_status = 'Waiting to upload')";
-        $whereBySales = $query." latest_status REGEXP '(^|[^a-zA-Z])sales([^a-zA-Z]|$)'";
-        $whereByFinance = $query." latest_status REGEXP '(^|[^a-zA-Z])finance([^a-zA-Z]|$)'";
-        $whereByLegal = $query." latest_status REGEXP '(^|[^a-zA-Z])legal([^a-zA-Z]|$)'";
-        $whereByBod = $query." latest_status REGEXP '(^|[^a-zA-Z])bod([^a-zA-Z]|$)'";
+        $whereCompleted = $query . " AND trx_addendums.latest_status = 'Completed'";
+        $whereBySales = $query . " AND latest_status REGEXP '(^|[^a-zA-Z])sales([^a-zA-Z]|$)'";
+        $whereByFinance = $query . " AND latest_status REGEXP '(^|[^a-zA-Z])finance([^a-zA-Z]|$)'";
+        $whereByLegal = $query . " AND latest_status REGEXP '(^|[^a-zA-Z])legal([^a-zA-Z]|$)'";
+        $whereByBod = $query . " AND latest_status REGEXP '(^|[^a-zA-Z])bod([^a-zA-Z]|$)'";
+        $whereByMarketing = $query . " AND latest_status REGEXP '(^|[^a-zA-Z])marketing([^a-zA-Z]|$)'";
+        $whereByRejected = $query . " AND latest_status REGEXP '(^|[^a-zA-Z])rejected([^a-zA-Z]|$)'";
+        $whereByFullApprove = $query . " AND latest_status REGEXP '(^|[^a-zA-Z])fully([^a-zA-Z]|$)'";
+        $whereByProgress = $query . " AND latest_status REGEXP '(^|[^a-zA-Z])progress([^a-zA-Z]|$)'";
 
-        $data["outstanding"] = DB::connection("crm")->select($whereOutstanding)[0]->total;
-        $data["completed"] = DB::connection("crm")->select($whereCompleted)[0]->total;
-        $data['sales'] = DB::connection("crm")->select($whereBySales)[0]->total;
-        $data['finance'] = DB::connection("crm")->select($whereByFinance)[0]->total;
-        $data['legal'] = DB::connection("crm")->select($whereByLegal)[0]->total;
-        $data['bod'] = DB::connection("crm")->select($whereByBod)[0]->total;
+        $data = [
+            "outstanding" => DB::connection("crm")->select($whereOutstanding)[0]->total ?? 0,
+            "completed" => DB::connection("crm")->select($whereCompleted)[0]->total ?? 0,
+            "sales" => DB::connection("crm")->select($whereBySales)[0]->total ?? 0,
+            "finance" => DB::connection("crm")->select($whereByFinance)[0]->total ?? 0,
+            "legal" => DB::connection("crm")->select($whereByLegal)[0]->total ?? 0,
+            "bod" => DB::connection("crm")->select($whereByBod)[0]->total ?? 0,
+            "marketing" => DB::connection("crm")->select($whereByMarketing)[0]->total ?? 0,
+            "rejected" => DB::connection("crm")->select($whereByRejected)[0]->total ?? 0,
+            "approved" => DB::connection("crm")->select($whereByFullApprove)[0]->total ?? 0,
+            "inprogress" => DB::connection("crm")->select($whereByProgress)[0]->total ?? 0
+        ];
 
         return response()->json([
             "data" => $data
         ]);
     }
+
+
+    public function DashboardAddendum(Request $request): JsonResponse
+    {
+        $bearerToken = $request->bearerToken();
+
+        if (!$bearerToken) {
+            return response()->json([
+                'message' => 'Authentication required!'
+            ], 401);
+        }
+
+        $auth = (object) $this->globalController->auth($bearerToken);
+
+        if (isset($auth->original['error'])) {
+            return response()->json([
+                "message" => 'Token Verification failed!'
+            ], 401);
+        }
+
+        $userId = $auth->userId;
+
+        $get_emp = Employee::where('user_id', $userId)->first();
+
+        if (!$get_emp) {
+            return response()->json([
+                'message' => 'Employee not found!'
+            ], 404);
+        }
+
+        $year = $request->year;
+        $month = $request->month;
+
+        $query = "
+                      SELECT COUNT(*) as total
+                        FROM trx_addendums
+                        LEFT JOIN trx_purchase_agreements ON trx_addendums.purchase_agreement_id = trx_purchase_agreements.id
+                        LEFT JOIN trx_quotes ON trx_purchase_agreements.quote_id = trx_quotes.id
+                        WHERE trx_quotes.employee_id = $get_emp->id
+                        AND MONTH(trx_addendums.created_at) = $month
+                        AND YEAR(trx_addendums.created_at) = $year";
+
+        $whereOutstanding = $query . " AND (
+                        trx_addendums.latest_status REGEXP '(^|[^a-zA-Z])in([^a-zA-Z]|$)'
+                        OR trx_addendums.latest_status REGEXP '(^|[^a-zA-Z])rejected([^a-zA-Z]|$)'
+                        OR trx_addendums.latest_status REGEXP '(^|[^a-zA-Z])pending([^a-zA-Z]|$)'
+
+                    )
+                ";
+
+        $whereCompleted = $query . " AND (
+                        trx_addendums.latest_status REGEXP '(^|[^a-zA-Z])fully([^a-zA-Z]|$)'
+                        OR trx_addendums.latest_status REGEXP '(^|[^a-zA-Z])Completed([^a-zA-Z]|$)'
+                        OR trx_addendums.latest_status REGEXP '(^|[^a-zA-Z])Waiting to upload([^a-zA-Z]|$)'
+                        )
+                        ";
+
+        $wherePending = $query . " AND trx_addendums.latest_status LIKE 'Pending%'";
+
+        $whereRejected = $query . " AND trx_addendums.latest_status LIKE 'Rejected%'";
+
+        $whereProgress = $query . " AND trx_addendums.latest_status = 'In Progress%'";
+
+        $outstandingCount = DB::connection("crm")->select($whereOutstanding)[0]->total ?? 0;
+        $completedCount = DB::connection("crm")->select($whereCompleted)[0]->total ?? 0;
+        $inprogressCount = DB::connection("crm")->select($whereProgress)[0]->total ?? 0;
+        $pendingCount = DB::connection("crm")->select($wherePending)[0]->total ?? 0;
+        $rejectedCount = DB::connection("crm")->select($whereRejected)[0]->total ?? 0;
+
+        $validOutstanding = ($outstandingCount > 0);
+        $validPending = ($pendingCount > 0);
+        $validCompleted = ($completedCount > 0);
+        $validRejected = ($rejectedCount > 0);
+        $validProgress = ($inprogressCount > 0);
+
+        $data = [
+
+            "outstanding" => $validOutstanding ? $outstandingCount : 0,
+            "completed" => $validCompleted ? $completedCount : 0,
+            "inprogress" => $validProgress ? $inprogressCount : 0,
+            "pendingapproval" => $validPending ? $pendingCount : 0,
+            "rejected" => $validRejected ? $rejectedCount : 0,
+        ];
+
+        return response()->json([
+            'status' => 200,
+            'values' => $data
+        ], 200);
+    }
+
 
     function approvalSummary(Request $request) : JsonResponse {
         $bearerToken = $request->bearerToken();
@@ -1906,9 +2219,15 @@ class AddendumController extends Controller
                     ms_employees.full_name,
                     ms_employees.id
                 FROM trx_approvals JOIN `main-db`.ms_employees ON trx_approvals.employee_id = ms_employees.id
-                WHERE trx_id = ".$addendum->purchase_agreement_id." AND flow_name = 'PJB' AND (processed = 'approved' OR processed = 'waiting')
+                WHERE trx_id = ".$addendum->purchase_agreement_id." AND flow_name = 'PJB' AND (processed = 'approved')
             "
         );
+
+         $legalApproval = (object) [
+            "full_name" => $addendum->approval->employee->full_name,
+            "id" => $addendum->approval->employee->id
+        ];
+        $approverList = collect($approverList)->push($legalApproval)->toArray();
         $mktHead = Position::where("sname", "MARKETING DIVISION HEAD")->first();
         $organizationAssignment = OrganizationAssignment::with("employee")->where("position_id", $mktHead->id)->where("work_location_id", 25)->first();
         $data = [];

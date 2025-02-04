@@ -23,48 +23,57 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     // PJB Endpoint
     $router->post('/purchase-agreement/crm', 'crm\PurchaseAgreementController@insertFromCrm');
     $router->put('/purchase-agreement/request/{id}', 'crm\PurchaseAgreementController@requestPurchaseAgreement');
-    $router->get("/purchase-agreement",'crm\PurchaseAgreementController@purchaseAgreementList');
-    $router->get("/purchase-agreement/{id}",'crm\PurchaseAgreementController@purchaseAgreementDetail');
-    $router->put("/purchase-agreement/edit/{id}",'crm\PurchaseAgreementController@editPurchaseAgreement');
+    $router->get('/purchase-agreement/dashboard', 'crm\PurchaseAgreementController@purchaseAgreement');
+    $router->get("/purchase-agreement", 'crm\PurchaseAgreementController@purchaseAgreementList');
+    $router->get("/purchase-agreement/{id}", 'crm\PurchaseAgreementController@purchaseAgreementDetail');
+    $router->put("/purchase-agreement/edit/{id}", 'crm\PurchaseAgreementController@editPurchaseAgreement');
     $router->get('/purchase-agreement/attachment/download/{id}', 'crm\PurchaseAgreementController@getAttachment');
-    $router->post("/purchase-agreement/attachment/upload/{id}",'crm\PurchaseAgreementController@uploadAttachment');
-    $router->get("purchase-agreement/attachment/preview/{id}",'crm\PurchaseAgreementController@previewAttachment');
-    $router->get('/purchase-agreement/system-config/seller','crm\PurchaseAgreementController@getSeller');
-    $router->post('/purchase-agreement/approve','crm\PurchaseAgreementController@AcceptApproval');
+    $router->post("/purchase-agreement/attachment/upload/{id}", 'crm\PurchaseAgreementController@uploadAttachment');
+    $router->get("purchase-agreement/attachment/preview/{id}", 'crm\PurchaseAgreementController@previewAttachment');
+    $router->get('/purchase-agreement/system-config/seller', 'crm\PurchaseAgreementController@getSeller');
+    $router->post('/purchase-agreement/approve', 'crm\PurchaseAgreementController@AcceptApproval');
     $router->post('/purchase-agreement/reject', 'crm\PurchaseAgreementController@RejectApproval');
-    $router->get('/purchase-agreement/approval/approval-monitoring','crm\PurchaseAgreementController@approvalMonitoring');
-    $router->get('/purchase-agreement/approval/list-approval-monitoring','crm\PurchaseAgreementController@listApprovalMonitoring');
-    $router->get('/purchase-agreement/approval/list-need-approval','crm\PurchaseAgreementController@listNeedApproval');
-    $router->get('/purchase-agreement/approval/approval-summary','crm\PurchaseAgreementController@approvalSummary');
-    $router->get('/purchase-agreement/approval/list-approver/{id}','crm\PurchaseAgreementController@getApproverList');
-    $router->get("/purchase-agreement/pdf/generate-pdf/{id}",'crm\PurchaseAgreementController@generatePdf');
-    $router->put("/purchase-agreement/status/update/{id}",'crm\PurchaseAgreementController@updateStatus');
+    $router->get('/purchase-agreement/approval/approval-monitoring', 'crm\PurchaseAgreementController@approvalMonitoring');
+    $router->get('/purchase-agreement/approval/list-approval-monitoring', 'crm\PurchaseAgreementController@listApprovalMonitoring'); 
+    $router->get('/purchase-agreement/approval/list-need-approval', 'crm\PurchaseAgreementController@listNeedApproval');
+    $router->get('/purchase-agreement/approval/approval-summary', 'crm\PurchaseAgreementController@approvalSummary');
+    $router->get('/purchase-agreement/approval/list-approver/{id}', 'crm\PurchaseAgreementController@getApproverList');
+    $router->get("/purchase-agreement/pdf/generate-pdf/{id}", 'crm\PurchaseAgreementController@generatePdf');
+    $router->put("/purchase-agreement/status/update/{id}", 'crm\PurchaseAgreementController@updateStatus');
+    $router->get("/purchase-agreement/list-addendum/{id}", 'crm\PurchaseAgreementController@getListOfAddendum');
 
     //PJB / Addendum System Config
     $router->get("/purchase-agreement/system-config/terms-conditions", 'crm\PurchaseAgreementController@getTermsConditions');
-    $router->get("purchase-agreement/system-config/get-file-size/{id}",'crm\PurchaseAgreementController@getFileSize');
-    $router->get("purchase-agreement/system-config/get-holiday",'crm\PurchaseAgreementController@getHoliday');
-    $router->get("purchase-agreement/system-config/get-warranty",'crm\PurchaseAgreementController@getWarranty');
-    $router->get("purchase-agreement/count/bc/all",'crm\PurchaseAgreementController@countPurchaseAgreementAndAddendumList');
+    $router->get("purchase-agreement/system-config/get-file-size/{id}", 'crm\PurchaseAgreementController@getFileSize');
+    $router->get("purchase-agreement/system-config/get-holiday", 'crm\PurchaseAgreementController@getHoliday');
+    $router->get("purchase-agreement/system-config/get-warranty", 'crm\PurchaseAgreementController@getWarranty');
+    $router->get("purchase-agreement/count/bc/all", 'crm\PurchaseAgreementController@countPurchaseAgreementAndAddendumList');
     $router->get("purchase-agreement/count/approval-monitoring/all", 'crm\PurchaseAgreementController@countAllApprovalMonitoring');
     $router->get("purchase-agreement/count/list-need-approval/all", 'crm\PurchaseAgreementController@countListNeedApproval');
 
+    $router->get("crm/purchase-agreement/getdatapjbexcel", 'crm\PurchaseAgreementController@getDataPJBExcel');
+    $router->get("crm/purchase-agreement/getsubmitterpjb", 'crm\PurchaseAgreementController@getSubmitterPJB');
+
+    $router->get("crm/purchase-agreement/getallproducts", 'crm\PurchaseAgreementController@getAllProducts');
+    $router->get("crm/purchase-agreement/getallcompanies", 'crm\PurchaseAgreementController@getAllCompany');
+
 
     //PJB Addendum
-    $router->get('/addendum','crm\AddendumController@addendumList');
-    $router->get('/addendum/{id}','crm\AddendumController@addendumDetail');
-    $router->put('/addendum/request/{id}','crm\AddendumController@requestAddendum');
-    $router->put('/addendum/edit/{id}','crm\AddendumController@editAddendum');
-    $router->get('/addendum/approval/approval-monitoring','crm\AddendumController@approvalMonitoringSummary');
-    $router->get('/addendum/approval/approval-summary','crm\AddendumController@approvalSummary');
-    $router->get('/addendum/approval/list-approval-monitoring','crm\AddendumController@listApprovalMonitoring');
-    $router->get('/addendum/approval/list-need-approval','crm\AddendumController@listNeedApproval');
+    $router->get('/addendum', 'crm\AddendumController@addendumList');
+    $router->get('/addendum/{id}', 'crm\AddendumController@addendumDetail');
+    $router->put('/addendum/request/{id}', 'crm\AddendumController@requestAddendum');
+    $router->put('/addendum/edit/{id}', 'crm\AddendumController@editAddendum');
+    $router->get('/addendum/approval/approval-monitoring', 'crm\AddendumController@approvalMonitoringSummary');
+    $router->get('/addendum/approval/dashboard', 'crm\AddendumController@DashboardAddendum');
+    $router->get('/addendum/approval/approval-summary', 'crm\AddendumController@approvalSummary');
+    $router->get('/addendum/approval/list-approval-monitoring', 'crm\AddendumController@listApprovalMonitoring');
+    $router->get('/addendum/approval/list-need-approval', 'crm\AddendumController@listNeedApproval');
     $router->get('/addendum/attachment/download/{id}', 'crm\AddendumController@getAttachment');
-    $router->post("/addendum/attachment/upload/{id}",'crm\AddendumController@uploadAttachment');
-    $router->get("/addendum/attachment/preview/{id}",'crm\AddendumController@previewAttachment');
-    $router->put("/addendum/status/update/{id}",'crm\AddendumController@updateStatus');
+    $router->post("/addendum/attachment/upload/{id}", 'crm\AddendumController@uploadAttachment');
+    $router->get("/addendum/attachment/preview/{id}", 'crm\AddendumController@previewAttachment');
+    $router->put("/addendum/status/update/{id}", 'crm\AddendumController@updateStatus');
     $router->get("/addendum/check/status/{id}", 'crm\AddendumController@checkStatusAddendum');
-    $router->get("/addendum/approval/list-approver/{id}",'crm\AddendumController@getApproverList');
+    $router->get("/addendum/approval/list-approver/{id}", 'crm\AddendumController@getApproverList');
 
     // VHS - mobile
     $router->post('/vhs/index-mobile', 'VendorHeldStocksController@getTotalTransaction');
@@ -191,28 +200,36 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
 
     // Gross Profit Margins
     $router->post('/gp-margin/index', [
+        'middleware' => 'access:GROSS PROFIT STANDARD PRICE - INDEX',
         'uses' => 'GrossProfitStandardPricesController@index',
     ]);
     $router->post('/gp-margin/transaction-type', [
+        'middleware' => 'access:GROSS PROFIT STANDARD PRICE - CREATE',
         'uses' => 'GrossProfitStandardPricesController@getTransactionTypes',
     ]);
     $router->post('/gp-margin/site', [
+        'middleware' => 'access:GROSS PROFIT STANDARD PRICE - CREATE',
         'uses' => 'GrossProfitStandardPricesController@getSiteByName',
     ]);
     $router->post('/gp-margin/create', [
+        'middleware' => 'access:GROSS PROFIT STANDARD PRICE - CREATE',
         'uses' => 'GrossProfitStandardPricesController@create',
     ]);
     $router->put('/gp-margin/update/{id}', [
+        'middleware' => 'access:GROSS PROFIT STANDARD PRICE - UPDATE',
         'uses' => 'GrossProfitStandardPricesController@update',
     ]);
     $router->delete('/gp-margin/delete/{id}', [
+        'middleware' => 'access:GROSS PROFIT STANDARD PRICE - DELETE',
         'uses' => 'GrossProfitStandardPricesController@delete',
     ]);
     $router->post('/gp-margin/export-data', [
+        'middleware' => 'access:GROSS PROFIT STANDARD PRICE - INDEX',
         'uses' => 'GrossProfitStandardPricesController@exportData',
     ]);
     $router->get('/gp-margin/download-template', 'GrossProfitStandardPricesController@downloadTemplate', );
     $router->post('/gp-margin/import-data', [
+        'middleware' => 'access:GROSS PROFIT STANDARD PRICE - UPLOAD',
         'uses' => 'GrossProfitStandardPricesController@uploadFile',
     ]);
 
@@ -236,24 +253,49 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
         'uses' => 'PriceCalculationRequestsController@getProductById',
     ]);
     $router->post('/pcr/submit-product/{id}', [
+        'middleware' => [
+            'access:PRICE CALCULATION GENERAL OVERHAUL - UPDATE',
+            'access:PRICE CALCULATION JOB ORDER - UPDATE',
+            'access:PRICE CALCULATION ORDINARY - UPDATE'
+        ],
         'uses' => 'PriceCalculationRequestsController@submitPCRProduct',
     ]);
     $router->post('/pcr/upload-attachment/{id}', [
+        'middleware' => [
+            'access:PRICE CALCULATION GENERAL OVERHAUL - UPDATE',
+            'access:PRICE CALCULATION JOB ORDER - UPDATE',
+            'access:PRICE CALCULATION ORDINARY - UPDATE'
+        ],
         'uses' => 'PriceCalculationRequestsController@uploadAttachment',
     ]);
     $router->post('/pcr/delete-attachment/{id}', [
+        'middleware' => [
+            'access:PRICE CALCULATION GENERAL OVERHAUL - UPDATE',
+            'access:PRICE CALCULATION JOB ORDER - UPDATE',
+            'access:PRICE CALCULATION ORDINARY - UPDATE'
+        ],
         'uses' => 'PriceCalculationRequestsController@deleteAttachment',
     ]);
     $router->post('/pcr/attachment/{id}', [
         'uses' => 'PriceCalculationRequestsController@getAttachment',
     ]);
-    $router->get('/pcr/attachment-lembar-2/{attachment}', [
-        'uses' => 'PriceCalculationRequestsController@getAttachmentLembar2',
+    $router->get('/pcr/attachment/{attachment}', [
+        'uses' => 'PriceCalculationRequestsController@getAttachmentExternal',
     ]);
     $router->patch('/pcr/save-draft/{id}', [
+        'middleware' => [
+            'access:PRICE CALCULATION GENERAL OVERHAUL - UPDATE',
+            'access:PRICE CALCULATION JOB ORDER - UPDATE',
+            'access:PRICE CALCULATION ORDINARY - UPDATE'
+        ],
         'uses' => 'PriceCalculationRequestsController@savePCR',
     ]);
     $router->post('/pcr/submit/{id}', [
+        'middleware' => [
+            'access:PRICE CALCULATION GENERAL OVERHAUL - UPDATE',
+            'access:PRICE CALCULATION JOB ORDER - UPDATE',
+            'access:PRICE CALCULATION ORDINARY - UPDATE'
+        ],
         'uses' => 'PriceCalculationRequestsController@submitPCR',
     ]);
     $router->post('/pcr/export-data', [
@@ -1008,8 +1050,14 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
         'uses' => 'mtc\MtcTechnicalsController@uploadFile',
     ]);
 
+    $router->post('/mtc/mtc-history/export-data', [
+        'middleware' => 'access:HISTORY MTC - INDEX',
+        'uses' => 'mtc\MtcTechnicalsController@exportDataExcel',
+    ]);
+
     $router->post('/mtc/mtc-technicals/get-activity-list', 'mtc\MtcTechnicalsController@getActivityMtc');
     $router->get('/mtc/mtc-technicals/download-template', 'mtc\MtcTechnicalsController@downloadTemplate', );
+    $router->get('/mtc/mtc-technicals/check-status-to-cancel', 'mtc\MtcTechnicalsController@checkStatusToCancel', );
     // $router->post('/mtc/mtc-technicals/get-mtc-data', 'mtc\MtcTechnicalsController@getMtcData');
     // $router->post('/mtc/mtc-technicals/get-work-hour', 'mtc\MtcTechnicalsController@getWorkHour');
 
