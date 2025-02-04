@@ -136,7 +136,7 @@ class HelpdeskReportsController extends BaseController
                             WHERE ost_form_entry_values.entry_id = ost_form_entry.id 
                             AND ost_form_entry_values.field_id = 36 LIMIT 1) AS 'sub_class_system',
                             (SELECT DISTINCT value FROM ost_form_entry_values 
-                            WHERE ost_form_entry_values.entry_id = ost_form_entry.id 
+                            WHERE ost_form_entry_values.entry_id = ost_form_entry.id
                             AND ost_form_entry_values.field_id = 37 LIMIT 1) AS 'system_type'
 
                             
@@ -151,12 +151,14 @@ class HelpdeskReportsController extends BaseController
                             INNER JOIN ost_sla ON ost_sla.id = ost_ticket.sla_id
                             INNER JOIN ost_form_entry ON ost_form_entry.object_id = ost_ticket.ticket_id
                             INNER JOIN ost_form_entry_values ON ost_form_entry_values.entry_id = ost_form_entry.id  
+                            
                             WHERE
                             ost_ticket.created BETWEEN ? AND ?
                             AND
                             ost_department.id = $dept_id
-                            ORDER BY
-                                ost_ticket.created ASC";
+                            GROUP BY ost_ticket.ticket_id
+                            ORDER BY   
+                             ost_ticket.created ASC";
 
                 $columns = array(
                     "ticket_no",
