@@ -242,6 +242,9 @@
                                                     ],
                                                     [
                                                         "TEXT" => "AND KSCHL = '$condition_type'"
+                                                    ],
+                                                    [
+                                                        "TEXT" => "AND KONDA = '$price_group'"
                                                     ]
                                                 ],
                                                 'FIELDS' => [
@@ -256,6 +259,9 @@
                                                     ],
                                                     [
                                                         "FIELDNAME" => "DATBI"
+                                                    ],
+                                                    [
+                                                        "FIELDNAME" => "KONDA"
                                                     ]
                                                 ]
                                             ]);
