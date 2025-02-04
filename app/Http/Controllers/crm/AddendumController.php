@@ -885,18 +885,16 @@ class AddendumController extends Controller
             $newAddendum->latest_status = "Pending approval by Sales Manager";
             $newAddendum->save();
 
-            // Email Create addendum
-
-            $recipients = explode(',', env('EMAIL_APPROVAL'));
-
-            foreach ($recipients as $recipient) {
-                [$email, $name] = explode(':', $recipient);                                                                                                     
-
+            // Email Create addendum 
+            
+            $bodApprovers = config('approval.bod_approvers', []); 
+            
             $number_pjb_addendum = $newAddendum->agreement_number;
             $pjb_id_addendum = $newAddendum;
             $transaction_type_addendum = "addendum";
             $bc_name = $addendum->purchaseAgreement->quote->employee->full_name;
-
+            
+            foreach ($bodApprovers as $email => $name) {                                                                                                 
             $bodyMailAddendum = "
             <div style='margin: 20px; font-family: Arial, sans-serif; color: #333; max-width: 600px;'>
                     <p><strong>Dear ".$bc_name.",</strong></p>
@@ -1328,14 +1326,13 @@ class AddendumController extends Controller
 
                     // Email notif approve addendum (bc)
 
-                    $emailApprovalList = explode(',', env('EMAIL_APPROVAL', ''));
-
                     $bodNames = [];
-                    foreach ($emailApprovalList as $approval) {
-                        list(, $name) = explode(':', $approval); 
-                        $bodNames[] = $name; 
+                    $bodApprovers = config('approval.bod_approvers', []);
+
+                    foreach ($bodApprovers as $email => $name) {
+                        $bodNames[] = $name;
                     }
-                     
+
                     $bodNameString = implode(', ', $bodNames);
 
                     $bc_name = $addendum->purchaseAgreement->quote->employee->full_name;
