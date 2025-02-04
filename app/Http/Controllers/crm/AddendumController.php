@@ -415,7 +415,7 @@ class AddendumController extends Controller
             case 'pjb_id':
                 $sort_by = 'trx_purchase_agreements.agreement_number';
                 break;
-            case 'pjb_type':   
+            case 'pjb_type':
                 $sort_by = 'trx_purchase_agreements.pjb_type';
                 break;
             case 'request_date':
@@ -476,7 +476,7 @@ class AddendumController extends Controller
             } else {
                 $specialWhere = "(trx_addendums.latest_status LIKE '%$latest_status%')";
             }
-           
+
             if ($whereCondition || $specialWhere) {
                 $countQuery .= " WHERE ";
                 $conditions = [];
@@ -552,7 +552,7 @@ class AddendumController extends Controller
                     'related' => $related,
                 ]);
             }
-                
+
         } else {
             $position_name = $data_user["findOra"]->position->sname;
             if ($position_name === "BUSINESS CONSULTANT") {
@@ -586,7 +586,7 @@ class AddendumController extends Controller
                     if ($year || $month) {
                         $conditions[] = "(YEAR(trx_addendums.created_at) = $year AND MONTH(trx_addendums.created_at) = $month)";
                     }
-                    
+
                     $dataQuery .= implode(" AND ", $conditions);
                 }
 
@@ -887,16 +887,14 @@ class AddendumController extends Controller
 
             // Email Create addendum
 
-            $recipients = explode(',', env('EMAIL_APPROVAL'));
-
-            foreach ($recipients as $recipient) {
-                [$email, $name] = explode(':', $recipient);                                                                                                     
+            $bodApprovers = config('approval.bod_approvers', []);
 
             $number_pjb_addendum = $newAddendum->agreement_number;
             $pjb_id_addendum = $newAddendum;
             $transaction_type_addendum = "addendum";
             $bc_name = $addendum->purchaseAgreement->quote->employee->full_name;
 
+            foreach ($bodApprovers as $email => $name) {
             $bodyMailAddendum = "
             <div style='margin: 20px; font-family: Arial, sans-serif; color: #333; max-width: 600px;'>
                     <p><strong>Dear ".$bc_name.",</strong></p>
@@ -923,10 +921,10 @@ class AddendumController extends Controller
             ";
 
             $currentDateTime = date('Y-m-d H:i:s');
-            
+
             // send mail
             $newMailAddendum = new EmailQueue;
-            $newMailAddendum->recipient_email = $email; 
+            $newMailAddendum->recipient_email = $email;
             $newMailAddendum->user_id_target = $newAddendum->approval->employee->user_id;
             $newMailAddendum->subject = 'Success Create Addendum' . $number_pjb_addendum;
             $newMailAddendum->email_type = 'dikantor';
@@ -937,7 +935,7 @@ class AddendumController extends Controller
             $newMailAddendum->created_at = $currentDateTime;
             $newMailAddendum->updated_at = $currentDateTime;
             $newMailAddendum->save();
-            
+
             }
 
             // Email Addendum req approval
@@ -999,7 +997,7 @@ class AddendumController extends Controller
             $newMail->created_at = $currentDateTime;
             $newMail->updated_at = $currentDateTime;
 
-            $newMail->save(); 
+            $newMail->save();
 
 
             DB::commit();
@@ -1008,6 +1006,8 @@ class AddendumController extends Controller
                 'data' => $newAddendum
             ],201);
         } catch (\Exception $e) {
+            $newAddendum->addendumProduct()->delete();
+            $newAddendum->delete();
             DB::rollBack();
             return response()->json([
                 'message' => 'Failed to request addendum',
@@ -1328,21 +1328,20 @@ class AddendumController extends Controller
 
                     // Email notif approve addendum (bc)
 
-                    $emailApprovalList = explode(',', env('EMAIL_APPROVAL', ''));
-
                     $bodNames = [];
-                    foreach ($emailApprovalList as $approval) {
-                        list(, $name) = explode(':', $approval); 
-                        $bodNames[] = $name; 
+                    $bodApprovers = config('approval.bod_approvers', []);
+
+                    foreach ($bodApprovers as $email => $name) {
+                        $bodNames[] = $name;
                     }
-                     
+
                     $bodNameString = implode(', ', $bodNames);
 
                     $bc_name = $addendum->purchaseAgreement->quote->employee->full_name;
                     $number_pjb = $addendum->agreement_number;
                     $nameApproverData = Employee::where('user_id', $userId)->first();
                     $name_approver = $nameApproverData->full_name;
-        
+
                     $bodyMailBC = "
                     <div style='margin: 20px; font-family: Arial, sans-serif; color: #333; max-width: 600px;'>
                         <p>Dear " . $bc_name . ",</p>
@@ -1368,11 +1367,11 @@ class AddendumController extends Controller
                         </p>
                     </div>
                     ";
-        
+
                     $currentDateTime = date('Y-m-d H:i:s');
                     $findEmployee = Employee::where('id', $addendum->purchaseAgreement->quote->employee_id)->first();
-        
-                    // send mail                        
+
+                    // send mail
                     $newMailBC = new EmailQueue;
                     $newMailBC->recipient_email = $findEmployee->office_email;
                     $newMailBC->user_id_target = $findEmployee->user_id;
@@ -1384,7 +1383,7 @@ class AddendumController extends Controller
                     $newMailBC->created_by = $userId;
                     $newMailBC->created_at = $currentDateTime;
                     $newMailBC->updated_at = $currentDateTime;
-                    
+
                     $newMailBC->save();
 
 
@@ -1605,10 +1604,10 @@ class AddendumController extends Controller
         ";
 
         $whereOutstanding = $query . " AND (
-            latest_status REGEXP '(^|[^a-zA-Z])progress([^a-zA-Z]|$)' 
-            OR latest_status REGEXP '(^|[^a-zA-Z])rejected([^a-zA-Z]|$)' 
+            latest_status REGEXP '(^|[^a-zA-Z])progress([^a-zA-Z]|$)'
+            OR latest_status REGEXP '(^|[^a-zA-Z])rejected([^a-zA-Z]|$)'
             OR latest_status REGEXP '(^|[^a-zA-Z])pending([^a-zA-Z]|$)'
-        ) 
+        )
         AND latest_status NOT REGEXP 'approved by'
         AND latest_status NOT REGEXP 'fully approved'";
 
@@ -1644,34 +1643,34 @@ class AddendumController extends Controller
     public function DashboardAddendum(Request $request): JsonResponse
     {
         $bearerToken = $request->bearerToken();
-        
+
         if (!$bearerToken) {
             return response()->json([
                 'message' => 'Authentication required!'
             ], 401);
         }
-        
+
         $auth = (object) $this->globalController->auth($bearerToken);
-    
+
         if (isset($auth->original['error'])) {
             return response()->json([
                 "message" => 'Token Verification failed!'
             ], 401);
         }
-    
+
         $userId = $auth->userId;
-    
+
         $get_emp = Employee::where('user_id', $userId)->first();
-        
+
         if (!$get_emp) {
             return response()->json([
                 'message' => 'Employee not found!'
             ], 404);
         }
-    
+
         $year = $request->year;
         $month = $request->month;
-    
+
         $query = "
                       SELECT COUNT(*) as total
                         FROM trx_addendums
@@ -1680,51 +1679,51 @@ class AddendumController extends Controller
                         WHERE trx_quotes.employee_id = $get_emp->id
                         AND MONTH(trx_addendums.created_at) = $month
                         AND YEAR(trx_addendums.created_at) = $year";
-          
+
         $whereOutstanding = $query . " AND (
-                        trx_addendums.latest_status REGEXP '(^|[^a-zA-Z])in([^a-zA-Z]|$)' 
-                        OR trx_addendums.latest_status REGEXP '(^|[^a-zA-Z])rejected([^a-zA-Z]|$)' 
+                        trx_addendums.latest_status REGEXP '(^|[^a-zA-Z])in([^a-zA-Z]|$)'
+                        OR trx_addendums.latest_status REGEXP '(^|[^a-zA-Z])rejected([^a-zA-Z]|$)'
                         OR trx_addendums.latest_status REGEXP '(^|[^a-zA-Z])pending([^a-zA-Z]|$)'
-                       
-                    ) 
+
+                    )
                 ";
-    
-        $whereCompleted = $query . " AND ( 
-                        trx_addendums.latest_status REGEXP '(^|[^a-zA-Z])fully([^a-zA-Z]|$)' 
-                        OR trx_addendums.latest_status REGEXP '(^|[^a-zA-Z])Completed([^a-zA-Z]|$)' 
+
+        $whereCompleted = $query . " AND (
+                        trx_addendums.latest_status REGEXP '(^|[^a-zA-Z])fully([^a-zA-Z]|$)'
+                        OR trx_addendums.latest_status REGEXP '(^|[^a-zA-Z])Completed([^a-zA-Z]|$)'
                         OR trx_addendums.latest_status REGEXP '(^|[^a-zA-Z])Waiting to upload([^a-zA-Z]|$)'
-                        ) 
+                        )
                         ";
-    
+
         $wherePending = $query . " AND trx_addendums.latest_status LIKE 'Pending%'";
-    
+
         $whereRejected = $query . " AND trx_addendums.latest_status LIKE 'Rejected%'";
-    
+
         $whereProgress = $query . " AND trx_addendums.latest_status = 'In Progress%'";
-    
+
         $outstandingCount = DB::connection("crm")->select($whereOutstanding)[0]->total ?? 0;
         $completedCount = DB::connection("crm")->select($whereCompleted)[0]->total ?? 0;
         $inprogressCount = DB::connection("crm")->select($whereProgress)[0]->total ?? 0;
         $pendingCount = DB::connection("crm")->select($wherePending)[0]->total ?? 0;
         $rejectedCount = DB::connection("crm")->select($whereRejected)[0]->total ?? 0;
-    
+
         $validOutstanding = ($outstandingCount > 0);
-        $validPending = ($pendingCount > 0); 
+        $validPending = ($pendingCount > 0);
         $validCompleted = ($completedCount > 0);
         $validRejected = ($rejectedCount > 0);
         $validProgress = ($inprogressCount > 0);
-    
+
         $data = [
 
             "outstanding" => $validOutstanding ? $outstandingCount : 0,
-            "completed" => $validCompleted ? $completedCount : 0,  
-            "inprogress" => $validProgress ? $inprogressCount : 0, 
+            "completed" => $validCompleted ? $completedCount : 0,
+            "inprogress" => $validProgress ? $inprogressCount : 0,
             "pendingapproval" => $validPending ? $pendingCount : 0,
             "rejected" => $validRejected ? $rejectedCount : 0,
         ];
-    
+
         return response()->json([
-            'status' => 200,  
+            'status' => 200,
             'values' => $data
         ], 200);
     }
