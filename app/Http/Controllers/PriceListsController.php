@@ -242,6 +242,9 @@
                                                     ],
                                                     [
                                                         "TEXT" => "AND KSCHL = '$condition_type'"
+                                                    ],
+                                                    [
+                                                        "TEXT" => "AND KONDA = '$price_group'"
                                                     ]
                                                 ],
                                                 'FIELDS' => [
@@ -256,6 +259,9 @@
                                                     ],
                                                     [
                                                         "FIELDNAME" => "DATBI"
+                                                    ],
+                                                    [
+                                                        "FIELDNAME" => "KONDA"
                                                     ]
                                                 ]
                                             ]);
@@ -278,7 +284,7 @@
                                                             "FIELDNAME" => "KNUMH"
                                                         ]
                                                     ]
-                                                ]);
+                                                ]); 
                                                 $exp_result2 = explode('|',$result_query2['DATA'][0]['WA']);
                                                 $price = floatval($exp_result2[0]);
                                                 $data['result'] = $price*100;
