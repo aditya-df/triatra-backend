@@ -26,7 +26,8 @@ class Kernel extends ConsoleKernel
         Commands\PebPermataIn ::class,
         Commands\PebPermataOut ::class,
         Commands\SyncDataOrderNumber ::class,
-        Commands\UpdateActRevenueOrdNo ::class
+        Commands\UpdateActRevenueOrdNo ::class,
+        Commands\UploadMtcTech ::class
     ];
 
     /**
