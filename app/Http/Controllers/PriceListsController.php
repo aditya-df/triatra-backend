@@ -446,7 +446,7 @@
                                     $data['result'] = NULL;
                                     $data['message'] = 'Invalid Price List Type Parameter!';
                                     break;
-                            }
+                        
             
                         } else {
                             $data['result'] = NULL;
