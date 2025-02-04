@@ -8,7 +8,7 @@ class ContractProduct extends Model
 {
     // Define your model properties and relationships here.
 
-    protected $table = 'trx_pcr_products'; // Set the table name if it's different.
+    protected $table = 'trx_contract_products'; // Set the table name if it's different.
 
     protected $fillable = [
         'id',
@@ -19,34 +19,37 @@ class ContractProduct extends Model
         'contract_id',
         'quote_product_id',
         'contract_product_number_crm_id',
-        'storage_location',
+        'product_type',
+        'material_type',
         'material_group',
-        'product',
-        'brand',
-        'unit',
+        'part_number',
+        'product_name',
         'customer_material_number',
         'part_number_component',
-        'decription',
+        'brand',
+        'unit',
+        'product_description',
+        'storage_location',
         'quantity',
         'quantity_min',
         'quantity_max',
-        'product_type',
         'working_hours',
         'working_period_per_month',
         'manpower_resource',
         'cogs',
         'bottom_price',
         'standard_price',
+        'sales_price',
         'amount_bottom_price',
         'amount_standard_price',
         'amount_sales_price',
         'tax',
         'extended_amount',
-        'gp_margin_standadard_price',
+        'gp_margin_standard_price',
         'gp_margin_bottom_price',
         "gp_margin_sales_price",
-        'dicount',
-        'pricing_date'
+        'discount',
+        'pricing_date',
     ];
 
     protected $connection = 'crm';
@@ -58,7 +61,7 @@ class ContractProduct extends Model
 
     public function contract()
     {
-        return $this->belongsTo(Contracts::class, 'pcr_id', 'id');
+        return $this->belongsTo(Contracts::class, 'contract_id', 'id');
     }
 
 }
