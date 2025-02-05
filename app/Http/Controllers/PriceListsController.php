@@ -241,10 +241,10 @@
                                                         "TEXT" => "AND MATNR = '$material' "
                                                     ],
                                                     [
-                                                        "TEXT" => "AND KSCHL = '$condition_type'"
+                                                        "TEXT" => "AND KSCHL = '$condition_type' "
                                                     ],
                                                     [
-                                                        "TEXT" => "AND KONDA = '$price_group'"
+                                                        "TEXT" => "AND KONDA = '$price_group' "
                                                     ]
                                                 ],
                                                 'FIELDS' => [
@@ -259,9 +259,9 @@
                                                     ],
                                                     [
                                                         "FIELDNAME" => "DATBI"
-                                                    ],
-                                                    [
-                                                        "FIELDNAME" => "KONDA"
+                //                                    ],
+                //                                    [
+                //                                        "FIELDNAME" => "KONDA"
                                                     ]
                                                 ]
                                             ]);
@@ -273,7 +273,7 @@
                                                     'DELIMITER' => '|',
                                                     'OPTIONS' => [
                                                         [
-                                                            "TEXT" => "KBETR = '$exp_result[0]'"
+                                                            "TEXT" => "KNUMH = '$exp_result[0]'"
                                                         ]
                                                     ],
                                                     'FIELDS' => [
