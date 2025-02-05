@@ -134,7 +134,7 @@
                                                 }
                                             }
                                             $data['result'] = intval($pricelist);
-                                            $data['message'] = 'Successfully processed!';
+                                            $data['message'] = 'Successfully processed!(PCAS)';
                                         } else {
                                             $return = trim($result_query['RETURN']['MESSAGE']);
                                             $explode = explode(' ', $return);
@@ -210,7 +210,7 @@
                                             $exp_result2 = explode('|',$result_query2['DATA'][0]['WA']);
                                             $price = floatval($exp_result2[0]);
                                             $data['result'] = $price*100;
-                                            $data['message'] = 'Successfully processed!';
+                                            $data['message'] = 'Successfully processed!(ACAS)';
                                         } else {
                                             $data['result'] = ' Price Not Found (ACAS)';
                                             $data['message'] = $error_log;
@@ -291,7 +291,7 @@
                                                 $exp_result2 = explode('|',$result_query2['DATA'][0]['WA']);
                                                 $price = floatval($exp_result2[0]);
                                                 $data['result'] = $price*100;
-                                                $data['message'] = 'Successfully processed!';
+                                                $data['message'] = 'Successfully processed!(PPAS)';
                                             } else {
                                                 $data['result'] = 'Price Not Found (PPAS)';
                                                 $data['message'] = $error_log;
@@ -363,7 +363,7 @@
                                                     $exp_result2 = explode('|',$result_query2['DATA'][0]['WA']);
                                                     $price = floatval($exp_result2[0]);
                                                     $data['result'] = $price*100;
-                                                    $data['message'] = 'Successfully processed!';
+                                                    $data['message'] = 'Successfully processed!(PCPS)';
                                                 } else {
                                                     $data['result'] = 'Price Not Found (PCPS)';
                                                     $data['message'] = $error_log;
