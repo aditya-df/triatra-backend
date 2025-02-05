@@ -245,9 +245,6 @@
                                                     ],
                                                     [
                                                         "TEXT" => "AND KONDA = '$price_group'"
-                                                    ],
-                                                    [
-                                                        "TEXT" => "AND AUART_SD = '$document_type'"
                                                     ]
                                                 ],
                                                 'FIELDS' => [
@@ -265,9 +262,6 @@
                                                     ],
                                                     [
                                                         "FIELDNAME" => "KONDA"
-                                                    ],
-                                                    [
-                                                        "FIELDNAME" => "AUART_SD"
                                                     ]
                                                 ]
                                             ]);
@@ -279,7 +273,7 @@
                                                     'DELIMITER' => '|',
                                                     'OPTIONS' => [
                                                         [
-                                                            "TEXT" => "KNUMH = '$exp_result[0]'"
+                                                            "TEXT" => "KBETR = '$exp_result[0]'"
                                                         ]
                                                     ],
                                                     'FIELDS' => [
@@ -351,7 +345,7 @@
                                                         'DELIMITER' => '|',
                                                         'OPTIONS' => [
                                                             [
-                                                                "TEXT" => "KNUMH = '$exp_result[0]'"
+                                                                "TEXT" => "KBETR = '$exp_result[0]'"
                                                             ]
                                                         ],
                                                         'FIELDS' => [
