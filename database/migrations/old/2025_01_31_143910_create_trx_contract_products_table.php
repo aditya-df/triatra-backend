@@ -28,7 +28,7 @@ return new class extends Migration
             $table->string('product_name', 255);
             $table->string('customer_material_number', 255)->nullable();
             $table->string('part_number_component', 255)->nullable();
-            $table->string('brand', 255);
+            $table->string('brand', 255)->nullable();
             $table->string('unit', 255);
             $table->string('product_description', 255)->nullable();
             $table->string('storage_location', 255);

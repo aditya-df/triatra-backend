@@ -301,6 +301,29 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     $router->post('/pcr/export-data', [
         'uses' => 'PriceCalculationRequestsController@exportData',
     ]);
+    
+
+    // Contract - Contract Part and Service
+    $router->post('/apm/contract-service', [
+        'uses' => 'PriceCalculationRequestsController@getListContractTransaction',
+    ]);
+
+    $router->get('/apm/list-type-transaction', [
+        'uses' => 'PriceCalculationRequestsController@listCategoryTransaction',
+    ]);
+
+    $router->get('/apm/detail-contract-service/{id}', [
+        'uses' => 'PriceCalculationRequestsController@getDetailContract',
+    ]);
+
+    $router->post('/apm/reject-contract-service', [
+        'uses' => 'ApprovalsController@RejectContract',
+    ]);
+
+    $router->post('/apm/approval-contract-service', [
+        'uses' => 'ApprovalsController@AcceptApprovalForContracts',
+    ]);
+
 
     // SPK
     $router->get('/spk/list-type-spk', [
@@ -1181,5 +1204,7 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
 
     $router->post('/reset-password', 'MailController@ResetPassword');
     // END Email
+
+    $router->post('/add-contracts', 'ApprovalsController@addContracts');
 
 }); 
