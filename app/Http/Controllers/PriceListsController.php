@@ -245,6 +245,9 @@
                                                     ],
                                                     [
                                                         "TEXT" => "AND KONDA = '$price_group' "
+                                                    ], 
+                                                    [
+                                                        "TEXT" => "AND AUART_SD = '$document_type'"
                                                     ]
                                                 ],
                                                 'FIELDS' => [
@@ -259,9 +262,9 @@
                                                     ],
                                                     [
                                                         "FIELDNAME" => "DATBI"
-                //                                    ],
-                //                                    [
-                //                                        "FIELDNAME" => "KONDA"
+                                                    //],
+                                                    //[
+                                                    //    "FIELDNAME" => "KONDA"
                                                     ]
                                                 ]
                                             ]);
@@ -402,4 +405,4 @@
         }
     }
     
-?>
+?> 
