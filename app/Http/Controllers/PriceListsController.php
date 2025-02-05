@@ -241,13 +241,10 @@
                                                         "TEXT" => "AND MATNR = '$material' "
                                                     ],
                                                     [
-                                                        "TEXT" => "AND KSCHL = '$condition_type'"
-                                                    ],
-                                                    [
-                                                        "TEXT" => "AND KONDA = '$price_group'"
-                                                    ],
-                                                    [
-                                                        "TEXT" => "AND AUART_SD = '$document_type'"
+                                                        "TEXT" => "AND KSCHL = '$condition_type' "
+                                                    //],
+                                                    //[
+                                                    //    "TEXT" => "AND KONDA = '$price_group' "
                                                     ]
                                                 ],
                                                 'FIELDS' => [
@@ -262,12 +259,9 @@
                                                     ],
                                                     [
                                                         "FIELDNAME" => "DATBI"
-                                                    ],
-                                                    [
-                                                        "FIELDNAME" => "KONDA"
-                                                    ],
-                                                    [
-                                                        "FIELDNAME" => "AUART_SD"
+                                                    //],
+                                                    //[
+                                                    //    "FIELDNAME" => "KONDA"
                                                     ]
                                                 ]
                                             ]);
@@ -351,7 +345,7 @@
                                                         'DELIMITER' => '|',
                                                         'OPTIONS' => [
                                                             [
-                                                                "TEXT" => "KNUMH = '$exp_result[0]'"
+                                                                "TEXT" => "KBETR = '$exp_result[0]'"
                                                             ]
                                                         ],
                                                         'FIELDS' => [
