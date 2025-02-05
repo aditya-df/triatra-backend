@@ -25,7 +25,7 @@ use App\Http\Models\Flow;
 use App\Http\Models\Workflow;
 use App\Http\Models\WorkflowDetail;
 use App\Http\Models\EmailQueue;
-use App\Http\Models\PriceCalculationRequestProduct;
+use App\Http\Models\PriceCalculationRequestProducts;
 use App\Http\Models\WorkOrderLetter;
 use App\Http\Models\Position;
 use Illuminate\Http\Request;
@@ -276,7 +276,7 @@ class PriceCalculationRequestsController extends Controller
                                         $save_quote_product->save();
                                     }
 
-                                    $save_pcr_product = new PriceCalculationRequestProduct();
+                                    $save_pcr_product = new PriceCalculationRequestProducts();
                                     $save_pcr_product->pcr_id = $save_pcr->id;
                                     $save_pcr_product->quote_product_id = $save_quote_product->id;
                                     $save_pcr_product->created_by = $existingData->created_by;
