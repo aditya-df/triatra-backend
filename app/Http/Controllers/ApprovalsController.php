@@ -5528,58 +5528,61 @@ class ApprovalsController extends BaseController
         $remarks = $requestData['remarks'] ?? null;
         $statusNew = 'rejected';
         $result = [];
-
+    
         for ($s = 0; $s < count($contractIdList); $s++) {
             $contractId = $contractIdList[$s];
-
-            // Fetch contract approval data
+    
+            $contractData = Contracts::select('approval_id')
+                ->where('id', $contractId)
+                ->first();
+    
+            if (!$contractData) {
+                return response()->json(['status' => 500, 'values' => 'No contract data found!']);
+            }
+    
+            $approvalId = $contractData->approval_id;
+    
             $approvalData = Approval::select('trx_approvals.*', 'detailData.level')
-                ->where('trx_approvals.id', $contractId)
+                ->where('trx_approvals.id', $approvalId)
                 ->leftJoin('ms_workflow_details as detailData', 'trx_approvals.workflow_detail_id', '=', 'detailData.id')
                 ->first();
-
+    
             if (!$approvalData) {
                 return response()->json(['status' => 500, 'values' => 'No approval data found!']);
             }
-
-            $levelProcess = $approvalData->level + 1;
-
-            // Process Contract rejection
+    
             switch ($approvalData->flow_name) {
                 case 'Contracts':
                     $trxData = Contract::where('id', $approvalData->trx_id)->first();
-
+    
                     if (!$trxData) {
                         return response()->json(['status' => 500, 'values' => 'No contract data found!']);
                     }
-
-                    // Update the contract status to rejected
-                    $existingData = Approval::findOrFail($contractId);
+    
+                    $existingData = Approval::findOrFail($approvalId);
                     $existingData->processed = $statusNew;
+                    $existingData->remarks = $remarks;  
                     $existingData->updated_by = $userId;
+                    $existingData->updated_at = Carbon::now();
                     $existingData->save();
-
                     DB::commit();
-
-                    // Send rejection email to the relevant party
+    
                     $findEmployee = Employee::where('id', $trxData->employee_id)->first();
                     if (!$findEmployee) {
                         return response()->json(['status' => 500, 'values' => 'No employee found!']);
                     }
-
+    
                     $bodyMail = "
-                    <div " . 'style="margin: 20px"' . ">
-                    Dengan hormat,
-                    <br>
-                    <br>
-                    Pengajuan kontrak dengan nomor kontrak $trxData->contract_no telah ditolak, silahkan hubungi pihak terkait.
-                    <br>
-                    <br>
-                    Terima kasih dan Salam Hormat,
-                    <br>
+                    <div style='margin: 20px'>
+                        Dengan hormat,
+                        <br><br>
+                        Pengajuan kontrak dengan nomor kontrak $trxData->contract_no telah ditolak, silahkan hubungi pihak terkait.
+                        <br><br>
+                        Terima kasih dan Salam Hormat,
+                        <br>
                     </div>
                     ";
-
+    
                     $currentDateTime = date('Y-m-d H:i:s');
                     $newMail = new EmailQueue;
                     $newMail->recipient_email = $findEmployee->office_email;
@@ -5591,19 +5594,24 @@ class ApprovalsController extends BaseController
                     $newMail->created_by = $userId;
                     $newMail->created_at = $currentDateTime;
                     $newMail->updated_at = $currentDateTime;
-
                     $newMail->save();
-
+    
+                    $result[] = [
+                        'status' => 200,
+                        'values' => 'Contract Rejected Successfully!',
+                        'trx_id' => $trxData->id,
+                    ];
+    
                     break;
-
+    
                 default:
-                    // If no relevant flow is found
                     break;
             }
         }
-
+    
         return response()->json(['status' => 200, 'values' => 'Rejected Successfully!', 'result' => $result]);
     }
+    
 
     public function AcceptApprovalForContracts(Request $request)
     {
@@ -5612,49 +5620,50 @@ class ApprovalsController extends BaseController
         $approvalIdList = $requestData['id'];
         $remarks = $requestData['remarks'] ?? null;
         $result = [];
-
+    
         for ($s = 0; $s < count($approvalIdList); $s++) {
             $approvalId = $approvalIdList[$s];
-            $statusNew = null;
-
-            // approval data
+    
+            $contractData = Contracts::select('approval_id')
+                ->where('id', $approvalId)
+                ->first();
+    
+            if (!$contractData) {
+                return response()->json(['status' => 500, 'values' => 'No contract data found!']);
+            }
+    
+            $approvalId = $contractData->approval_id;  
+    
             $approvalData = Approval::select('trx_approvals.*', 'detailData.level')
                 ->where('trx_approvals.id', $approvalId)
                 ->leftJoin('ms_workflow_details as detailData', 'trx_approvals.workflow_detail_id', '=', 'detailData.id')
                 ->first();
-
+    
             if (!$approvalData) {
-                return response()->json(['status' => 500, 'values' => 'no approval data found!']);
+                return response()->json(['status' => 500, 'values' => 'No approval data found!']);
             }
-
-            $levelProcess = $approvalData->level + 1;
-
-            // Check if the flow name matches 'Contracts'
+    
             if (strpos($approvalData->flow_name, 'Contracts') !== false) {
-                // Fetch the contract data using the trx_id from the approval
                 $trxData = Contract::where('id', $approvalData->trx_id)->first();
-
+    
                 if (!$trxData) {
                     return response()->json(['status' => 500, 'values' => 'No contract transaction found!']);
                 }
-
-                // Process contract approval logic
-                $statusNew = 'approved'; // Adjust based on your contract-specific rules
-
-                // Update the approval status
+    
                 $existingData = Approval::findOrFail($approvalId);
                 $existingData->processed = 'approved';
+                $existingData->remarks = $remarks; 
                 $existingData->updated_by = $userId;
                 $existingData->updated_at = Carbon::now();
                 $existingData->save();
+    
                 DB::commit();
-
-                // Send contract approval email to the relevant employee
+    
                 $contractor = Employee::where('user_id', $trxData->created_by)->first();
                 if (!$contractor) {
                     return response()->json(['status' => 500, 'values' => 'No contractor found!']);
                 }
-
+    
                 $bodyMail = "
                     <div style='margin: 20px'>
                         Dengan hormat,
@@ -5665,12 +5674,11 @@ class ApprovalsController extends BaseController
                         <br>
                     </div>
                 ";
-
-                // Prepare the email details
+    
                 $currentDateTime = date('Y-m-d H:i:s');
                 $newMail = new EmailQueue;
                 $newMail->recipient_email = $contractor->office_email;
-                $newMail->subject = 'Contract Approval';
+                $newMail->subject = 'Contract Approved';
                 $newMail->user_id_target = $contractor->user_id;
                 $newMail->email_body_custom = $bodyMail;
                 $newMail->action_from = 'approval';
@@ -5679,47 +5687,32 @@ class ApprovalsController extends BaseController
                 $newMail->created_at = $currentDateTime;
                 $newMail->updated_at = $currentDateTime;
                 $newMail->save();
-
+    
                 $result[] = [
                     'status' => 200,
                     'values' => 'Contract Approved!',
                     'trx_id' => $trxData->id,
                 ];
-            }
-
-            // Handle other flow types as needed (e.g., PCR, SPK, etc.)
-            // Add case for other flows like 'Presences', 'E-SPB', etc., if necessary
-
-            // If the approval is not related to Contracts, proceed with other flow handling
-            else {
+            } else {
                 switch ($approvalData->flow_name) {
                     case 'Presences':
-                        // Similar handling for presence approval (presumably already implemented)
                         break;
                     case 'E-SPB':
-                        // Similar handling for SPB approval (presumably already implemented)
-                        break;
-                    case 'MTC TECHNICAL':
-                        // Similar handling for MTC Technical approval (presumably already implemented)
-                        break;
-                    case 'Surat Perintah Kerja':
-                        // Similar handling for Work Order approval (presumably already implemented)
                         break;
                     default:
                         return response()->json(['status' => 500, 'values' => 'Unknown approval flow']);
                 }
             }
         }
-
-        // If the result contains any errors, return a failure response
+    
         if (count($result) > 0) {
             $errors = collect($result)->filter(function ($item) {
                 return isset($item['status']) && $item['status'] != 200;
             });
-
+    
             $errorCount = $errors->count();
             $totalCount = count($result);
-
+    
             if ($errorCount > 0) {
                 return response()->json([
                     'status' => 500,
@@ -5729,9 +5722,9 @@ class ApprovalsController extends BaseController
                 ]);
             }
         }
-
-        // Success response if no errors
+    
         return response()->json(['status' => 200, 'values' => 'Success Approved!', 'result' => $result]);
     }
+    
 
 }
