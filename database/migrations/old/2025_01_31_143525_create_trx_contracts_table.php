@@ -39,12 +39,11 @@ return new class extends Migration
             $table->string('latest_status', 255);
             $table->integer('approval_id')->unsigned()->nullable();
             $table->string('contract_status', 255);
-            $table->integer('pcr_contract_id')->unsigned();
             $table->string('attachment_draft_contract', 255);
 
-            // Foreign keys
+            // Foreign keys Quote
+
             $table->foreign('quote_id')->references('id')->on('trx_quotes');
-            $table->foreign('pcr_contract_id')->references('id')->on('trx_pcrs');
         });
     }
 
