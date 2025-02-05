@@ -242,9 +242,12 @@
                                                     ],
                                                     [
                                                         "TEXT" => "AND KSCHL = '$condition_type' "
-                                                    //],
-                                                    //[
-                                                    //    "TEXT" => "AND KONDA = '$price_group' "
+                                                    ],
+                                                    [
+                                                        "TEXT" => "AND KONDA = '$price_group' "
+                                                    ], 
+                                                    [
+                                                        "TEXT" => "AND AUART_SD = '$document_type'"
                                                     ]
                                                 ],
                                                 'FIELDS' => [
@@ -402,4 +405,4 @@
         }
     }
     
-?>
+?> 
