@@ -21,21 +21,23 @@ return new class extends Migration
             $table->integer('contract_id')->unsigned();
             $table->integer('quote_product_id')->unsigned();
             $table->string('contract_product_number_crm_id', 255);
-            $table->string('storage_location', 255);
+            $table->string('product_type', 255)->nullable();
+            $table->string('material_type', 255);
             $table->string('material_group', 255);
-            $table->string('product', 255);
-            $table->string('brand', 255);
+            $table->string('part_number', 255);
+            $table->string('product_name', 255);
+            $table->string('customer_material_number', 255)->nullable();
+            $table->string('part_number_component', 255)->nullable();
+            $table->string('brand', 255)->nullable();
             $table->string('unit', 255);
-            $table->string('customer_material_number', 255);
-            $table->string('part_number_component', 255);
-            $table->string('description', 255);
+            $table->string('product_description', 255)->nullable();
+            $table->string('storage_location', 255);
             $table->float('quantity');
-            $table->integer('quantity_min');
-            $table->integer('quantity_max');
-            $table->string('product_type', 255);
-            $table->float('working_hours');
-            $table->float('working_period_per_month');
-            $table->integer('manpower_resource');
+            $table->integer('quantity_min')->nullable();
+            $table->integer('quantity_max')->nullable();
+            $table->float('working_hours')->nullable();
+            $table->float('working_period_per_month')->nullable();
+            $table->integer('manpower_resource')->nullable();
             $table->decimal('cogs', 15, 2)->nullable();
             $table->decimal('bottom_price', 15, 2)->nullable();
             $table->decimal('standard_price', 15, 2)->nullable();
@@ -49,7 +51,7 @@ return new class extends Migration
             $table->float('gp_margin_bottom_price')->nullable();
             $table->float('gp_margin_sales_price')->nullable();
             $table->float('discount')->nullable();
-            $table->date('pricing_date')->nullable();
+            $table->date('pricing_date')->nullable(); 
 
             // Foreign key
             $table->foreign('contract_id')->references('id')->on('trx_contracts');
