@@ -1205,6 +1205,7 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     $router->post('/reset-password', 'MailController@ResetPassword');
     // END Email
 
+    // Start Contracts
     $router->post('/add-contracts', 'ApprovalsController@addContracts');
 
 }); 

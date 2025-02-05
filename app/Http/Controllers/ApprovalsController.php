@@ -49,6 +49,10 @@ use App\Http\Models\WorkOrderLetter;
 use Kreait\Firebase\Factory;
 use Kreait\Firebase\Messaging\CloudMessage;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Validator;
+
+use App\Http\Models\Contracts;
+use App\Http\Models\ContractProduct;
 
 class ApprovalsController extends BaseController
 {
@@ -251,28 +255,28 @@ class ApprovalsController extends BaseController
 
     public function countTotalAllApproval(Request $request, $month, $year)
     {
-        $userId = $request->attributes->get('userAuth');
-        $date_start = date('Y-m-d', strtotime($year . '-' . $month . '-01'));
-        $date_end = date('Y-m-d', strtotime($date_start . 'last day of this month'));
+            $userId = $request->attributes->get('userAuth');
+            $date_start = date('Y-m-d', strtotime($year . '-' . $month . '-01'));
+            $date_end = date('Y-m-d', strtotime($date_start . 'last day of this month'));
 
-        // $date_start = $date_start." 00:00:01";
-        // $date_start = $date_start." 00:00:01";
+            // $date_start = $date_start." 00:00:01";
+            // $date_start = $date_start." 00:00:01";
 
-        // find nrp
-        $findNrp = User::where('id', $userId)->first();
-        if (!$findNrp) {
-            return response()->json(['status' => 500, 'values' => 'No User found!']);
-        }
+            // find nrp
+            $findNrp = User::where('id', $userId)->first();
+            if (!$findNrp) {
+                return response()->json(['status' => 500, 'values' => 'No User found!']);
+            }
 
-        // Find the employee by NRP
-        $findEmployee = Employee::where('nrp', $findNrp->username)->first();
-        if (!$findEmployee) {
-            return response()->json(['status' => 500, 'values' => 'No employee found!']);
-        }
+            // Find the employee by NRP
+            $findEmployee = Employee::where('nrp', $findNrp->username)->first();
+            if (!$findEmployee) {
+                return response()->json(['status' => 500, 'values' => 'No employee found!']);
+            }
 
-        // Check organization assignments
-        $findOra = OrganizationAssignment::where([
-            'employee_id' => $findEmployee->id,
+            // Check organization assignments
+            $findOra = OrganizationAssignment::where([
+                'employee_id' => $findEmployee->id,
             'default_ora' => true,
             'end_date' => null
         ])->first();
@@ -5298,4 +5302,378 @@ class ApprovalsController extends BaseController
         $data['message'] = '';
         return $data;
     }
+
+    public function addContracts(Request $request)
+   {
+        $validator = Validator::make($request->all(), [
+            'owner' => 'required|string',
+            'sold_to_party' => 'required|string',
+            'site_triatra' => 'required|string',
+            'quote_number_id_crm' => 'required|string',
+            'contract_number_header_crm_id' => 'required|string',
+            'contract_name' => 'required|string',
+            'business_type' => 'required|string',
+            'transaction_type' => 'required|string',
+            'transaction_sub_type' => 'required|string',
+            'service_category' => 'required|string',
+            'currency' => 'required|string',
+            'start_date' => 'required|date_format:Ymd',
+            'expired_date' => 'required|date_format:Ymd',
+            'contract_period' => 'required|integer',
+            'last_billing_period' => 'required|date_format:Ymd',
+            'contract_status' => 'required|string',
+            'attachment_draft_contract' => 'nullable|url',
+            'items' => 'required|array',
+            'items.*.contract_product_number_crm_id' => 'required|string',
+            'items.*.product_type' => 'required|string',
+            'items.*.material_type' => 'required|string',
+            'items.*.material_group' => 'required|string',
+            'items.*.part_number' => 'required|string',
+            'items.*.product_name' => 'required|string',
+            'items.*.customer_material_number' => 'required|string',
+            'items.*.unit' => 'required|string',
+            'items.*.product_description' => 'nullable|string',
+            'items.*.storage_location' => 'nullable|string',
+            'items.*.quantity' => 'required|integer',
+            'items.*.quantity_min' => 'required|integer',
+            'items.*.quantity_max' => 'required|integer',
+            'items.*.working_hours' => 'nullable|integer',
+            'items.*.working_period_per_month' => 'nullable|integer',
+            'items.*.manpower_resource' => 'nullable|integer',
+            'items.*.cogs' => 'required|numeric',
+            'items.*.bottom_price' => 'required|numeric',
+            'items.*.standard_price' => 'required|numeric',
+            'items.*.sales_price' => 'required|numeric',
+            'items.*.amount_bottom_price' => 'required|numeric',
+            'items.*.amount_standard_price' => 'required|numeric',
+            'items.*.amount_sales_price' => 'required|numeric',
+            'items.*.tax' => 'required|numeric',
+            'items.*.extended_amount' => 'required|numeric',
+            'items.*.gp_margin_standard_price' => 'required|numeric',
+            'items.*.gp_margin_bottom_price' => 'required|numeric',
+            'items.*.gp_margin_sales_price' => 'required|numeric',
+            'items.*.discount' => 'required|numeric',
+            'items.*.pricing_date' => 'required|date_format:Y-m-d H:i:s',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json(['errors' => $validator->errors()], 422);
+        }
+
+        $get_emp = Employee::where('id', '=', $request->owner)->first();
+
+        if (!$get_emp) {
+            return response()->json([
+                'result' => 'error',
+                'message' => "Employee not found! Please check the owner input."
+            ], 200);
+        }
+
+        $employee_id = $get_emp->id;
+        $created_by = $get_emp->user_id;
+
+        $quote = Quote::where('quote_number_id_crm', $request->quote_number_id_crm)->first();
+
+        if (!$quote) {
+            $quote = Quote::create([
+                'quote_number_id_crm' => $request->quote_number_id_crm,
+                'quote_name_crm' => $request->contract_name,
+                'quote_description' => 'Auto-created from Contract',
+                'currency' => $request->currency,
+                'total_sales_price' => 0,
+                'total_standard_price' => 0,
+                'total_discount' => 0,
+                'total_cogs' => 0,
+                'total_tax' => 0,
+                'total_amount' => 0,
+            ]);
+        }
+
+        DB::connection('crm')->beginTransaction();
+
+        try {
+            $contract = Contracts::create([
+                'created_by' => $created_by,
+                'updated_by' => $created_by,
+                'employee_id' => $employee_id,
+                'quote_id' => $quote->id,
+                'contract_number_header_crm_id' => $request->contract_number_header_crm_id,
+                'contract_name' => $request->contract_name,
+                'business_type' => $request->business_type,
+                'transaction_type' => $request->transaction_type,
+                'transaction_sub_type' => $request->transaction_sub_type,
+                'service_category' => $request->service_category,
+                'currency' => $request->currency,
+                'site_triatra' => $request->site_triatra,
+                'latest_status' => $request->contract_status,
+                'contract_status' => $request->contract_status,
+                'start_date' => $request->start_date,
+                'expired_date' => $request->expired_date,
+                'contract_period' => $request->contract_period,
+                'last_billing_period' => $request->last_billing_period,
+                'attachment_draft_contract' => $request->attachment_draft_contract,
+            ]);
+
+            foreach ($request->items as $item) {
+                ContractProduct::create([
+                    'created_by' => $request->owner,
+                    'updated_by' => $request->owner,
+                    'contract_id' => $contract->id,
+                    'quote_product_id' => $item['quote_product_id'],
+                    'contract_product_number_crm_id' => $item['contract_product_number_crm_id'],
+                    'product_type' => $item['product_type'],
+                    'material_type' => $item['material_type'],
+                    'material_group' => $item['material_group'],
+                    'part_number' => $item['part_number'],
+                    'product_name' => $item['product_name'],
+                    'customer_material_number' => $item['customer_material_number'],
+                    'unit' => $item['unit'],
+                    'product_description' => $item['product_description'] ?? '',
+                    'storage_location' => $item['storage_location'] ?? '',
+                    'quantity' => $item['quantity'],
+                    'quantity_min' => $item['quantity_min'],
+                    'quantity_max' => $item['quantity_max'],
+                    'working_hours' => $item['working_hours'] ?? 0,
+                    'working_period_per_month' => $item['working_period_per_month'] ?? 0,
+                    'manpower_resource' => $item['manpower_resource'] ?? 0,
+                    'cogs' => $item['cogs'],
+                    'bottom_price' => $item['bottom_price'],
+                    'standard_price' => $item['standard_price'],
+                    'sales_price' => $item['sales_price'],
+                    'amount_bottom_price' => $item['amount_bottom_price'],
+                    'amount_standard_price' => $item['amount_standard_price'],
+                    'amount_sales_price' => $item['amount_sales_price'],
+                    'tax' => $item['tax'],
+                    'extended_amount' => $item['extended_amount'],
+                    'gp_margin_standard_price' => $item['gp_margin_standard_price'],
+                    'gp_margin_bottom_price' => $item['gp_margin_bottom_price'],
+                    'gp_margin_sales_price' => $item['gp_margin_sales_price'],
+                    'discount' => $item['discount'],
+                    'pricing_date' => $item['pricing_date'],
+                ]);
+            }
+
+            DB::connection('crm')->commit();
+
+            return response()->json(['message' => 'Contract successfully created'], 201);
+        } catch (\Exception $e) {
+            DB::connection('crm')->rollBack();
+            return response()->json(['error' => $e->getMessage()], 500);
+        }
+    }
+
+    public function RejectContract(Request $request)
+    {
+        $userId = $request->attributes->get('userAuth');
+        $requestData = $request->all();
+        $contractIdList = $requestData['id'];
+        $remarks = $requestData['remarks'] ?? null;
+        $statusNew = 'rejected';
+        $result = [];
+
+        for ($s = 0; $s < count($contractIdList); $s++) {
+            $contractId = $contractIdList[$s];
+
+            // Fetch contract approval data
+            $approvalData = Approval::select('trx_approvals.*', 'detailData.level')
+                ->where('trx_approvals.id', $contractId)
+                ->leftJoin('ms_workflow_details as detailData', 'trx_approvals.workflow_detail_id', '=', 'detailData.id')
+                ->first();
+
+            if (!$approvalData) {
+                return response()->json(['status' => 500, 'values' => 'No approval data found!']);
+            }
+
+            $levelProcess = $approvalData->level + 1;
+
+            // Process Contract rejection
+            switch ($approvalData->flow_name) {
+                case 'Contracts':
+                    $trxData = Contract::where('id', $approvalData->trx_id)->first();
+
+                    if (!$trxData) {
+                        return response()->json(['status' => 500, 'values' => 'No contract data found!']);
+                    }
+
+                    // Update the contract status to rejected
+                    $existingData = Approval::findOrFail($contractId);
+                    $existingData->processed = $statusNew;
+                    $existingData->updated_by = $userId;
+                    $existingData->save();
+
+                    DB::commit();
+
+                    // Send rejection email to the relevant party
+                    $findEmployee = Employee::where('id', $trxData->employee_id)->first();
+                    if (!$findEmployee) {
+                        return response()->json(['status' => 500, 'values' => 'No employee found!']);
+                    }
+
+                    $bodyMail = "
+                    <div " . 'style="margin: 20px"' . ">
+                    Dengan hormat,
+                    <br>
+                    <br>
+                    Pengajuan kontrak dengan nomor kontrak $trxData->contract_no telah ditolak, silahkan hubungi pihak terkait.
+                    <br>
+                    <br>
+                    Terima kasih dan Salam Hormat,
+                    <br>
+                    </div>
+                    ";
+
+                    $currentDateTime = date('Y-m-d H:i:s');
+                    $newMail = new EmailQueue;
+                    $newMail->recipient_email = $findEmployee->office_email;
+                    $newMail->subject = 'Contract Rejected';
+                    $newMail->user_id_target = $findEmployee->user_id;
+                    $newMail->email_body_custom = $bodyMail;
+                    $newMail->action_from = 'approval';
+                    $newMail->status_send = false;
+                    $newMail->created_by = $userId;
+                    $newMail->created_at = $currentDateTime;
+                    $newMail->updated_at = $currentDateTime;
+
+                    $newMail->save();
+
+                    break;
+
+                default:
+                    // If no relevant flow is found
+                    break;
+            }
+        }
+
+        return response()->json(['status' => 200, 'values' => 'Rejected Successfully!', 'result' => $result]);
+    }
+
+    public function AcceptApprovalForContracts(Request $request)
+    {
+        $userId = $request->attributes->get('userAuth');
+        $requestData = $request->all();
+        $approvalIdList = $requestData['id'];
+        $remarks = $requestData['remarks'] ?? null;
+        $result = [];
+
+        for ($s = 0; $s < count($approvalIdList); $s++) {
+            $approvalId = $approvalIdList[$s];
+            $statusNew = null;
+
+            // approval data
+            $approvalData = Approval::select('trx_approvals.*', 'detailData.level')
+                ->where('trx_approvals.id', $approvalId)
+                ->leftJoin('ms_workflow_details as detailData', 'trx_approvals.workflow_detail_id', '=', 'detailData.id')
+                ->first();
+
+            if (!$approvalData) {
+                return response()->json(['status' => 500, 'values' => 'no approval data found!']);
+            }
+
+            $levelProcess = $approvalData->level + 1;
+
+            // Check if the flow name matches 'Contracts'
+            if (strpos($approvalData->flow_name, 'Contracts') !== false) {
+                // Fetch the contract data using the trx_id from the approval
+                $trxData = Contract::where('id', $approvalData->trx_id)->first();
+
+                if (!$trxData) {
+                    return response()->json(['status' => 500, 'values' => 'No contract transaction found!']);
+                }
+
+                // Process contract approval logic
+                $statusNew = 'approved'; // Adjust based on your contract-specific rules
+
+                // Update the approval status
+                $existingData = Approval::findOrFail($approvalId);
+                $existingData->processed = 'approved';
+                $existingData->updated_by = $userId;
+                $existingData->updated_at = Carbon::now();
+                $existingData->save();
+                DB::commit();
+
+                // Send contract approval email to the relevant employee
+                $contractor = Employee::where('user_id', $trxData->created_by)->first();
+                if (!$contractor) {
+                    return response()->json(['status' => 500, 'values' => 'No contractor found!']);
+                }
+
+                $bodyMail = "
+                    <div style='margin: 20px'>
+                        Dengan hormat,
+                        <br><br>
+                        Pengajuan kontrak $trxData->contract_name dengan nomor $trxData->contract_no telah disetujui.
+                        <br><br>
+                        Terima kasih dan Salam Hormat,
+                        <br>
+                    </div>
+                ";
+
+                // Prepare the email details
+                $currentDateTime = date('Y-m-d H:i:s');
+                $newMail = new EmailQueue;
+                $newMail->recipient_email = $contractor->office_email;
+                $newMail->subject = 'Contract Approval';
+                $newMail->user_id_target = $contractor->user_id;
+                $newMail->email_body_custom = $bodyMail;
+                $newMail->action_from = 'approval';
+                $newMail->status_send = false;
+                $newMail->created_by = $userId;
+                $newMail->created_at = $currentDateTime;
+                $newMail->updated_at = $currentDateTime;
+                $newMail->save();
+
+                $result[] = [
+                    'status' => 200,
+                    'values' => 'Contract Approved!',
+                    'trx_id' => $trxData->id,
+                ];
+            }
+
+            // Handle other flow types as needed (e.g., PCR, SPK, etc.)
+            // Add case for other flows like 'Presences', 'E-SPB', etc., if necessary
+
+            // If the approval is not related to Contracts, proceed with other flow handling
+            else {
+                switch ($approvalData->flow_name) {
+                    case 'Presences':
+                        // Similar handling for presence approval (presumably already implemented)
+                        break;
+                    case 'E-SPB':
+                        // Similar handling for SPB approval (presumably already implemented)
+                        break;
+                    case 'MTC TECHNICAL':
+                        // Similar handling for MTC Technical approval (presumably already implemented)
+                        break;
+                    case 'Surat Perintah Kerja':
+                        // Similar handling for Work Order approval (presumably already implemented)
+                        break;
+                    default:
+                        return response()->json(['status' => 500, 'values' => 'Unknown approval flow']);
+                }
+            }
+        }
+
+        // If the result contains any errors, return a failure response
+        if (count($result) > 0) {
+            $errors = collect($result)->filter(function ($item) {
+                return isset($item['status']) && $item['status'] != 200;
+            });
+
+            $errorCount = $errors->count();
+            $totalCount = count($result);
+
+            if ($errorCount > 0) {
+                return response()->json([
+                    'status' => 500,
+                    'values' => 'Oops! There is an Error.',
+                    'message' => "Error approve $errorCount of $totalCount",
+                    'result' => $result,
+                ]);
+            }
+        }
+
+        // Success response if no errors
+        return response()->json(['status' => 200, 'values' => 'Success Approved!', 'result' => $result]);
+    }
+
 }
