@@ -22,6 +22,7 @@ use App\Http\Models\MtcTechnical;
 use App\Http\Models\MtcTechnicalDetail;
 use App\Http\Models\MtcTechnicalWorkHour;
 use App\Http\Models\MtcTechnicalBackdate;
+use App\Http\Models\TempMtcUpload;
 use App\Http\Models\WorkHour;
 use App\Http\Models\WorkHourDetail;
 use App\Http\Controllers\GlobalController;
@@ -1727,6 +1728,58 @@ class MtcTechnicalsController extends BaseController
             $start_date_allow = date("Y-m-d", strtotime($get_data_token->start_date));
             $finish_date_allow = date("Y-m-d", strtotime($get_data_token->finish_date));
 
+            foreach (array_slice($values, 1) as $row) {
+                $order_no = $row[0];
+                $site_code = $row[1];
+                $nrp = $row[2];
+                $activity_code = str_pad($row[3],4,"0",STR_PAD_LEFT);
+                $activity_desc = $row[4];
+
+                if (date("Y-m-d", strtotime($row[5])) == "1970-01-01") {
+                    $work_date = $this->globalController->convert_date_from_excel($row[5]);
+                } else {
+                    $work_date = date("Y-m-d", strtotime($row[5]));
+                }
+
+                if(strpos($row[6],":") === false){
+                    $time_start = $this->globalController->convert_time_from_excel($row[6]);;
+                } else {
+                    $time_start = date("H:i:s", strtotime($row[6].':00'));
+                }
+                
+                if(strpos($row[7],":") === false){
+                    $time_finish = $this->globalController->convert_time_from_excel($row[7]);;
+                } else {
+                    $time_finish = date("H:i:s", strtotime($row[7].':00'));
+                }
+
+                if ($order_no == '2100000000') {
+                } else {
+                    if ($order_no != null && $order_no != '') {
+                        $create_data_temp = new TempMtcUpload;
+                        $create_data_temp->created_by = $userId;
+                        $create_data_temp->order_no = $order_no;
+                        $create_data_temp->site_code = $site_code;
+                        $create_data_temp->nrp = $nrp;
+                        $create_data_temp->activity_code = $activity_code;
+                        $create_data_temp->activity_desc = $activity_desc;
+                        $create_data_temp->work_date = $work_date;
+                        $create_data_temp->time_start = $time_start;
+                        $create_data_temp->time_finish = $time_finish;
+                        $create_data_temp->type = 'MTC Tech';
+                        $create_data_temp->used_token = $data['token'];
+                        $create_data_temp->save();
+                    }
+                }
+            }
+
+            unlink($filePath);
+
+            $update_data_token = MtcTechnicalBackdate::where('_token', '=', $data['token'])->update(['status' => 'inactive', 'updated_by' => $userId]);
+
+            return response()->json(['status' => 200, 'values' => array('status_process' => 'success', 'message' => "MTC Technical success uploaded.")]);
+            exit();
+
             // return count($values); exit();
             if (count($values) <= 301) {
                 foreach (array_slice($values, 1) as $row) {
@@ -2322,6 +2375,68 @@ class MtcTechnicalsController extends BaseController
         exit;
         
         return $data; 
+    }
+
+    public function tempDataUpload(Request $request) {
+        $data = $request->all();
+        $userId = $request->attributes->get('userAuth');
+        // $data = $request->all();
+
+        /*------------------------------------------------------------------*/
+        /* get info user login in Global 
+            findNrp -> data from table user
+            findEmp -> data from table Employee
+            findOra -> data from table OrganizationAssignment
+            findEwt -> data from table EmployeeWorktime
+            to call data : $data_user['findEmp']->id
+        */
+        $data_user = $this->globalController->get_info_user($userId);
+
+        if ($data_user['status'] == 500) {
+            return response()->json(['status' => 500, 'values' => array('status_process' => 'error', 'message' => $data_user['values'], 'warning_data' => $errMsg)]);
+        }
+        /*------------------------------------------------------------------*/
+
+        $get_area = WorkLocation::where('id', '=', $data_user['findOra']->work_location_id)
+                                ->first();
+        $explode_work_loc = explode(' - ', $get_area->sname);
+
+        $get_data_error = TempMtcUpload::select('used_token', 'created_at', 'created_by', 'error_status')->distinct()->where('site_code', '=', $explode_work_loc[0])->get();
+        // $array_data = $get_data_error->toArray();
+        // return $array_data;
+        $return_value = array();
+        foreach ($get_data_error as $data) {
+            $data_count_error = TempMtcUpload::where('used_token', '=', $data->used_token)->where('error_status', '<>', null)->get();
+            $data_count_process = TempMtcUpload::where('used_token', '=', $data->used_token)->where('error_status', '=', null)->get();
+            $count_error = count($data_count_error);
+            $count_process = count($data_count_process);
+            // $count_null = count(array_filter($array_data, function ($item) {
+            //     return is_null($item['error_status']);
+            // }));
+
+            if (isset($return_value[$data->used_token]) === false) {
+                $uploader = User::find($data->created_by);
+                $return_value[$data->used_token] = array(
+                    'used_token' => $data->used_token,
+                    'created_at' => date('Y-m-d', strtotime($data->created_at)),
+                    'created_by' => $uploader->sname,
+                    'count_error' => $count_error,
+                    'count_process' => $count_process
+                );
+            }
+        }
+
+        $return_value = array_values($return_value);
+
+        return response()->json(['status' => 200, 'values' => array('status_process' => 'success', 'message' => $return_value)]);
+    }
+
+    public function tempDataErrorUpload(Request $request) {
+        $data = $request->all();
+
+        $data_error_upload = TempMtcUpload::where('used_token', '=', $data['used_token'])->where('error_status', '<>', null)->get()->toArray();
+        
+        return response()->json(['status' => 200, 'values' => array('status_process' => 'success', 'message' => $data_error_upload)]);
     }
 /* -------- */
 }

@@ -2534,6 +2534,7 @@ class ApprovalsController extends BaseController
             }
         }
 
+
         if (count($data_to_save) > 0) {
             $data_nrp_sap = SystemConfig::where('id', '=', 52)->first();
 
@@ -2558,6 +2559,8 @@ class ApprovalsController extends BaseController
                         WHERE apv.id = " . $data_to_save[$k]['approval_id'] . "
                         LIMIT 1";
 
+                        
+                        
                 $query_approvals = DB::connection('main')->select($query);
 
                 $result = $query_approvals[0];
@@ -2658,10 +2661,14 @@ class ApprovalsController extends BaseController
             $result_values['warning_data'] = $data_for_error;
             return response()->json(['status' => 200, 'values' => $result_values]);
         } else {
-            $summary_values = $this->getSummaryMtc($apv_id_to_summary);
-            $result_values['summary_values'] = $summary_values;
-
-            return response()->json(['status' => 200, 'values' => $result_values]);
+            if ($apv_id_to_summary == '') {
+                return response()->json(['status' => 200, 'values' => array('status_process' => 'error', 'message' => 'Error process data : '.$th)]);
+            } else {
+                $summary_values = $this->getSummaryMtc($apv_id_to_summary);
+                $result_values['summary_values'] = $summary_values;
+    
+                return response()->json(['status' => 200, 'values' => $result_values]);
+            }
         }
     }
 
