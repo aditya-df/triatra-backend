@@ -46,6 +46,7 @@ use App\Http\Models\Crm\QuoteProduct;
 use App\Http\Models\PriceCalculationRequest;
 use App\Http\Models\WorkLocation;
 use App\Http\Models\WorkOrderLetter;
+use App\Http\Models\TempApproval;
 use Kreait\Firebase\Factory;
 use Kreait\Firebase\Messaging\CloudMessage;
 use Illuminate\Support\Facades\Log;
@@ -2503,6 +2504,56 @@ class ApprovalsController extends BaseController
             return response()->json(['status' => 500, 'values' => array('status_process' => 'error', 'message' => $data_user['values'])]);
         }
         /*------------------------------------------------------------------*/
+
+
+        for ($i = 0; $i < count($data); $i++) {
+            $exp_approval_id = explode(',', $data[$i]['approval_id']);
+            if (count($exp_approval_id) > 1) {
+                for ($j = 0; $j < count($exp_approval_id); $j++) {
+                    if (($j + 1) == count($exp_approval_id)) {
+                        if ($data[$i]['final_confirmation'] == 'yes') {
+                            $create_temp_approval = new TempApproval;
+                            $create_temp_approval->created_by = $userId;
+                            $create_temp_approval->approval_id = $exp_approval_id[$j];
+                            $create_temp_approval->type = 'MTC Tech';
+                            $create_temp_approval->note = 'final_confirmation:'.$data[$i]['final_confirmation'];
+                            $create_temp_approval->save();
+                        } else {
+                            $create_temp_approval = new TempApproval;
+                            $create_temp_approval->created_by = $userId;
+                            $create_temp_approval->approval_id = $exp_approval_id[$j];
+                            $create_temp_approval->type = 'MTC Tech';
+                            $create_temp_approval->save();
+                        }
+                    } else {
+                        $create_temp_approval = new TempApproval;
+                        $create_temp_approval->created_by = $userId;
+                        $create_temp_approval->approval_id = $exp_approval_id[$j];
+                        $create_temp_approval->type = 'MTC Tech';
+                        $create_temp_approval->save();
+                    }
+                }
+            } else {
+                if ($data[$i]['final_confirmation'] == 'yes') {
+                    $create_temp_approval = new TempApproval;
+                    $create_temp_approval->created_by = $userId;
+                    $create_temp_approval->approval_id = $exp_approval_id[$j];
+                    $create_temp_approval->type = 'MTC Tech';
+                    $create_temp_approval->note = 'final_confirmation:'.$data[$i]['final_confirmation'];
+                    $create_temp_approval->save();
+                } else {
+                    $create_temp_approval = new TempApproval;
+                    $create_temp_approval->created_by = $userId;
+                    $create_temp_approval->approval_id = $exp_approval_id[$j];
+                    $create_temp_approval->type = 'MTC Tech';
+                    $create_temp_approval->save();
+                }
+            }
+        }
+
+        return 'Succes saved temp';
+        exit();
+
 
         $data_to_save = array();
         for ($i = 0; $i < count($data); $i++) {
