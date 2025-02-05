@@ -304,7 +304,7 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     
 
     // Contract - Contract Part and Service
-    $router->post('/apm/contract-service', [
+    $router->get('/apm/contract-service', [
         'uses' => 'PriceCalculationRequestsController@getListContractTransaction',
     ]);
 
