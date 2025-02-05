@@ -138,7 +138,7 @@
                                         } else {
                                             $return = trim($result_query['RETURN']['MESSAGE']);
                                             $explode = explode(' ', $return);
-                                            $data['result'] = 'Price Not Found';
+                                            $data['result'] = 'Price Not Found (PCAS)';
                                             $data['message'] = $error_log;
                                         }
                                         
@@ -212,7 +212,7 @@
                                             $data['result'] = $price*100;
                                             $data['message'] = 'Successfully processed!';
                                         } else {
-                                            $data['result'] = 'Cost Price Not Found';
+                                            $data['result'] = ' Price Not Found (ACAS)';
                                             $data['message'] = $error_log;
                                         }
                                     } catch(SapException $ex) {
@@ -262,9 +262,9 @@
                                                     ],
                                                     [
                                                         "FIELDNAME" => "DATBI"
-                                                    //],
-                                                    //[
-                                                    //    "FIELDNAME" => "KONDA"
+                                                    ],
+                                                    [
+                                                        "FIELDNAME" => "KONDA"
                                                     ]
                                                 ]
                                             ]);
@@ -293,7 +293,7 @@
                                                 $data['result'] = $price*100;
                                                 $data['message'] = 'Successfully processed!';
                                             } else {
-                                                $data['result'] = 'Cost Price Not Found';
+                                                $data['result'] = 'Price Not Found (PPAS)';
                                                 $data['message'] = $error_log;
                                             }
                                         } catch(SapException $ex) {
@@ -365,7 +365,7 @@
                                                     $data['result'] = $price*100;
                                                     $data['message'] = 'Successfully processed!';
                                                 } else {
-                                                    $data['result'] = 'Cost Price Not Found';
+                                                    $data['result'] = 'Price Not Found (PCPS)';
                                                     $data['message'] = $error_log;
                                                 }
                                             } catch(SapException $ex) {
