@@ -60,7 +60,7 @@ class PriceCalculationRequest extends Model
 
     public function products()
     {
-        return $this->hasMany(PriceCalculationRequestProducts::class, 'pcr_id');
+        return $this->hasMany(PriceCalculationRequestProduct::class, 'pcr_id');
     }
 
     // // assosiation
