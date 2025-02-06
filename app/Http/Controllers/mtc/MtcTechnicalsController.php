@@ -2445,9 +2445,7 @@ class MtcTechnicalsController extends BaseController
             $return_value[] = array(
                 "id" => $data_error->id,
                 "created_by" => $submitter->sname,
-                "updated_by" => $data_error->updated_by,
                 "created_at" => $data_error->created_at,
-                "updated_at" => $data_error->updated_at,
                 "order_no" => $data_error->order_no,
                 "site_code" => $data_error->site_code,
                 "nrp" => $data_error->nrp,
@@ -2456,7 +2454,6 @@ class MtcTechnicalsController extends BaseController
                 "work_date" => $data_error->work_date,
                 "time_start" => $data_error->time_start,
                 "time_finish" => $data_error->time_finish,
-                "type" => $data_error->type,
                 "used_token" => $data_error->used_token,
                 "error_status" => $data_error->error_status
             );
