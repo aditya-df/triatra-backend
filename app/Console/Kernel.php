@@ -27,7 +27,8 @@ class Kernel extends ConsoleKernel
         Commands\PebPermataOut ::class,
         Commands\SyncDataOrderNumber ::class,
         Commands\UpdateActRevenueOrdNo ::class,
-        Commands\UploadMtcTech ::class
+        Commands\MtcTechUpload ::class,
+        Commands\MtcTechApproval ::class
     ];
 
     /**
@@ -46,6 +47,7 @@ class Kernel extends ConsoleKernel
         // $schedule->command('CP:get-data-fill-up')->daily();
         $schedule->command('TicketNumber:data-change')->everyMinute();
         $schedule->command('Etc:delete-photo')->daily();
+        $schedule->command('OrderNumber:data-sync')->everytenMinutes();
     }
 
     protected function commands()

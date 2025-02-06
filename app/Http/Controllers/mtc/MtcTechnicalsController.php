@@ -2427,8 +2427,12 @@ class MtcTechnicalsController extends BaseController
         }
 
         $return_value = array_values($return_value);
-
-        return response()->json(['status' => 200, 'values' => array('status_process' => 'success', 'message' => $return_value)]);
+        if (count($return_value) == 0) {
+            return response()->json(['status' => 200, 'values' => array('status_process' => 'success', 'message' => 'No data found!', 'data' => $return_value)]);
+        } else {
+            return response()->json(['status' => 200, 'values' => array('status_process' => 'success', 'message' => 'Data found!', 'data' => $return_value)]);
+        }
+        
     }
 
     public function tempDataErrorUpload(Request $request) {
@@ -2436,7 +2440,7 @@ class MtcTechnicalsController extends BaseController
 
         $data_error_upload = TempMtcUpload::where('used_token', '=', $data['used_token'])->where('error_status', '<>', null)->get()->toArray();
         
-        return response()->json(['status' => 200, 'values' => array('status_process' => 'success', 'message' => $data_error_upload)]);
+        return response()->json(['status' => 200, 'values' => array('status_process' => 'success', 'message' => 'Data found!', 'data' => $data_error_upload)]);
     }
 /* -------- */
 }
