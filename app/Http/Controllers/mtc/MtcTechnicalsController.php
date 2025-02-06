@@ -2440,7 +2440,7 @@ class MtcTechnicalsController extends BaseController
 
         $data_error_upload = TempMtcUpload::where('used_token', '=', $data['used_token'])->where('error_status', '<>', null)->get()->toArray();
         
-        return response()->json(['status' => 200, 'values' => array('status_process' => 'success', 'message' => $data_error_upload)]);
+        return response()->json(['status' => 200, 'values' => array('status_process' => 'success', 'message' => 'Data found!', 'data' => $data_error_upload)]);
     }
 /* -------- */
 }
