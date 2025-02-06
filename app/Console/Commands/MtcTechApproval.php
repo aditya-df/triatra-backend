@@ -195,7 +195,10 @@ class MtcTechApproval extends Command
             }
         }
 
-        print_r($data_to_save);
+        $command_log = new CommandLog;
+        $command_log->created_by = 1;
+        $command_log->command = 'Mtc:mtc-tech-approval';
+        $command_log->save();
     }
 
     function approvalToSAP($nrp, $hours_duration, $work_order, $operation_no, $created_at, $personnel_number, $operation, $final_confirmation) {
