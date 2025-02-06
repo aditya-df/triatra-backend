@@ -304,7 +304,7 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     
 
     // Contract - Contract Part and Service
-    $router->get('/apm/contract-service', [
+    $router->post('/contracts/index', [
         'uses' => 'PriceCalculationRequestsController@getListContractTransaction',
     ]);
 
@@ -312,15 +312,15 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
         'uses' => 'PriceCalculationRequestsController@listCategoryTransaction',
     ]);
 
-    $router->get('/apm/detail-contract-service/{id}', [
+    $router->get('/contracts/detail-contract-service/{id}', [
         'uses' => 'PriceCalculationRequestsController@getDetailContract',
     ]);
 
-    $router->post('/apm/reject-contract-service', [
+    $router->post('/contracts/reject-contract-service', [
         'uses' => 'ApprovalsController@RejectContract',
     ]);
 
-    $router->post('/apm/approval-contract-service', [
+    $router->post('/contracts/approval-contract-service', [
         'uses' => 'ApprovalsController@AcceptApprovalForContracts',
     ]);
 

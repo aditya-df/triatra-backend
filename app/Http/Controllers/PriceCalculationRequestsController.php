@@ -25,7 +25,7 @@ use App\Http\Models\Flow;
 use App\Http\Models\Workflow;
 use App\Http\Models\WorkflowDetail;
 use App\Http\Models\EmailQueue;
-use App\Http\Models\PriceCalculationRequestProducts;
+use App\Http\Models\PriceCalculationRequestProduct;
 use App\Http\Models\WorkOrderLetter;
 use App\Http\Models\Position;
 use Illuminate\Http\Request;
@@ -279,7 +279,7 @@ class PriceCalculationRequestsController extends Controller
                                         $save_quote_product->save();
                                     }
 
-                                    $save_pcr_product = new PriceCalculationRequestProducts();
+                                    $save_pcr_product = new PriceCalculationRequestProduct();
                                     $save_pcr_product->pcr_id = $save_pcr->id;
                                     $save_pcr_product->quote_product_id = $save_quote_product->id;
                                     $save_pcr_product->created_by = $existingData->created_by;
@@ -2883,8 +2883,7 @@ class PriceCalculationRequestsController extends Controller
                 $perPage = $parameter['perPage'] ?? 5;
                 $page = $parameter['page'] ?? 1;
                 $filters = $parameter['filters'] ?? null;
-                $transactionType = ucwords(strtolower($parameter['transactionType'] ?? "Contract Service"));
-                $isApproval = $parameter['isApproval'] ?? true;
+                $transactionType = ucwords(strtolower($parameter['transactionType']));  
     
                 $transaction_types = Flow::where('flow_name', 'LIKE', 'Price Calculation Request%')
                     ->pluck('flow_name')
@@ -2971,42 +2970,27 @@ class PriceCalculationRequestsController extends Controller
                 }
     
                 $countQuery = "
-                    SELECT
-                        COUNT(*) AS total
-                    FROM
-                        trx_contracts AS contracts
-                    LEFT JOIN
-                        trx_quotes AS quotes ON contracts.quote_id = quotes.id
-                    LEFT JOIN
-                        trx_contract_products AS contract_products ON contracts.id = contract_products.contract_id
-                    LEFT JOIN
-                        `main-db`.trx_approvals AS approvals ON contracts.approval_id = approvals.id
-                    LEFT JOIN
-                        `main-db`.ms_workflow_details AS workflow_details ON approvals.workflow_detail_id = workflow_details.id
-                    LEFT JOIN
-                        `main-db`.ms_work_locations AS work_locations ON quotes.work_location_id = work_locations.id
-                    LEFT JOIN
-                        `main-db`.ms_employees AS employees ON quotes.employee_id = employees.id
-                    LEFT JOIN
-                        `main-db`.ms_employees AS approver ON approvals.updated_by = approver.user_id
-                    LEFT JOIN
-                        `main-db`.trx_organization_assignments AS approver_ora ON approver_ora.id = approvals.ora_id
-                    LEFT JOIN
-                        `main-db`.ms_positions AS approver_positions ON approver_ora.position_id = approver_positions.id";
+                    SELECT COUNT(*) AS total
+                    FROM trx_contracts AS contracts
+                    LEFT JOIN trx_quotes AS quotes ON contracts.quote_id = quotes.id
+                    LEFT JOIN trx_contract_products AS contract_products ON contracts.id = contract_products.contract_id
+                    LEFT JOIN `main-db`.trx_approvals AS approvals ON contracts.approval_id = approvals.id
+                    LEFT JOIN `main-db`.ms_workflow_details AS workflow_details ON approvals.workflow_detail_id = workflow_details.id
+                    LEFT JOIN `main-db`.ms_work_locations AS work_locations ON quotes.work_location_id = work_locations.id
+                    LEFT JOIN `main-db`.ms_employees AS employees ON quotes.employee_id = employees.id
+                    LEFT JOIN `main-db`.ms_employees AS approver ON approvals.updated_by = approver.user_id
+                    LEFT JOIN `main-db`.trx_organization_assignments AS approver_ora ON approver_ora.id = approvals.ora_id
+                    LEFT JOIN `main-db`.ms_positions AS approver_positions ON approver_ora.position_id = approver_positions.id";
     
                 $conditions = [];
                 if ($whereCondition)
                     $conditions[] = $whereCondition;
                 if ($specialWhere)
                     $conditions[] = $specialWhere;
-                if ($isApproval === true) {
-                    $conditions[] = "contracts.latest_status = 'Submitted by Sales'";
-                    $conditions[] = "workflow_details.position_id_included = $position";
-                }
                 if ($workLocation != $seeAllDataLocation->value) {
                     $conditions[] = "quotes.work_location_id = $workLocation";
                 }
-                $conditions[] = "quotes.transaction_type = '$transactionType'";
+                $conditions[] = "LOWER(quotes.transaction_type) = LOWER('$transactionType')";
     
                 if (count($conditions) > 0) {
                     $countQuery .= " WHERE " . implode(" AND ", $conditions);
@@ -3017,20 +3001,20 @@ class PriceCalculationRequestsController extends Controller
     
                 $dataQuery = "
                     SELECT
-                    contracts.*,
-                    quotes.*,
-                    approvals.flow_name,
-                    approvals.processed,
-                    work_locations.sname,
-                    employees.full_name,
-                    CASE 
-                        WHEN approvals.processed = 'approved' OR approvals.processed = 'rejected' THEN approver.full_name
-                        ELSE NULL
-                    END AS approver_name,
-                    CASE 
-                        WHEN approvals.processed = 'approved' OR approvals.processed = 'rejected' THEN approver_positions.sname
-                        ELSE NULL
-                    END AS approver_position_name
+                        contracts.*,
+                        contracts.id AS contract_id,
+                        approvals.flow_name,
+                        approvals.processed,
+                        work_locations.sname,
+                        employees.full_name,
+                        CASE 
+                            WHEN approvals.processed = 'approved' OR approvals.processed = 'rejected' THEN approver.full_name
+                            ELSE NULL
+                        END AS approver_name,
+                        CASE 
+                            WHEN approvals.processed = 'approved' OR approvals.processed = 'rejected' THEN approver_positions.sname
+                            ELSE NULL
+                        END AS approver_position_name
                     FROM
                         trx_contracts AS contracts
                     LEFT JOIN
@@ -3057,15 +3041,14 @@ class PriceCalculationRequestsController extends Controller
                     $conditions[] = $whereCondition;
                 if ($specialWhere)
                     $conditions[] = $specialWhere;
-                if ($isApproval === true) {
-                    $conditions[] = "contracts.latest_status = 'Submitted by Sales'";
-                    $conditions[] = "workflow_details.position_id_included = $position";
-                }
                 if ($workLocation != $seeAllDataLocation->value) {
                     $conditions[] = "quotes.work_location_id = $workLocation";
                 }
-                $conditions[] = "quotes.transaction_type = '$transactionType'";
-
+                $conditions[] = "LOWER(quotes.transaction_type) = LOWER('$transactionType')";
+    
+                if (count($conditions) > 0) {
+                    $dataQuery .= " WHERE " . implode(" AND ", $conditions);
+                }
     
                 $dataQuery .= " ORDER BY $sortBy $sortOrder LIMIT $perPage OFFSET $offset;";
     
@@ -3088,6 +3071,7 @@ class PriceCalculationRequestsController extends Controller
             }
         }
     }
+    
     
 
     public function listCategoryTransaction(Request $request, $month = null, $year = null)
