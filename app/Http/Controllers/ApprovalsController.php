@@ -3479,8 +3479,8 @@ class ApprovalsController extends BaseController
                     $newMail->created_by = $userId;
                     $newMail->created_at = $currentDateTime;
                     $newMail->updated_at = $currentDateTime;
-
-
+                    
+                    $subject = 'Approval-SalesPrice-' . $Quote . '-' . $name . '-' . $type;
                     $userId = $data_sales_price->approval->employee->user->id;
                     $message = $subject;
                     $url = '/approval-sales-price';
@@ -3899,7 +3899,7 @@ class ApprovalsController extends BaseController
             $newMail->created_at = $currentDateTime;
             $newMail->updated_at = $currentDateTime;
 
-
+            $subject = 'Rejected-SalesPrice-' . $Quote . '-' . $name . '-' . $type;
             $userId = $data_sales_price->approval->employee->user->id;
             $message = $subject;
             $url = '/approval-sales-price';
