@@ -2427,16 +2427,39 @@ class MtcTechnicalsController extends BaseController
         }
 
         $return_value = array_values($return_value);
-
-        return response()->json(['status' => 200, 'values' => array('status_process' => 'success', 'message' => $return_value)]);
+        if (count($return_value) == 0) {
+            return response()->json(['status' => 200, 'values' => array('status_process' => 'success', 'message' => 'No data found!', 'data' => $return_value)]);
+        } else {
+            return response()->json(['status' => 200, 'values' => array('status_process' => 'success', 'message' => 'Data found!', 'data' => $return_value)]);
+        }
+        
     }
 
     public function tempDataErrorUpload(Request $request) {
         $data = $request->all();
 
-        $data_error_upload = TempMtcUpload::where('used_token', '=', $data['used_token'])->where('error_status', '<>', null)->get()->toArray();
-        
-        return response()->json(['status' => 200, 'values' => array('status_process' => 'success', 'message' => $data_error_upload)]);
+        $data_error_upload = TempMtcUpload::where('used_token', '=', $data['used_token'])->where('error_status', '<>', null)->get();
+        $return_value = array();
+        foreach ($data_error_upload as $data_error) {
+            $submitter = User::find($data_error->created_by);
+            $return_value[] = array(
+                "id" => $data_error->id,
+                "created_by" => $submitter->sname,
+                "created_at" => $data_error->created_at,
+                "order_no" => $data_error->order_no,
+                "site_code" => $data_error->site_code,
+                "nrp" => $data_error->nrp,
+                "activity_code" => $data_error->activity_code,
+                "activity_desc" => $data_error->activity_desc,
+                "work_date" => $data_error->work_date,
+                "time_start" => $data_error->time_start,
+                "time_finish" => $data_error->time_finish,
+                "used_token" => $data_error->used_token,
+                "error_status" => $data_error->error_status
+            );
+        }
+
+        return response()->json(['status' => 200, 'values' => array('status_process' => 'success', 'message' => 'Data found!', 'data' => $return_value)]);
     }
 /* -------- */
 }
