@@ -134,11 +134,11 @@
                                                 }
                                             }
                                             $data['result'] = intval($pricelist);
-                                            $data['message'] = 'Successfully processed!(PCAS)';
+                                            $data['message'] = 'Successfully processed!';
                                         } else {
                                             $return = trim($result_query['RETURN']['MESSAGE']);
                                             $explode = explode(' ', $return);
-                                            $data['result'] = 'Price Not Found (PCAS)';
+                                            $data['result'] = 'Price Not Found';
                                             $data['message'] = $error_log;
                                         }
                                         
@@ -210,9 +210,9 @@
                                             $exp_result2 = explode('|',$result_query2['DATA'][0]['WA']);
                                             $price = floatval($exp_result2[0]);
                                             $data['result'] = $price*100;
-                                            $data['message'] = 'Successfully processed!(ACAS)';
+                                            $data['message'] = 'Successfully processed!';
                                         } else {
-                                            $data['result'] = ' Price Not Found (ACAS)';
+                                            $data['result'] = ' Price Not Found';
                                             $data['message'] = $error_log;
                                         }
                                     } catch(SapException $ex) {
@@ -291,9 +291,9 @@
                                                 $exp_result2 = explode('|',$result_query2['DATA'][0]['WA']);
                                                 $price = floatval($exp_result2[0]);
                                                 $data['result'] = $price*100;
-                                                $data['message'] = 'Successfully processed!(PPAS)';
+                                                $data['message'] = 'Successfully processed!';
                                             } else {
-                                                $data['result'] = 'Price Not Found (PPAS)';
+                                                $data['result'] = 'Price Not Found';
                                                 $data['message'] = $error_log;
                                             }
                                         } catch(SapException $ex) {
@@ -363,9 +363,9 @@
                                                     $exp_result2 = explode('|',$result_query2['DATA'][0]['WA']);
                                                     $price = floatval($exp_result2[0]);
                                                     $data['result'] = $price*100;
-                                                    $data['message'] = 'Successfully processed!(PCPS)';
+                                                    $data['message'] = 'Successfully processed!';
                                                 } else {
-                                                    $data['result'] = 'Price Not Found (PCPS)';
+                                                    $data['result'] = 'Price Not Found';
                                                     $data['message'] = $error_log;
                                                 }
                                             } catch(SapException $ex) {
