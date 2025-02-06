@@ -26,14 +26,14 @@ use App\Http\Controllers\TransactionApprovalTrait;
 
 use Illuminate\Support\Facades\DB;
 
-class UploadMtcTech extends Command
+class MtcTechUpload extends Command
 {
     /**
      * The name and signature of the console command.
      *
      * @var string
      */
-    protected $signature = 'Mtc:upload-mtc-tech';
+    protected $signature = 'Mtc:mtc-tech-upload';
  
     /**
      * The console command description.
@@ -310,7 +310,7 @@ class UploadMtcTech extends Command
 
         $command_log = new CommandLog;
         $command_log->created_by = 1;
-        $command_log->command = 'Mtc:upload-mtc-tech';
+        $command_log->command = 'Mtc:mtc-tech-upload';
         $command_log->save();
         
     }

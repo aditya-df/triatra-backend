@@ -2427,8 +2427,12 @@ class MtcTechnicalsController extends BaseController
         }
 
         $return_value = array_values($return_value);
-
-        return response()->json(['status' => 200, 'values' => array('status_process' => 'success', 'message' => $return_value)]);
+        if (count($return_value) == 0) {
+            return response()->json(['status' => 200, 'values' => array('status_process' => 'success', 'message' => 'No data found!', 'data' => $return_value)]);
+        } else {
+            return response()->json(['status' => 200, 'values' => array('status_process' => 'success', 'message' => 'Data found!', 'data' => $return_value)]);
+        }
+        
     }
 
     public function tempDataErrorUpload(Request $request) {
