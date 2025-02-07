@@ -40,6 +40,7 @@ return new class extends Migration
             $table->integer('approval_id')->unsigned()->nullable();
             $table->string('contract_status', 255);
             $table->string('attachment_draft_contract', 255);
+            $table->string('approval_process_contract', 255)->nullable();
 
             // Foreign keys Quote
 
