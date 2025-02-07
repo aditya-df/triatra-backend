@@ -121,6 +121,7 @@ class MtcTechApproval extends Command
                         $personnel_number = $array_nrp_sap[$result->work_location_id];
                     } else {
                         $update_data_temp = TempApproval::where('approval_id', '=', $data_to_save[$k]['approval_id'])->update(['error_status' => 'Somethings error in NRP for SAP']);
+                        $update_approval = MtcTechnicalDetail::where('approval_id', '=', $data_to_save[$k]['approval_id'])->update(['status_reason' => 'failed']);
                     }
 
                     $operation = $exp_activity[1];
@@ -173,12 +174,19 @@ class MtcTechApproval extends Command
                                         }
 
                                         $update_data_temp = TempApproval::where('approval_id', '=', $data_to_save[$k]['approval_id'])->delete();
+                                        if (substr($result->nrp, 0, 4) != 'PWST') {
+                                            $update_approval = MtcTechnicalDetail::where('approval_id', '=', $data_to_save[$k]['approval_id'])->update(['status_reason' => 'posted']);
+                                        } else {
+                                            $update_approval = MtcTechnicalDetail::where('approval_id', '=', $data_to_save[$k]['approval_id'])->update(['status_reason' => 'approved']);
+                                        }
                                         echo 'success '.$data_to_save[$k]['approval_id'].' | ';
                                     } else {
                                         $update_data_temp = TempApproval::where('approval_id', '=', $data_to_save[$k]['approval_id'])->update(['error_status' => 'Error to Save MTC']);
+                                        $update_approval = MtcTechnicalDetail::where('approval_id', '=', $data_to_save[$k]['approval_id'])->update(['status_reason' => 'failed']);
                                     }
                                 } else {
                                     $update_data_temp = TempApproval::where('approval_id', '=', $data_to_save[$k]['approval_id'])->update(['error_status' => 'Error to Save Approval']);
+                                    $update_approval = MtcTechnicalDetail::where('approval_id', '=', $data_to_save[$k]['approval_id'])->update(['status_reason' => 'failed']);
                                 }
                             } else {
                                 $data_for_error[] = $result->activity;
@@ -188,6 +196,7 @@ class MtcTechApproval extends Command
 
                     } catch (\Throwable $th) {
                         $update_data_temp = TempApproval::where('approval_id', '=', $data_to_save[$k]['approval_id'])->update(['error_status' => 'Error process data : '.$th]);
+                        $update_approval = MtcTechnicalDetail::where('approval_id', '=', $data_to_save[$k]['approval_id'])->update(['status_reason' => 'failed']);
                         exit();
 
                     }
