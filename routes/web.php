@@ -316,14 +316,34 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
         'uses' => 'PriceCalculationRequestsController@getDetailContract',
     ]);
 
-    $router->post('/contracts/reject-contract-service', [
+    $router->post('/contracts/reject-approval', [
         'uses' => 'ApprovalsController@RejectContract',
     ]);
 
-    $router->post('/contracts/approval-contract-service', [
+    $router->post('/contracts/approve-approval', [
         'uses' => 'ApprovalsController@AcceptApprovalForContracts',
     ]);
 
+    // Contract - Monitoring
+    $router->post('/contracts/index-contract-monitoring', [
+        'uses' => 'PriceCalculationRequestsController@contractMonitoring',
+    ]);
+
+    $router->post('/contracts/export-data', [
+        'uses' => 'PriceCalculationRequestsController@exportDataContract',
+    ]);
+    
+    $router->patch('/contracts/save-draft/{id}', [
+        'uses' => 'PriceCalculationRequestsController@saveContracts',
+    ]);
+
+    $router->get('/contracts/detail-contract-monitoring/{id}', [
+        'uses' => 'PriceCalculationRequestsController@getDetailMonitoring',
+    ]);
+
+    $router->post('/contracts/submit/{id}', [
+        'uses' => 'PriceCalculationRequestsController@submitContracts',
+    ]);
 
     // SPK
     $router->get('/spk/list-type-spk', [
