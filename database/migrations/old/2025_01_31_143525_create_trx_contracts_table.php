@@ -21,8 +21,8 @@ return new class extends Migration
             $table->timestamps();
             $table->integer('quote_id')->unsigned();
             $table->string('contract_number_header_crm_id', 255);
-            $table->string('Legal_contract_number', 255)->nullable();
-            $table->string('Legal_contract_document', 255)->nullable();
+            $table->string('legal_contract_number', 255)->nullable();
+            $table->string('legal_contract_document', 255)->nullable();
             $table->string('contract_name', 255);
             $table->string('business_type', 255);
             $table->string('transaction_type', 255);
