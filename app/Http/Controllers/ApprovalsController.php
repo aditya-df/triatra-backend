@@ -2491,6 +2491,12 @@ class ApprovalsController extends BaseController
         $result_values['message'] = 'start_program';
         $data_for_error = array();
 
+        $date_now = intval(date('d'));
+
+        if ($date_now < 4) {
+            return response()->json(['status' => 500, 'values' => array('status_process' => 'error', 'message' => 'Sorry, you cannot approve MTC during closing period')]);
+        }
+
         $userId = $request->attributes->get('userAuth');
         // $userId = 2965;
 
@@ -2570,7 +2576,7 @@ class ApprovalsController extends BaseController
             }
         }
 
-        return response()->json(['status' => 200, 'values' => array('status_process' => 'success', 'message' => 'Success move to Cronjob')]);
+        return response()->json(['status' => 200, 'values' => array('status_process' => 'success', 'message' => 'Success. Your approval is in waiting list. Please check gradually')]);
         exit();
 
         /* OLD Script may be will be delete
