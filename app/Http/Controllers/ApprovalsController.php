@@ -5389,7 +5389,7 @@ class ApprovalsController extends BaseController
             'business_type' => 'required|string',
             'transaction_type' => 'required|string',
             'transaction_sub_type' => 'required|string',
-            'service_category' => 'required|string',
+            'service_category' => 'nullable|string',
             'currency' => 'required|string',
             'start_date' => 'required|date_format:Ymd',
             'expired_date' => 'required|date_format:Ymd',
@@ -5399,7 +5399,7 @@ class ApprovalsController extends BaseController
             'attachment_draft_contract' => 'nullable|url',
             'items' => 'required|array',
             'items.*.contract_product_number_crm_id' => 'required|string',
-            'items.*.product_type' => 'required|string',
+            'items.*.product_type' => 'nullable|string',
             'items.*.material_type' => 'required|string',
             'items.*.material_group' => 'required|string',
             'items.*.part_number' => 'required|string',
@@ -5543,7 +5543,6 @@ class ApprovalsController extends BaseController
         $contractIdList = $requestData['id'];
         $statusNew = 'rejected';
         $result = [];
-        // $userId = 4345;
         
         for ($s = 0; $s < count($contractIdList); $s++) {
             $contractId = $contractIdList[$s];

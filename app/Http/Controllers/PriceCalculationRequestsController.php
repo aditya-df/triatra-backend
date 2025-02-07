@@ -3093,12 +3093,12 @@ class PriceCalculationRequestsController extends Controller
                 $seeAllDataLocation = SystemConfig::where('id', 26)->first();
     
                 $queryContractService = "SELECT count(*) as total
-                        FROM `crm-db`.trx_contracts as contracts
-                        WHERE transaction_type = 'Contract Service'
+                        FROM `main-db`.trx_approvals as approvals
+                        WHERE approvals.flow_name = 'Price Calculation Request Contract Service'
                        ";
                 $queryContractPart = "SELECT count(*) as total
-                FROM `crm-db`.trx_contracts as contracts
-                WHERE transaction_type = 'Contract Part'
+                        FROM `main-db`.trx_approvals as approvals
+                        WHERE approvals.flow_name = 'Price Calculation Request Contract Part'
                ";
     
                 $count_data_contract_service = DB::connection('main')->select($queryContractService);

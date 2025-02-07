@@ -317,10 +317,22 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     ]);
 
     $router->post('/contracts/reject-approval', [
+        'middleware' => [
+            'access:PRICE CALCULATION GENERAL OVERHAUL - UPDATE',
+            'access:PRICE CALCULATION JOB ORDER - UPDATE',
+            'access:PRICE CALCULATION ORDINARY - UPDATE',
+            'access:APPROVAL MONITORING - INDEX'
+        ],
         'uses' => 'ApprovalsController@RejectContract',
     ]);
 
     $router->post('/contracts/approve-approval', [
+        'middleware' => [
+            'access:PRICE CALCULATION GENERAL OVERHAUL - UPDATE',
+            'access:PRICE CALCULATION JOB ORDER - UPDATE',
+            'access:PRICE CALCULATION ORDINARY - UPDATE',
+            'access:APPROVAL MONITORING - INDEX'
+        ],
         'uses' => 'ApprovalsController@AcceptApprovalForContracts',
     ]);
 

@@ -36,7 +36,8 @@ class Contracts extends Model
         'latest_status',
         'approval_id',
         'contract_status',
-        'attachment_draft_contract'
+        'attachment_draft_contract',
+        'approval_process_contract'
     ];
 
     protected $connection = 'crm';
