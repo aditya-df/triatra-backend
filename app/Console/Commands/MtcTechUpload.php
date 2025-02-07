@@ -266,6 +266,7 @@ class MtcTechUpload extends Command
                             
                                         $existingData = MtcTechnicalDetail::findOrFail($new_detail_mtc_tech->id);
                                         $existingData->approval_id = $san['values']->id;
+                                        $existingData->status_reason = 'Submitted';
                                         $existingData->save();
                             
                                         // print_r($san);exit();

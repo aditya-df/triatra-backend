@@ -328,7 +328,8 @@
                                         'partner_role'=>'SP',
                                         'partner_number'=>$response['sold_to_party'],
                                         'condition_type'=>$list_item[$i]['cond_type_2'],
-                                        'price_list_type'=>$list_item[$i]['price_list_type']
+                                        'price_list_type'=>$list_item[$i]['price_list_type'],
+                                        'price_group'=>$list_item[$i]['price_group']
                                     );
                                     $return_price_list = $this->getPriceList($array_data);
                                     
@@ -649,6 +650,8 @@
                 'Content-type: application/json',
                 'Authorization: Bearer ' . $decode3->values->accessToken,
             ));
+
+            // print_r($payload); exit();
     
             $response3 = curl_exec($ch);
             curl_close($ch);
