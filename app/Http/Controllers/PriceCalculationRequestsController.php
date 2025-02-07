@@ -3078,7 +3078,7 @@ class PriceCalculationRequestsController extends Controller
     {
         date_default_timezone_set('Asia/Jakarta');
         $bearerToken = $request->bearerToken(); 
-        
+    
         if ($bearerToken != '' && $bearerToken != null) {
             $auth = (object) $this->globalController->auth($bearerToken);
             if (!isset($auth->original['error'])) {
@@ -3092,44 +3092,36 @@ class PriceCalculationRequestsController extends Controller
                 $workLocation = $data_user['findOra']->work_location_id;
                 $seeAllDataLocation = SystemConfig::where('id', 26)->first();
     
-                $get_list = Flow::whereIn('flow_name', ['Contract - Contract Part', 'Contract - Contract Service'])->get();
-                
-                $transaction_types = [];
-                foreach ($get_list as $flow) {
-                    $transaction_types[] = substr($flow->flow_name, 9);
-                }
+                $queryContractService = "SELECT count(*) as total
+                        FROM `main-db`.trx_approvals as approvals
+                        WHERE approvals.flow_name = 'Price Calculation Request Contract Service'
+                       ";
+                $queryContractPart = "SELECT count(*) as total
+                        FROM `main-db`.trx_approvals as approvals
+                        WHERE approvals.flow_name = 'Price Calculation Request Contract Part'
+               ";
     
+                $count_data_contract_service = DB::connection('main')->select($queryContractService);
+                $count_data_contract_part = DB::connection('main')->select($queryContractPart);
+                
                 $url_map = [
-                    '- Contract Part' => "https://ik.imagekit.io/5axns476ml/WORK/ICON%20SALES%20PRICE/Part%20Contract.svg?updatedAt=1727229645044",
-                    '- Contract Service' => "https://ik.imagekit.io/5axns476ml/WORK/ICON%20SALES%20PRICE/Service%20Contract.svg?updatedAt=1727229645018"
+                    'Contract Part' => "https://ik.imagekit.io/5axns476ml/WORK/ICON%20SALES%20PRICE/Part%20Contract.svg?updatedAt=1727229645044",
+                    'Contract Service' => "https://ik.imagekit.io/5axns476ml/WORK/ICON%20SALES%20PRICE/Service%20Contract.svg?updatedAt=1727229645018"
                 ];
     
-                $return_values = [];
-                foreach ($transaction_types as $transaction_type) {
-                    $url = $url_map[$transaction_type] ?? '';
-    
-                    $query = "SELECT count(*) as total
-                        FROM `crm-db`.trx_contracts as contracts
-                        LEFT JOIN `main-db`.trx_approvals as approvals on contracts.approval_id = approvals.id
-                        LEFT JOIN `main-db`.ms_workflow_details as workflow_details on approvals.workflow_detail_id = workflow_details.id
-                        WHERE contracts.latest_status = 'Submitted by Sales'
-                        AND workflow_details.position_id_included = $position
-                        AND contracts.transaction_type = '$transaction_type' " . 
-                        ($workLocation != $seeAllDataLocation->value ? "AND contracts.work_location_id = $workLocation " : "") . 
-                        (($month && $year) ? 
-                            "AND MONTH(approvals.created_at) = " . $month . " AND YEAR(approvals.created_at) = " . $year :
-                            "");
-    
-                    $count_data = DB::connection('main')->select($query);
-    
-                    $label = str_replace('- ', '', $transaction_type);
-    
-                    $return_values[] = array(
-                        'label' => $label,
-                        'url' => $url,
-                        'count' => $count_data[0]->total ?? 0
-                    );
-                }
+                $return_values = [
+                    [
+                        'label' => 'Contract Part',
+                        'url' => $url_map['Contract Part'],
+                        'count' =>  $count_data_contract_part[0]->total ?? 0
+                    ],
+                    [
+                        'label' => 'Contract Service',
+                        'url' => $url_map['Contract Service'],
+                        'count' => $count_data_contract_service[0]->total ?? 0
+                    ]
+                ];
+
     
                 $data['result'] = $return_values;
                 $data['message'] = 'Success';
@@ -3144,6 +3136,7 @@ class PriceCalculationRequestsController extends Controller
     
         return response()->json(['data' => $data], 200);
     }
+    
 
     public function getDetailContract(Request $request, $id)
     {
@@ -3182,5 +3175,1167 @@ class PriceCalculationRequestsController extends Controller
             return response()->json(['data' => $data], 401);
         }
     }
+
+    public function contractMonitoring(Request $request)
+    {
+        date_default_timezone_set('Asia/Jakarta');
+        $parameter = $request->all();
+        $bearerToken = $request->bearerToken();
+        
+        if ($bearerToken != '' && $bearerToken != null) {
+            $auth = (object) $this->globalController->auth($bearerToken);
+            if (!isset($auth->original['error'])) {
+                $data_user = $this->globalController->get_info_user($auth->userId);
+    
+                if ($data_user['status'] == 500) {
+                    return response()->json(['status' => 500, 'values' => $data_user['values']]);
+                }
+    
+                $workLocation = $data_user['findOra']->work_location_id;
+                $position = $data_user['findOra']->position_id;
+                $seeAllDataLocation = SystemConfig::where('id', 26)->first();
+    
+                $perPage = $parameter['perPage'] ?? 5;
+                $page = $parameter['page'] ?? 1;
+                $filters = $parameter['filters'] ?? null;
+    
+                $transaction_types = Flow::where('flow_name', 'LIKE', 'Price Calculation Request%')
+                    ->pluck('flow_name')
+                    ->map(function ($flowName) {
+                        return trim(str_replace('Price Calculation Request', '', $flowName));
+                    })
+                    ->toArray();
+    
+    
+                $specialWhere = null;
+                $offset = ($page - 1) * $perPage;
+    
+                $paginationEmpty = [
+                    'currentPage' => (int) $page,
+                    'pageSize' => (int) $perPage,
+                    'totalPages' => 1,
+                    'totalRecord' => 0,
+                ];
+    
+                $dataNull = [
+                    'id' => null,
+                    'created_at' => null,
+                    'updated_at' => null,
+                    'updated_by' => null,
+                    'quote_id' => null,
+                    'contract_header_id_crm' => null,
+                    'need_support_ho' => null,
+                    'contract_description' => null,
+                    'total_price' => null,
+                    'valid_through' => null,
+                    'leadtime' => null,
+                    'warranty' => null,
+                    'specification' => null,
+                    'attachment_contract' => null,
+                    'transaction_type' => null,
+                    'flow_name' => null,
+                    'processed' => null,
+                    'approver_name' => null,
+                    'approver_position_name' => null,
+                ];
+    
+                $related = [
+                    [
+                        'model' => 'approvals',
+                        'fields' => ['flow_name', 'processed'],
+                    ],
+                    [
+                        'model' => 'work_locations',
+                        'fields' => ['sname'],
+                    ],
+                    [
+                        'model' => 'employees',
+                        'fields' => ['full_name'],
+                    ],
+                    [
+                        'model' => 'contracts',
+                        'fields' => [
+                            'employee_id',
+                            'customer_id',
+                            'work_location_id',
+                            'contract_number_id_crm',
+                            'contract_id_crm',
+                            'contract_name_crm',
+                            'contract_description',
+                            'business_type',
+                            'transaction_type',
+                        ],
+                    ]
+                ];
+    
+                $sortBy = $parameter['sortBy'] ?? 'contracts.id';
+                $sortOrder = $parameter['sortOrder'] ?? 'asc';
+    
+                $sortOrder = in_array(strtolower($sortOrder), ['asc', 'desc']) ? $sortOrder : 'asc';
+    
+                $whereCondition = '';
+                if ($filters) {
+                    $whereCondition = $this->buildCustomWhereClause($filters, $related);
+                }
+    
+                $countQuery = "
+                    SELECT COUNT(*) AS total
+                    FROM trx_contracts AS contracts
+                    LEFT JOIN trx_quotes AS quotes ON contracts.quote_id = quotes.id
+                    LEFT JOIN trx_contract_products AS contract_products ON contracts.id = contract_products.contract_id
+                    LEFT JOIN `main-db`.trx_approvals AS approvals ON contracts.approval_id = approvals.id
+                    LEFT JOIN `main-db`.ms_workflow_details AS workflow_details ON approvals.workflow_detail_id = workflow_details.id
+                    LEFT JOIN `main-db`.ms_work_locations AS work_locations ON quotes.work_location_id = work_locations.id
+                    LEFT JOIN `main-db`.ms_employees AS employees ON quotes.employee_id = employees.id
+                    LEFT JOIN `main-db`.ms_employees AS approver ON approvals.updated_by = approver.user_id
+                    LEFT JOIN `main-db`.trx_organization_assignments AS approver_ora ON approver_ora.id = approvals.ora_id
+                    LEFT JOIN `main-db`.ms_positions AS approver_positions ON approver_ora.position_id = approver_positions.id";
+    
+                $conditions = [];
+                if ($whereCondition)
+                    $conditions[] = $whereCondition;
+                if ($specialWhere)
+                    $conditions[] = $specialWhere;
+                if ($workLocation != $seeAllDataLocation->value) {
+                    $conditions[] = "quotes.work_location_id = $workLocation";
+                }
+    
+                if (count($conditions) > 0) {
+                    $countQuery .= " WHERE " . implode(" AND ", $conditions);
+                }
+                $countQuery .= ";";
+    
+                $totalCount = DB::connection('crm')->select($countQuery)[0]->total;
+    
+                $dataQuery = "
+                    SELECT
+                        contracts.*,
+                        contracts.id AS contract_id,
+                        approvals.flow_name,
+                        approvals.processed,
+                        work_locations.sname,
+                        employees.full_name,
+                        CASE 
+                            WHEN approvals.processed = 'approved' OR approvals.processed = 'rejected' THEN approver.full_name
+                            ELSE NULL
+                        END AS approver_name,
+                        CASE 
+                            WHEN approvals.processed = 'approved' OR approvals.processed = 'rejected' THEN approver_positions.sname
+                            ELSE NULL
+                        END AS approver_position_name
+                    FROM
+                        trx_contracts AS contracts
+                    LEFT JOIN
+                        trx_quotes AS quotes ON contracts.quote_id = quotes.id
+                    LEFT JOIN
+                        trx_contract_products AS contract_products ON contracts.id = contract_products.contract_id
+                    LEFT JOIN
+                        `main-db`.trx_approvals AS approvals ON contracts.approval_id = approvals.id
+                    LEFT JOIN
+                        `main-db`.ms_workflow_details AS workflow_details ON approvals.workflow_detail_id = workflow_details.id
+                    LEFT JOIN
+                        `main-db`.ms_work_locations AS work_locations ON quotes.work_location_id = work_locations.id
+                    LEFT JOIN
+                        `main-db`.ms_employees AS employees ON quotes.employee_id = employees.id
+                    LEFT JOIN
+                        `main-db`.ms_employees AS approver ON approvals.updated_by = approver.user_id
+                    LEFT JOIN
+                        `main-db`.trx_organization_assignments AS approver_ora ON approver_ora.id = approvals.ora_id
+                    LEFT JOIN
+                        `main-db`.ms_positions AS approver_positions ON approver_ora.position_id = approver_positions.id";
+    
+                $conditions = [];
+                if ($whereCondition)
+                    $conditions[] = $whereCondition;
+                if ($specialWhere)
+                    $conditions[] = $specialWhere;
+                if ($workLocation != $seeAllDataLocation->value) {
+                    $conditions[] = "quotes.work_location_id = $workLocation";
+                }
+    
+                if (count($conditions) > 0) {
+                    $dataQuery .= " WHERE " . implode(" AND ", $conditions);
+                }
+    
+                $dataQuery .= " ORDER BY $sortBy $sortOrder LIMIT $perPage OFFSET $offset;";
+    
+                $data = DB::connection('crm')->select($dataQuery);
+    
+                $pagination = [
+                    'currentPage' => $page,
+                    'pageSize' => $perPage,
+                    'totalPages' => ceil(($totalCount ? $totalCount : 1) / $perPage),
+                    'totalRecord' => $totalCount,
+                ];
+    
+                if (count($data) > 0) {
+                    $connectionRespond = ['data' => $data, 'pagination' => $pagination, 'related' => $related];
+                    return response()->json(['status' => 200, 'values' => $connectionRespond]);
+                } else {
+                    $connectionRespond = ['data' => [$dataNull], 'pagination' => $paginationEmpty, 'related' => $related];
+                    return response()->json(['status' => 200, 'values' => $connectionRespond]);
+                }
+            }
+        }
+    }
+
+
+
+    public function exportDataContract(Request $request)
+    {
+        date_default_timezone_set('Asia/Jakarta');
+        $parameter = $request->all();
+        $bearerToken = $request->bearerToken();
+        
+        if ($bearerToken != '' && $bearerToken != null) {
+            $auth = (object) $this->globalController->auth($bearerToken);
+            
+            if (!isset($auth->original['error'])) {
+                $data_user = $this->globalController->get_info_user($auth->userId);
+    
+                if ($data_user['status'] == 500) {
+                    return response()->json(['status' => 500, 'values' => $data_user['values']]);
+                }
+    
+                try {
+                    $ids = $request->input('ids');
+                    $pagination = $request->input('pagination');
+                    $columns = $pagination['columns'];
+                    $sortCol = $pagination['sortCol'] ?? 'id';
+                    $sortVal = $pagination['sortVal'] ?? 'asc';
+                    $filters = $pagination['filters'] ?? null;
+                    $transactionType = ucwords(strtolower($pagination['transactionType'] ?? "Contract")); 
+                    $isApproval = $pagination['isApproval'] ?? true;
+    
+                    $specialWhere = null;
+                    $data_user = $this->globalController->get_info_user($auth->userId);
+    
+                    // Check organization assignments
+                    $workLocation = $data_user['findOra']->work_location_id;
+                    $position = $data_user['findOra']->position_id;
+                    $seeAllDataLocation = SystemConfig::where('id', 26)->first();
+    
+                    if (!empty($ids)) {
+                        $specialWhere = "contracts.id IN (" . implode(',', array_map('intval', $ids)) . ")";
+                    }
+    
+                    $related = [
+                        [
+                            'model' => 'approvals',
+                            'fields' => ['flow_name', 'processed'],
+                        ],
+                        [
+                            'model' => 'work_locations',
+                            'fields' => ['sname'],
+                        ],
+                        [
+                            'model' => 'employees',
+                            'fields' => ['full_name'],
+                        ],
+                        [
+                            'model' => 'quotes',
+                            'fields' => [
+                                'employee_id',
+                                'customer_id',
+                                'work_location_id',
+                                'opportunity_id_crm',
+                                'quote_number_id_crm',
+                                'quote_id_crm',
+                                'quote_no_crm',
+                                'quote_name_crm',
+                                'quote_description',
+                                'business_type',
+                                'transaction_type',
+                                'transaction_sub_type',
+                                'service_category',
+                                'job_type',
+                                'topic',
+                                'material_group',
+                                'serial_number',
+                                'total_sales_price',
+                                'total_tax',
+                                'total_extended_amount',
+                                'total_discount',
+                                'total_gp_margin_sales_price',
+                                'approval_process_sales_price',
+                                'currency',
+                                'quote_status_crm',
+                                'quote_status_reason_crm'
+                            ],
+                        ]
+                    ];
+    
+                    $whereCondition = '';
+                    if ($filters) {
+                        $filterObj = json_decode($filters, true);
+                        $whereCondition = $this->buildCustomWhereClause($filterObj, $related);
+                    }
+    
+                    $fieldValues = array_column($columns, 'field');
+    
+                    // Query for contracts data
+                    $dataQuery = "
+                    SELECT DISTINCT
+                        contracts.*,
+                        quotes.employee_id, quotes.customer_id, quotes.work_location_id, quotes.opportunity_id_crm,
+                        quotes.quote_number_id_crm, quotes.quote_id_crm, quotes.quote_no_crm, quotes.quote_name_crm,
+                        quotes.quote_description, quotes.business_type, quotes.transaction_type, quotes.transaction_sub_type,
+                        quotes.service_category, quotes.job_type, quotes.topic, quotes.material_group, quotes.serial_number,
+                        quotes.total_sales_price, quotes.total_tax, quotes.total_extended_amount, quotes.total_discount,
+                        quotes.total_gp_margin_sales_price, quotes.approval_process_sales_price, quotes.currency,
+                        quotes.quote_status_crm, quotes.quote_status_reason_crm,
+                        approvals.flow_name, approvals.processed, approvals.updated_at,
+                        work_locations.sname,
+                        employees.full_name,
+                        CASE 
+                            WHEN approvals.processed = 'approved' THEN CONCAT(approver.full_name, ' - ', approver_positions.sname)
+                            ELSE NULL
+                        END AS approved_by,
+                        CASE 
+                            WHEN approvals.processed = 'rejected' THEN CONCAT(approver.full_name, ' - ', approver_positions.sname)
+                            ELSE NULL
+                        END AS rejected_by,
+                        CASE 
+                            WHEN contracts.integration_status = 'fully_integrated_crm' THEN CONCAT(submitter.full_name, ' - ', contracts.latest_status)
+                            ELSE NULL
+                        END AS submitted_by,
+                        CASE 
+                            WHEN approvals.processed = 'approved' THEN approvals.updated_at
+                            ELSE NULL
+                        END AS approved_at,
+                        CASE 
+                            WHEN approvals.processed = 'rejected' THEN approvals.updated_at
+                            ELSE NULL
+                        END AS rejected_at,
+                        CASE 
+                            WHEN contracts.integration_status = 'fully_integrated_crm' THEN contracts.updated_at
+                            ELSE NULL
+                        END AS submitted_at
+                    FROM
+                        trx_contracts AS contracts
+                    LEFT JOIN
+                        trx_quotes AS quotes ON contracts.quote_id = quotes.id
+                    LEFT JOIN
+                        `main-db`.trx_approvals AS approvals ON contracts.approval_id = approvals.id
+                    LEFT JOIN
+                        `main-db`.ms_workflow_details AS workflow_details ON approvals.workflow_detail_id = workflow_details.id
+                    LEFT JOIN
+                        `main-db`.ms_work_locations AS work_locations ON quotes.work_location_id = work_locations.id
+                    LEFT JOIN
+                        `main-db`.ms_employees AS employees ON quotes.employee_id = employees.id
+                    LEFT JOIN
+                        `main-db`.ms_employees AS approver ON approvals.updated_by = approver.user_id
+                    LEFT JOIN
+                        `main-db`.ms_employees AS submitter ON contracts.updated_by = submitter.user_id
+                    LEFT JOIN
+                        `main-db`.trx_organization_assignments AS approver_ora ON approver_ora.id = approvals.ora_id
+                    LEFT JOIN
+                        `main-db`.ms_positions AS approver_positions ON approver_ora.position_id = approver_positions.id
+                    LEFT JOIN
+                        `main-db`.trx_organization_assignments AS submitter_ora ON submitter_ora.employee_id = submitter.id";
+    
+                    $conditions = [];
+                    if ($whereCondition)
+                        $conditions[] = $whereCondition;
+                    if ($specialWhere)
+                        $conditions[] = $specialWhere;
+                    if ($isApproval === true) {
+                        $conditions[] = "contracts.latest_status = 'Submitted by Sales'";
+                        $conditions[] = "workflow_details.position_id_included = $position";
+                    } else {
+                        if ($workLocation != $seeAllDataLocation->value) {
+                            $conditions[] = "quotes.work_location_id = $workLocation";
+                        }
+                    }
+                    $conditions[] = "quotes.transaction_type = '$transactionType'";
+    
+                    if (count($conditions) > 0) {
+                        $dataQuery .= " WHERE " . implode(" AND ", $conditions);
+                    }
+    
+                    $dataQuery .= " ORDER BY $sortCol $sortVal";
+    
+                    $ContractsData = DB::connection('crm')->select($dataQuery);
+    
+                    // Mapping position
+                    $positionMap = collect(explode('|', SystemConfig::where('id', '87')->first()->value))
+                        ->mapWithKeys(function ($pair) {
+                            $cleanedPair = array_map(function ($item) {
+                                return str_replace("\u{00a0}", ' ', trim($item));
+                            }, explode(':', $pair));
+    
+                            return [$cleanedPair[0] => $cleanedPair[1]];
+                        })
+                        ->toArray();
+    
+                    $ContractsData = array_map(function ($item) use ($positionMap) {
+                        if (isset($item->submitted_by)) {
+                            $item->submitted_by = preg_replace('/ - Submitted by /', ' - ', $item->submitted_by);
+    
+                            if (preg_match('/^(.*?) - (.*)$/', $item->submitted_by, $matches)) {
+                                $name = $matches[1];
+                                $position = $matches[2];
+    
+                                $position = $positionMap[$position] ?? $position;
+                                $item->submitted_by = "$name - $position";
+                            }
+                        }
+                        return $item;
+                    }, $ContractsData);
+    
+                    $workbook = new Spreadsheet();
+                    $worksheet = $workbook->getActiveSheet();
+    
+                    $headerRow = [];
+                    $maskedHeaders = [];
+    
+                    foreach ($columns as $column) {
+                        $maskedHeaders[$column['field']] = $column['maskedHeader'];
+                    }
+    
+                    foreach ($fieldValues as $field) {
+                        $headerRow[] = $maskedHeaders[$field] ?? $field;
+                    }
+    
+                    $dataRows = [];
+                    $dataRows[] = $headerRow;
+    
+                    foreach ($ContractsData as $data) {
+                        $rowData = [];
+                        foreach ($fieldValues as $column) {
+                            $rowData[] = $data->{$column};
+                        }
+                        $dataRows[] = $rowData;
+                    }
+    
+                    $worksheet->fromArray($dataRows);
+    
+                    $headerStyle = [
+                        'font' => ['bold' => true],
+                        'fill' => [
+                            'fillType' => 'solid',
+                            'startColor' => ['argb' => '87CEEB'],
+                        ],
+                    ];
+                    $worksheet->getStyle('A1:' . $worksheet->getHighestColumn() . '1')->applyFromArray($headerStyle);
+    
+                    ob_start();
+                    $writer = IOFactory::createWriter($workbook, 'Xlsx');
+                    $writer->save('php://output');
+                    $excelData = ob_get_clean();
+    
+                    header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+                    header('Content-Disposition: attachment; filename=Contract ' . $transactionType . ' Data.xlsx');
+                    header('Cache-Control: max-age=0');
+    
+                    return response($excelData);
+                } catch (\Exception $error) {
+                    return response()->json(['status' => 500, 'error' => "Failed to generate Excel file: " . $error->getMessage()]);
+                }
+            } else {
+                return response()->json(['status' => 401, 'message' => 'Token verification failed!']);
+            }
+        } else {
+            return response()->json(['status' => 401, 'message' => 'Authorization Required!']);
+        }
+    }
+    
+    public function saveContracts(Request $request, $id)
+    {
+        date_default_timezone_set('Asia/Jakarta');
+        $bearerToken = $request->bearerToken();
+        $parameter = $request->all();
+    
+        if ($bearerToken != '' && $bearerToken != null) {
+            $auth = (object) $this->globalController->auth($bearerToken);
+            if (!isset($auth->original['error'])) {
+                $userId = $auth->userId;
+                $data_user = $this->globalController->get_info_user($userId);
+    
+                if ($data_user['status'] == 500) {
+                    return response()->json(['status' => 500, 'values' => $data_user['values']]);
+                }
+    
+                $contract_name = $parameter["contract_name"] ?? null;
+                $transaction_type = $parameter["transaction_type"] ?? null;
+                $transaction_sub_type = $parameter["transaction_sub_type"] ?? null;
+                $service_category = $parameter["service_category"] ?? null;
+                $currency = $parameter["currency"] ?? null;
+                $site_triatra = $parameter["site_triatra"] ?? null;
+                $start_date = $parameter["start_date"] ?? null;
+                $expired_date = $parameter["expired_date"] ?? null;
+                $contract_period = $parameter["contract_period"] ?? null;
+                $last_billing_period = $parameter["last_billing_period"] ?? null;
+                $contract_target = $parameter["contract_target"] ?? null;
+                $contract_status = $parameter["contract_status"] ?? null;
+                $attachment_draft_contract = $parameter["attachment_draft_contract"] ?? null;
+    
+                $workLocation = $data_user['findOra']->work_location_id;
+                $seeAllDataLocation = SystemConfig::where('id', 26)->first();
+    
+                $contract = Contracts::with(['quote.spk', 'products'])
+                    ->where('id', $id)
+                    ->where('latest_status', 'LIKE', 'Approved by%')
+                    ->first();
+    
+                if (!$contract) {
+                    $data['result'] = NULL;
+                    $data['message'] = 'No contract data found or not in the correct status!';
+                    return response()->json(['data' => $data], 404);
+                }
+    
+                if ($workLocation != $contract->quote->work_location_id && $workLocation != $seeAllDataLocation->value) {
+                    $data['result'] = NULL;
+                    $data['message'] = 'You are not allowed to access this data';
+                    return response()->json(['data' => $data], 403);
+                }
+    
+                if (!str_contains($contract->latest_status, 'Approved')) {
+                    $data['result'] = NULL;
+                    $data['message'] = "You can't edit non-approved contract!";
+                    return response()->json(['data' => $data], 404);
+                }
+    
+                $contract->update([
+                    'contract_name' => $contract_name,
+                    'transaction_type' => $transaction_type,
+                    'transaction_sub_type' => $transaction_sub_type,
+                    'service_category' => $service_category,
+                    'currency' => $currency,
+                    'site_triatra' => $site_triatra,
+                    'start_date' => $start_date,
+                    'expired_date' => $expired_date,
+                    'contract_period' => $contract_period,
+                    'last_billing_period' => $last_billing_period,
+                    'contract_target' => $contract_target,
+                    'contract_status' => $contract_status,
+                    'attachment_draft_contract' => $attachment_draft_contract,
+                    'updated_at' => Carbon::now(),
+                    'updated_by' => $userId,
+                ]);
+    
+                $data['result'] = "The contract has been saved as a draft. You can recalculate it later if needed.";
+                $data['message'] = 'Successfully Saved as Draft';
+                return response()->json(['data' => $data], 200);
+            } else {
+                $data['result'] = NULL;
+                $data['message'] = 'Token verification failed!';
+                return response()->json(['data' => $data], 401);
+            }
+        } else {
+            $data['result'] = NULL;
+            $data['message'] = 'Authorization Required!';
+            return response()->json(['data' => $data], 401);
+        }
+    }
+
+    public function getDetailMonitoring(Request $request, $id)
+    {
+        date_default_timezone_set('Asia/Jakarta');
+        $parameter = $request->all();
+        $bearerToken = $request->bearerToken();
+
+        if ($bearerToken != '' && $bearerToken != null) {
+            $auth = (object) $this->globalController->auth($bearerToken);
+            if (!isset($auth->original['error'])) {
+                $data_user = $this->globalController->get_info_user($auth->userId);
+
+                if ($data_user['status'] == 500) {
+                    return response()->json(['status' => 500, 'values' => $data_user['values']]);
+                }
+
+
+                $apm = Contracts::with(['quote.employee', 'quote.customer', 'quote.workLocation', 'products.quoteProduct'])
+                    ->where('id', $id)
+                    ->first();
+
+                if (!$apm) {
+                    $data['result'] = NULL;
+                    $data['message'] = 'No data found!';
+                    return response()->json(['data' => $data], 404);
+                }
+
+                return response()->json(['data' => $apm], 200);
+            } else {
+                $data['result'] = NULL;
+                $data['message'] = 'Token verification failed!';
+                return response()->json(['data' => $data], 401);
+            }
+        } else {
+            $data['result'] = NULL;
+            $data['message'] = 'Authorization Required!';
+            return response()->json(['data' => $data], 401);
+        }
+    }
+
+    public function submitContracts(Request $request, $id)
+    {
+        date_default_timezone_set('Asia/Jakarta');
+        $bearerToken = $request->bearerToken();
+        $parameter = $request->all();
+
+        if ($bearerToken != '' && $bearerToken != null) {
+            $auth = (object) $this->globalController->auth($bearerToken);
+            if (!isset($auth->original['error'])) {
+                $userId = $auth->userId;
+                $data_user = $this->globalController->get_info_user($userId);
+
+                if ($data_user['status'] == 500) {
+                    return response()->json(['status' => 500, 'values' => $data_user['values']]);
+                }
+
+                $total_cogs = $parameter["total_cogs"] ?? null;
+                $total_bottom_price = $parameter["total_bottom_price"] ?? null;
+                $total_standard_price = $parameter["total_standard_price"] ?? null;
+                $total_gp_margin_bottom_price = $parameter["total_gp_margin_bottom_price"] ?? null;
+                $total_gp_margin_standard_price = $parameter["total_gp_margin_standard_price"] ?? null;
+                $valid_through = $parameter["valid_through"] ?? null;
+                $total_tax = $parameter["total_tax"] ?? null;
+                $leadtime = $parameter["leadtime"] ?? null;
+                $leadtime_detail = $parameter["leadtime_detail"] ?? null;
+                $delivery_term = $parameter["delivery_term"] ?? null;
+                $delivery_term_detail = $parameter["delivery_term_detail"] ?? null;
+                $warranty = $parameter["warranty"] ?? null;
+                $specification = $parameter["specification"] ?? null;
+                $specification_detail = $parameter["specification_detail"] ?? null;
+                $detail_component_data = $parameter["detail_component_data"] ?? null;
+                $scope_resp_company = $parameter["scope_resp_company"] ?? null;
+                $scope_resp_customer = $parameter["scope_resp_customer"] ?? null;
+
+                $workLocation = $data_user['findOra']->work_location_id;
+                $seeAllDataLocation = SystemConfig::where('id', 26)->first();
+                $position = $data_user['findOra']->position_id;
+
+                $pcr = PriceCalculationRequest::with(['quote.customer', 'quote.employee', 'quote.workLocation', 'quote.spk', 'products', 'approval.organization.position'])
+                    ->where('id', $id)
+                    ->where('latest_status', 'LIKE', 'Approved by%')
+                    ->first();
+
+                if (!$pcr || $pcr->integration_status == 'fully_integrated_crm') {
+                    $data['result'] = NULL;
+                    $data['message'] = 'No PCR data found or not in the correct status!';
+                    return response()->json(['data' => $data], 404);
+                }
+
+                if ($workLocation != $pcr->quote->work_location_id && $workLocation != $seeAllDataLocation->value) {
+                    $data['result'] = NULL;
+                    $data['message'] = 'You are not allowed to access this data';
+                    return response()->json(['data' => $data], 403);
+                }
+
+                if (!str_contains($pcr->latest_status, 'Approved')) {
+                    $data['result'] = NULL;
+                    $data['message'] = "You can't edit non-approved PCR!";
+                    return response()->json(['data' => $data], 404);
+                }
+
+                $spk = WorkOrderLetter::where('quote_id', $pcr->quote_id)->first();
+
+                if ($pcr->quote->transaction_type == "Ordinary" && $spk && !str_contains($spk->latest_status, 'Approved')) {
+                    $data['result'] = NULL;
+                    $data['message'] = "You can't edit non-approved SPK for Ordinary type!";
+                    return response()->json(['data' => $data], 404);
+                }
+
+                $dataProduct = [];
+                foreach ($pcr->products as $product) {
+                    $productData = ['id' => $product->id, 'pcr_product_id_crm' => $product->pcr_product_id_crm];
+
+                    if ($product->cogs == null) {
+                        $productData['message'] = 'Product is not calculated yet!';
+                        $product->update([
+                            'integration_status' => 'fail to crm',
+                            'updated_at' => Carbon::now(),
+                            'updated_by' => $auth->userId
+                        ]);
+                        $dataProduct[] = $productData;
+                        continue;
+                    }
+
+                    $status_token = 'on_process';
+                    $limit_loop = 0;
+                    while ($status_token == 'on_process' && $limit_loop < 10) {
+                        $get_token_crm = $this->globalController->get_token_crm_triatra();
+                        if ($get_token_crm != 'failed get token') {
+                            $status_token = 'finish';
+                        }
+                        $limit_loop++;
+                    }
+
+                    if ($status_token != 'finish') {
+                        $productData['message'] = 'Failed to get CRM token!';
+                        $product->update([
+                            'integration_status' => 'fail to crm',
+                            'updated_at' => Carbon::now(),
+                            'updated_by' => $auth->userId
+                        ]);
+                        $dataProduct[] = $productData;
+                        continue;
+                    }
+
+                    $token = $get_token_crm;
+
+                    $payload = array(
+                        'kre_cogs' => floatval($product->cogs),
+                        'kre_standard_price' => floatval($product->standard_price),
+                        'kre_bottom_price' => floatval($product->bottom_price),
+                    );
+                    $payload = json_encode($payload);
+
+                    // Update PCR Detail
+                    $url = SystemConfig::where('id', '83')->first()->value; //dev&prod
+                    $url = str_replace('<pcr_product_id_crm>', $product->pcr_product_id_crm, $url);
+                    $ch = curl_init();
+
+                    curl_setopt($ch, CURLOPT_URL, $url);
+                    curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+                    curl_setopt($ch, CURLOPT_CUSTOMREQUEST, 'PATCH');
+                    curl_setopt($ch, CURLOPT_POSTFIELDS, $payload);
+                    curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+                    curl_setopt($ch, CURLOPT_HTTPHEADER, array(
+                        'Content-type: application/json',
+                        'Authorization: Bearer ' . $token
+                    ));
+
+                    $response3 = curl_exec($ch);
+                    if (curl_errno($ch)) {
+                        $productData['message'] = 'cURL error: ' . curl_error($ch);
+                        $product->update([
+                            'integration_status' => 'fail to crm',
+                            'updated_at' => Carbon::now(),
+                            'updated_by' => $auth->userId
+                        ]);
+                        $dataProduct[] = $productData;
+                        continue;
+                    }
+
+                    curl_close($ch);
+                    $decode3 = json_decode($response3);
+
+                    if (isset($decode3->error)) {
+                        $productData['message'] = "error crm : " . $decode3->error->message;
+                        $product->update([
+                            'integration_status' => 'fail to crm',
+                            'updated_at' => Carbon::now(),
+                            'updated_by' => $auth->userId
+                        ]);
+                    } else {
+                        $productData['message'] = "Success to update PCR Product!";
+                        $product->update([
+                            'integration_status' => 'success to crm',
+                            'updated_at' => Carbon::now(),
+                            'updated_by' => $auth->userId
+                        ]);
+                    }
+                    $dataProduct[] = $productData;
+                }
+
+                $data['product'] = $dataProduct;
+
+                if ((($pcr->quote->transaction_type == "Job Order" || $pcr->quote->transaction_type == "General Overhaul") && ($delivery_term_detail == null || $leadtime_detail == null || $scope_resp_company == null || $scope_resp_customer == null)) || ($pcr->quote->transaction_type == "Ordinary" && $detail_component_data == null)) {
+                    $data['result'] = "Please review your form and complete all required fields before submitting your price calculation. Let's make sure everything is accurate!";
+                    $data['message'] = 'Oops! It looks like some fields are missing.';
+                    return response()->json(['data' => $data], 400);
+                }
+
+                $createLembar2 = $this->createLembar2($pcr, $userId, $parameter);
+
+                if ($createLembar2['result'] == "error") {
+                    $data['result'] = NULL;
+                    $data['message'] = $createLembar2['message'];
+                    return response()->json(['data' => $data], 500);
+                }
+
+                $pcr = PriceCalculationRequest::with(['quote.customer', 'quote.employee', 'quote.workLocation', 'quote.spk', 'products', 'approval.organization.position'])
+                    ->where('id', $id)
+                    ->where('latest_status', 'LIKE', 'Approved by%')
+                    ->first();
+
+                $hasSuccess = $pcr->products->contains(function ($product) {
+                    return $product->integration_status === 'success to crm';
+                });
+
+                $hasFailed = $pcr->products->contains(function ($product) {
+                    return $product->integration_status === 'fail to crm';
+                });
+
+                $pcrStatus = '';
+                if ($hasSuccess && $hasFailed) {
+                    // Jika ada produk "success to crm" dan "fail to crm"
+                    $pcrStatus = 'partial_integrated_crm';
+                    $pcr->update([
+                        'total_cogs' => $total_cogs,
+                        'total_bottom_price' => $total_bottom_price,
+                        'total_standard_price' => $total_standard_price,
+                        'total_gp_margin_bottom_price' => $total_gp_margin_bottom_price,
+                        'total_gp_margin_standard_price' => $total_gp_margin_standard_price,
+                        'valid_through' => $valid_through,
+                        'leadtime' => $leadtime,
+                        'leadtime_detail' => $leadtime_detail,
+                        'delivery_term' => $delivery_term,
+                        'delivery_term_detail' => $delivery_term_detail,
+                        'warranty' => $warranty,
+                        'specification' => $specification,
+                        'specification_detail' => $specification_detail,
+                        'detail_component_data' => $detail_component_data,
+                        'scope_resp_company' => $scope_resp_company,
+                        'scope_resp_customer' => $scope_resp_customer,
+                        'updated_by' => $userId,
+                        'integration_status' => $pcrStatus,
+                        'updated_at' => Carbon::now()
+                    ]);
+
+                    $quote = Quote::where('id', $pcr->quote_id)->first();
+                    $quote->update([
+                        "total_cogs" => $total_cogs,
+                        "total_bottom_price" => $total_bottom_price,
+                        "total_standard_price" => $total_standard_price,
+                        "total_tax" => $total_tax,
+                        "total_gp_margin_bottom_price" => $total_gp_margin_bottom_price,
+                        "total_gp_margin_standard_price" => $total_gp_margin_standard_price,
+                        'updated_at' => Carbon::now(),
+                        'updated_by' => $auth->userId
+                    ]);
+
+                    foreach ($pcr->products as $product) {
+                        $quoteProduct = QuoteProduct::where('id', $product->quote_product_id)->first();
+                        $quoteProduct->update([
+                            "cogs" => $product->cogs,
+                            "bottom_price" => $product->bottom_price,
+                            "standard_price" => $product->standard_price,
+                            "gp_margin_bottom_price" => $product->gp_margin_bottom_price,
+                            "gp_margin_standard_price" => $product->gp_margin_standard_price,
+                            "amount_bottom_price" => $product->amount_bottom_price,
+                            "amount_standard_price" => $product->amount_standard_price,
+                            'updated_at' => Carbon::now(),
+                            'updated_by' => $auth->userId
+                        ]);
+                    }
+
+                    $data['result'] = null;
+                    $data['message'] = "Not all products have the status 'success to crm'.";
+                    return response()->json(['data' => $data], 400);
+                } elseif ($hasSuccess) {
+                    // Jika semua produk "success to crm"
+                    $pcrStatus = 'fully_integrated_crm';
+                } else {
+                    // Jika tidak ada produk "success to crm"
+                    $pcrStatus = 'failed';
+                    $pcr->update([
+                        'total_cogs' => $total_cogs,
+                        'total_bottom_price' => $total_bottom_price,
+                        'total_standard_price' => $total_standard_price,
+                        'total_gp_margin_bottom_price' => $total_gp_margin_bottom_price,
+                        'total_gp_margin_standard_price' => $total_gp_margin_standard_price,
+                        'valid_through' => $valid_through,
+                        'leadtime' => $leadtime,
+                        'leadtime_detail' => $leadtime_detail,
+                        'delivery_term' => $delivery_term,
+                        'delivery_term_detail' => $delivery_term_detail,
+                        'warranty' => $warranty,
+                        'specification' => $specification,
+                        'specification_detail' => $specification_detail,
+                        'detail_component_data' => $detail_component_data,
+                        'scope_resp_company' => $scope_resp_company,
+                        'scope_resp_customer' => $scope_resp_customer,
+                        'updated_by' => $userId,
+                        'integration_status' => $pcrStatus,
+                        'updated_at' => Carbon::now()
+                    ]);
+
+                    $quote = Quote::where('id', $pcr->quote_id)->first();
+                    $quote->update([
+                        "total_cogs" => $total_cogs,
+                        "total_bottom_price" => $total_bottom_price,
+                        "total_standard_price" => $total_standard_price,
+                        "total_tax" => $total_tax,
+                        "total_gp_margin_bottom_price" => $total_gp_margin_bottom_price,
+                        "total_gp_margin_standard_price" => $total_gp_margin_standard_price,
+                        'updated_at' => Carbon::now(),
+                        'updated_by' => $auth->userId
+                    ]);
+
+                    foreach ($pcr->products as $product) {
+                        $quoteProduct = QuoteProduct::where('id', $product->quote_product_id)->first();
+                        $quoteProduct->update([
+                            "cogs" => $product->cogs,
+                            "bottom_price" => $product->bottom_price,
+                            "standard_price" => $product->standard_price,
+                            "gp_margin_bottom_price" => $product->gp_margin_bottom_price,
+                            "gp_margin_standard_price" => $product->gp_margin_standard_price,
+                            "amount_bottom_price" => $product->amount_bottom_price,
+                            "amount_standard_price" => $product->amount_standard_price,
+                            'updated_at' => Carbon::now(),
+                            'updated_by' => $auth->userId
+                        ]);
+                    }
+
+                    $data['result'] = null;
+                    $data['message'] = "All products have the status 'fail to crm'.";
+                    return response()->json(['data' => $data], 400);
+                }
+
+                $status_token = 'on_process';
+                $limit_loop = 0;
+                while ($status_token == 'on_process' && $limit_loop < 10) {
+                    $get_token_crm = $this->globalController->get_token_crm_triatra();
+                    if ($get_token_crm != 'failed get token') {
+                        $status_token = 'finish';
+                    }
+                    $limit_loop++;
+                }
+
+                if ($status_token == 'finish') {
+                    $token = $get_token_crm;
+
+                    $dateTimeNow = new DateTime();
+                    $dateTimeNow->setTimezone(new DateTimeZone('UTC'));
+                    $formattedDateTime = $dateTimeNow->format('Y-m-d\TH:i:s\Z');
+
+                    // Update PCR
+                    $payload = array(
+                        'kre_validity_to' => $valid_through,
+                        'kre_pricing_date' => $formattedDateTime,
+                        'kre_pcr_status' => 3, // Approved
+                        'kre_lead_time' => $leadtime,
+                        'kre_delivery_term' => $delivery_term,
+                        'kre_waranty' => $warranty,
+                        'kre_url_attachment' => $pcr->attachment_quote_lembar_2,
+                        'kre_detail_component_data' => $detail_component_data,
+                        'kre_spesification' => $specification,
+                    );
+                    $payload = json_encode($payload);
+
+                    $url = SystemConfig::where('id', '84')->first()->value;
+                    $url = str_replace('<pcr_header_id_crm>', $pcr->pcr_header_id_crm, $url);
+                    $ch = curl_init();
+
+                    curl_setopt($ch, CURLOPT_URL, $url);
+                    curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+                    curl_setopt($ch, CURLOPT_CUSTOMREQUEST, 'PATCH');
+                    curl_setopt($ch, CURLOPT_POSTFIELDS, $payload);
+                    curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+                    curl_setopt($ch, CURLOPT_HTTPHEADER, array(
+                        'Content-type: application/json',
+                        'Authorization: Bearer ' . $token
+                    ));
+
+                    $response3 = curl_exec($ch);
+                    if (curl_errno($ch)) {
+                        return response()->json(['status' => 200, 'values' => 'cURL error: ' . curl_error($ch)]);
+
+                    }
+
+                    curl_close($ch);
+                    $decode3 = json_decode($response3);
+
+                    if (isset($decode3->error)) {
+                        $pcr->update([
+                            'updated_at' => Carbon::now(),
+                            'updated_by' => $userId,
+                            'integration_status' => 'fail to crm',
+                        ]);
+
+                        $data['result'] = "error crm : " . $decode3->error->message;
+                        $data['message'] = 'Failed to update PCR!';
+                        return response()->json(['data' => $data], 500);
+                    }
+
+                    $systemConfigPosition = SystemConfig::where('id', '87')->first()->value;
+                    $position = Position::where('id', $position)->first();
+
+                    $latest_status = "Submitted by ";
+
+                    $positionMappings = [];
+                    foreach (explode('|', $systemConfigPosition) as $mapping) {
+                        list($code, $name) = explode(':', $mapping);
+                        $positionMappings[trim(str_replace("\u{00a0}", ' ', $name))] = trim($code);
+                    }
+
+                    if (isset($positionMappings[$position->sname])) {
+                        $latest_status .= $positionMappings[$position->sname];
+                    }
+
+                    $payload = array(
+                        'subject' => $latest_status,
+                        'isdocument' => false,
+                        'notetext' => "Standard Price for " . $pcr->pcr_header_id_crm . " has been calculated and submitted to CRM Dynamics365 by " . $pcr->quote->approval->organization->position->sname,
+                        'objectid_kre_price_calculation_request_header@odata.bind' => "/kre_price_calculation_request_headers(kre_pcr_header_id='" . $pcr->pcr_header_id_crm . "')",
+                        'objecttypecode' => "kre_price_calculation_request_header"
+                    );
+                    $payload = json_encode($payload);
+
+                    $url = SystemConfig::where('id', '73')->first()->value; //dev&prod
+                    $ch = curl_init();
+
+                    curl_setopt($ch, CURLOPT_URL, $url);
+                    curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+                    curl_setopt($ch, CURLOPT_CUSTOMREQUEST, 'POST');
+                    curl_setopt($ch, CURLOPT_POSTFIELDS, $payload);
+                    curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+                    curl_setopt($ch, CURLOPT_HTTPHEADER, array(
+                        'Content-type: application/json',
+                        'Authorization: Bearer ' . $token
+                    ));
+
+                    $response3 = curl_exec($ch);
+                    if (curl_errno($ch)) {
+                        return response()->json(['status' => 200, 'values' => 'cURL error: ' . curl_error($ch)]);
+
+                    }
+
+                    curl_close($ch);
+                    $decode3 = json_decode($response3);
+
+                    if (isset($decode3->error)) {
+                        $pcr->update([
+                            'updated_at' => Carbon::now(),
+                            'updated_by' => $userId,
+                            'integration_status' => 'fail to crm',
+                        ]);
+
+                        $data['result'] = "error crm : " . $decode3->error->message;
+                        $data['message'] = 'Failed to update PCR!';
+                        return response()->json(['data' => $data], 500);
+                    }
+
+                    $pcr->update([
+                        'total_cogs' => $total_cogs,
+                        'total_bottom_price' => $total_bottom_price,
+                        'total_standard_price' => $total_standard_price,
+                        'total_gp_margin_bottom_price' => $total_gp_margin_bottom_price,
+                        'total_gp_margin_standard_price' => $total_gp_margin_standard_price,
+                        'valid_through' => $valid_through,
+                        'leadtime' => $leadtime,
+                        'leadtime_detail' => $leadtime_detail,
+                        'delivery_term' => $delivery_term,
+                        'delivery_term_detail' => $delivery_term_detail,
+                        'warranty' => $warranty,
+                        'specification' => $specification,
+                        'specification_detail' => $specification_detail,
+                        'detail_component_data' => $detail_component_data,
+                        'scope_resp_company' => $scope_resp_company,
+                        'scope_resp_customer' => $scope_resp_customer,
+                        'updated_by' => $userId,
+                        'integration_status' => $pcrStatus,
+                        'latest_status' => $latest_status,
+                        'updated_at' => Carbon::now()
+                    ]);
+
+                    $bodyMail = "
+                                <div style='margin: 20px; font-family: Arial, sans-serif;'>
+                                    <p>Dear " . $pcr->quote->employee->full_name . "</p>
+                                    <p>We are pleased to inform you that the standard price for the following request has been generated successfully.</p>
+                                    <table style='width: 100%; border-collapse: collapse;'>
+                                        <tr>
+                                            <th style='text-align: left; padding: 8px;'>Quote ID</th>
+                                            <td style='border: 1px solid #ddd; padding: 8px;'>" . $pcr->quote->quote_id_crm . "</td>
+                                        </tr>
+                                        <tr>
+                                            <th style='text-align: left; padding: 8px;'>Quote No</th>
+                                            <td style='border: 1px solid #ddd; padding: 8px;'>" . $pcr->quote->quote_no_crm . "</td>
+                                        </tr>
+                                        <tr>
+                                                <th style='text-align: left; padding: 8px;'>PCR ID</th>
+                                                <td style='border: 1px solid #ddd; padding: 8px;'>" . $pcr->pcr_header_id_crm . "</td>
+                                        </tr>
+                                        <tr>
+                                            <th style='text-align: left; padding: 8px;'>Requester</th>
+                                            <td style='border: 1px solid #ddd; padding: 8px;'>" . $pcr->quote->employee->full_name . "</td>
+                                        </tr>
+                                        <tr>
+                                            <th style='text-align: left; padding: 8px;'>Datetime</th>
+                                            <td style='border: 1px solid #ddd; padding: 8px;'>" . $pcr->quote->created_at . "</td>
+                                        </tr>
+                                        <tr>
+                                            <th style='text-align: left; padding: 8px;'>Business Type</th>
+                                            <td style='border: 1px solid #ddd; padding: 8px;'>" . $pcr->quote->business_type . "</td>
+                                        </tr>
+                                        <tr>
+                                            <th style='text-align: left; padding: 8px;'>Transaction Type</th>
+                                            <td style='border: 1px solid #ddd; padding: 8px;'>" . $pcr->quote->transaction_type . "</td>
+                                        </tr>
+                                        <tr>
+                                            <th style='text-align: left; padding: 8px;'>Opportunity Topic</th>
+                                            <td style='border: 1px solid #ddd; padding: 8px;'>" . $pcr->quote->topic . "</td>
+                                        </tr>
+                                        <tr>
+                                            <th style='text-align: left; padding: 8px;'>Site Triatra</th>
+                                            <td style='border: 1px solid #ddd; padding: 8px;'>" . $pcr->quote->workLocation->sname . "</td>
+                                        </tr>
+                                    </table>
+                                    <br>
+                                    <br>
+                                    <p>The standard price is now available for your reference, and you may proceed with the necessary actions based on this price.</p>
+                                    <br>
+                                    <p>Thank you for your attention.</p>
+                                    <br>
+                                    <strong><p>Best regards,<br>Marketing Division<br>PT Triatra Sinergia Pratama</p></strong>
+                                </div>
+                            ";
+
+                    $findEmployee = Employee::where('id', $pcr->quote->employee_id)->first();
+                    $currentDateTime = date('Y-m-d H:i:s');
+
+                    $newMail = new EmailQueue;
+                    $newMail->recipient_email = $findEmployee->office_email;
+                    $newMail->subject = 'Done Calculated-Standard Price-' . $pcr->quote->transaction_type . "-" . $pcr->pcr_header_id_crm . "-" . $pcr->quote->employee->full_name;
+                    $newMail->user_id_target = $findEmployee->user_id;
+                    $newMail->email_body_custom = $bodyMail;
+                    $newMail->action_from = 'approval';
+                    $newMail->status_send = false;
+                    $newMail->created_by = $userId;
+                    $newMail->created_at = $currentDateTime;
+                    $newMail->updated_at = $currentDateTime;
+
+                    $newMail->save();
+
+                    $quote = Quote::where('id', $pcr->quote_id)->first();
+                    $quote->update([
+                        "total_cogs" => $total_cogs,
+                        "total_bottom_price" => $total_bottom_price,
+                        "total_standard_price" => $total_standard_price,
+                        "total_tax" => $total_tax,
+                        "total_gp_margin_bottom_price" => $total_gp_margin_bottom_price,
+                        "total_gp_margin_standard_price" => $total_gp_margin_standard_price,
+                        'updated_at' => Carbon::now(),
+                        'updated_by' => $auth->userId
+                    ]);
+
+                    foreach ($pcr->products as $product) {
+                        $quoteProduct = QuoteProduct::where('id', $product->quote_product_id)->first();
+                        $quoteProduct->update([
+                            "cogs" => $product->cogs,
+                            "bottom_price" => $product->bottom_price,
+                            "standard_price" => $product->standard_price,
+                            "gp_margin_bottom_price" => $product->gp_margin_bottom_price,
+                            "gp_margin_standard_price" => $product->gp_margin_standard_price,
+                            "amount_bottom_price" => $product->amount_bottom_price,
+                            "amount_standard_price" => $product->amount_standard_price,
+                            'updated_at' => Carbon::now(),
+                            'updated_by' => $auth->userId
+                        ]);
+                    }
+
+                    $data['result'] = "Calculated Standard Price will be shown in CRM Dynamic365.";
+                    $data['message'] = 'Successfully Sent Calculated Price';
+                    return response()->json(['data' => $data], 200);
+                } else {
+                    $data['result'] = NULL;
+                    $data['message'] = 'Failed to get crm token!';
+                    return response()->json(['data' => $data], 500);
+                }
+            } else {
+                $data['result'] = NULL;
+                $data['message'] = 'Token verification failed!';
+                return response()->json(['data' => $data], 401);
+            }
+        } else {
+            $data['result'] = NULL;
+            $data['message'] = 'Authorization Required!';
+            return response()->json(['data' => $data], 401);
+        }
+    }
+
 
 }

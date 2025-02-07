@@ -19,8 +19,8 @@ class Contracts extends Model
         'updated_at',
         'quote_id',
         'contract_number_header_crm_id',
-        'Legal_contract_number',
-        'Legal_contract_document',
+        'legal_contract_number',
+        'legal_contract_document',
         'contract_name',
         'transaction_type',
         'transaction_sub_type',
@@ -36,7 +36,8 @@ class Contracts extends Model
         'latest_status',
         'approval_id',
         'contract_status',
-        'attachment_draft_contract'
+        'attachment_draft_contract',
+        'approval_process_contract'
     ];
 
     protected $connection = 'crm';
