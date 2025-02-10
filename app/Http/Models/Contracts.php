@@ -13,15 +13,15 @@ class Contracts extends Model
     protected $fillable = [
         'id',
         'created_by',
+        'business_type',
         'updated_by',
         'created_at',
         'updated_at',
         'quote_id',
         'contract_number_header_crm_id',
-        'Legal_contract_number',
-        'Legal_contract_document',
+        'legal_contract_number',
+        'legal_contract_document',
         'contract_name',
-        'bussiness_type',
         'transaction_type',
         'transaction_sub_type',
         'service_category',
@@ -36,8 +36,8 @@ class Contracts extends Model
         'latest_status',
         'approval_id',
         'contract_status',
-        'pcr_contract_id',
-        'attachment_darft_contract'
+        'attachment_draft_contract',
+        'approval_process_contract'
     ];
 
     protected $connection = 'crm';

@@ -301,6 +301,61 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     $router->post('/pcr/export-data', [
         'uses' => 'PriceCalculationRequestsController@exportData',
     ]);
+    
+
+    // Contract - Contract Part and Service
+    $router->post('/contracts/index', [
+        'uses' => 'PriceCalculationRequestsController@getListContractTransaction',
+    ]);
+
+    $router->get('/contracts/list-type-transaction', [
+        'uses' => 'PriceCalculationRequestsController@listCategoryTransaction',
+    ]);
+
+    $router->get('/contracts/detail-contract-service/{id}', [
+        'uses' => 'PriceCalculationRequestsController@getDetailContract',
+    ]);
+
+    $router->post('/contracts/reject-approval', [
+        'middleware' => [
+            'access:PRICE CALCULATION GENERAL OVERHAUL - UPDATE',
+            'access:PRICE CALCULATION JOB ORDER - UPDATE',
+            'access:PRICE CALCULATION ORDINARY - UPDATE',
+            'access:APPROVAL MONITORING - INDEX'
+        ],
+        'uses' => 'ApprovalsController@RejectContract',
+    ]);
+
+    $router->post('/contracts/approve-approval', [
+        'middleware' => [
+            'access:PRICE CALCULATION GENERAL OVERHAUL - UPDATE',
+            'access:PRICE CALCULATION JOB ORDER - UPDATE',
+            'access:PRICE CALCULATION ORDINARY - UPDATE',
+            'access:APPROVAL MONITORING - INDEX'
+        ],
+        'uses' => 'ApprovalsController@AcceptApprovalForContracts',
+    ]);
+
+    // Contract - Monitoring
+    $router->post('/contracts/index-contract-monitoring', [
+        'uses' => 'PriceCalculationRequestsController@contractMonitoring',
+    ]);
+
+    $router->post('/contracts/export-data', [
+        'uses' => 'PriceCalculationRequestsController@exportDataContract',
+    ]);
+    
+    $router->patch('/contracts/save-draft/{id}', [
+        'uses' => 'PriceCalculationRequestsController@saveContracts',
+    ]);
+
+    $router->get('/contracts/detail-contract-monitoring/{id}', [
+        'uses' => 'PriceCalculationRequestsController@getDetailMonitoring',
+    ]);
+
+    $router->post('/contracts/submit/{id}', [
+        'uses' => 'PriceCalculationRequestsController@submitContracts',
+    ]);
 
     // SPK
     $router->get('/spk/list-type-spk', [
@@ -1049,15 +1104,22 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
         'middleware' => 'access:HISTORY MTC - UPLOAD',
         'uses' => 'mtc\MtcTechnicalsController@uploadFile',
     ]);
+    
+    $router->get('/mtc/mtc-technicals/temp-data-upload', [
+        'middleware' => 'access:HISTORY MTC - INDEX',
+        'uses' => 'mtc\MtcTechnicalsController@tempDataUpload',
+    ]);
 
     $router->post('/mtc/mtc-history/export-data', [
         'middleware' => 'access:HISTORY MTC - INDEX',
         'uses' => 'mtc\MtcTechnicalsController@exportDataExcel',
     ]);
 
+
     $router->post('/mtc/mtc-technicals/get-activity-list', 'mtc\MtcTechnicalsController@getActivityMtc');
     $router->get('/mtc/mtc-technicals/download-template', 'mtc\MtcTechnicalsController@downloadTemplate', );
     $router->get('/mtc/mtc-technicals/check-status-to-cancel', 'mtc\MtcTechnicalsController@checkStatusToCancel', );
+    $router->get('/mtc/mtc-technicals/temp-data-error-upload', 'mtc\MtcTechnicalsController@tempDataErrorUpload', );
     // $router->post('/mtc/mtc-technicals/get-mtc-data', 'mtc\MtcTechnicalsController@getMtcData');
     // $router->post('/mtc/mtc-technicals/get-work-hour', 'mtc\MtcTechnicalsController@getWorkHour');
 
@@ -1182,4 +1244,7 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     $router->post('/reset-password', 'MailController@ResetPassword');
     // END Email
 
-});
+    // Start Contracts
+    $router->post('/add-contracts', 'ApprovalsController@addContracts');
+
+}); 

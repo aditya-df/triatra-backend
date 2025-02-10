@@ -46,9 +46,14 @@ use App\Http\Models\Crm\QuoteProduct;
 use App\Http\Models\PriceCalculationRequest;
 use App\Http\Models\WorkLocation;
 use App\Http\Models\WorkOrderLetter;
+use App\Http\Models\TempApproval;
 use Kreait\Firebase\Factory;
 use Kreait\Firebase\Messaging\CloudMessage;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Validator;
+
+use App\Http\Models\Contracts;
+use App\Http\Models\ContractProduct;
 
 class ApprovalsController extends BaseController
 {
@@ -251,28 +256,28 @@ class ApprovalsController extends BaseController
 
     public function countTotalAllApproval(Request $request, $month, $year)
     {
-        $userId = $request->attributes->get('userAuth');
-        $date_start = date('Y-m-d', strtotime($year . '-' . $month . '-01'));
-        $date_end = date('Y-m-d', strtotime($date_start . 'last day of this month'));
+            $userId = $request->attributes->get('userAuth');
+            $date_start = date('Y-m-d', strtotime($year . '-' . $month . '-01'));
+            $date_end = date('Y-m-d', strtotime($date_start . 'last day of this month'));
 
-        // $date_start = $date_start." 00:00:01";
-        // $date_start = $date_start." 00:00:01";
+            // $date_start = $date_start." 00:00:01";
+            // $date_start = $date_start." 00:00:01";
 
-        // find nrp
-        $findNrp = User::where('id', $userId)->first();
-        if (!$findNrp) {
-            return response()->json(['status' => 500, 'values' => 'No User found!']);
-        }
+            // find nrp
+            $findNrp = User::where('id', $userId)->first();
+            if (!$findNrp) {
+                return response()->json(['status' => 500, 'values' => 'No User found!']);
+            }
 
-        // Find the employee by NRP
-        $findEmployee = Employee::where('nrp', $findNrp->username)->first();
-        if (!$findEmployee) {
-            return response()->json(['status' => 500, 'values' => 'No employee found!']);
-        }
+            // Find the employee by NRP
+            $findEmployee = Employee::where('nrp', $findNrp->username)->first();
+            if (!$findEmployee) {
+                return response()->json(['status' => 500, 'values' => 'No employee found!']);
+            }
 
-        // Check organization assignments
-        $findOra = OrganizationAssignment::where([
-            'employee_id' => $findEmployee->id,
+            // Check organization assignments
+            $findOra = OrganizationAssignment::where([
+                'employee_id' => $findEmployee->id,
             'default_ora' => true,
             'end_date' => null
         ])->first();
@@ -2486,6 +2491,12 @@ class ApprovalsController extends BaseController
         $result_values['message'] = 'start_program';
         $data_for_error = array();
 
+        $date_now = intval(date('d'));
+
+        if ($date_now < 4) {
+            return response()->json(['status' => 500, 'values' => array('status_process' => 'error', 'message' => 'Sorry, you cannot approve MTC during closing period')]);
+        }
+
         $userId = $request->attributes->get('userAuth');
         // $userId = 2965;
 
@@ -2504,161 +2515,234 @@ class ApprovalsController extends BaseController
         }
         /*------------------------------------------------------------------*/
 
-        $data_to_save = array();
+
         for ($i = 0; $i < count($data); $i++) {
             $exp_approval_id = explode(',', $data[$i]['approval_id']);
             if (count($exp_approval_id) > 1) {
                 for ($j = 0; $j < count($exp_approval_id); $j++) {
                     if (($j + 1) == count($exp_approval_id)) {
-                        $data_to_save[] = [
-                            'approval_id' => $exp_approval_id[$j],
-                            'final_confirmation' => $data[$i]['final_confirmation']
-                        ];
-                    } else {
-                        $data_to_save[] = [
-                            'approval_id' => $exp_approval_id[$j],
-                            'final_confirmation' => 'no'
-                        ];
+                        if ($data[$i]['final_confirmation'] == 'yes') {
+                            $create_temp_approval = new TempApproval;
+                            $create_temp_approval->created_by = $userId;
+                            $create_temp_approval->approval_id = $exp_approval_id[$j];
+                            $create_temp_approval->type = 'MTC Tech';
+                            $create_temp_approval->note = 'final_confirmation:'.$data[$i]['final_confirmation'];
+                            $create_temp_approval->save();
 
+                            $update_approval = Approval::where('id', '=', $create_temp_approval->approval_id)->update(['processed' => 'cronjob_process']);
+                            $update_approval = MtcTechnicalDetail::where('approval_id', '=', $create_temp_approval->approval_id)->update(['status_reason' => 'onprogress']);
+                        } else {
+                            $create_temp_approval = new TempApproval;
+                            $create_temp_approval->created_by = $userId;
+                            $create_temp_approval->approval_id = $exp_approval_id[$j];
+                            $create_temp_approval->type = 'MTC Tech';
+                            $create_temp_approval->save();
+
+                            $update_approval = Approval::where('id', '=', $create_temp_approval->approval_id)->update(['processed' => 'cronjob_process']);
+                            $update_approval = MtcTechnicalDetail::where('approval_id', '=', $create_temp_approval->approval_id)->update(['status_reason' => 'onprogress']);
+                        }
+                    } else {
+                        $create_temp_approval = new TempApproval;
+                        $create_temp_approval->created_by = $userId;
+                        $create_temp_approval->approval_id = $exp_approval_id[$j];
+                        $create_temp_approval->type = 'MTC Tech';
+                        $create_temp_approval->save();
+                     
+                        $update_approval = Approval::where('id', '=', $create_temp_approval->approval_id)->update(['processed' => 'cronjob_process']);
+                        $update_approval = MtcTechnicalDetail::where('approval_id', '=', $create_temp_approval->approval_id)->update(['status_reason' => 'onprogress']);
                     }
                 }
             } else {
-                $data_to_save[] = [
-                    'approval_id' => $exp_approval_id[0],
-                    'final_confirmation' => $data[$i]['final_confirmation']
-                ];
+                if ($data[$i]['final_confirmation'] == 'yes') {
+                    $create_temp_approval = new TempApproval;
+                    $create_temp_approval->created_by = $userId;
+                    $create_temp_approval->approval_id = $exp_approval_id[0];
+                    $create_temp_approval->type = 'MTC Tech';
+                    $create_temp_approval->note = 'final_confirmation:'.$data[$i]['final_confirmation'];
+                    $create_temp_approval->save();
+                        
+                    $update_approval = Approval::where('id', '=', $create_temp_approval->approval_id)->update(['processed' => 'cronjob_process']);
+                    $update_approval = MtcTechnicalDetail::where('approval_id', '=', $create_temp_approval->approval_id)->update(['status_reason' => 'onprogress']);
+                } else {
+                    $create_temp_approval = new TempApproval;
+                    $create_temp_approval->created_by = $userId;
+                    $create_temp_approval->approval_id = $exp_approval_id[0];
+                    $create_temp_approval->type = 'MTC Tech';
+                    $create_temp_approval->save();
+                 
+                    $update_approval = Approval::where('id', '=', $create_temp_approval->approval_id)->update(['processed' => 'cronjob_process']);
+                    $update_approval = MtcTechnicalDetail::where('approval_id', '=', $create_temp_approval->approval_id)->update(['status_reason' => 'onprogress']);
+                }
             }
         }
 
-        if (count($data_to_save) > 0) {
-            $data_nrp_sap = SystemConfig::where('id', '=', 52)->first();
+        return response()->json(['status' => 200, 'values' => array('status_process' => 'success', 'message' => 'Success. Your approval is in waiting list. Please check gradually')]);
+        exit();
 
-            $exp_data_nrp_sap = explode('|', $data_nrp_sap->value);
+        /* OLD Script may be will be delete
+            $data_to_save = array();
+            for ($i = 0; $i < count($data); $i++) {
+                $exp_approval_id = explode(',', $data[$i]['approval_id']);
+                if (count($exp_approval_id) > 1) {
+                    for ($j = 0; $j < count($exp_approval_id); $j++) {
+                        if (($j + 1) == count($exp_approval_id)) {
+                            $data_to_save[] = [
+                                'approval_id' => $exp_approval_id[$j],
+                                'final_confirmation' => $data[$i]['final_confirmation']
+                            ];
+                        } else {
+                            $data_to_save[] = [
+                                'approval_id' => $exp_approval_id[$j],
+                                'final_confirmation' => 'no'
+                            ];
 
-            $array_nrp_sap = array();
-            for ($k = 0; $k < count($exp_data_nrp_sap); $k++) {
-                $exp_nrp_sap = explode(':', $exp_data_nrp_sap[$k]);
-                $array_nrp_sap[$exp_nrp_sap[0]] = $exp_nrp_sap[1];
+                        }
+                    }
+                } else {
+                    $data_to_save[] = [
+                        'approval_id' => $exp_approval_id[0],
+                        'final_confirmation' => $data[$i]['final_confirmation']
+                    ];
+                }
             }
 
-            $apv_id_to_summary = '';
 
-            for ($k = 0; $k < count($data_to_save); $k++) {
-                $query = "SELECT ord_no.order_number, mtc_det.activity, mtc_det.confirmation_number, apv.created_at, mtc_det.hours_duration, mtc_det.mtc_technical_id, mtc_work_hour.actual_date, emp.nrp, ord_no.work_location_id
-                        FROM `main-db`.trx_approvals as apv
-                        JOIN `mtc-db`.trx_mtc_technical_details as mtc_det ON apv.trx_id = mtc_det.id
-                        JOIN `mtc-db`.trx_mtc_technicals as mtc_tech ON mtc_det.mtc_technical_id = mtc_tech.id
-                        JOIN `mtc-db`.trx_order_numbers as ord_no ON mtc_tech.order_number_id = ord_no.id
-                        JOIN `mtc-db`.trx_mtc_technical_work_hours as mtc_work_hour ON mtc_det.id = mtc_work_hour.mtc_technical_detail_id
-                        JOIN `main-db`.ms_employees as emp ON mtc_tech.employee_id = emp.id
-                        WHERE apv.id = " . $data_to_save[$k]['approval_id'] . "
-                        LIMIT 1";
+            if (count($data_to_save) > 0) {
+                $data_nrp_sap = SystemConfig::where('id', '=', 52)->first();
 
-                $query_approvals = DB::connection('main')->select($query);
+                $exp_data_nrp_sap = explode('|', $data_nrp_sap->value);
 
-                $result = $query_approvals[0];
-                $exp_activity = explode(' - ', $result->activity);
+                $array_nrp_sap = array();
+                for ($k = 0; $k < count($exp_data_nrp_sap); $k++) {
+                    $exp_nrp_sap = explode(':', $exp_data_nrp_sap[$k]);
+                    $array_nrp_sap[$exp_nrp_sap[0]] = $exp_nrp_sap[1];
+                }
 
-                if ($result->confirmation_number == 0) {
-                    $work_order = str_pad($result->order_number, 12, "0", STR_PAD_LEFT);
-                    $operation_no = $exp_activity[0];
-                    $created_at = date("Ymd", strtotime($result->actual_date));
+                $apv_id_to_summary = '';
 
-                    if (isset($array_nrp_sap[$result->work_location_id])) {
-                        $personnel_number = $array_nrp_sap[$result->work_location_id];
-                    } else {
-                        return response()->json(['status' => 500, 'values' => array('status_process' => 'error', 'message' => 'Somethings error in NRP for SAP')]);
-                    }
+                for ($k = 0; $k < count($data_to_save); $k++) {
+                    $query = "SELECT ord_no.order_number, mtc_det.activity, mtc_det.confirmation_number, apv.created_at, mtc_det.hours_duration, mtc_det.mtc_technical_id, mtc_work_hour.actual_date, emp.nrp, ord_no.work_location_id
+                            FROM `main-db`.trx_approvals as apv
+                            JOIN `mtc-db`.trx_mtc_technical_details as mtc_det ON apv.trx_id = mtc_det.id
+                            JOIN `mtc-db`.trx_mtc_technicals as mtc_tech ON mtc_det.mtc_technical_id = mtc_tech.id
+                            JOIN `mtc-db`.trx_order_numbers as ord_no ON mtc_tech.order_number_id = ord_no.id
+                            JOIN `mtc-db`.trx_mtc_technical_work_hours as mtc_work_hour ON mtc_det.id = mtc_work_hour.mtc_technical_detail_id
+                            JOIN `main-db`.ms_employees as emp ON mtc_tech.employee_id = emp.id
+                            WHERE apv.id = " . $data_to_save[$k]['approval_id'] . "
+                            LIMIT 1";
 
-                    $operation = $exp_activity[1];
-                    $hours_duration = $result->hours_duration;
-                    $final_confirmation = "";
-                    if ($data_to_save[$k]['final_confirmation'] == "yes") {
-                        $final_confirmation = "X";
-                    }
+                            
+                            
+                    $query_approvals = DB::connection('main')->select($query);
 
-                    try {
-                        
-                        $message = $this->approvalToSAP($result->nrp, $hours_duration, $work_order, $operation_no, $created_at, $personnel_number, $operation, $final_confirmation);
+                    $result = $query_approvals[0];
+                    $exp_activity = explode(' - ', $result->activity);
 
-                        $count_process = 0;
-                        // return $message;
-                        while ($message['status'] == 'already' && $count_process <= 10) {
-                            $message = $this->approvalToSAP($result->nrp, $hours_duration, $work_order, $operation_no, $created_at, $personnel_number, $operation, $final_confirmation);
-                            $count_process++;
-                        }
-                        
-                        if ($message['status'] == 'failed' || $message['status'] == 'already') {
-                            return response()->json(['status' => 200, 'values' => array('status_process' => 'error', 'message' => $message['message'])]);
+                    if ($result->confirmation_number == 0) {
+                        $work_order = str_pad($result->order_number, 12, "0", STR_PAD_LEFT);
+                        $operation_no = $exp_activity[0];
+                        $created_at = date("Ymd", strtotime($result->actual_date));
+
+                        if (isset($array_nrp_sap[$result->work_location_id])) {
+                            $personnel_number = $array_nrp_sap[$result->work_location_id];
                         } else {
-                            $get_data_final_conf = MtcTechnicalDetail::where('activity', '=', $result->activity)
-                                ->where('mtc_technical_id', '=', $result->mtc_technical_id)
-                                ->where('final_confirmation', '=', 'yes')
-                                ->get();
+                            return response()->json(['status' => 500, 'values' => array('status_process' => 'error', 'message' => 'Somethings error in NRP for SAP')]);
+                        }
 
-                            $confirmation_number = $message['message']['confirm'];
-                            $counter = $message['message']['counter'];
+                        $operation = $exp_activity[1];
+                        $hours_duration = $result->hours_duration;
+                        $final_confirmation = "";
+                        if ($data_to_save[$k]['final_confirmation'] == "yes") {
+                            $final_confirmation = "X";
+                        }
 
-                            if (count($get_data_final_conf) == 0) {
-                                
+                        try {
+                            
+                            $message = $this->approvalToSAP($result->nrp, $hours_duration, $work_order, $operation_no, $created_at, $personnel_number, $operation, $final_confirmation);
 
-                                $update_approval = Approval::find($data_to_save[$k]['approval_id']);
-                                $update_approval->processed = 'approved';
-                                $update_approval->updated_by = $userId;
-                                if ($update_approval->save()) {
-                                    $update_mtc_det = MtcTechnicalDetail::find($update_approval->trx_id);
-                                    $update_mtc_det->status = 'Approved';
-                                    $update_mtc_det->final_confirmation = $data_to_save[$k]['final_confirmation'];
-                                    $update_mtc_det->confirmation_number = $confirmation_number;
-                                    $update_mtc_det->counter = $counter;
-                                    $update_mtc_det->updated_by = $userId;
-                                    if ($update_mtc_det->save()) {
-                                        if ($apv_id_to_summary == '') {
-                                            $apv_id_to_summary .= $update_mtc_det->approval_id;
+                            $count_process = 0;
+                            // return $message;
+                            while ($message['status'] == 'already' && $count_process <= 10) {
+                                $message = $this->approvalToSAP($result->nrp, $hours_duration, $work_order, $operation_no, $created_at, $personnel_number, $operation, $final_confirmation);
+                                $count_process++;
+                            }
+                            
+                            if ($message['status'] == 'failed' || $message['status'] == 'already') {
+                                return response()->json(['status' => 200, 'values' => array('status_process' => 'error', 'message' => $message['message'])]);
+                            } else {
+                                $get_data_final_conf = MtcTechnicalDetail::where('activity', '=', $result->activity)
+                                    ->where('mtc_technical_id', '=', $result->mtc_technical_id)
+                                    ->where('final_confirmation', '=', 'yes')
+                                    ->get();
+
+                                $confirmation_number = $message['message']['confirm'];
+                                $counter = $message['message']['counter'];
+
+                                if (count($get_data_final_conf) == 0) {
+                                    
+
+                                    $update_approval = Approval::find($data_to_save[$k]['approval_id']);
+                                    $update_approval->processed = 'approved';
+                                    $update_approval->updated_by = $userId;
+                                    if ($update_approval->save()) {
+                                        $update_mtc_det = MtcTechnicalDetail::find($update_approval->trx_id);
+                                        $update_mtc_det->status = 'Approved';
+                                        $update_mtc_det->final_confirmation = $data_to_save[$k]['final_confirmation'];
+                                        $update_mtc_det->confirmation_number = $confirmation_number;
+                                        $update_mtc_det->counter = $counter;
+                                        $update_mtc_det->updated_by = $userId;
+                                        if ($update_mtc_det->save()) {
+                                            if ($apv_id_to_summary == '') {
+                                                $apv_id_to_summary .= $update_mtc_det->approval_id;
+                                            } else {
+                                                $apv_id_to_summary .= ',' . $update_mtc_det->approval_id;
+                                            }
+
+                                            $result_values['message'] = "Successfully processed!";
+                                            $result_values['status_process'] = "success";
                                         } else {
-                                            $apv_id_to_summary .= ',' . $update_mtc_det->approval_id;
+                                            return response()->json(['status' => 200, 'values' => array('status_process' => 'error', 'message' => 'Error to Save MTC')]);
                                         }
-
-                                        $result_values['message'] = "Successfully processed!";
-                                        $result_values['status_process'] = "success";
                                     } else {
-                                        return response()->json(['status' => 200, 'values' => array('status_process' => 'error', 'message' => 'Error to Save MTC')]);
+                                        return response()->json(['status' => 200, 'values' => array('status_process' => 'error', 'message' => 'Error to Save Approval')]);
                                     }
                                 } else {
-                                    return response()->json(['status' => 200, 'values' => array('status_process' => 'error', 'message' => 'Error to Save Approval')]);
+                                    $data_for_error[] = $result->activity;
                                 }
-                            } else {
-                                $data_for_error[] = $result->activity;
+
                             }
 
+                        } catch (\Throwable $th) {
+                            return response()->json(['status' => 200, 'values' => array('status_process' => 'error', 'message' => 'Error process data : '.$th)]);
+                            print_r($th);
+                            exit();
+
                         }
-
-                    } catch (\Throwable $th) {
-                        return response()->json(['status' => 200, 'values' => array('status_process' => 'error', 'message' => 'Error process data : '.$th)]);
-                        print_r($th);
-                        exit();
-
                     }
                 }
             }
-        }
 
-        if (count($data_for_error) > 0) {
-            if (count($data_for_error) == count($data_to_save)) {
-                $result_values['message'] = "Data can't to process";
+            if (count($data_for_error) > 0) {
+                if (count($data_for_error) == count($data_to_save)) {
+                    $result_values['message'] = "Data can't to process";
+                } else {
+                    $result_values['message'] = "Successfully processed with error data!";
+                }
+
+                $result_values['status_process'] = "warning";
+                $result_values['warning_data'] = $data_for_error;
+                return response()->json(['status' => 200, 'values' => $result_values]);
             } else {
-                $result_values['message'] = "Successfully processed with error data!";
+                if ($apv_id_to_summary == '') {
+                    return response()->json(['status' => 200, 'values' => array('status_process' => 'error', 'message' => 'Error process data : '.$th)]);
+                } else {
+                    $summary_values = $this->getSummaryMtc($apv_id_to_summary);
+                    $result_values['summary_values'] = $summary_values;
+        
+                    return response()->json(['status' => 200, 'values' => $result_values]);
+                }
             }
-
-            $result_values['status_process'] = "warning";
-            $result_values['warning_data'] = $data_for_error;
-            return response()->json(['status' => 200, 'values' => $result_values]);
-        } else {
-            $summary_values = $this->getSummaryMtc($apv_id_to_summary);
-            $result_values['summary_values'] = $summary_values;
-
-            return response()->json(['status' => 200, 'values' => $result_values]);
-        }
+        */
     }
 
     function approvalToSAP($nrp, $hours_duration, $work_order, $operation_no, $created_at, $personnel_number, $operation, $final_confirmation) {
@@ -3417,8 +3501,8 @@ class ApprovalsController extends BaseController
                     $newMail->created_by = $userId;
                     $newMail->created_at = $currentDateTime;
                     $newMail->updated_at = $currentDateTime;
-
-
+                    
+                    $subject = 'Approval-SalesPrice-' . $Quote . '-' . $name . '-' . $type;
                     $userId = $data_sales_price->approval->employee->user->id;
                     $message = $subject;
                     $url = '/approval-sales-price';
@@ -3837,7 +3921,7 @@ class ApprovalsController extends BaseController
             $newMail->created_at = $currentDateTime;
             $newMail->updated_at = $currentDateTime;
 
-
+            $subject = 'Rejected-SalesPrice-' . $Quote . '-' . $name . '-' . $type;
             $userId = $data_sales_price->approval->employee->user->id;
             $message = $subject;
             $url = '/approval-sales-price';
@@ -5298,4 +5382,413 @@ class ApprovalsController extends BaseController
         $data['message'] = '';
         return $data;
     }
+
+    public function addContracts(Request $request)
+   {
+        $validator = Validator::make($request->all(), [
+            'owner' => 'required|string',
+            'sold_to_party' => 'required|string',
+            'site_triatra' => 'required|string',
+            'quote_number_id_crm' => 'required|string',
+            'contract_number_header_crm_id' => 'required|string',
+            'contract_name' => 'required|string',
+            'business_type' => 'required|string',
+            'transaction_type' => 'required|string',
+            'transaction_sub_type' => 'required|string',
+            'service_category' => 'nullable|string',
+            'currency' => 'required|string',
+            'start_date' => 'required|date_format:Ymd',
+            'expired_date' => 'required|date_format:Ymd',
+            'contract_period' => 'required|integer',
+            'last_billing_period' => 'required|date_format:Ymd',
+            'contract_status' => 'required|string',
+            'attachment_draft_contract' => 'nullable|url',
+            'items' => 'required|array',
+            'items.*.contract_product_number_crm_id' => 'required|string',
+            'items.*.product_type' => 'nullable|string',
+            'items.*.material_type' => 'required|string',
+            'items.*.material_group' => 'required|string',
+            'items.*.part_number' => 'required|string',
+            'items.*.product_name' => 'required|string',
+            'items.*.customer_material_number' => 'required|string',
+            'items.*.unit' => 'required|string',
+            'items.*.product_description' => 'nullable|string',
+            'items.*.storage_location' => 'nullable|string',
+            'items.*.quantity' => 'required|integer',
+            'items.*.quantity_min' => 'required|integer',
+            'items.*.quantity_max' => 'required|integer',
+            'items.*.working_hours' => 'nullable|integer',
+            'items.*.working_period_per_month' => 'nullable|integer',
+            'items.*.manpower_resource' => 'nullable|integer',
+            'items.*.cogs' => 'required|numeric',
+            'items.*.bottom_price' => 'required|numeric',
+            'items.*.standard_price' => 'required|numeric',
+            'items.*.sales_price' => 'required|numeric',
+            'items.*.amount_bottom_price' => 'required|numeric',
+            'items.*.amount_standard_price' => 'required|numeric',
+            'items.*.amount_sales_price' => 'required|numeric',
+            'items.*.tax' => 'required|numeric',
+            'items.*.extended_amount' => 'required|numeric',
+            'items.*.gp_margin_standard_price' => 'required|numeric',
+            'items.*.gp_margin_bottom_price' => 'required|numeric',
+            'items.*.gp_margin_sales_price' => 'required|numeric',
+            'items.*.discount' => 'required|numeric',
+            'items.*.pricing_date' => 'required|date_format:Y-m-d H:i:s',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json(['errors' => $validator->errors()], 422);
+        }
+
+        $get_emp = Employee::where('id', '=', $request->owner)->first();
+
+        if (!$get_emp) {
+            return response()->json([
+                'result' => 'error',
+                'message' => "Employee not found! Please check the owner input."
+            ], 200);
+        }
+
+        $employee_id = $get_emp->id;
+        $created_by = $get_emp->user_id;
+
+        $quote = Quote::where('quote_number_id_crm', $request->quote_number_id_crm)->first();
+
+        if (!$quote) {
+            $quote = Quote::create([
+                'quote_number_id_crm' => $request->quote_number_id_crm,
+                'quote_name_crm' => $request->contract_name,
+                'quote_description' => 'Auto-created from Contract',
+                'currency' => $request->currency,
+                'total_sales_price' => 0,
+                'total_standard_price' => 0,
+                'total_discount' => 0,
+                'total_cogs' => 0,
+                'total_tax' => 0,
+                'total_amount' => 0,
+            ]);
+        }
+
+        DB::connection('crm')->beginTransaction();
+
+        try {
+            $contract = Contracts::create([
+                'created_by' => $created_by,
+                'updated_by' => $created_by,
+                'employee_id' => $employee_id,
+                'quote_id' => $quote->id,
+                'contract_number_header_crm_id' => $request->contract_number_header_crm_id,
+                'contract_name' => $request->contract_name,
+                'business_type' => $request->business_type,
+                'transaction_type' => $request->transaction_type,
+                'transaction_sub_type' => $request->transaction_sub_type,
+                'service_category' => $request->service_category,
+                'currency' => $request->currency,
+                'site_triatra' => $request->site_triatra,
+                'latest_status' => $request->contract_status,
+                'contract_status' => $request->contract_status,
+                'start_date' => $request->start_date,
+                'expired_date' => $request->expired_date,
+                'contract_period' => $request->contract_period,
+                'last_billing_period' => $request->last_billing_period,
+                'attachment_draft_contract' => $request->attachment_draft_contract,
+            ]);
+
+            foreach ($request->items as $item) {
+                ContractProduct::create([
+                    'created_by' => $request->owner,
+                    'updated_by' => $request->owner,
+                    'contract_id' => $contract->id,
+                    'quote_product_id' => $item['quote_product_id'],
+                    'contract_product_number_crm_id' => $item['contract_product_number_crm_id'],
+                    'product_type' => $item['product_type'],
+                    'material_type' => $item['material_type'],
+                    'material_group' => $item['material_group'],
+                    'part_number' => $item['part_number'],
+                    'product_name' => $item['product_name'],
+                    'customer_material_number' => $item['customer_material_number'],
+                    'unit' => $item['unit'],
+                    'product_description' => $item['product_description'] ?? '',
+                    'storage_location' => $item['storage_location'] ?? '',
+                    'quantity' => $item['quantity'],
+                    'quantity_min' => $item['quantity_min'],
+                    'quantity_max' => $item['quantity_max'],
+                    'working_hours' => $item['working_hours'] ?? 0,
+                    'working_period_per_month' => $item['working_period_per_month'] ?? 0,
+                    'manpower_resource' => $item['manpower_resource'] ?? 0,
+                    'cogs' => $item['cogs'],
+                    'bottom_price' => $item['bottom_price'],
+                    'standard_price' => $item['standard_price'],
+                    'sales_price' => $item['sales_price'],
+                    'amount_bottom_price' => $item['amount_bottom_price'],
+                    'amount_standard_price' => $item['amount_standard_price'],
+                    'amount_sales_price' => $item['amount_sales_price'],
+                    'tax' => $item['tax'],
+                    'extended_amount' => $item['extended_amount'],
+                    'gp_margin_standard_price' => $item['gp_margin_standard_price'],
+                    'gp_margin_bottom_price' => $item['gp_margin_bottom_price'],
+                    'gp_margin_sales_price' => $item['gp_margin_sales_price'],
+                    'discount' => $item['discount'],
+                    'pricing_date' => $item['pricing_date'],
+                ]);
+            }
+
+            DB::connection('crm')->commit();
+
+            return response()->json(['message' => 'Contract successfully created'], 201);
+        } catch (\Exception $e) {
+            DB::connection('crm')->rollBack();
+            return response()->json(['error' => $e->getMessage()], 500);
+        }
+    }
+
+    public function RejectContract(Request $request)
+    {
+        $userId = $request->attributes->get('userAuth');
+        $requestData = $request->all();
+        $contractIdList = $requestData['id'];
+        $statusNew = 'rejected';
+        $result = [];
+        
+        for ($s = 0; $s < count($contractIdList); $s++) {
+            $contractId = $contractIdList[$s];
+    
+                $contractData = Contracts::select('approval_id')->Where('approval_id', $contractId)
+                ->first();
+    
+            if (!$contractData) {
+                return response()->json(['status' => 500, 'values' => 'No contract data found!']);
+            }
+    
+            $approvalId = $contractData->approval_id;
+    
+            $approvalData = Approval::select('trx_approvals.*', 'detailData.level')
+                ->where('trx_approvals.id', $approvalId)
+                ->leftJoin('ms_workflow_details as detailData', 'trx_approvals.workflow_detail_id', '=', 'detailData.id')
+                ->first();
+    
+            if (!$approvalData) {
+                return response()->json(['status' => 500, 'values' => 'No approval data found!']);
+            }
+            
+            switch ($approvalData->flow_name) {
+                case 'Price Calculation Request Contract Service':
+                    $trxData = Contracts::where('approval_id', $approvalData->id)->first();
+                    if (!$trxData) {
+                        return response()->json(['status' => 500, 'values' => 'No contract data found!']);
+                    }
+    
+                    $existingData = Approval::findOrFail($approvalId);
+                    $existingData->processed = $statusNew;
+                    $existingData->updated_by = $userId;
+                    $existingData->updated_at = Carbon::now();
+                    $existingData->save();
+                    DB::commit();
+    
+                    $findEmployee = Employee::where('id', $trxData->employee_id)->first();
+                    if (!$findEmployee) {
+                        return response()->json(['status' => 500, 'values' => 'No employee found!']);
+                    }
+
+                    $bodyMail = "
+                    <div style='margin: 20px'>
+                        Dengan hormat,
+                        <br><br>
+                        Pengajuan kontrak $trxData->contract_name dengan nomor kontrak $trxData->contract_number_header_crm_id telah ditolak, silahkan hubungi pihak terkait.
+                        <br><br>
+                        Terima kasih dan Salam Hormat,
+                        <br>
+                    </div>
+                    ";
+    
+                    $currentDateTime = date('Y-m-d H:i:s');
+                    $newMail = new EmailQueue;
+                    $newMail->recipient_email = $findEmployee->office_email;
+                    $newMail->subject = 'Contract Rejected';
+                    $newMail->user_id_target = $findEmployee->user_id;
+                    $newMail->email_body_custom = $bodyMail;
+                    $newMail->action_from = 'approval';
+                    $newMail->status_send = false;
+                    $newMail->created_by = $userId;
+                    $newMail->created_at = $currentDateTime;
+                    $newMail->updated_at = $currentDateTime;
+                    $newMail->save();
+    
+                    $result[] = [
+                        'status' => 200,
+                        'values' => 'Contract Rejected Successfully!',
+                        'trx_id' => $trxData->id,
+                    ];
+    
+                    break;
+                case 'Price Calculation Request Contract Part':
+                        $trxData = Contracts::where('id', $approvalData->id)->first();
+                        dd($trxData);
+                        if (!$trxData) {
+                            return response()->json(['status' => 500, 'values' => 'No contract data found!']);
+                        }
+        
+                        $existingData = Approval::findOrFail($approvalId);
+                        $existingData->processed = $statusNew;
+                        $existingData->updated_by = $userId;
+                        $existingData->updated_at = Carbon::now();
+                        $existingData->save();
+                        DB::commit();
+        
+                        $findEmployee = Employee::where('id', $trxData->employee_id)->first();
+                        if (!$findEmployee) {
+                            return response()->json(['status' => 500, 'values' => 'No employee found!']);
+                        }
+                        dd($trxData);
+        
+                        $bodyMail = "
+                        <div style='margin: 20px'>
+                            Dengan hormat,
+                            <br><br>
+                            Pengajuan kontrak  $trxData->contract_name dengan nomor kontrak $trxData->contract_number_header_crm_id telah ditolak, silahkan hubungi pihak terkait.
+                            <br><br>
+                            Terima kasih dan Salam Hormat,
+                            <br>
+                        </div>
+                        ";
+        
+                        $currentDateTime = date('Y-m-d H:i:s');
+                        $newMail = new EmailQueue;
+                        $newMail->recipient_email = $findEmployee->office_email;
+                        $newMail->subject = 'Contract Rejected';
+                        $newMail->user_id_target = $findEmployee->user_id;
+                        $newMail->email_body_custom = $bodyMail;
+                        $newMail->action_from = 'approval';
+                        $newMail->status_send = false;
+                        $newMail->created_by = $userId;
+                        $newMail->created_at = $currentDateTime;
+                        $newMail->updated_at = $currentDateTime;
+                        $newMail->save();
+        
+                        $result[] = [
+                            'status' => 200,
+                            'values' => 'Contract Rejected Successfully!',
+                            'trx_id' => $trxData->id,
+                        ];
+        
+                        break;
+                default:
+                    break;
+            }
+        }
+    
+        return response()->json(['status' => 200, 'values' => 'Rejected Successfully!']);
+    }
+    
+
+    public function AcceptApprovalForContracts(Request $request)
+    {
+        $userId = $request->attributes->get('userAuth');
+        $requestData = $request->all();
+        $approvalIdList = $requestData['id'];
+        $result = [];
+        // $userId = 4345;
+    
+        for ($s = 0; $s < count($approvalIdList); $s++) {
+            $approvalId = $approvalIdList[$s];
+    
+            $contractData = Contracts::select('approval_id')->where('approval_id', $approvalId)
+                ->first();
+    
+            if (!$contractData) {
+                return response()->json(['status' => 500, 'values' => 'No contract data found!']);
+            }
+    
+            $approvalId = $contractData->approval_id;  
+            
+            $approvalData = Approval::select('trx_approvals.*', 'detailData.level')
+                ->where('trx_approvals.id', $approvalId)
+                ->leftJoin('ms_workflow_details as detailData', 'trx_approvals.workflow_detail_id', '=', 'detailData.id')
+                ->first();
+
+                
+                if (!$approvalData) {
+                    return response()->json(['status' => 500, 'values' => 'No approval data found!']);
+                }
+                
+                if (strpos(strtolower($approvalData->flow_name), 'contract') !== false) {
+                    
+                    $trxData = Contracts::where('approval_id', $approvalData->id)->first();
+                    if (!$trxData) {
+                        return response()->json(['status' => 500, 'values' => 'No contract transaction found!']);
+                    }
+                    
+                    $existingData = Approval::findOrFail($approvalId);
+                    $existingData->processed = 'approved';
+                    $existingData->updated_by = $userId;
+                    $existingData->updated_at = Carbon::now();
+                    $existingData->save();
+                    
+                    DB::commit();
+                    $contractor = Employee::where('user_id', $trxData->created_by)->first();
+                    if (!$contractor) {
+                        return response()->json(['status' => 500, 'values' => 'No contractor found!']);
+                    }
+                
+                    $bodyMail = "
+                    <div style='margin: 20px'>
+                        Dengan hormat,
+                        <br><br>
+                        Pengajuan kontrak $trxData->contract_name dengan nomor $trxData->contract_number_header_crm_id telah disetujui.
+                        <br><br>
+                        Terima kasih dan Salam Hormat,
+                        <br>
+                        </div>
+                        ";
+                        
+                    $currentDateTime = date('Y-m-d H:i:s');
+                    $newMail = new EmailQueue;
+                    $newMail->recipient_email = $contractor->office_email;
+                    $newMail->subject = 'Contract Approved';
+                    $newMail->user_id_target = $contractor->user_id;
+                    $newMail->email_body_custom = $bodyMail;
+                    $newMail->action_from = 'approval';
+                    $newMail->status_send = false;
+                    $newMail->created_by = $userId;
+                    $newMail->created_at = $currentDateTime;
+                    $newMail->updated_at = $currentDateTime;
+                    $newMail->save();
+                    
+                    $result[] = [
+                        'status' => 200,
+                        'values' => 'Contract Approved!',
+                        'trx_id' => $trxData->id,
+                    ];
+            } else {
+                switch ($approvalData->flow_name) {
+                    case 'Price Calculation Request Contract Service':
+                        break;
+                    case 'Price Calculation Request Contract Part':
+                        break;
+                    default:
+                        return response()->json(['status' => 500, 'values' => 'Unknown approval flow']);
+                }
+            }
+        }
+        if (count($result) > 0) {
+            $errors = collect($result)->filter(function ($item) {
+                return isset($item['status']) && $item['status'] != 200;
+            });
+    
+            $errorCount = $errors->count();
+            $totalCount = count($result);
+            
+            if ($errorCount > 0) {
+                return response()->json([
+                    'status' => 500,
+                    'values' => 'Oops! There is an Error.',
+                    'message' => "Error approve $errorCount of $totalCount",
+                    'result' => $result,
+                ]);
+            }
+        }
+
+         return response()->json(['status' => 200, 'values' => 'Success Approved!']);
+    }
+
 }
