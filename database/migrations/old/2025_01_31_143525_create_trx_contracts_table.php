@@ -41,6 +41,7 @@ return new class extends Migration
             $table->string('contract_status', 255);
             $table->string('attachment_draft_contract', 255);
             $table->string('approval_process_contract', 255)->nullable();
+            $table->string('integration_status', 255)->nullable();
 
             // Foreign keys Quote
 
