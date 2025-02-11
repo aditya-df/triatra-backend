@@ -212,7 +212,7 @@
                                 }
                                 
 
-                            } else if ($response['doc_type'] == "ZSP" || $response['doc_type'] == "ZSVH") {
+                            } else if ($response['doc_type'] == "ZSP" || $response['doc_type'] == "ZSVH" || $response['doc_type'] == "ZIP") {
                                 # code...
 
                                 // Sold to Party
