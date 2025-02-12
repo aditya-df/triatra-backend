@@ -2958,6 +2958,12 @@ class ApprovalsController extends BaseController
         $data = $request->all();
         $data_to_save = explode(',', $data['approval_id']);
 
+        $date_now = intval(date('d'));
+
+        if ($date_now < 4) {
+            return response()->json(['status' => 500, 'values' => array('status_process' => 'error', 'message' => 'Sorry, you cannot approve MTC during closing period')]);
+        }
+
         $result_values['message'] = 'start_program';
         $data_for_error = array();
 
@@ -2979,89 +2985,105 @@ class ApprovalsController extends BaseController
         }
         /*------------------------------------------------------------------*/
 
-        if (count($data_to_save) > 0) {
-            for ($k = 0; $k < count($data_to_save); $k++) {
-                try {
-                    $get_mtc_detail_id = MtcTechnicalDetail::where('approval_id', '=', $data_to_save[$k])->first();
-                    $data_counter = explode(',', $get_mtc_detail_id->counter);
+        for ($i = 0; $i < count($data_to_save); $i++) {
+            $create_temp_approval = new TempApproval;
+            $create_temp_approval->created_by = $userId;
+            $create_temp_approval->approval_id = $exp_approval_id[$j];
+            $create_temp_approval->type = 'MTC Tech Cancel';
+            $create_temp_approval->save();
 
-                    for ($i = 0; $i < count($data_counter); $i++) {
-                        if (intval($data_counter[$i]) != 0) {
-                            $config = [
-                                'ashost' => env('SAP_AHOST'),
-                                'sysnr' => env('SAP_SYSNR'),
-                                'client' => env('SAP_CLIENT'),
-                                'user' => env('SAP_USER'),
-                                'passwd' => env('SAP_PASSWORD'),
-                                'trace' => SapConnection::TRACE_LEVEL_OFF,
-                            ];
-
-                            try {
-                                $temp_status = 'on_process';
-
-                                while ($temp_status == 'on_process') {
-                                    $options = [
-                                        'use_function_desc_cache' => false,
-                                    ];
-                                    $c = new SapConnection($config, $options);
-                                    $f = $c->getFunction('BAPI_ALM_CONF_CANCEL');
-
-                                    $result_query = $f->invoke([
-                                        'CONFIRMATION' => $get_mtc_detail_id->confirmation_number,
-                                        'CONFIRMATIONCOUNTER' => $data_counter[$i],
-                                        'POSTGDATE' => date('Ymd'),
-                                        'CONFTEXT' => $get_mtc_detail_id->cancellation_reason
-                                    ]);
-
-
-                                    if (trim($result_query['RETURN']['NUMBER']) != 000) {
-                                        $c->close();
-                                        // return response()->json(['status' => 500, 'values' => array('message' => $result_query['RETURN']['NUMBER'].' | '.$result_query['RETURN']['MESSAGE'])]);
-                                    } else {
-                                        $f_commit = $c->getFunction("BAPI_TRANSACTION_COMMIT");
-                                        $f_commit->invoke();
-
-                                        $c->close();
-
-                                        $temp_status = 'success';
-
-                                    }
-                                }
-                            } catch (\Exception $error) {
-                                return $error;
-                            }
-                        }
-                    }
-
-                    // print_r($get_mtc_detail_id->counter); exit();
-
-
-                    $update_mtc_det = MtcTechnicalDetail::find($get_mtc_detail_id->id);
-                    $update_mtc_det->status = 'Canceled';
-                    $update_mtc_det->updated_by = $userId;
-                    $update_mtc_det->save();
-
-                    $updated_apv = Approval::find($get_mtc_detail_id->approval_id);
-                    $updated_apv->processed = 'approved';
-                    $updated_apv->updated_by = $userId;
-                    $updated_apv->save();
-
-                    $result_values['message'] = "Successfully processed!";
-                    $result_values['status_process'] = "success";
-                } catch (\Exception $error) {
-                    // print_r($error);
-                    return response()->json(['status' => 200, 'values' => array('status_process' => 'error', 'message' => 'Error Process Saving : ' . $error)]);
-
-                }
-            }
-        } else {
-            return response()->json(['status' => 200, 'values' => array('status_process' => 'error', 'message' => "No Data to Process", 'summary_values' => $summary_values)]);
+            $update_approval = Approval::where('id', '=', $create_temp_approval->approval_id)->update(['processed' => 'cronjob_process']);
+            $update_approval = MtcTechnicalDetail::where('approval_id', '=', $create_temp_approval->approval_id)->update(['status_reason' => 'onprogress']);
         }
 
-        $summary_values = $this->getSummaryMtc($data['approval_id']);
-        $result_values['summary_values'] = $summary_values;
+        return response()->json(['status' => 200, 'values' => array('status_process' => 'success', 'message' => 'Success. Your approval is in waiting list. Please check gradually')]);
+        exit();
 
-        return response()->json(['status' => 200, 'values' => $result_values]);
+        /* OLD Script may be will be delete
+            if (count($data_to_save) > 0) {
+                for ($k = 0; $k < count($data_to_save); $k++) {
+                    try {
+                        $get_mtc_detail_id = MtcTechnicalDetail::where('approval_id', '=', $data_to_save[$k])->first();
+                        $data_counter = explode(',', $get_mtc_detail_id->counter);
+
+                        for ($i = 0; $i < count($data_counter); $i++) {
+                            if (intval($data_counter[$i]) != 0) {
+                                $config = [
+                                    'ashost' => env('SAP_AHOST'),
+                                    'sysnr' => env('SAP_SYSNR'),
+                                    'client' => env('SAP_CLIENT'),
+                                    'user' => env('SAP_USER'),
+                                    'passwd' => env('SAP_PASSWORD'),
+                                    'trace' => SapConnection::TRACE_LEVEL_OFF,
+                                ];
+
+                                try {
+                                    $temp_status = 'on_process';
+
+                                    while ($temp_status == 'on_process') {
+                                        $options = [
+                                            'use_function_desc_cache' => false,
+                                        ];
+                                        $c = new SapConnection($config, $options);
+                                        $f = $c->getFunction('BAPI_ALM_CONF_CANCEL');
+
+                                        $result_query = $f->invoke([
+                                            'CONFIRMATION' => $get_mtc_detail_id->confirmation_number,
+                                            'CONFIRMATIONCOUNTER' => $data_counter[$i],
+                                            'POSTGDATE' => date('Ymd'),
+                                            'CONFTEXT' => $get_mtc_detail_id->cancellation_reason
+                                        ]);
+
+
+                                        if (trim($result_query['RETURN']['NUMBER']) != 000) {
+                                            $c->close();
+                                            // return response()->json(['status' => 500, 'values' => array('message' => $result_query['RETURN']['NUMBER'].' | '.$result_query['RETURN']['MESSAGE'])]);
+                                        } else {
+                                            $f_commit = $c->getFunction("BAPI_TRANSACTION_COMMIT");
+                                            $f_commit->invoke();
+
+                                            $c->close();
+
+                                            $temp_status = 'success';
+
+                                        }
+                                    }
+                                } catch (\Exception $error) {
+                                    return $error;
+                                }
+                            }
+                        }
+
+                        // print_r($get_mtc_detail_id->counter); exit();
+
+
+                        $update_mtc_det = MtcTechnicalDetail::find($get_mtc_detail_id->id);
+                        $update_mtc_det->status = 'Canceled';
+                        $update_mtc_det->updated_by = $userId;
+                        $update_mtc_det->save();
+
+                        $updated_apv = Approval::find($get_mtc_detail_id->approval_id);
+                        $updated_apv->processed = 'approved';
+                        $updated_apv->updated_by = $userId;
+                        $updated_apv->save();
+
+                        $result_values['message'] = "Successfully processed!";
+                        $result_values['status_process'] = "success";
+                    } catch (\Exception $error) {
+                        // print_r($error);
+                        return response()->json(['status' => 200, 'values' => array('status_process' => 'error', 'message' => 'Error Process Saving : ' . $error)]);
+
+                    }
+                }
+            } else {
+                return response()->json(['status' => 200, 'values' => array('status_process' => 'error', 'message' => "No Data to Process", 'summary_values' => $summary_values)]);
+            }
+
+            $summary_values = $this->getSummaryMtc($data['approval_id']);
+            $result_values['summary_values'] = $summary_values;
+
+            return response()->json(['status' => 200, 'values' => $result_values]);
+        */
     }
 
     public function rejectCancelMtcTechnical(Request $request)
