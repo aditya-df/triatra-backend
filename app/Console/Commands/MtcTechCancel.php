@@ -150,9 +150,9 @@ class MtcTechCancel extends Command
                         $update_mtc_det->updated_by = $userId;
                         
                         if ($get_mtc_detail_id->counter != 0) {
-                            $update_approval = MtcTechnicalDetail::where('approval_id', '=', $data_to_save[$k]['approval_id'])->update(['status_reason' => 'substracted']);
+                            $update_approval = MtcTechnicalDetail::where('approval_id', '=', $data_to_save[$k])->update(['status_reason' => 'substracted']);
                         } else {
-                            $update_approval = MtcTechnicalDetail::where('approval_id', '=', $data_to_save[$k]['approval_id'])->update(['status_reason' => 'canceled']);
+                            $update_approval = MtcTechnicalDetail::where('approval_id', '=', $data_to_save[$k])->update(['status_reason' => 'canceled']);
                         }
 
                         $update_mtc_det->save();
