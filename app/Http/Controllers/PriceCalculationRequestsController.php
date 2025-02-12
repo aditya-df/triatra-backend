@@ -2861,6 +2861,90 @@ class PriceCalculationRequestsController extends Controller
         return response()->json(['data' => $data], 200);
     }
 
+    private function buildCustomWhereClauseContracts($filterObj, $related)
+    {
+        $filterObj = is_string($filterObj) ? json_decode($filterObj, true) : $filterObj;
+        $rules = $filterObj['rules'];
+        $combinator = $filterObj['combinator'];
+
+        $conditions = collect($rules)->map(function ($rule) use ($related) {
+            if (isset($rule['rules'])) {
+                // Handle nested rules
+                $nestedConditions = $this->buildCustomWhereClauseContracts($rule, $related);
+                return "($nestedConditions)";
+            } else {
+                $field = $rule['field'];
+                $value = $rule['value'];
+                $operator = $rule['operator'];
+                $condition = '';
+
+                // Cari model dan field yang sesuai dari $related
+                $modelField = null;
+                foreach ($related as $rel) {
+                    if (in_array($field, $rel['fields'])) {
+                        $modelField = "{$rel['model']}.$field";
+                        break;
+                    }
+                }
+
+                // Jika tidak ditemukan, gunakan ms_customer_storages sebagai default
+                if (!$modelField) {
+                    $modelField = "contracts.$field";
+                }
+
+                switch ($operator) {
+                    case '=':
+                        $operatorValue = '=';
+                        break;
+                    case '!=':
+                        $operatorValue = '<>';
+                        break;
+                    case '>':
+                        $operatorValue = '>';
+                        break;
+                    case '<':
+                        $operatorValue = '<';
+                        break;
+                    case '>=':
+                        $operatorValue = '>=';
+                        break;
+                    case '<=':
+                        $operatorValue = '<=';
+                        break;
+                    case 'contains':
+                        $operatorValue = 'LIKE';
+                        $condition = "$modelField LIKE '%$value%'";
+                        break;
+                    case 'beginsWith':
+                        $operatorValue = 'LIKE';
+                        $condition = "$modelField LIKE '$value%'";
+                        break;
+                    case 'endsWith':
+                        $operatorValue = 'LIKE';
+                        $condition = "$modelField LIKE '%$value'";
+                        break;
+                    case 'null':
+                        $operatorValue = 'IS';
+                        $condition = "$modelField IS NULL";
+                        break;
+                    case 'notNull':
+                        $operatorValue = 'IS NOT';
+                        $condition = "$modelField IS NOT NULL";
+                        break;
+                    // Tambahkan kasus lain sesuai kebutuhan
+                }
+
+                if ($condition) {
+                    return $condition;
+                } else {
+                    return "$modelField $operatorValue '$value'";
+                }
+            }
+        });
+
+        return $conditions->implode(" $combinator ");
+    }
+
     public function getListContractTransaction(Request $request)
     {
         date_default_timezone_set('Asia/Jakarta');
@@ -2966,7 +3050,7 @@ class PriceCalculationRequestsController extends Controller
     
                 $whereCondition = '';
                 if ($filters) {
-                    $whereCondition = $this->buildCustomWhereClause($filters, $related);
+                    $whereCondition = $this->buildCustomWhereClauseContracts($filters, $related);
                 }
     
                 $countQuery = "
