@@ -256,108 +256,124 @@ class ApprovalsController extends BaseController
 
     public function countTotalAllApproval(Request $request, $month, $year)
     {
-            $userId = $request->attributes->get('userAuth');
-            $date_start = date('Y-m-d', strtotime($year . '-' . $month . '-01'));
-            $date_end = date('Y-m-d', strtotime($date_start . 'last day of this month'));
-
-            // $date_start = $date_start." 00:00:01";
-            // $date_start = $date_start." 00:00:01";
-
-            // find nrp
-            $findNrp = User::where('id', $userId)->first();
-            if (!$findNrp) {
-                return response()->json(['status' => 500, 'values' => 'No User found!']);
-            }
-
-            // Find the employee by NRP
-            $findEmployee = Employee::where('nrp', $findNrp->username)->first();
-            if (!$findEmployee) {
-                return response()->json(['status' => 500, 'values' => 'No employee found!']);
-            }
-
-            // Check organization assignments
-            $findOra = OrganizationAssignment::where([
-                'employee_id' => $findEmployee->id,
+        $userId = $request->attributes->get('userAuth');
+        $date_start = date('Y-m-d', strtotime($year . '-' . $month . '-01'));
+        $date_end = date('Y-m-d', strtotime($date_start . 'last day of this month'));
+        // $userId = 4374;
+    
+        // Find nrp
+        $findNrp = User::where('id', $userId)->first();
+        if (!$findNrp) {
+            return response()->json(['status' => 500, 'values' => 'No User found!']);
+        }
+    
+        // Find the employee by NRP
+        $findEmployee = Employee::where('nrp', $findNrp->username)->first();
+        if (!$findEmployee) {
+            return response()->json(['status' => 500, 'values' => 'No employee found!']);
+        }
+    
+        // Check organization assignments
+        $findOra = OrganizationAssignment::where([
+            'employee_id' => $findEmployee->id,
             'default_ora' => true,
             'end_date' => null
         ])->first();
         if (!$findOra) {
             return response()->json(['status' => 500, 'values' => 'No assignment found!']);
         }
-
+    
         // Build the custom SQL query for count
         $dataResult = [];
-
-        // get all flow data
+    
+        // Get all flow data
         $flowDatas = Flow::get();
-
+    
         $pcrController = new PriceCalculationRequestsController($this->globalController);
         $listTypePCR = $pcrController->listTypePCR($request, $month, $year);
         $listTypePCRData = $listTypePCR->getData();
-
+    
+        $contractController = new PriceCalculationRequestsController($this->globalController);
+        $listTypeContract = $contractController->listCategoryTransaction($request, $month, $year);
+        $listTypeContractData = $listTypeContract->getData();
+    
         $spkController = new WorkOrderLettersController($this->globalController);
         $listTypeSPK = $spkController->listTypeSPK($request, $month, $year);
         $listTypeSPKData = $listTypeSPK->getData();
-
+    
         $outstandingApprovalPjb = 0;
         if ($findOra->position->sname) {
             $purchaseAgreementController = new PurchaseAgreementController($this->globalController);
             $outstandingApprovalPjb = $purchaseAgreementController->countApprovalOutstanding($findEmployee->id, $findOra->position->sname);
         }
-
-        // query total data of each flow
+    
+        // Query total data of each flow
         foreach ($flowDatas as $flow) {
             if ($month == 0 && $year == 0) {
                 $countQuery = "
-                        SELECT
-                            COUNT(*) AS total
-                        FROM
-                            trx_approvals
-                        LEFT JOIN
-                            trx_organization_assignments AS oraApproval ON trx_approvals.ora_id = oraApproval.id
-                        LEFT JOIN
-                            ms_workflow_details AS statusApproval ON trx_approvals.workflow_detail_id = statusApproval.id
-                        WHERE trx_approvals.ora_id = " . $findOra->id . " AND trx_approvals.processed = 'waiting' AND trx_approvals.flow_name = '" . $flow->flow_name . "';
-                    ";
+                    SELECT COUNT(*) AS total
+                    FROM trx_approvals
+                    LEFT JOIN trx_organization_assignments AS oraApproval ON trx_approvals.ora_id = oraApproval.id
+                    LEFT JOIN ms_workflow_details AS statusApproval ON trx_approvals.workflow_detail_id = statusApproval.id
+                    WHERE trx_approvals.ora_id = " . $findOra->id . " 
+                    AND trx_approvals.processed = 'waiting' 
+                    AND trx_approvals.flow_name = '" . $flow->flow_name . "';
+                ";
             } else {
                 $countQuery = "
-                        SELECT
-                            COUNT(*) AS total
-                        FROM
-                            trx_approvals
-                        LEFT JOIN
-                            trx_organization_assignments AS oraApproval ON trx_approvals.ora_id = oraApproval.id
-                        LEFT JOIN
-                            ms_workflow_details AS statusApproval ON trx_approvals.workflow_detail_id = statusApproval.id
-                        WHERE trx_approvals.ora_id = " . $findOra->id . " AND trx_approvals.processed = 'waiting' AND trx_approvals.flow_name = '" . $flow->flow_name . "' AND MONTH(trx_approvals.created_at) = " . $month . " AND YEAR(trx_approvals.created_at) = " . $year . "";
+                    SELECT COUNT(*) AS total
+                    FROM trx_approvals
+                    LEFT JOIN trx_organization_assignments AS oraApproval ON trx_approvals.ora_id = oraApproval.id
+                    LEFT JOIN ms_workflow_details AS statusApproval ON trx_approvals.workflow_detail_id = statusApproval.id
+                    WHERE trx_approvals.ora_id = " . $findOra->id . " 
+                    AND trx_approvals.processed = 'waiting' 
+                    AND trx_approvals.flow_name = '" . $flow->flow_name . "' 
+                    AND MONTH(trx_approvals.created_at) = " . $month . " 
+                    AND YEAR(trx_approvals.created_at) = " . $year . "";
             }
-
-
+    
             // Get the total count of records that match the filter criteria
             $totalCount = DB::connection('main')->select($countQuery)[0]->total;
-
+    
             if (str_contains($flow->flow_name, 'Price Calculation Request')) {
                 foreach ($listTypePCRData->data->result as $typePCR) {
-                    if ($flow->flow_name == 'Price Calculation Request ' . $typePCR->label) {
+                    if (str_contains($flow->flow_name, $typePCR->label)) {
                         $totalCount = $typePCR->count;
                     }
                 }
             }
-
+    
+            if (str_contains($flow->flow_name, 'Contract - Contract Service')) {
+                foreach ($listTypeContractData->data->result as $typeContract) {
+                    if (str_contains($flow->flow_name, $typeContract->label)) {
+                        $totalCount = $typeContract->count;
+                    }
+                }
+            }
+    
+            if (str_contains($flow->flow_name, 'Contract - Contract Part')) {
+                foreach ($listTypeContractData->data->result as $typeContract) {
+                    if (str_contains($flow->flow_name, $typeContract->label)) {
+                        $totalCount = $typeContract->count;
+                    }
+                }
+            }
+    
             if ($flow->flow_name == 'Surat Perintah Kerja') {
                 $totalCount = $listTypeSPKData->data->total_count;
             }
-
+    
             if ($flow->flow_name == 'PJB') {
                 $totalCount = $outstandingApprovalPjb["totalPjb"] + $outstandingApprovalPjb["totalAddendum"];
             }
-
-            // place result at array
+    
             $dataResult[] = ['flow' => $flow->flow_name, 'total' => $totalCount, 'icon' => $flow->icon];
         }
-
+    
         return response()->json(['status' => 200, 'values' => $dataResult]);
     }
+    
+    
 
     public function showAllTablePresence(Request $request)
     {
@@ -5549,60 +5565,38 @@ class ApprovalsController extends BaseController
         $contractIdList = $requestData['id'];
         $statusNew = 'rejected';
         $result = [];
-        // $userId = 4106;
-        
-        for ($s = 0; $s < count($contractIdList); $s++) {
-            $contractId = $contractIdList[$s];
+        // $userId = 4345;
+    
+        DB::beginTransaction();
+    
+        try {
+            for ($s = 0; $s < count($contractIdList); $s++) {
+                $contractId = $contractIdList[$s];
     
                 $contractData = Contracts::select('approval_id')->Where('approval_id', $contractId)
-                ->first();
+                    ->first();
     
-            if (!$contractData) {
-                return response()->json(['status' => 500, 'values' => 'No contract data found!']);
-            }
+                if (!$contractData) {
+                    return response()->json(['status' => 500, 'values' => 'No contract data found!']);
+                }
     
-            $approvalId = $contractData->approval_id;
+                $approvalId = $contractData->approval_id;
     
-            $approvalData = Approval::select('trx_approvals.*', 'detailData.level')
-                ->where('trx_approvals.id', $approvalId)
-                ->leftJoin('ms_workflow_details as detailData', 'trx_approvals.workflow_detail_id', '=', 'detailData.id')
-                ->first();
+                $approvalData = Approval::select('trx_approvals.*', 'detailData.level')
+                    ->where('trx_approvals.id', $approvalId)
+                    ->leftJoin('ms_workflow_details as detailData', 'trx_approvals.workflow_detail_id', '=', 'detailData.id')
+                    ->first();
     
-            if (!$approvalData) {
-                return response()->json(['status' => 500, 'values' => 'No approval data found!']);
-            }
-            switch ($approvalData->flow_name) {
-                case 'Price Calculation Request Contract Service':
-                    $trxData = Contracts::where('approval_id', $approvalData->id)->first();
-                    if (!$trxData) {
-                        return response()->json(['status' => 500, 'values' => 'No contract data found!']);
-                    }
+                if (!$approvalData) {
+                    return response()->json(['status' => 500, 'values' => 'No approval data found!']);
+                }
     
-                    $existingData = Approval::findOrFail($approvalId);
-                    $existingData->processed = $statusNew;
-                    $existingData->updated_by = $userId;
-                    $existingData->updated_at = Carbon::now();
-                    $existingData->save();
-                    DB::commit();
+                if ($approvalData->processed === 'approved') {
+                    return response()->json(['status' => 400, 'values' => 'Contract is already approved and cannot be rejected.']);
+                }
     
-                    $findEmployee = Employee::where('id', $trxData->employee_id)->first();
-                    if (!$findEmployee) {
-                        return response()->json(['status' => 500, 'values' => 'No employee found!']);
-                    }
-
-                    $resultContract = $this->rejectContract($existingData, $userId, $approvalData);
-                    if ($resultContract) {
-                        $result[] = $resultContract;
-                    }
-    
-                    $result[] = [
-                        'status' => 200,
-                        'values' => 'Contract Rejected Successfully!',
-                        'trx_id' => $trxData->id,
-                    ];
-    
-                    break;
-                case 'Price Calculation Request Contract Part':
+                switch ($approvalData->flow_name) {
+                    case 'Contract - Contract Service':
                         $trxData = Contracts::where('approval_id', $approvalData->id)->first();
                         if (!$trxData) {
                             return response()->json(['status' => 500, 'values' => 'No contract data found!']);
@@ -5614,17 +5608,17 @@ class ApprovalsController extends BaseController
                         $existingData->updated_at = Carbon::now();
                         $existingData->save();
                         DB::commit();
-                        
+        
                         $findEmployee = Employee::where('id', $trxData->employee_id)->first();
                         if (!$findEmployee) {
                             return response()->json(['status' => 500, 'values' => 'No employee found!']);
                         }
-
+    
                         $resultContract = $this->rejectContract($existingData, $userId, $approvalData);
-                            if ($resultContract) {
-                                $result[] = $resultContract;
-                            }
-
+                        if ($resultContract) {
+                            $result[] = $resultContract;
+                        }
+                        
                         $result[] = [
                             'status' => 200,
                             'values' => 'Contract Rejected Successfully!',
@@ -5632,13 +5626,50 @@ class ApprovalsController extends BaseController
                         ];
         
                         break;
-                default:
-                    break;
-            }
-        }
+                    case 'Contract - Contract Part':
+                        $trxData = Contracts::where('approval_id', $approvalData->id)->first();
+                        if (!$trxData) {
+                            return response()->json(['status' => 500, 'values' => 'No contract data found!']);
+                        }
     
-        return response()->json(['status' => 200, 'values' => 'Rejected Successfully!']);
+                        $existingData = Approval::findOrFail($approvalId);
+                        $existingData->processed = $statusNew;
+                        $existingData->updated_by = $userId;
+                        $existingData->updated_at = Carbon::now();
+                        $existingData->save();
+    
+                        $findEmployee = Employee::where('id', $trxData->employee_id)->first();
+                        if (!$findEmployee) {
+                            return response()->json(['status' => 500, 'values' => 'No employee found!']);
+                        }
+    
+                        $resultContract = $this->rejectContract($existingData, $userId, $approvalData);
+                        if ($resultContract) {
+                            $result[] = $resultContract;
+                        }
+    
+                        $result[] = [
+                            'status' => 200,
+                            'values' => 'Contract Rejected Successfully!',
+                            'trx_id' => $trxData->id,
+                        ];
+    
+                        break;
+                    default:
+                        break;
+                }
+            }
+    
+            DB::commit();
+    
+            return response()->json(['status' => 200, 'values' => 'Rejected Successfully!']);
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return response()->json(['status' => 500, 'values' => 'Error: ' . $e->getMessage()]);
+        }
     }
+    
+
     
     public function AcceptApprovalForContracts(Request $request)
     {
@@ -5784,9 +5815,9 @@ class ApprovalsController extends BaseController
                     ];
             } else {
                 switch ($approvalData->flow_name) {
-                    case 'Price Calculation Request Contract Service':
+                    case 'Contract - Contract Service':
                         break;
-                    case 'Price Calculation Request Contract Part':
+                    case 'Contract - Contract Part':
                         break;
                     default:
                         return response()->json(['status' => 500, 'values' => 'Unknown approval flow']);
@@ -5859,10 +5890,8 @@ class ApprovalsController extends BaseController
         $payload = array(
             'kre_validity_to' => null,
             'kre_pricing_date' => null,
-            'kre_contract_status' => 5,
-            'kre_lead_time' => null,
-            'kre_delivery_term' => null,
-            'kre_waranty' => null,
+            'kre_approval_status' => 5,
+            'kre_triatra_contract_number' => null,
             'kre_url_attachment' => null,
         );
         $payload = json_encode($payload);
@@ -5881,7 +5910,7 @@ class ApprovalsController extends BaseController
             'Content-type: application/json',
             'Authorization: Bearer ' . $token
         ));
-    
+
         $response3 = curl_exec($ch);
         if (curl_errno($ch)) {
             $existingData->processed = 'waiting';
@@ -5934,28 +5963,28 @@ class ApprovalsController extends BaseController
         $existingDataContract->save();
     
         // Create Annotation
-        // $payload = array(
-        //     'subject' => $latest_status,
-        //     'isdocument' => false,
-        //     'notetext' => "Contract Approval Process for " . $existingDataContract->contract_number_header_crm_id . " has been rejected by " . $existingDataContract->quote->approval->organization->position->sname,
-        //     'objectid_kre_contract_header@odata.bind' => "/kre_contract_headers(kre_contract_header_id='" . $existingDataContract->contract_number_header_crm_id . "')",
-        //     'objecttypecode' => "kre_contract_header"
-        // );
+        $payload = array(
+            'subject' => $latest_status,
+            'isdocument' => false,
+            'notetext' => "Contract Approval Status for " . $existingDataContract->contract_number_header_crm_id . " has been rejected by " . $existingDataContract->quote->approval->organization->position->sname,
+            'objectid_kre_contract@odata.bind' => "/kre_contracts (kre_contract_number='" . $existingDataContract->contract_number_header_crm_id . "')",
+            'objecttypecode' => "kre_contract"
+        );
         
-        // $payload = json_encode($payload);
+        $payload = json_encode($payload);
     
-        // $url = SystemConfig::where('id', '73')->first()->value; //dev&prod
-        // $ch = curl_init();
+        $url = SystemConfig::where('id', '73')->first()->value; //dev&prod
+        $ch = curl_init();
     
-        // curl_setopt($ch, CURLOPT_URL, $url);
-        // curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-        // curl_setopt($ch, CURLOPT_CUSTOMREQUEST, 'POST');
-        // curl_setopt($ch, CURLOPT_POSTFIELDS, $payload);
-        // curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
-        // curl_setopt($ch, CURLOPT_HTTPHEADER, array(
-        //     'Content-type: application/json',
-        //     'Authorization: Bearer ' . $token
-        // ));
+        curl_setopt($ch, CURLOPT_URL, $url);
+        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+        curl_setopt($ch, CURLOPT_CUSTOMREQUEST, 'POST');
+        curl_setopt($ch, CURLOPT_POSTFIELDS, $payload);
+        curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+        curl_setopt($ch, CURLOPT_HTTPHEADER, array(
+            'Content-type: application/json',
+            'Authorization: Bearer ' . $token
+        ));
     
         $response3 = curl_exec($ch);
         if (curl_errno($ch)) {
@@ -6149,11 +6178,9 @@ class ApprovalsController extends BaseController
         $payload = array(
             'kre_validity_to' => null,
             'kre_pricing_date' => null,
-            'kre_contract_status' => 2, // Confirmed
-            'kre_lead_time' => null,
-            'kre_delivery_term' => null,
-            'kre_waranty' => null,
+            'kre_approval_status' => 2, // Confirmed
             'kre_url_attachment' => null,
+            'kre_triatra_contract_number' => null,
         );
         $payload = json_encode($payload);
 
@@ -6224,41 +6251,41 @@ class ApprovalsController extends BaseController
         $existingDataContract->save();
 
         // Create Annotation
-        // $payload = array(
-        //     'subject' => $latest_status,
-        //     'isdocument' => false,
-        //     'notetext' => "Contract Approval Process for " . $existingDataContract->contract_number_header_crm_id . " has been approved by " . $existingDataContract->quote->approval->organization->position->sname,
-        //     'objectid_kre_contract_header@odata.bind' => "/kre_contract_headers(kre_contract_header_id='" . $existingDataContract->contract_number_header_crm_id . "')",
-        //     'objecttypecode' => "kre_contract_header"
-        // );
-        // $payload = json_encode($payload);
+        $payload = array(
+            'subject' => $latest_status,
+            'isdocument' => false,
+            'notetext' => "Contract Approval Stattus for " . $existingDataContract->contract_number_header_crm_id . " has been approved by " . $existingDataContract->quote->approval->organization->position->sname,
+            'objectid_kre_contract@odata.bind' => "/kre_contracts (kre_contract_number='" . $existingDataContract->contract_number_header_crm_id . "')",
+            'objecttypecode' => "kre_contract"
+        );
+        $payload = json_encode($payload);
 
-        // $url = SystemConfig::where('id', '73')->first()->value; //dev&prod
-        // $ch = curl_init();
+        $url = SystemConfig::where('id', '73')->first()->value; //dev&prod
+        $ch = curl_init();
 
-        // curl_setopt($ch, CURLOPT_URL, $url);
-        // curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-        // curl_setopt($ch, CURLOPT_CUSTOMREQUEST, 'POST');
-        // curl_setopt($ch, CURLOPT_POSTFIELDS, $payload);
-        // curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
-        // curl_setopt($ch, CURLOPT_HTTPHEADER, array(
-        //     'Content-type: application/json',
-        //     'Authorization: Bearer ' . $token
-        // ));
+        curl_setopt($ch, CURLOPT_URL, $url);
+        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+        curl_setopt($ch, CURLOPT_CUSTOMREQUEST, 'POST');
+        curl_setopt($ch, CURLOPT_POSTFIELDS, $payload);
+        curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+        curl_setopt($ch, CURLOPT_HTTPHEADER, array(
+            'Content-type: application/json',
+            'Authorization: Bearer ' . $token
+        ));
 
-        // $response3 = curl_exec($ch);
-        // if (curl_errno($ch)) {
-        //     $existingData->processed = 'waiting';
-        //     $existingData->save();
+        $response3 = curl_exec($ch);
+        if (curl_errno($ch)) {
+            $existingData->processed = 'waiting';
+            $existingData->save();
 
-        //     $data['status'] = 500;
-        //     $data['result'] = $resultError;
-        //     $data['message'] = $errorMessage . 'cURL Create Annotation error: ' . curl_error($ch);
-        //     return $data;
-        // }
+            $data['status'] = 500;
+            $data['result'] = $resultError;
+            $data['message'] = $errorMessage . 'cURL Create Annotation error: ' . curl_error($ch);
+            return $data;
+        }
 
-        // curl_close($ch);
-        // $decode3 = json_decode($response3);
+        curl_close($ch);
+        $decode3 = json_decode($response3);
 
         if (isset($decode3->error)) {
             $existingDataContract->update([

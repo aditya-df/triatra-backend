@@ -3094,11 +3094,11 @@ class PriceCalculationRequestsController extends Controller
     
                 $queryContractService = "SELECT count(*) as total
                         FROM `main-db`.trx_approvals as approvals
-                        WHERE approvals.flow_name = 'Price Calculation Request Contract Service'
+                        WHERE approvals.flow_name = 'Contract - Contract Service'
                        ";
                 $queryContractPart = "SELECT count(*) as total
                         FROM `main-db`.trx_approvals as approvals
-                        WHERE approvals.flow_name = 'Price Calculation Request Contract Part'
+                        WHERE approvals.flow_name = 'Contract - Contract Part'
                ";
     
                 $count_data_contract_service = DB::connection('main')->select($queryContractService);
@@ -3409,112 +3409,39 @@ class PriceCalculationRequestsController extends Controller
                     $sortVal = $pagination['sortVal'] ?? 'asc';
                     $filters = $pagination['filters'] ?? '{}';
                     $transactionType = ucwords(strtolower($pagination['transactionType'] ?? 'Contract'));
-                    $isApproval = $pagination['isApproval'] ?? true;
     
                     $filters = json_decode($filters, true);
     
-                    $specialWhere = null;
                     $data_user = $this->globalController->get_info_user($auth->userId);
     
                     $workLocation = $data_user['findOra']->work_location_id;
-                    $position = $data_user['findOra']->position_id;
                     $seeAllDataLocation = SystemConfig::where('id', 26)->first();
-    
-                    if (!empty($ids)) {
-                        $specialWhere = "contracts.id IN (" . implode(',', array_map('intval', $ids)) . ")";
-                    }
-    
-                    $related = [
-                        [
-                            'model' => 'approvals',
-                            'fields' => ['flow_name', 'processed'],
-                        ],
-                        [
-                            'model' => 'work_locations',
-                            'fields' => ['sname'],
-                        ],
-                        [
-                            'model' => 'employees',
-                            'fields' => ['full_name'],
-                        ],
-                        [
-                            'model' => 'quotes',
-                            'fields' => [
-                                'employee_id',
-                                'customer_id',
-                                'work_location_id',
-                                'opportunity_id_crm',
-                                'quote_number_id_crm',
-                                'quote_id_crm',
-                                'quote_no_crm',
-                                'quote_name_crm',
-                                'quote_description',
-                                'business_type',
-                                'transaction_type',
-                                'transaction_sub_type',
-                                'service_category',
-                                'job_type',
-                                'topic',
-                                'material_group',
-                                'serial_number',
-                                'total_sales_price',
-                                'total_tax',
-                                'total_extended_amount',
-                                'total_discount',
-                                'total_gp_margin_sales_price',
-                                'approval_process_sales_price',
-                                'currency',
-                                'quote_status_crm',
-                                'quote_status_reason_crm'
-                            ],
-                        ]
-                    ];
     
                     $whereCondition = '';
                     if ($filters) {
                         $filterObj = json_decode($filters, true);
-                        $whereCondition = $this->buildCustomWhereClause($filterObj, $related);
+                        $whereCondition = $this->buildCustomWhereClause($filterObj, []);
                     }
     
                     $fieldValues = array_column($columns, 'field');
     
+                    // Query SQL yang sesuai dengan permintaan
                     $dataQuery = "
                     SELECT DISTINCT
-                        contracts.*,
-                        quotes.employee_id, quotes.customer_id, quotes.work_location_id, quotes.opportunity_id_crm,
-                        quotes.quote_number_id_crm, quotes.quote_id_crm, quotes.quote_no_crm, quotes.quote_name_crm,
-                        quotes.quote_description, quotes.business_type, quotes.transaction_type, quotes.transaction_sub_type,
-                        quotes.service_category, quotes.job_type, quotes.topic, quotes.material_group, quotes.serial_number,
-                        quotes.total_sales_price, quotes.total_tax, quotes.total_extended_amount, quotes.total_discount,
-                        quotes.total_gp_margin_sales_price, quotes.approval_process_sales_price, quotes.currency,
-                        quotes.quote_status_crm, quotes.quote_status_reason_crm,
-                        approvals.flow_name, approvals.processed, approvals.updated_at,
-                        work_locations.sname,
-                        employees.full_name,
-                        CASE 
-                            WHEN approvals.processed = 'approved' THEN CONCAT(approver.full_name, ' - ', approver_positions.sname)
-                            ELSE NULL
-                        END AS approved_by,
-                        CASE 
-                            WHEN approvals.processed = 'rejected' THEN CONCAT(approver.full_name, ' - ', approver_positions.sname)
-                            ELSE NULL
-                        END AS rejected_by,
-                        CASE 
-                            WHEN contracts.integration_status = 'fully_integrated_crm' THEN CONCAT(submitter.full_name, ' - ', contracts.latest_status)
-                            ELSE NULL
-                        END AS submitted_by,
-                        CASE 
-                            WHEN approvals.processed = 'approved' THEN approvals.updated_at
-                            ELSE NULL
-                        END AS approved_at,
-                        CASE 
-                            WHEN approvals.processed = 'rejected' THEN approvals.updated_at
-                            ELSE NULL
-                        END AS rejected_at,
-                        CASE 
-                            WHEN contracts.integration_status = 'fully_integrated_crm' THEN contracts.updated_at
-                            ELSE NULL
-                        END AS submitted_at
+                        contracts.id,
+                        contracts.contract_name,
+                        contracts.contract_number_header_crm_id,
+                        contracts.transaction_type,
+                        contracts.currency,
+                        contracts.contract_number_header_crm_id, 
+                        contracts.legal_contract_number,          
+                        contracts.contract_name,                  
+                        contracts.transaction_sub_type,           
+                        contracts.service_category,               
+                        quotes.opportunity_id_crm,
+                        quotes.quote_number_id_crm,               
+                        approvals.flow_name,                      
+                        customers.company_name AS customer_name   
                     FROM
                         trx_contracts AS contracts
                     LEFT JOIN
@@ -3522,66 +3449,17 @@ class PriceCalculationRequestsController extends Controller
                     LEFT JOIN
                         `main-db`.trx_approvals AS approvals ON contracts.approval_id = approvals.id
                     LEFT JOIN
-                        `main-db`.ms_workflow_details AS workflow_details ON approvals.workflow_detail_id = workflow_details.id
-                    LEFT JOIN
-                        `main-db`.ms_work_locations AS work_locations ON quotes.work_location_id = work_locations.id
-                    LEFT JOIN
-                        `main-db`.ms_employees AS employees ON quotes.employee_id = employees.id
-                    LEFT JOIN
-                        `main-db`.ms_employees AS approver ON approvals.updated_by = approver.user_id
-                    LEFT JOIN
-                        `main-db`.ms_employees AS submitter ON contracts.updated_by = submitter.user_id
-                    LEFT JOIN
-                        `main-db`.trx_organization_assignments AS approver_ora ON approver_ora.id = approvals.ora_id
-                    LEFT JOIN
-                        `main-db`.ms_positions AS approver_positions ON approver_ora.position_id = approver_positions.id
-                    LEFT JOIN
-                        `main-db`.trx_organization_assignments AS submitter_ora ON submitter_ora.employee_id = submitter.id";
+                        `customer-db`.ms_customers AS customers ON quotes.customer_id = customers.id
+                    WHERE
+                        contracts.transaction_type = '$transactionType'";
     
-                    $conditions = [];
-                    if ($whereCondition)
-                        $conditions[] = $whereCondition;
-                    if ($specialWhere)
-                        $conditions[] = $specialWhere;
-                    else {
-                        if ($workLocation != $seeAllDataLocation->value) {
-                            $conditions[] = "quotes.work_location_id = $workLocation";
-                        }
-                    }
-                    $conditions[] = "quotes.transaction_type = '$transactionType'";
-    
-                    if (count($conditions) > 0) {
-                        $dataQuery .= " WHERE " . implode(" AND ", $conditions);
+                    if ($whereCondition) {
+                        $dataQuery .= " AND " . $whereCondition;
                     }
     
                     $dataQuery .= " ORDER BY $sortCol $sortVal";
     
                     $ContractsData = DB::connection('crm')->select($dataQuery);
-    
-                    $positionMap = collect(explode('|', SystemConfig::where('id', '87')->first()->value))
-                        ->mapWithKeys(function ($pair) {
-                            $cleanedPair = array_map(function ($item) {
-                                return str_replace("\u{00a0}", ' ', trim($item));
-                            }, explode(':', $pair));
-    
-                            return [$cleanedPair[0] => $cleanedPair[1]];
-                        })
-                        ->toArray();
-    
-                    $ContractsData = array_map(function ($item) use ($positionMap) {
-                        if (isset($item->submitted_by)) {
-                            $item->submitted_by = preg_replace('/ - Submitted by /', ' - ', $item->submitted_by);
-    
-                            if (preg_match('/^(.*?) - (.*)$/', $item->submitted_by, $matches)) {
-                                $name = $matches[1];
-                                $position = $matches[2];
-    
-                                $position = $positionMap[$position] ?? $position;
-                                $item->submitted_by = "$name - $position";
-                            }
-                        }
-                        return $item;
-                    }, $ContractsData);
     
                     $workbook = new Spreadsheet();
                     $worksheet = $workbook->getActiveSheet();
@@ -3657,18 +3535,7 @@ class PriceCalculationRequestsController extends Controller
                     return response()->json(['status' => 500, 'values' => $data_user['values']]);
                 }
     
-                $contract_name = $parameter["contract_name"] ?? null;
-                $transaction_type = $parameter["transaction_type"] ?? null;
-                $transaction_sub_type = $parameter["transaction_sub_type"] ?? null;
-                $service_category = $parameter["service_category"] ?? null;
-                $currency = $parameter["currency"] ?? null;
-                $site_triatra = $parameter["site_triatra"] ?? null;
-                $start_date = $parameter["start_date"] ?? null;
-                $expired_date = $parameter["expired_date"] ?? null;
-                $contract_period = $parameter["contract_period"] ?? null;
-                $last_billing_period = $parameter["last_billing_period"] ?? null;
-                $contract_target = $parameter["contract_target"] ?? null;
-                $contract_status = $parameter["contract_status"] ?? null;
+                $legal_contract_number = $parameter["legal_contract_number"] ?? null;
     
                 if ($request->hasFile('attachment_draft_contract')) {
                     $attachment = $request->file('attachment_draft_contract');
@@ -3708,19 +3575,7 @@ class PriceCalculationRequestsController extends Controller
                 }
     
                 $contract->update([
-                    'contract_name' => $contract_name,
-                    'transaction_type' => $transaction_type,
-                    'transaction_sub_type' => $transaction_sub_type,
-                    'service_category' => $service_category,
-                    'currency' => $currency,
-                    'site_triatra' => $site_triatra,
-                    'start_date' => $start_date,
-                    'expired_date' => $expired_date,
-                    'contract_period' => $contract_period,
-                    'last_billing_period' => $last_billing_period,
-                    'contract_target' => $contract_target,
-                    'contract_status' => $contract_status,
-                    'attachment_draft_contract' => $attachmentPath, 
+                    'legal_contract_number' => $legal_contract_number,
                     'updated_at' => Carbon::now(),
                     'updated_by' => $userId,
                 ]);
@@ -4018,18 +3873,13 @@ class PriceCalculationRequestsController extends Controller
                     $dateTimeNow = new DateTime();
                     $dateTimeNow->setTimezone(new DateTimeZone('UTC'));
                     $formattedDateTime = $dateTimeNow->format('Y-m-d\TH:i:s\Z');
-
+                    
                     // Update Contract
                     $payload = array(
                         'kre_validity_to' => $valid_through,
                         'kre_pricing_date' => $formattedDateTime,
-                        'kre_contract_status' => 3, // Approved
-                        'kre_lead_time' => $leadtime,
-                        'kre_delivery_term' => $delivery_term,
-                        'kre_waranty' => $warranty,
-                        'kre_url_attachment' => $contract->attachment_quote_lembar_2,
-                        'kre_detail_component_data' => $detail_component_data,
-                        'kre_spesification' => $specification,
+                        'kre_approval_status' => 2, // Approved
+                        'kre_url_attachment' => $contract->attachment_draft_contract,
                     );
                     $payload = json_encode($payload);
 
@@ -4062,7 +3912,7 @@ class PriceCalculationRequestsController extends Controller
                             'updated_by' => $userId,
                             'integration_status' => 'fail to crm',
                         ]);
-
+                        
                         $data['result'] = "error crm : " . $decode3->error->message;
                         $data['message'] = 'Failed to update Contract!';
                         return response()->json(['data' => $data], 500);
@@ -4086,9 +3936,9 @@ class PriceCalculationRequestsController extends Controller
                     $payload = array(
                         'subject' => $latest_status,
                         'isdocument' => false,
-                        'notetext' => "Standard Price for " . $contract->contract_header_id_crm . " has been calculated and submitted to CRM Dynamics365 by " . $contract->quote->approval->organization->position->sname,
-                        'objectid_kre_price_calculation_request_header@odata.bind' => "/kre_price_calculation_request_headers(kre_contract_header_id='" . $contract->contract_header_id_crm . "')",
-                        'objecttypecode' => "kre_price_calculation_request_header"
+                        'notetext' => "Contract Approval Status for " . $contract->contract_header_id_crm . " has been approved by " . $contract->quote->approval->organization->position->sname,
+                        'objectid_kre_contract@odata.bind' => "/kre_contracts (kre_contract_number='" . $contract->contract_header_id_crm . "')",
+                        'objecttypecode' => "kre_contract"
                     );
                     $payload = json_encode($payload);
 
