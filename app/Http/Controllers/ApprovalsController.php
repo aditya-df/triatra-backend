@@ -2988,7 +2988,7 @@ class ApprovalsController extends BaseController
         for ($i = 0; $i < count($data_to_save); $i++) {
             $create_temp_approval = new TempApproval;
             $create_temp_approval->created_by = $userId;
-            $create_temp_approval->approval_id = $exp_approval_id[$j];
+            $create_temp_approval->approval_id = $data_to_save[$i];
             $create_temp_approval->type = 'MTC Tech Cancel';
             $create_temp_approval->save();
 
