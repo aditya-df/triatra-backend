@@ -128,15 +128,15 @@ class MtcTechCancel extends Command
 
                                 if ($temp_status == 'on_process') {
                                     $status_process = 'error';
-                                    $update_data_temp = TempApproval::where('approval_id', '=', $data_to_save[$k]['approval_id'])->update(['error_status' => 'Error Process SAP : ' . $result_query['RETURN']]);
-                                    $update_approval = MtcTechnicalDetail::where('approval_id', '=', $data_to_save[$k]['approval_id'])->update(['status_reason' => 'failed']);
+                                    $update_data_temp = TempApproval::where('approval_id', '=', $data_to_save[$k])->update(['error_status' => 'Error Process SAP : ' . $result_query['RETURN']]);
+                                    $update_approval = MtcTechnicalDetail::where('approval_id', '=', $data_to_save[$k])->update(['status_reason' => 'failed']);
                                     $errorCount++;
                             
                                 }
                             } catch (\Exception $error) {
                                 $status_process = 'error';
-                                $update_data_temp = TempApproval::where('approval_id', '=', $data_to_save[$k]['approval_id'])->update(['error_status' => 'Error Process Saving : ' . $error]);
-                                $update_approval = MtcTechnicalDetail::where('approval_id', '=', $data_to_save[$k]['approval_id'])->update(['status_reason' => 'failed']);
+                                $update_data_temp = TempApproval::where('approval_id', '=', $data_to_save[$k])->update(['error_status' => 'Error Process Saving : ' . $error]);
+                                $update_approval = MtcTechnicalDetail::where('approval_id', '=', $data_to_save[$k])->update(['status_reason' => 'failed']);
                                 $errorCount++;
                             }
                         }
@@ -169,8 +169,8 @@ class MtcTechCancel extends Command
                     
                 } catch (\Exception $error) {
                     $errorCount++;
-                    $update_data_temp = TempApproval::where('approval_id', '=', $data_to_save[$k]['approval_id'])->update(['error_status' => 'Error Process Saving : ' . $error]);
-                    $update_approval = MtcTechnicalDetail::where('approval_id', '=', $data_to_save[$k]['approval_id'])->update(['status_reason' => 'failed']);
+                    $update_data_temp = TempApproval::where('approval_id', '=', $data_to_save[$k])->update(['error_status' => 'Error Process Saving : ' . $error]);
+                    $update_approval = MtcTechnicalDetail::where('approval_id', '=', $data_to_save[$k])->update(['status_reason' => 'failed']);
 
                 }
             }
