@@ -63,6 +63,7 @@ class MtcTechUpload extends Command
         $data_upload_mtc = TempMtcUpload::where('type', '=', 'MTC Tech')
                                         ->where('error_status', '=', null)
                                         ->limit(50)
+                                        ->orderBy('id', 'asc')
                                         ->get()->toArray();
         
         for ($m=0; $m < count($data_upload_mtc); $m++) { 
