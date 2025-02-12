@@ -21,6 +21,7 @@ use App\Http\Models\MtcTechnicalWorkHour;
 use App\Http\Models\MtcTechnicalBackdate;
 use App\Http\Models\WorkHour;
 use App\Http\Models\WorkHourDetail;
+use App\Http\Models\WorkLocation;
 use App\Http\Models\OrderNumber;
 use App\Http\Controllers\TransactionApprovalTrait;
 
@@ -90,8 +91,11 @@ class MtcTechUpload extends Command
                 } else {
                     // return $time_stop; exit();
                     if (date("Y-m-d", strtotime($work_date)) >= $start_date_allow && date("Y-m-d", strtotime($work_date)) <= $finish_date_allow) {
+                        $get_location_id = WorkLocation::where('sname', 'LIKE', "'".$site_code."%'")->first();
+
                         $check_ord_no = OrderNumber::where('order_number', '=', $order_no)
                                                    ->where('status', '=', 'REL')
+                                                   ->where('work_location_id', '=', $get_location_id->id)
                                                    ->get();
                                                    
                         if (count($check_ord_no) == 0) {
