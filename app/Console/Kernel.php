@@ -28,7 +28,8 @@ class Kernel extends ConsoleKernel
         Commands\SyncDataOrderNumber ::class,
         Commands\UpdateActRevenueOrdNo ::class,
         Commands\MtcTechUpload ::class,
-        Commands\MtcTechApproval ::class
+        Commands\MtcTechApproval ::class,
+        Commands\MtcTechCancel ::class
     ];
 
     /**
@@ -48,6 +49,8 @@ class Kernel extends ConsoleKernel
         $schedule->command('TicketNumber:data-change')->everyMinute();
         $schedule->command('Etc:delete-photo')->daily();
         $schedule->command('OrderNumber:data-sync')->everytenMinutes();
+        $schedule->command('Mtc:mtc-tech-upload')->everyFiveMinutes();
+        $schedule->command('Mtc:mtc-tech-approval')->everyFiveMinutes();
     }
 
     protected function commands()
