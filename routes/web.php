@@ -301,7 +301,6 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     $router->post('/pcr/export-data', [
         'uses' => 'PriceCalculationRequestsController@exportData',
     ]);
-    
 
     // Contract - Contract Part and Service
     $router->post('/contracts/index', [
@@ -323,7 +322,7 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
             'access:PRICE CALCULATION ORDINARY - UPDATE',
             'access:APPROVAL MONITORING - INDEX'
         ],
-        'uses' => 'ApprovalsController@RejectContract',
+        'uses' => 'ApprovalsController@RejectForContract',
     ]);
 
     $router->post('/contracts/approve-approval', [
@@ -354,6 +353,11 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     ]);
 
     $router->post('/contracts/submit/{id}', [
+        'middleware' => [
+            'access:PRICE CALCULATION GENERAL OVERHAUL - UPDATE',
+            'access:PRICE CALCULATION JOB ORDER - UPDATE',
+            'access:PRICE CALCULATION ORDINARY - UPDATE'
+        ],
         'uses' => 'PriceCalculationRequestsController@submitContracts',
     ]);
 
