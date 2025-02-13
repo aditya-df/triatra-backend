@@ -62,6 +62,7 @@ class MtcTechCancel extends Command
         $data_approval = TempApproval::where('type', '=', 'MTC Tech Cancel')
                                      ->where('error_status', '=', null)
                                      ->limit(50)
+                                     ->orderBy('id', 'asc')
                                      ->get()->toArray();
         
         $data_to_save = array();
