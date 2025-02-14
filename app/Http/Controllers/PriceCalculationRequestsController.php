@@ -143,6 +143,8 @@ class PriceCalculationRequestsController extends Controller
                                 return response()->json(['data' => $data], 200);
                             }
 
+                            $contract_number_header_id_crm = $parameter["contract_number_header_id_crm"] ?? null;
+
                             $existingQuote = Quote::where("quote_number_id_crm", $parameter["quote_number_id_crm"])->first();
 
                             $save_quote = $existingQuote ?: new Quote;
@@ -208,6 +210,18 @@ class PriceCalculationRequestsController extends Controller
                             $save_pcr->created_by = $save_quote->created_by;
                             $save_pcr->latest_status = "Submitted by Sales";
 
+                            if ($contract_number_header_id_crm != null) {
+                                $get_contract = Contracts::where('contract_number_header_crm_id', '=', $contract_number_header_id_crm)->first();
+                                if ($get_contract) {
+                                    $save_pcr->contract_id = $get_contract->id;
+                                } else {
+                                    $data['result'] = 'error';
+                                    $data['message'] = "Contract not found!, please check contract_number_header_id_crm input";
+
+                                    return response()->json(['data' => $data], 200);
+                                }
+                            }
+
                             if ($save_quote->save()) {
                                 $save_pcr->quote_id = $save_quote->id;
                                 $save_pcr->save();
@@ -257,6 +271,7 @@ class PriceCalculationRequestsController extends Controller
                                     $pcr_product_id_crm = $item_product[$i]["pcr_product_id_crm"];
                                     $serial_number_product = $item_product[$i]["serial_number_product"];
                                     $uom = $item_product[$i]["uom"];
+                                    $contract_product_number_id_crm = $item_product[$i]["contract_product_number_id_crm"] ?? null;
 
                                     $existingQuoteProduct = QuoteProduct::where('quote_product_id_crm', $quote_product_id_crm)->first();
                                     $save_quote_product = $existingQuoteProduct ?: new QuoteProduct;
@@ -286,6 +301,12 @@ class PriceCalculationRequestsController extends Controller
                                     $save_pcr_product->pcr_product_id_crm = $pcr_product_id_crm;
                                     $save_pcr_product->quantity = $quantity;
                                     $save_pcr_product->uom = $uom;
+
+                                    if ($contract_product_number_id_crm != null) {
+                                        $get_contract_product = ContractProduct::where('contract_product_number_crm_id', '=', $contract_product_number_id_crm)->first();
+                                        $save_pcr_product->contract_product_id = $get_contract_product->id;
+                                    }
+
                                     $save_pcr_product->save();
                                 }
                                 $data['result'] = $save_pcr->id;
@@ -1108,7 +1129,7 @@ class PriceCalculationRequestsController extends Controller
                     return response()->json(['status' => 500, 'values' => $data_user['values']]);
                 }
 
-                $pcr = PriceCalculationRequest::with(['quote.employee', 'quote.customer', 'quote.workLocation', 'products.quoteProduct'])
+                $pcr = PriceCalculationRequest::with(['quote.employee', 'quote.customer', 'quote.workLocation', 'contract', 'products.quoteProduct'])
                     ->where('id', $id)
                     ->first();
 
@@ -1149,7 +1170,7 @@ class PriceCalculationRequestsController extends Controller
                 $workLocation = $data_user['findOra']->work_location_id;
                 $seeAllDataLocation = SystemConfig::where('id', 26)->first();
 
-                $pcr = PriceCalculationRequest::with(['quote.employee', 'quote.customer', 'quote.workLocation', 'products.quoteProduct'])
+                $pcr = PriceCalculationRequest::with(['quote.employee', 'quote.customer', 'quote.workLocation', 'contract', 'products.quoteProduct'])
                     ->where('id', $id)
                     ->first();
 
@@ -1173,20 +1194,33 @@ class PriceCalculationRequestsController extends Controller
                     return response()->json(['data' => $data], 404);
                 }
 
-                $gpMargin = GrossProfitMargin::where('work_location_id', $pcr->quote->work_location_id)
-                    ->where('transaction_type_id', $transactionType->id)
-                    ->whereDate('valid_from', '<=', Carbon::today())
-                    ->whereDate('valid_to', '>=', Carbon::today())
-                    ->where('status', 'active')
-                    ->first();
+                $transactionTypesForMatrixGP = SystemConfig::where('id', 96)->first();
 
-                if (!$gpMargin) {
-                    $data['result'] = NULL;
-                    $data['message'] = 'No GP Margin data found!';
-                    return response()->json(['data' => $data], 404);
+                $transactionTypeMappings = [];
+                foreach (explode(',', $transactionTypesForMatrixGP->value) as $item) {
+                    $transactionTypeMappings[] = $item;
                 }
 
-                $data = ['pcr' => $pcr, 'gpMargin' => $gpMargin];
+                if ($pcr->contract_id == null) {
+                    if (!in_array($pcr->quote->transaction_type, $transactionTypeMappings)) {
+                        $gpMargin = GrossProfitMargin::where('work_location_id', $pcr->quote->work_location_id)
+                            ->where('transaction_type_id', $transactionType->id)
+                            ->whereDate('valid_from', '<=', Carbon::today())
+                            ->whereDate('valid_to', '>=', Carbon::today())
+                            ->where('status', 'active')
+                            ->first();
+
+                        if (!$gpMargin) {
+                            $data['result'] = NULL;
+                            $data['message'] = 'No GP Margin data found!';
+                            return response()->json(['data' => $data], 404);
+                        }
+
+                        $data = ['pcr' => $pcr, 'gpMargin' => $gpMargin];
+                    } else
+                        $data = ['pcr' => $pcr];
+                } else
+                    $data = ['pcr' => $pcr];
 
                 return response()->json(['data' => $data], 200);
             } else {
@@ -3548,20 +3582,20 @@ class PriceCalculationRequestsController extends Controller
                         'filters' => '{}',
                         'transactionType' => 'Contract'
                     ]);
-    
+
                     $columns = $pagination['columns'];
                     $sortCol = $pagination['sortCol'] ?? 'id';
                     $sortVal = $pagination['sortVal'] ?? 'asc';
                     $filters = $pagination['filters'] ?? '{}';
                     $transactionType = ucwords(strtolower($pagination['transactionType'] ?? 'Contract'));
-    
+
                     $filters = json_decode($filters, true);
-    
+
                     $data_user = $this->globalController->get_info_user($auth->userId);
-    
+
                     $workLocation = $data_user['findOra']->work_location_id;
                     $seeAllDataLocation = SystemConfig::where('id', 26)->first();
-    
+
                     $whereCondition = '';
                     if ($filters) {
                         $filterObj = json_decode($filters, true);
@@ -3569,7 +3603,7 @@ class PriceCalculationRequestsController extends Controller
                     }
 
                     $fieldValues = array_column($columns, 'field');
-    
+
                     // Query SQL yang sesuai dengan permintaan
                     $dataQuery = "
                     SELECT DISTINCT
@@ -3597,7 +3631,7 @@ class PriceCalculationRequestsController extends Controller
                         `customer-db`.ms_customers AS customers ON quotes.customer_id = customers.id
                     WHERE
                         contracts.transaction_type = '$transactionType'";
-    
+
                     if ($whereCondition) {
                         $dataQuery .= " AND " . $whereCondition;
                     }
@@ -3605,7 +3639,7 @@ class PriceCalculationRequestsController extends Controller
                     $dataQuery .= " ORDER BY $sortCol $sortVal";
 
                     $ContractsData = DB::connection('crm')->select($dataQuery);
-    
+
                     $workbook = new Spreadsheet();
                     $worksheet = $workbook->getActiveSheet();
 
@@ -3662,9 +3696,9 @@ class PriceCalculationRequestsController extends Controller
             return response()->json(['status' => 401, 'message' => 'Authorization Required!']);
         }
     }
-    
-    
-    public function saveContracts(Request $request, $id) 
+
+
+    public function saveContracts(Request $request, $id)
     {
         date_default_timezone_set('Asia/Jakarta');
         $bearerToken = $request->bearerToken();
@@ -3679,20 +3713,20 @@ class PriceCalculationRequestsController extends Controller
                 if ($data_user['status'] == 500) {
                     return response()->json(['status' => 500, 'values' => $data_user['values']]);
                 }
-    
+
                 $legal_contract_number = $parameter["legal_contract_number"] ?? null;
-    
+
                 if ($request->hasFile('attachment_draft_contract')) {
                     $attachment = $request->file('attachment_draft_contract');
                     $request->validate([
                         'attachment_draft_contract' => 'mimes:pdf,jpeg,png,jpg|max:10240'  // Ukuran maksimal 10MB
                     ]);
-                    
-                    $attachmentPath = $attachment->store('contract_drafts', 'public'); 
+
+                    $attachmentPath = $attachment->store('contract_drafts', 'public');
                 } else {
-                    $attachmentPath = null; 
+                    $attachmentPath = null;
                 }
-    
+
                 $workLocation = $data_user['findOra']->work_location_id;
                 $seeAllDataLocation = SystemConfig::where('id', 26)->first();
 
@@ -3739,7 +3773,7 @@ class PriceCalculationRequestsController extends Controller
             return response()->json(['data' => $data], 401);
         }
     }
-    
+
 
     public function getDetailMonitoring(Request $request, $id)
     {
@@ -3816,7 +3850,7 @@ class PriceCalculationRequestsController extends Controller
                 $contract_status = $parameter['contract_status'] ?? null;
                 $attachment_draft_contract = $parameter['attachment_draft_contract'] ?? null;
                 $approval_process_contract = $parameter['approval_process_contract'] ?? null;
-                
+
 
                 $workLocation = $data_user['findOra']->work_location_id;
                 $seeAllDataLocation = SystemConfig::where('id', 26)->first();
@@ -3940,7 +3974,7 @@ class PriceCalculationRequestsController extends Controller
 
                 $data['product'] = $dataProduct;
 
-                if ((($contract->quote->transaction_type == "Contract Service" || $contract->quote->transaction_type == "Contract Part") )) {
+                if ((($contract->quote->transaction_type == "Contract Service" || $contract->quote->transaction_type == "Contract Part"))) {
                     $data['result'] = "Please review your form and complete all required fields before submitting your price calculation. Let's make sure everything is accurate!";
                     $data['message'] = 'Oops! It looks like some fields are missing.';
                     return response()->json(['data' => $data], 400);
@@ -4018,7 +4052,7 @@ class PriceCalculationRequestsController extends Controller
                     $dateTimeNow = new DateTime();
                     $dateTimeNow->setTimezone(new DateTimeZone('UTC'));
                     $formattedDateTime = $dateTimeNow->format('Y-m-d\TH:i:s\Z');
-                    
+
                     // Update Contract
                     $payload = array(
                         'kre_validity_to' => $valid_through,
@@ -4057,7 +4091,7 @@ class PriceCalculationRequestsController extends Controller
                             'updated_by' => $userId,
                             'integration_status' => 'fail to crm',
                         ]);
-                        
+
                         $data['result'] = "error crm : " . $decode3->error->message;
                         $data['message'] = 'Failed to update Contract!';
                         return response()->json(['data' => $data], 500);
