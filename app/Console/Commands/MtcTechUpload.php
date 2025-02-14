@@ -21,6 +21,7 @@ use App\Http\Models\MtcTechnicalWorkHour;
 use App\Http\Models\MtcTechnicalBackdate;
 use App\Http\Models\WorkHour;
 use App\Http\Models\WorkHourDetail;
+use App\Http\Models\WorkLocation;
 use App\Http\Models\OrderNumber;
 use App\Http\Controllers\TransactionApprovalTrait;
 
@@ -63,6 +64,7 @@ class MtcTechUpload extends Command
         $data_upload_mtc = TempMtcUpload::where('type', '=', 'MTC Tech')
                                         ->where('error_status', '=', null)
                                         ->limit(50)
+                                        ->orderBy('id', 'asc')
                                         ->get()->toArray();
         
         for ($m=0; $m < count($data_upload_mtc); $m++) { 
@@ -89,8 +91,11 @@ class MtcTechUpload extends Command
                 } else {
                     // return $time_stop; exit();
                     if (date("Y-m-d", strtotime($work_date)) >= $start_date_allow && date("Y-m-d", strtotime($work_date)) <= $finish_date_allow) {
+                        $get_location_id = WorkLocation::where('sname', 'LIKE', $site_code."%")->first();
+
                         $check_ord_no = OrderNumber::where('order_number', '=', $order_no)
                                                    ->where('status', '=', 'REL')
+                                                   ->where('work_location_id', '=', $get_location_id->id)
                                                    ->get();
                                                    
                         if (count($check_ord_no) == 0) {
@@ -266,6 +271,7 @@ class MtcTechUpload extends Command
                             
                                         $existingData = MtcTechnicalDetail::findOrFail($new_detail_mtc_tech->id);
                                         $existingData->approval_id = $san['values']->id;
+                                        $existingData->status_reason = 'Submitted';
                                         $existingData->save();
                             
                                         // print_r($san);exit();

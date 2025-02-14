@@ -50,6 +50,7 @@ class ContractProduct extends Model
         "gp_margin_sales_price",
         'discount',
         'pricing_date',
+        'integration_status'
     ];
 
     protected $connection = 'crm';
