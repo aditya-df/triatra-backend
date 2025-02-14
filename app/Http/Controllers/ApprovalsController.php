@@ -5700,7 +5700,7 @@ class ApprovalsController extends BaseController
         $count_error = 0;
 
         $userId = $request->attributes->get('userAuth');
-        $userId = 4352;
+        // $userId = 4352;
 
         /*------------------------------------------------------------------*/
         /* get info user login in Global
@@ -5907,6 +5907,7 @@ class ApprovalsController extends BaseController
                 $update_contract = $existingDataContract;
                 $update_contract->latest_status = $next_status;
                 $update_contract->updated_by = $userId;
+                $update_contract->save();
 
                 if ($update_quote->save()) {
 
@@ -6055,7 +6056,7 @@ class ApprovalsController extends BaseController
         $count_error = 0;
 
         $userId = $request->attributes->get('userAuth');
-        $userId = 4352;
+        // $userId = 4352;
 
         /*------------------------------------------------------------------*/
         /* get info user login in Global */
