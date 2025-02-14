@@ -346,15 +346,19 @@ class ApprovalsController extends BaseController
             if (str_contains($flow->flow_name, 'Contract - Contract Service')) {
                 foreach ($listTypeContractData->data->result as $typeContract) {
                     if (str_contains($flow->flow_name, $typeContract->label)) {
-                        $totalCount = $typeContract->count;
+                        if ($typeContract->processed === 'waiting') {
+                            $totalCount = $typeContract->count;
+                        }
                     }
                 }
             }
-    
+        
             if (str_contains($flow->flow_name, 'Contract - Contract Part')) {
                 foreach ($listTypeContractData->data->result as $typeContract) {
                     if (str_contains($flow->flow_name, $typeContract->label)) {
-                        $totalCount = $typeContract->count;
+                        if ($typeContract->processed === 'waiting') {
+                            $totalCount = $typeContract->count;
+                        }
                     }
                 }
             }
@@ -373,8 +377,6 @@ class ApprovalsController extends BaseController
         return response()->json(['status' => 200, 'values' => $dataResult]);
     }
     
-    
-
     public function showAllTablePresence(Request $request)
     {
         $userId = $request->attributes->get('userAuth');
