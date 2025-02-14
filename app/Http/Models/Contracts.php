@@ -63,6 +63,11 @@ class Contracts extends Model
         return $this->belongsTo(Customer::class, 'customer_id', 'id');
     }
 
+    public function employee()
+    {
+        return $this->belongsTo(Employee::class, 'employee_id', 'id');
+    }
+
     // // assosiation
     // public function user()
     // {
