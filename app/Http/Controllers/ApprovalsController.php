@@ -3209,7 +3209,7 @@ class ApprovalsController extends BaseController
         $data_user = $this->globalController->get_info_user($userId);
 
         if ($data_user['status'] == 500) {
-            return response()->json(['status' => 500, 'values' => $data_user['values']]);
+            return response()->json(['status' => 500, 'values' => $data_user['values']]);   
         }
 
         $approval_id = explode(",", $data['approval_id']);
@@ -5536,7 +5536,7 @@ class ApprovalsController extends BaseController
                     'created_by' => $get_emp->user_id, 
                     'updated_by' => $get_emp->user_id,  
                     'contract_id' => $contract->id,
-                    'quote_product_id' => $item['quote_product_id'],
+                    'quote_product_id' => $item['contract_product_number_crm_id'],
                     'contract_product_number_crm_id' => $item['contract_product_number_crm_id'],
                     'product_type' => $item['product_type'],
                     'material_type' => $item['material_type'],
@@ -5580,113 +5580,469 @@ class ApprovalsController extends BaseController
     }
 
 
+    // public function RejectForContractSalahhhhhhhh(Request $request)
+    // {
+    //     $userId = $request->attributes->get('userAuth');
+    //     $requestData = $request->all();
+    //     $contractIdList = $requestData['id'];
+    //     $statusNew = 'rejected';
+    //     $result = [];
+        
+    //     DB::beginTransaction();
+    
+    //     try {
+    //         for ($s = 0; $s < count($contractIdList); $s++) {
+    //             $contractId = $contractIdList[$s];
+    
+    //             $contractData = Contracts::select('approval_id')->Where('approval_id', $contractId)
+    //                 ->first();
+    
+    //             if (!$contractData) {
+    //                 return response()->json(['status' => 500, 'values' => 'No contract data found!']);
+    //             }
+    
+    //             $approvalId = $contractData->approval_id;
+    
+    //             $approvalData = Approval::select('trx_approvals.*', 'detailData.level')
+    //                 ->where('trx_approvals.id', $approvalId)
+    //                 ->leftJoin('ms_workflow_details as detailData', 'trx_approvals.workflow_detail_id', '=', 'detailData.id')
+    //                 ->first();
+    
+    //             if (!$approvalData) {
+    //                 return response()->json(['status' => 500, 'values' => 'No approval data found!']);
+    //             }
+    
+    //             if ($approvalData->processed === 'approved') {
+    //                 return response()->json(['status' => 400, 'values' => 'Contract is already approved and cannot be rejected.']);
+    //             }
+    
+    //             switch ($approvalData->flow_name) {
+    //                 case 'Contract - Contract Service':
+    //                     $trxData = Contracts::where('approval_id', $approvalData->id)->first();
+    //                     if (!$trxData) {
+    //                         return response()->json(['status' => 500, 'values' => 'No contract data found!']);
+    //                     }
+                        
+    //                     $findEmployee = Employee::where('id', $trxData->employee_id)->first();
+    //                     if (!$findEmployee) {
+    //                         return response()->json(['status' => 500, 'values' => 'No employee found!']);
+    //                     }
+
+    //                     $existingData = Approval::findOrFail($approvalId);
+                        
+    //                     $resultContract = $this->rejectContract($existingData, $userId, $approvalData);
+    //                     if ($resultContract) {
+    //                         $result[] = $resultContract;
+    //                     }
+    //                     $existingData->processed = $statusNew;
+    //                     $existingData->updated_by = $userId;
+    //                     $existingData->updated_at = Carbon::now();
+    //                     $existingData->save();
+    //                     DB::commit();
+    //                     $result[] = [
+    //                         'status' => 200,
+    //                         'values' => 'Contract Rejected Successfully!',
+    //                         'trx_id' => $trxData->id,
+    //                     ];
+        
+    //                     break;
+    //                 case 'Contract - Contract Part':
+    //                     $trxData = Contracts::where('approval_id', $approvalData->id)->first();
+    //                     if (!$trxData) {
+    //                         return response()->json(['status' => 500, 'values' => 'No contract data found!']);
+    //                     }
+    
+    //                     $findEmployee = Employee::where('id', $trxData->employee_id)->first();
+    //                     if (!$findEmployee) {
+    //                         return response()->json(['status' => 500, 'values' => 'No employee found!']);
+    //                     }
+
+    //                     $existingData = Approval::findOrFail($approvalId);
+                        
+    //                     $resultContract = $this->rejectContract($existingData, $userId, $approvalData);
+    //                     if ($resultContract) {
+    //                         $result[] = $resultContract;
+    //                     }
+    //                     $existingData->processed = $statusNew;
+    //                     $existingData->updated_by = $userId;
+    //                     $existingData->updated_at = Carbon::now();
+    //                     $existingData->save();
+    //                     DB::commit();
+    //                     $result[] = [
+    //                         'status' => 200,
+    //                         'values' => 'Contract Rejected Successfully!',
+    //                         'trx_id' => $trxData->id,
+    //                     ];
+    
+    //                     break;
+    //                 default:
+    //                     break;
+    //             }
+    //         }
+    
+    //         DB::commit();
+    
+    //         return response()->json(['status' => 200, 'values' => 'Rejected Successfully!']);
+    //     } catch (\Exception $e) {
+    //         DB::rollBack();
+    //         return response()->json(['status' => 500, 'values' => 'Error: ' . $e->getMessage()]);
+    //     }
+    // }
+
     public function RejectForContract(Request $request)
     {
+        $data = $request->all();
+        $result_values['message'] = 'start_program';
+
+        $data_result = array();
+        $data_result['error_process'] = array();
+        $data_result['success_process'] = array();
+        $count_error = 0;
+
         $userId = $request->attributes->get('userAuth');
-        $requestData = $request->all();
-        $contractIdList = $requestData['id'];
-        $statusNew = 'rejected';
-        $result = [];
-        
-        DB::beginTransaction();
-    
-        try {
-            for ($s = 0; $s < count($contractIdList); $s++) {
-                $contractId = $contractIdList[$s];
-    
-                $contractData = Contracts::select('approval_id')->Where('approval_id', $contractId)
-                    ->first();
-    
-                if (!$contractData) {
-                    return response()->json(['status' => 500, 'values' => 'No contract data found!']);
-                }
-    
-                $approvalId = $contractData->approval_id;
-    
-                $approvalData = Approval::select('trx_approvals.*', 'detailData.level')
-                    ->where('trx_approvals.id', $approvalId)
-                    ->leftJoin('ms_workflow_details as detailData', 'trx_approvals.workflow_detail_id', '=', 'detailData.id')
-                    ->first();
-    
-                if (!$approvalData) {
-                    return response()->json(['status' => 500, 'values' => 'No approval data found!']);
-                }
-    
-                if ($approvalData->processed === 'approved') {
-                    return response()->json(['status' => 400, 'values' => 'Contract is already approved and cannot be rejected.']);
-                }
-    
-                switch ($approvalData->flow_name) {
-                    case 'Contract - Contract Service':
-                        $trxData = Contracts::where('approval_id', $approvalData->id)->first();
-                        if (!$trxData) {
-                            return response()->json(['status' => 500, 'values' => 'No contract data found!']);
-                        }
-                        
-                        $findEmployee = Employee::where('id', $trxData->employee_id)->first();
-                        if (!$findEmployee) {
-                            return response()->json(['status' => 500, 'values' => 'No employee found!']);
-                        }
+        // $userId = 4352;
 
-                        $existingData = Approval::findOrFail($approvalId);
-                        
-                        $resultContract = $this->rejectContract($existingData, $userId, $approvalData);
-                        if ($resultContract) {
-                            $result[] = $resultContract;
-                        }
-                        $existingData->processed = $statusNew;
-                        $existingData->updated_by = $userId;
-                        $existingData->updated_at = Carbon::now();
-                        $existingData->save();
-                        DB::commit();
-                        $result[] = [
-                            'status' => 200,
-                            'values' => 'Contract Rejected Successfully!',
-                            'trx_id' => $trxData->id,
-                        ];
-        
-                        break;
-                    case 'Contract - Contract Part':
-                        $trxData = Contracts::where('approval_id', $approvalData->id)->first();
-                        if (!$trxData) {
-                            return response()->json(['status' => 500, 'values' => 'No contract data found!']);
-                        }
-    
-                        $findEmployee = Employee::where('id', $trxData->employee_id)->first();
-                        if (!$findEmployee) {
-                            return response()->json(['status' => 500, 'values' => 'No employee found!']);
-                        }
+        /*------------------------------------------------------------------*/
+        /* get info user login in Global
+            findNrp -> data from table user
+            findEmp -> data from table Employee
+            findOra -> data from table OrganizationAssignment
+            findEwt -> data from table EmployeeWorktime
+            to call data : $data_user['findEmp']->id
+        */
+        $data_user = $this->globalController->get_info_user($userId);
 
-                        $existingData = Approval::findOrFail($approvalId);
-                        
-                        $resultContract = $this->rejectContract($existingData, $userId, $approvalData);
-                        if ($resultContract) {
-                            $result[] = $resultContract;
-                        }
-                        $existingData->processed = $statusNew;
-                        $existingData->updated_by = $userId;
-                        $existingData->updated_at = Carbon::now();
-                        $existingData->save();
-                        DB::commit();
-                        $result[] = [
-                            'status' => 200,
-                            'values' => 'Contract Rejected Successfully!',
-                            'trx_id' => $trxData->id,
-                        ];
-    
-                        break;
-                    default:
-                        break;
+        $user = User::find($userId);
+
+        if ($data_user['status'] == 500) {
+            return response()->json(['status' => 500, 'values' => $data_user['values']]);
+        }
+
+        if (is_array($data['id'])) {
+            $approval_id = $data['id']; 
+        } else {
+            $approval_id = explode(",", $data['id']);
+        }
+
+        for ($i = 0; $i < count($approval_id); $i++) {
+            $existingDataContract = Contracts::where('approval_id', '=', $approval_id[$i])->first();
+            $SalesName = $existingDataContract->employee->full_name;
+            $nameExplode = explode(' ', $SalesName);
+
+            switch ($existingDataContract->latest_status) {
+                case 'Submitted by Sales':  // proses rejected di Site Manager
+                    $next_status = 'Reject Sales Mng';
+                    $name = $nameExplode[0];
+                    break;
+                case 'Approved Sales Mng': // proses rejected di Sales Manager HO
+                    $next_status = 'Reject Mkt Mng';
+                    $name = $nameExplode[0];
+                    break;
+                case 'Approved Mkt Mng': // proses rejected di Mkt Manager HO
+                    $next_status = 'Rejected Fin Mng';
+                    $name = $nameExplode[0];
+                    break;
+                case 'Approved Fin Mng': // proses rejected di Mkt Div Head HO
+                    $next_status = 'Rejected Act Mng';
+                    $name = $nameExplode[0];
+                    break;
+
+                case 'Approved Act Mng': // proses rejected di Mkt Div Head HO
+                    $next_status = 'Rejected Lgl Asc';
+                    $name = $nameExplode[0];
+                    break;
+                case 'Approved Lgl Asc': // proses rejected di Mkt Div Head HO
+                    $next_status = 'Rejected Lgl Mng';
+                    $name = $nameExplode[0];
+                    break;
+                default:
+                    $next_status = 'Rejected';
+                    break;
+            }
+
+
+            $fcm_token = $user->fcm_token;
+
+            if (!is_null($fcm_token) && !empty($fcm_token) && is_string($fcm_token)) {
+                try {
+                    $this->sendFCMNotification($fcm_token, $message);
+                } catch (\Exception $e) {
+                    //
                 }
             }
-    
-            DB::commit();
-    
-            return response()->json(['status' => 200, 'values' => 'Rejected Successfully!']);
-        } catch (\Exception $e) {
-            DB::rollBack();
-            return response()->json(['status' => 500, 'values' => 'Error: ' . $e->getMessage()]);
+
+            $findEmployee = Employee::where('user_id', $existingDataContract->created_by)->first();
+            if (!$findEmployee) {
+                $data['status'] = 500;
+                $data['result'] = $resultError;
+                $data['message'] = $errorMessage . 'No employee found!';
+                return $data;
+            }
+            $message = 'Contract has been rejected.';
+            $this->sendFCMNotification($fcm_token, $message);
+
+            $bodyMail = "
+                        <div style='margin: 20px; font-family: Arial, sans-serif;'>
+                                <p>Dear " . $existingDataContract->quote->employee->full_name . ",</p>
+                                <p>We are pleased to inform you that the contract has been rejected.</p>
+                                <p>The contract process will now proceed.</p>
+                                <h3>Approval Detail:</h3>
+                                <table style='width: 100%; border-collapse: collapse;'>
+                                <tr>
+                                    <th style='text-align: left; padding: 8px;'>Approver</th>
+                                    <td style='border: 1px solid #ddd; padding: 8px;'>" . $findEmployee->full_name . " - " . $existingDataContract->quote->approval->organization->position->sname . "</td>
+                                </tr>
+                                <tr>
+                                    <th style='text-align: left; padding: 8px;'>Status</th>
+                                    <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataContract->latest_status . "</td>
+                                </tr>
+                                <tr>
+                                    <th style='text-align: left; padding: 8px;'>Datetime Approval</th>
+                                    <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataContract->approval->updated_at . "</td>
+                                </tr>
+                                <tr>
+                                    <th style='text-align: left; padding: 8px;'>Approval Step</th>
+                                    <td sstyle='border: 1px solid #ddd; padding: 8px;'>" . $existingDataContract->approval_process_contract . "</td>
+                                </tr>
+                            </table>
+
+                            <br><br>
+
+                            <h3>Request Detail:</h3>
+                            <table style='width: 100%; border-collapse: collapse;'>
+                                <tr>
+                                    <th style='text-align: left; padding: 8px;'>Contract Number CRM</th>
+                                    <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataContract->contract_number_header_crm_id . "</td>
+                                </tr>
+                                <tr>
+                                    <th style='text-align: left; padding: 8px;'>Requester</th>
+                                    <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataContract->quote->employee->full_name . "</td>
+                                </tr>
+                                <tr>
+                                    <th style='text-align: left; padding: 8px;'>Datetime</th>
+                                    <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataContract->created_at . "</td>
+                                </tr>
+                                <tr>
+                                    <th style='text-align: left; padding: 8px;'>Business Type</th>
+                                    <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataContract->business_type . "</td>
+                                </tr>
+                                <tr>
+                                    <th style='text-align: left; padding: 8px;'>Transaction Type</th>
+                                    <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataContract->transaction_type . "</td>
+                                </tr>
+                                <tr>
+                                    <th style='text-align: left; padding: 8px;'>Service Category</th>
+                                    <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataContract->service_category . "</td>
+                                </tr>
+                                <tr>
+                                    <th style='text-align: left; padding: 8px;'>Sold to Party</th>
+                                    <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataContract->quote->customer->company_name . "</td>
+                                </tr>
+
+                                <tr>
+                                    <th style='text-align: left; padding: 8px;'>Site Triatra</th>
+                                    <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataContract->quote->workLocation->sname . "</td>
+                                </tr>
+                                <tr>
+                                    <th style='text-align: left; padding: 8px;'>Contract Start Date</th>
+                                    <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataContract->start_date . "</td>
+                                </tr>
+                                <tr>
+                                    <th style='text-align: left; padding: 8px;'>Contract Expired Date </th>
+                                    <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataContract->expired_date . "</td>
+                                </tr>
+                                    <tr>
+                                    <th style='text-align: left; padding: 8px;'>Contract Period</th>
+                                    <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataContract->contract_period . "</td>
+                                </tr>
+                                <tr>
+                                    <th style='text-align: left; padding: 8px;'>Contract Target </th>
+                                    <td style='border: 1px solid #ddd; padding: 8px;'> " . $existingDataContract->currency . " " . number_format($existingDataContract->contract_target, 2) . " </td>
+                                </tr>
+                            </table>
+                            <br>
+                            <p>Please provide the necessary information and submit a new request for contract.</p>
+                            <br>
+                            <p>Thank you!</p>
+                            <p>Best regards,<br><strong>PT Triatra Sinergia Pratama</p></strong>
+                            </div>
+            ";
+
+
+            $findEmployee = Employee::where('id', $existingDataContract->employee_id)->first();
+
+            $currentDateTime = date('Y-m-d H:i:s');
+            $Quote = $existingDataContract->quote_no_crm;
+            $type = $existingDataContract->transaction_type;
+
+            $newMail = new EmailQueue;
+            $newMail->recipient_email = $findEmployee->office_email;
+            $newMail->subject = 'Reject – Contract – ' .$existingDataContract->contract_number_header_crm_id. '_' .$existingDataContract->quote->employee->full_name. '_' .$existingDataContract->transaction_type;
+            $newMail->user_id_target = $findEmployee->user_id;
+            $newMail->email_body_custom = $bodyMail;
+            $newMail->action_from = 'Reject – Contract';
+            $newMail->status_send = false;
+            $newMail->created_by = $userId;
+            $newMail->created_at = $currentDateTime;
+            $newMail->updated_at = $currentDateTime;
+
+            $subject = 'Reject – Contract-' . $existingDataContract->contract_number_header_crm_id . '-' . $existingDataContract->quote->employee->full_name . '-' . $existingDataContract->transaction_type;
+            $userId = $existingDataContract->approval->employee->user->id;
+            $message = $subject;
+            $url = '/approval-sales-price';
+
+            $this->addNotification($userId, $message, $url);
+
+            $newMail->save();
+
+
+            $update_approval = Approval::find($approval_id[$i]);
+            $update_approval->processed = 'rejected';
+            $update_approval->updated_by = $userId;
+
+            if ($update_approval->save()) {
+                $update_quote = Quote::find($existingDataContract->id);
+                $update_quote->latest_status = $next_status;
+                $update_quote->updated_by = $userId;
+                $update_contract = $existingDataContract;
+                $update_contract->latest_status = $next_status;
+                $update_contract->updated_by = $userId;
+                $update_contract->save();
+
+                if ($update_quote->save()) {
+
+                    $status_token = 'on_process';
+                    $limit_loop = 0;
+                    while ($status_token == 'on_process' && $limit_loop < 10) {
+                        $get_token_crm = $this->globalController->get_token_crm_triatra();
+                        if ($get_token_crm != 'failed get token') {
+                            $status_token = 'finish';
+                            // break;
+                        }
+                        $limit_loop++;
+                    }
+
+                    // return $get_token_crm;
+                    // exit();
+
+                    if ($status_token == 'finish') {
+                        // Do something with the response (e.g., display or process it)
+                        $token = $get_token_crm;
+                        $data = array(
+                            'kre_validity_to' => null,
+                            'kre_pricing_date' => null,
+                            'kre_approval_status' => 5,
+                            'kre_triatra_contract_number' => null,
+                            'kre_url_attachment' => null,
+                        );
+
+                        $url_update_sales_price_before = SystemConfig::where('id', '72')->first()->value; //dev&prod
+                        $url_update_sales_price = str_replace("<quote_crm_id>", $existingDataContract->quote_number_id_crm, $url_update_sales_price_before);
+                        $ch = curl_init();
+                        $payload = json_encode($data);
+
+                        curl_setopt($ch, CURLOPT_URL, $url_update_sales_price);
+                        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+                        curl_setopt($ch, CURLOPT_CUSTOMREQUEST, 'PATCH');
+                        curl_setopt($ch, CURLOPT_POSTFIELDS, $payload);
+                        curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+                        curl_setopt($ch, CURLOPT_HTTPHEADER, array(
+                            'Content-type: application/json',
+                            'Authorization: Bearer ' . $token
+                        ));
+
+                        $response3 = curl_exec($ch);
+                        if (curl_errno($ch)) {
+                            return response()->json(['status' => 200, 'values' => 'cURL error: ' . curl_error($ch)]);
+
+                        }
+
+                        curl_close($ch);
+                        $decode3 = json_decode($response3);
+
+                        // if (isset($decode3->error)) {
+                        //     // Handle the case where the cURL request failed
+                        //     // echo "Failed to send the request (Update SRO Status - Oppty)".$decode2->value[$i]->kre_sronosap.").\r\n";
+                        //     // print_r($decode3->error);
+                        //     $data_result['error_process'][] = array('message' => "error quote crm : " . $decode3->error);
+                        //     $count_error++;
+                        // } else {
+                        // }
+                        $status_token = 'on_process';
+                        $limit_loop = 0;
+                        while ($status_token == 'on_process' && $limit_loop < 10) {
+                            $get_token_crm = $this->globalController->get_token_crm_triatra();
+                            if ($get_token_crm != 'failed get token') {
+                                $status_token = 'finish';
+                                // break;
+                            }
+                            $limit_loop++;
+                        }
+
+                        // return $get_token_crm;
+                        // exit();
+
+                        if ($status_token == 'finish') {
+                            // Do something with the response (e.g., display or process it)
+                            $token = $get_token_crm;
+                            $data = array(
+                                "subject" => $next_status,
+                                "isdocument" => false,
+                                "notetext" => "Contract Approval Status for " . $existingDataContract->contract_number_header_crm_id . " has been " . $next_status,
+                                "objectid_kre_contract@odata.bind" => "/kre_contracts(kre_contract_number='" . $existingDataContract->contract_number_header_crm_id . "')",
+                                "objecttypecode" => "kre_contract"
+                            );
+
+                            $url_update_sales_price = SystemConfig::where('id', '73')->first()->value; //dev&prod
+                            $ch = curl_init();
+                            $payload = json_encode($data);
+
+                            curl_setopt($ch, CURLOPT_URL, $url_update_sales_price);
+                            curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+                            curl_setopt($ch, CURLOPT_CUSTOMREQUEST, 'POST');
+                            curl_setopt($ch, CURLOPT_POSTFIELDS, $payload);
+                            curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+                            curl_setopt($ch, CURLOPT_HTTPHEADER, array(
+                                'Content-type: application/json',
+                                'Authorization: Bearer ' . $token
+                            ));
+
+                            $response3 = curl_exec($ch);
+                            if (curl_errno($ch)) {
+                                return response()->json(['status' => 200, 'values' => 'cURL error: ' . curl_error($ch)]);
+
+                            }
+
+                            curl_close($ch);
+                            // $decode3 = json_decode($response3);
+
+                            // if (isset($decode3->error)) {
+                            //     // Handle the case where the cURL request failed
+                            //     // echo "Failed to send the request (Update SRO Status - Oppty)".$decode2->value[$i]->kre_sronosap.").\r\n";
+                            //     // print_r($decode3->error);
+                            //     $data_result['error_process'][] = array('message' => "error log crm : " . $decode3->error);
+                            //     $count_error++;
+                            // } else {
+                            // }
+                            $data_result['success_process'][] = array('message' => "Success Update Data $existingDataContract->quote_no_crm on CRM");
+                        }
+                    }
+                } else {
+                    $data_result['error_process'][] = array('message' => "Error to Update Quote");
+                    $count_error++;
+                }
+            } else {
+                $data_result['error_process'][] = array('message' => "Error to Update Approval");
+                $count_error++;
+            }
         }
+
+        if ($count_error > 0) {
+            return response()->json(['status' => 200, 'count_error' => $count_error, 'values' => $data_result['error_process']]);
+        } else {
+            return response()->json(['status' => 200, 'count_error' => $count_error, 'values' => $data_result['success_process']]);
+        }
+
     }
     
     public function AcceptApprovalForContracts(Request $request)
@@ -5700,6 +6056,7 @@ class ApprovalsController extends BaseController
         $count_error = 0;
 
         $userId = $request->attributes->get('userAuth');
+        // $userId = 4352;
 
         /*------------------------------------------------------------------*/
         /* get info user login in Global */
@@ -5716,20 +6073,21 @@ class ApprovalsController extends BaseController
             $approval_id = explode(",", $data['id']);
         }
             
-
+        
         for ($i = 0; $i < count($approval_id); $i++) {
-            $data_contract = Contracts::where('approval_id', '=', $approval_id[$i])->first();
-
+            $data_contract = Contracts::where('approval_id', $approval_id[$i])->first();
             $exp_apv_process = explode(',', $data_contract->approval_process_contract);
+
             $check_apv_process = count($exp_apv_process);
 
             $message = 'Request Approval';
             $user = User::find($userId);
             $fcm_token = $user->fcm_token;
 
+
             if ($check_apv_process > 1) {
                 switch ($data_contract->latest_status) {
-                    case 'Submitted':
+                    case 'Submitted by Sales':
                         $count_for_apv = 1;
                         $next_status = 'Approved Sales Mng';
                         $next_status_for_crm = 'Approved by Sales Manager';
@@ -5818,7 +6176,7 @@ class ApprovalsController extends BaseController
                 }
             } else {
                 $count_for_apv = 1;
-                $next_status = 'Fully Approved';
+                $next_status = 'Approved Lgl Mng';
                 $next_status_for_crm = 'Approved by Site Manager';
             }
 
@@ -5828,7 +6186,7 @@ class ApprovalsController extends BaseController
             } else {
                 $bodyMail = "
                      <div style='margin: 20px; font-family: Arial, sans-serif;'>
-                            <p>Dear " . $contractor->full_name . ",</p>
+                            <p>Dear " . $data_contract->quote->employee->full_name . ",</p>
                             <p>Please review the provided contract thoroughly and kindly provide your approval.</p>
                             <h3>Request Detail:</h3>
                             <table style='width: 100%; border-collapse: collapse;'>
@@ -5854,22 +6212,29 @@ class ApprovalsController extends BaseController
                     </div>
                 ";
 
-                $san = $this->addnewApproval('Contract ' . $data_contract->transaction_type, $data_contract->created_by, $data_contract->created_by, $data_contract->employee_id, 25, date('Y-m-d'), $data_contract->id, $level_apv_ho, $bodyMail);
-                if (!$san['status']) {
-                    return response()->json(['status' => 500, 'values' => $san]);
-                }
-
+                $san = $this->addnewApproval('Contract - ' . $data_contract->transaction_type, $data_contract->created_by, $data_contract->created_by, $data_contract->employee_id, 25, date('Y-m-d'), $data_contract->id, $level_apv_ho, $bodyMail);
                 $existingData = Contracts::findOrFail($data_contract->id);
                 $existingData->approval_id = $san['values']->id;
 
-                $ContractNumber = $existingData->contract_number_id_crm;
+                $ContractNumber = $existingData->contract_number_header_crm_id;
                 $ContractName = $existingData->employee->full_name;
                 $nameExplode = explode(' ', $ContractName);
                 $ContractName = $nameExplode[0];
                 $Type = $existingData->transaction_type;
                 $subject = 'Request Approval – Contract –' . $ContractNumber . '-' . $ContractName . '-' . $Type;
 
+                $userId = $existingData->approval->employee->user->id;
+                $message = $subject;
+                $url = '/approval-sales-price';
+
+                $this->addNotification($userId, $message, $url);
+                
                 $existingData->save();
+                
+                if (!$san['status']) {
+                    return response()->json(['status' => 500, 'values' => $san]);
+                    
+                }
             }
 
             $update_approval = Approval::find($approval_id[$i]);
@@ -6115,589 +6480,589 @@ class ApprovalsController extends BaseController
         }
     }
 
-    private function rejectContract($existingData, $userId, $approvalData)
-    {
-        $existingData->updated_by = $userId;
-        $existingDataContract = Contracts::with(['approval.organization.position', 'quote.employee'])
-            ->findOrFail($approvalData->trx_id);
+    // private function rejectContract($existingData, $userId, $approvalData)
+    // {
+    //     $existingData->updated_by = $userId;
+    //     $existingDataContract = Contracts::with(['approval.organization.position', 'quote.employee'])
+    //         ->findOrFail($approvalData->trx_id);
 
-            $resultError = "Oops! There is an Error.";
-            $errorMessage = 'Error Description: Contract ID ' . $existingDataContract->contract_number_header_crm_id . ' ';
+    //         $resultError = "Oops! There is an Error.";
+    //         $errorMessage = 'Error Description: Contract ID ' . $existingDataContract->contract_number_header_crm_id . ' ';
             
-            if ($existingDataContract->latest_status != "Submitted by Sales") {
+    //         if ($existingDataContract->latest_status != "Submitted by Sales") {
                     
-                $existingData->processed = 'waiting';
-                $existingData->save();
+    //             $existingData->processed = 'waiting';
+    //             $existingData->save();
         
-                $data['status'] = 400;
-                $data['result'] = $resultError;
-                $data['message'] = $errorMessage . 'Contract is not in the correct status!';
-                return $data;
-            }
+    //             $data['status'] = 400;
+    //             $data['result'] = $resultError;
+    //             $data['message'] = $errorMessage . 'Contract is not in the correct status!';
+    //             return $data;
+    //         }
     
-        // Update to crm
-        $status_token = 'on_process';
-        $limit_loop = 0;
-        while ($status_token == 'on_process' && $limit_loop < 10) {
-            $get_token_crm = $this->globalController->get_token_crm_triatra();
-            if ($get_token_crm != 'failed get token') {
-                $status_token = 'finish';
-            }
-            $limit_loop++;
-        }
+    //     // Update to crm
+    //     $status_token = 'on_process';
+    //     $limit_loop = 0;
+    //     while ($status_token == 'on_process' && $limit_loop < 10) {
+    //         $get_token_crm = $this->globalController->get_token_crm_triatra();
+    //         if ($get_token_crm != 'failed get token') {
+    //             $status_token = 'finish';
+    //         }
+    //         $limit_loop++;
+    //     }
     
-        if ($status_token != 'finish') {
-            $existingData->processed = 'waiting';
-            $existingData->save();
+    //     if ($status_token != 'finish') {
+    //         $existingData->processed = 'waiting';
+    //         $existingData->save();
     
-            $data['status'] = 500;
-            $data['result'] = $resultError;
-            $data['message'] = $errorMessage . 'Failed to get crm token!';
-            return $data;
-        }
-        $token = $get_token_crm;
+    //         $data['status'] = 500;
+    //         $data['result'] = $resultError;
+    //         $data['message'] = $errorMessage . 'Failed to get crm token!';
+    //         return $data;
+    //     }
+    //     $token = $get_token_crm;
     
-        $payload = array(
-            'kre_validity_to' => null,
-            'kre_pricing_date' => null,
-            'kre_approval_status' => 5,
-            'kre_triatra_contract_number' => null,
-            'kre_url_attachment' => null,
-        );
-        $payload = json_encode($payload);
+    //     $payload = array(
+    //         'kre_validity_to' => null,
+    //         'kre_pricing_date' => null,
+    //         'kre_approval_status' => 5,
+    //         'kre_triatra_contract_number' => null,
+    //         'kre_url_attachment' => null,
+    //     );
+    //     $payload = json_encode($payload);
     
-        // Update Contract Detail
-        $url = SystemConfig::where('id', '94')->first()->value; //dev&prod
-        $url = str_replace('<contract_number_header_crm_id>', $existingDataContract->contract_number_header_crm_id, $url);
-        $ch = curl_init();
+    //     // Update Contract Detail
+    //     $url = SystemConfig::where('id', '94')->first()->value; //dev&prod
+    //     $url = str_replace('<contract_number_header_crm_id>', $existingDataContract->contract_number_header_crm_id, $url);
+    //     $ch = curl_init();
     
-        curl_setopt($ch, CURLOPT_URL, $url);
-        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-        curl_setopt($ch, CURLOPT_CUSTOMREQUEST, 'PATCH');
-        curl_setopt($ch, CURLOPT_POSTFIELDS, $payload);
-        curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
-        curl_setopt($ch, CURLOPT_HTTPHEADER, array(
-            'Content-type: application/json',
-            'Authorization: Bearer ' . $token
-        ));
+    //     curl_setopt($ch, CURLOPT_URL, $url);
+    //     curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+    //     curl_setopt($ch, CURLOPT_CUSTOMREQUEST, 'PATCH');
+    //     curl_setopt($ch, CURLOPT_POSTFIELDS, $payload);
+    //     curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+    //     curl_setopt($ch, CURLOPT_HTTPHEADER, array(
+    //         'Content-type: application/json',
+    //         'Authorization: Bearer ' . $token
+    //     ));
 
-        $response3 = curl_exec($ch);
-        if (curl_errno($ch)) {
-            $existingData->processed = 'waiting';
-            $existingData->save();
+    //     $response3 = curl_exec($ch);
+    //     if (curl_errno($ch)) {
+    //         $existingData->processed = 'waiting';
+    //         $existingData->save();
     
-            $data['status'] = 500;
-            $data['result'] = $resultError;
-            $data['message'] = $errorMessage . 'cURL CRM Update Contract error: ' . curl_error($ch);
-            return $data;
-        }
+    //         $data['status'] = 500;
+    //         $data['result'] = $resultError;
+    //         $data['message'] = $errorMessage . 'cURL CRM Update Contract error: ' . curl_error($ch);
+    //         return $data;
+    //     }
     
-        curl_close($ch);
-        $decode3 = json_decode($response3);
+    //     curl_close($ch);
+    //     $decode3 = json_decode($response3);
     
-        if (isset($decode3->error)) {
-            $existingData->processed = 'waiting';
-            $existingData->save();
+    //     if (isset($decode3->error)) {
+    //         $existingData->processed = 'waiting';
+    //         $existingData->save();
     
-            $data['status'] = 500;
-            $data['result'] = $resultError;
-            $data['message'] = $errorMessage . "error crm : " . $decode3->error->message;
-            return $data;
-        }
+    //         $data['status'] = 500;
+    //         $data['result'] = $resultError;
+    //         $data['message'] = $errorMessage . "error crm : " . $decode3->error->message;
+    //         return $data;
+    //     }
     
-        $systemConfigPosition = SystemConfig::where('id', '87')->first()->value;
-        $position = $existingDataContract->approval->organization->position->sname;
+    //     $systemConfigPosition = SystemConfig::where('id', '87')->first()->value;
+    //     $position = $existingDataContract->approval->organization->position->sname;
     
-        $latest_status = "Rejected by ";                
+    //     $latest_status = "Rejected by ";                
     
-        $positionMappings = [];
-        foreach (explode('|', $systemConfigPosition) as $mapping) {
-            list($code, $name) = explode(':', $mapping);
-            $positionMappings[trim(str_replace("\u{00a0}", ' ', $name))] = trim($code);
-        }
+    //     $positionMappings = [];
+    //     foreach (explode('|', $systemConfigPosition) as $mapping) {
+    //         list($code, $name) = explode(':', $mapping);
+    //         $positionMappings[trim(str_replace("\u{00a0}", ' ', $name))] = trim($code);
+    //     }
     
-        if (isset($positionMappings[$position])) {
-            $latest_status .= $positionMappings[$position];
-        } else {
-            $existingData->processed = 'waiting';
-            $existingData->save();
+    //     if (isset($positionMappings[$position])) {
+    //         $latest_status .= $positionMappings[$position];
+    //     } else {
+    //         $existingData->processed = 'waiting';
+    //         $existingData->save();
             
-            $data['status'] = 400;
-            $data['result'] = $resultError;
-            $data['message'] = $errorMessage . 'You are not allowed to approve this data';
-            return $data;
-        }
+    //         $data['status'] = 400;
+    //         $data['result'] = $resultError;
+    //         $data['message'] = $errorMessage . 'You are not allowed to approve this data';
+    //         return $data;
+    //     }
     
-        $existingDataContract->latest_status = $latest_status;
-        $existingDataContract->updated_by = $userId;
-        $existingDataContract->save();
+    //     $existingDataContract->latest_status = $latest_status;
+    //     $existingDataContract->updated_by = $userId;
+    //     $existingDataContract->save();
 
-        $findEmployee = Employee::where('user_id', $existingDataContract->created_by)->first();
-        if (!$findEmployee) {
-            $data['status'] = 500;
-            $data['result'] = $resultError;
-            $data['message'] = $errorMessage . 'No employee found!';
-            return $data;
-        }
+    //     $findEmployee = Employee::where('user_id', $existingDataContract->created_by)->first();
+    //     if (!$findEmployee) {
+    //         $data['status'] = 500;
+    //         $data['result'] = $resultError;
+    //         $data['message'] = $errorMessage . 'No employee found!';
+    //         return $data;
+    //     }
     
-        $bodyMail = "
-        <div style='margin: 20px; font-family: Arial, sans-serif;'>
-        <p>Dear " . $existingDataContract->quote->employee->full_name . ",</p>
-        <p>We are pleased to inform you that the contract has been rejected.</p>
-        <p>The contract process will now proceed.</p>
-        <h3>Approval Detail:</h3>
-        <table style='width: 100%; border-collapse: collapse;'>
-            <tr>
-                <th style='text-align: left; padding: 8px;'>Approver</th>
-                <td style='border: 1px solid #ddd; padding: 8px;'>" . $findEmployee->full_name . " - " . $existingDataContract->quote->approval->organization->position->sname . "</td>
-            </tr>
-            <tr>
-                <th style='text-align: left; padding: 8px;'>Status</th>
-                <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataContract->latest_status . "</td>
-            </tr>
-            <tr>
-                <th style='text-align: left; padding: 8px;'>Datetime Approval</th>
-                <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataContract->approval->updated_at . "</td>
-            </tr>
-            <tr>
-                <th style='text-align: left; padding: 8px;'>Approval Step</th>
-                <td sstyle='border: 1px solid #ddd; padding: 8px;'>" . $existingDataContract->approval_process_contract . "</td>
-            </tr>
-        </table>
+    //     $bodyMail = "
+    //     <div style='margin: 20px; font-family: Arial, sans-serif;'>
+    //         <p>Dear " . $existingDataContract->quote->employee->full_name . ",</p>
+    //         <p>We are pleased to inform you that the contract has been rejected.</p>
+    //         <p>The contract process will now proceed.</p>
+    //         <h3>Approval Detail:</h3>
+    //         <table style='width: 100%; border-collapse: collapse;'>
+    //         <tr>
+    //             <th style='text-align: left; padding: 8px;'>Approver</th>
+    //             <td style='border: 1px solid #ddd; padding: 8px;'>" . $findEmployee->full_name . " - " . $existingDataContract->quote->approval->organization->position->sname . "</td>
+    //         </tr>
+    //         <tr>
+    //             <th style='text-align: left; padding: 8px;'>Status</th>
+    //             <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataContract->latest_status . "</td>
+    //         </tr>
+    //         <tr>
+    //             <th style='text-align: left; padding: 8px;'>Datetime Approval</th>
+    //             <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataContract->approval->updated_at . "</td>
+    //         </tr>
+    //         <tr>
+    //             <th style='text-align: left; padding: 8px;'>Approval Step</th>
+    //             <td sstyle='border: 1px solid #ddd; padding: 8px;'>" . $existingDataContract->approval_process_contract . "</td>
+    //         </tr>
+    //     </table>
 
-        <br><br>
+    //     <br><br>
 
-        <h3>Request Detail:</h3>
-        <table style='width: 100%; border-collapse: collapse;'>
-            <tr>
-                <th style='text-align: left; padding: 8px;'>Contract Number CRM</th>
-                <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataContract->contract_number_header_crm_id . "</td>
-            </tr>
-            <tr>
-                <th style='text-align: left; padding: 8px;'>Requester</th>
-                <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataContract->quote->employee->full_name . "</td>
-            </tr>
-            <tr>
-                <th style='text-align: left; padding: 8px;'>Datetime</th>
-                <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataContract->created_at . "</td>
-            </tr>
-            <tr>
-                <th style='text-align: left; padding: 8px;'>Business Type</th>
-                <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataContract->business_type . "</td>
-            </tr>
-            <tr>
-                <th style='text-align: left; padding: 8px;'>Transaction Type</th>
-                <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataContract->transaction_type . "</td>
-            </tr>
-            <tr>
-                <th style='text-align: left; padding: 8px;'>Service Category</th>
-                <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataContract->service_category . "</td>
-            </tr>
-            <tr>
-                <th style='text-align: left; padding: 8px;'>Sold to Party</th>
-                <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataContract->quote->customer->company_name . "</td>
-            </tr>
+    //     <h3>Request Detail:</h3>
+    //     <table style='width: 100%; border-collapse: collapse;'>
+    //         <tr>
+    //             <th style='text-align: left; padding: 8px;'>Contract Number CRM</th>
+    //             <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataContract->contract_number_header_crm_id . "</td>
+    //         </tr>
+    //         <tr>
+    //             <th style='text-align: left; padding: 8px;'>Requester</th>
+    //             <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataContract->quote->employee->full_name . "</td>
+    //         </tr>
+    //         <tr>
+    //             <th style='text-align: left; padding: 8px;'>Datetime</th>
+    //             <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataContract->created_at . "</td>
+    //         </tr>
+    //         <tr>
+    //             <th style='text-align: left; padding: 8px;'>Business Type</th>
+    //             <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataContract->business_type . "</td>
+    //         </tr>
+    //         <tr>
+    //             <th style='text-align: left; padding: 8px;'>Transaction Type</th>
+    //             <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataContract->transaction_type . "</td>
+    //         </tr>
+    //         <tr>
+    //             <th style='text-align: left; padding: 8px;'>Service Category</th>
+    //             <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataContract->service_category . "</td>
+    //         </tr>
+    //         <tr>
+    //             <th style='text-align: left; padding: 8px;'>Sold to Party</th>
+    //             <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataContract->quote->customer->company_name . "</td>
+    //         </tr>
 
-            <tr>
-                <th style='text-align: left; padding: 8px;'>Site Triatra</th>
-                <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataContract->quote->workLocation->sname . "</td>
-            </tr>
-            <tr>
-                <th style='text-align: left; padding: 8px;'>Contract Start Date</th>
-                <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataContract->start_date . "</td>
-            </tr>
-            <tr>
-                <th style='text-align: left; padding: 8px;'>Contract Expired Date </th>
-                <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataContract->expired_date . "</td>
-            </tr>
-                <tr>
-                <th style='text-align: left; padding: 8px;'>Contract Period</th>
-                <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataContract->contract_period . "</td>
-            </tr>
-            <tr>
-                <th style='text-align: left; padding: 8px;'>Contract Target </th>
-                <td style='border: 1px solid #ddd; padding: 8px;'> " . $existingDataContract->currency . " " . number_format($existingDataContract->contract_target, 2) . " </td>
-            </tr>
-        </table>
-        <br>
-        <p>Please provide the necessary information and submit a new request for contract.</p>
-        <br>
-        <p>Thank you!</p>
-        <p>Best regards,<br><strong>PT Triatra Sinergia Pratama</p></strong>
-        </div>
-        ";
+    //         <tr>
+    //             <th style='text-align: left; padding: 8px;'>Site Triatra</th>
+    //             <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataContract->quote->workLocation->sname . "</td>
+    //         </tr>
+    //         <tr>
+    //             <th style='text-align: left; padding: 8px;'>Contract Start Date</th>
+    //             <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataContract->start_date . "</td>
+    //         </tr>
+    //         <tr>
+    //             <th style='text-align: left; padding: 8px;'>Contract Expired Date </th>
+    //             <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataContract->expired_date . "</td>
+    //         </tr>
+    //             <tr>
+    //             <th style='text-align: left; padding: 8px;'>Contract Period</th>
+    //             <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataContract->contract_period . "</td>
+    //         </tr>
+    //         <tr>
+    //             <th style='text-align: left; padding: 8px;'>Contract Target </th>
+    //             <td style='border: 1px solid #ddd; padding: 8px;'> " . $existingDataContract->currency . " " . number_format($existingDataContract->contract_target, 2) . " </td>
+    //         </tr>
+    //     </table>
+    //     <br>
+    //     <p>Please provide the necessary information and submit a new request for contract.</p>
+    //     <br>
+    //     <p>Thank you!</p>
+    //     <p>Best regards,<br><strong>PT Triatra Sinergia Pratama</p></strong>
+    //     </div>
+    //     ";
 
-        $currentDateTime = date('Y-m-d H:i:s');
-        $newMail = new EmailQueue;
-        $newMail->recipient_email = $findEmployee->office_email;
-        $newMail->subject = 'Reject – Contract – ' .$existingDataContract->contract_number_header_crm_id. '_' .$existingDataContract->quote->employee->full_name. '_' .$existingDataContract->transaction_type;
-        $newMail->user_id_target = $findEmployee->user_id;
-        $newMail->email_body_custom = $bodyMail;
-        $newMail->action_from = 'Reject – Contract';
-        $newMail->status_send = false;
-        $newMail->created_by = $userId;
-        $newMail->created_at = $currentDateTime;
-        $newMail->updated_at = $currentDateTime;
-        $newMail->save();
+    //     $currentDateTime = date('Y-m-d H:i:s');
+    //     $newMail = new EmailQueue;
+    //     $newMail->recipient_email = $findEmployee->office_email;
+    //     $newMail->subject = 'Reject – Contract – ' .$existingDataContract->contract_number_header_crm_id. '_' .$existingDataContract->quote->employee->full_name. '_' .$existingDataContract->transaction_type;
+    //     $newMail->user_id_target = $findEmployee->user_id;
+    //     $newMail->email_body_custom = $bodyMail;
+    //     $newMail->action_from = 'Reject – Contract';
+    //     $newMail->status_send = false;
+    //     $newMail->created_by = $userId;
+    //     $newMail->created_at = $currentDateTime;
+    //     $newMail->updated_at = $currentDateTime;
+    //     $newMail->save();
 
-        // Create Annotation
-        $payload = array(
-            'subject' => $latest_status,
-            'isdocument' => false,
-            'notetext' => "Contract Approval Status for " . $existingDataContract->contract_number_header_crm_id . " has been rejected by " . $existingDataContract->quote->approval->organization->position->sname,
-            'objectid_kre_contract@odata.bind' => "/kre_contracts (kre_contract_number='" . $existingDataContract->contract_number_header_crm_id . "')",
-            'objecttypecode' => "kre_contract"
-        );
+    //     // Create Annotation
+    //     $payload = array(
+    //         'subject' => $latest_status,
+    //         'isdocument' => false,
+    //         'notetext' => "Contract Approval Status for " . $existingDataContract->contract_number_header_crm_id . " has been rejected by " . $existingDataContract->quote->approval->organization->position->sname,
+    //         'objectid_kre_contract@odata.bind' => "/kre_contracts (kre_contract_number='" . $existingDataContract->contract_number_header_crm_id . "')",
+    //         'objecttypecode' => "kre_contract"
+    //     );
         
-        $payload = json_encode($payload);
+    //     $payload = json_encode($payload);
     
-        $url = SystemConfig::where('id', '73')->first()->value; //dev&prod
-        $ch = curl_init();
+    //     $url = SystemConfig::where('id', '73')->first()->value; //dev&prod
+    //     $ch = curl_init();
     
-        curl_setopt($ch, CURLOPT_URL, $url);
-        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-        curl_setopt($ch, CURLOPT_CUSTOMREQUEST, 'POST');
-        curl_setopt($ch, CURLOPT_POSTFIELDS, $payload);
-        curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
-        curl_setopt($ch, CURLOPT_HTTPHEADER, array(
-            'Content-type: application/json',
-            'Authorization: Bearer ' . $token
-        ));
+    //     curl_setopt($ch, CURLOPT_URL, $url);
+    //     curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+    //     curl_setopt($ch, CURLOPT_CUSTOMREQUEST, 'POST');
+    //     curl_setopt($ch, CURLOPT_POSTFIELDS, $payload);
+    //     curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+    //     curl_setopt($ch, CURLOPT_HTTPHEADER, array(
+    //         'Content-type: application/json',
+    //         'Authorization: Bearer ' . $token
+    //     ));
     
-        $response3 = curl_exec($ch);
-        if (curl_errno($ch)) {
-            $existingData->processed = 'waiting';
-            $existingData->save();
+    //     $response3 = curl_exec($ch);
+    //     if (curl_errno($ch)) {
+    //         $existingData->processed = 'waiting';
+    //         $existingData->save();
     
-            $data['status'] = 500;
-            $data['result'] = $resultError;
-            $data['message'] = $errorMessage . 'cURL Create Annotation error: ' . curl_error($ch);
-            return $data;
-        }
+    //         $data['status'] = 500;
+    //         $data['result'] = $resultError;
+    //         $data['message'] = $errorMessage . 'cURL Create Annotation error: ' . curl_error($ch);
+    //         return $data;
+    //     }
     
-        curl_close($ch);
-        $decode3 = json_decode($response3);
+    //     curl_close($ch);
+    //     $decode3 = json_decode($response3);
     
-        if (isset($decode3->error)) {
-            $existingData->processed = 'waiting';
-            $existingData->save();
+    //     if (isset($decode3->error)) {
+    //         $existingData->processed = 'waiting';
+    //         $existingData->save();
     
-            $data['status'] = 500;
-            $data['result'] = $resultError;
-            $data['message'] = $errorMessage . "error crm : " . $decode3->error->message;
-            return $data;
-        }
+    //         $data['status'] = 500;
+    //         $data['result'] = $resultError;
+    //         $data['message'] = $errorMessage . "error crm : " . $decode3->error->message;
+    //         return $data;
+    //     }
     
-        $quote = Quote::where('id', $existingDataContract->quote_id)->first();
-        $quote->latest_status = $latest_status;
-        $quote->save();
-        DB::commit();
+    //     $quote = Quote::where('id', $existingDataContract->quote_id)->first();
+    //     $quote->latest_status = $latest_status;
+    //     $quote->save();
+    //     DB::commit();
 
         
-        $update_approval = Approval::find($approval_id[$i]);
-        $update_approval->processed = 'rejected';
-        $update_approval->updated_by = $userId;
+    //     $update_approval = Approval::find($approval_id[$i]);
+    //     $update_approval->processed = 'rejected';
+    //     $update_approval->updated_by = $userId;
 
     
-        $data['status'] = 200;
-        $data['result'] = "Contract Successfully Rejected";
-        $data['message'] = '';
-        return $data;
-    }
+    //     $data['status'] = 200;
+    //     $data['result'] = "Contract Successfully Rejected";
+    //     $data['message'] = '';
+    //     return $data;
+    // }
     
-    private function approveContract($existingData, $userId, $approvalData)
-    {
-        $resultError = "Oops! There is an Error.";
-        $errorMessage = 'Error Description: ';
-        $existingData->updated_by = $userId;
-        $existingDataContract = Contracts::with(['approval.organization.position', 'quote.employee'])
-            ->findOrFail($approvalData->trx_id);
+    // private function approveContract($existingData, $userId, $approvalData)
+    // {
+    //     $resultError = "Oops! There is an Error.";
+    //     $errorMessage = 'Error Description: ';
+    //     $existingData->updated_by = $userId;
+    //     $existingDataContract = Contracts::with(['approval.organization.position', 'quote.employee'])
+    //         ->findOrFail($approvalData->trx_id);
 
-        $resultError = "Oops! There is an Error.";
-        $errorMessage = 'Error Description: Contract ID ' . $existingDataContract->contract_number_header_crm_id . ' ';
+    //     $resultError = "Oops! There is an Error.";
+    //     $errorMessage = 'Error Description: Contract ID ' . $existingDataContract->contract_number_header_crm_id . ' ';
 
-        if ($existingDataContract->latest_status != "Submitted by Sales") {
-            $existingData->processed = 'waiting';
-            $existingData->save();
+    //     if ($existingDataContract->latest_status != "Submitted by Sales") {
+    //         $existingData->processed = 'waiting';
+    //         $existingData->save();
 
-            $data['status'] = 400;
-            $data['result'] = $resultError;
-            $data['message'] = $errorMessage . 'Contract is not in the correct status!';
-            return $data;
-        }
+    //         $data['status'] = 400;
+    //         $data['result'] = $resultError;
+    //         $data['message'] = $errorMessage . 'Contract is not in the correct status!';
+    //         return $data;
+    //     }
 
-        // Update to crm
-        $status_token = 'on_process';
-        $limit_loop = 0;
-        while ($status_token == 'on_process' && $limit_loop < 10) {
-            $get_token_crm = $this->globalController->get_token_crm_triatra();
-            if ($get_token_crm != 'failed get token') {
-                $status_token = 'finish';
-            }
-            $limit_loop++;
-        }
+    //     // Update to crm
+    //     $status_token = 'on_process';
+    //     $limit_loop = 0;
+    //     while ($status_token == 'on_process' && $limit_loop < 10) {
+    //         $get_token_crm = $this->globalController->get_token_crm_triatra();
+    //         if ($get_token_crm != 'failed get token') {
+    //             $status_token = 'finish';
+    //         }
+    //         $limit_loop++;
+    //     }
 
-        if ($status_token != 'finish') {
-            $existingData->processed = 'waiting';
-            $existingData->save();
+    //     if ($status_token != 'finish') {
+    //         $existingData->processed = 'waiting';
+    //         $existingData->save();
 
-            $data['status'] = 500;
-            $data['result'] = $resultError;
-            $data['message'] = $errorMessage . 'Failed to get crm token!';
-            return $data;
-        }
+    //         $data['status'] = 500;
+    //         $data['result'] = $resultError;
+    //         $data['message'] = $errorMessage . 'Failed to get crm token!';
+    //         return $data;
+    //     }
 
-        $token = $get_token_crm;
+    //     $token = $get_token_crm;
 
-        $payload = array(
-            'kre_validity_to' => null,
-            'kre_pricing_date' => null,
-            'kre_approval_status' => 2, // Confirmed
-            'kre_url_attachment' => null,
-            'kre_triatra_contract_number' => null,
-        );
-        $payload = json_encode($payload);
+    //     $payload = array(
+    //         'kre_validity_to' => null,
+    //         'kre_pricing_date' => null,
+    //         'kre_approval_status' => 2, // Confirmed
+    //         'kre_url_attachment' => null,
+    //         'kre_triatra_contract_number' => null,
+    //     );
+    //     $payload = json_encode($payload);
 
-        // Update Contract
-        $url = SystemConfig::where('id', '84')->first()->value; //dev&prod
-        $url = str_replace('<contract_number_header_crm_id>', $existingDataContract->contract_number_header_crm_id, $url);
-        $ch = curl_init();
+    //     // Update Contract
+    //     $url = SystemConfig::where('id', '84')->first()->value; //dev&prod
+    //     $url = str_replace('<contract_number_header_crm_id>', $existingDataContract->contract_number_header_crm_id, $url);
+    //     $ch = curl_init();
 
-        curl_setopt($ch, CURLOPT_URL, $url);
-        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-        curl_setopt($ch, CURLOPT_CUSTOMREQUEST, 'PATCH');
-        curl_setopt($ch, CURLOPT_POSTFIELDS, $payload);
-        curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
-        curl_setopt($ch, CURLOPT_HTTPHEADER, array(
-            'Content-type: application/json',
-            'Authorization: Bearer ' . $token
-        ));
+    //     curl_setopt($ch, CURLOPT_URL, $url);
+    //     curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+    //     curl_setopt($ch, CURLOPT_CUSTOMREQUEST, 'PATCH');
+    //     curl_setopt($ch, CURLOPT_POSTFIELDS, $payload);
+    //     curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+    //     curl_setopt($ch, CURLOPT_HTTPHEADER, array(
+    //         'Content-type: application/json',
+    //         'Authorization: Bearer ' . $token
+    //     ));
 
-        $response3 = curl_exec($ch);
-        if (curl_errno($ch)) {
-            $existingData->processed = 'waiting';
-            $existingData->save();
+    //     $response3 = curl_exec($ch);
+    //     if (curl_errno($ch)) {
+    //         $existingData->processed = 'waiting';
+    //         $existingData->save();
 
-            $data['status'] = 500;
-            $data['result'] = $resultError;
-            $data['message'] = $errorMessage . 'cURL CRM Update Contract error: ' . curl_error($ch);
-            return $data;
-        }
+    //         $data['status'] = 500;
+    //         $data['result'] = $resultError;
+    //         $data['message'] = $errorMessage . 'cURL CRM Update Contract error: ' . curl_error($ch);
+    //         return $data;
+    //     }
 
-        curl_close($ch);
-        $decode3 = json_decode($response3);
+    //     curl_close($ch);
+    //     $decode3 = json_decode($response3);
 
-        if (isset($decode3->error)) {
-            $existingData->processed = 'waiting';
-            $existingData->save();
+    //     if (isset($decode3->error)) {
+    //         $existingData->processed = 'waiting';
+    //         $existingData->save();
 
-            $data['status'] = 500;
-            $data['result'] = $resultError;
-            $data['message'] = $errorMessage . "error crm : " . $decode3->error->message;
-            return $data;
-        }
+    //         $data['status'] = 500;
+    //         $data['result'] = $resultError;
+    //         $data['message'] = $errorMessage . "error crm : " . $decode3->error->message;
+    //         return $data;
+    //     }
 
-        $systemConfigPosition = SystemConfig::where('id', '87')->first()->value;
-        $position = $existingDataContract->approval->organization->position->sname;
+    //     $systemConfigPosition = SystemConfig::where('id', '87')->first()->value;
+    //     $position = $existingDataContract->approval->organization->position->sname;
 
-        $latest_status = "Approved by ";
+    //     $latest_status = "Approved by ";
 
-        $positionMappings = [];
-        foreach (explode('|', $systemConfigPosition) as $mapping) {
-            list($code, $name) = explode(':', $mapping);
-            $positionMappings[trim(str_replace("\u{00a0}", ' ', $name))] = trim($code);
-        }
+    //     $positionMappings = [];
+    //     foreach (explode('|', $systemConfigPosition) as $mapping) {
+    //         list($code, $name) = explode(':', $mapping);
+    //         $positionMappings[trim(str_replace("\u{00a0}", ' ', $name))] = trim($code);
+    //     }
 
-        if (isset($positionMappings[$position])) {
-            $latest_status .= $positionMappings[$position];
-        } else {
-            $existingData->processed = 'waiting';
-            $existingData->save();
+    //     if (isset($positionMappings[$position])) {
+    //         $latest_status .= $positionMappings[$position];
+    //     } else {
+    //         $existingData->processed = 'waiting';
+    //         $existingData->save();
 
-            $data['status'] = 400;
-            $data['result'] = $resultError;
-            $data['message'] = $errorMessage . 'You are not allowed to approve this data';
-            return $data;
-        }
+    //         $data['status'] = 400;
+    //         $data['result'] = $resultError;
+    //         $data['message'] = $errorMessage . 'You are not allowed to approve this data';
+    //         return $data;
+    //     }
 
-        $existingDataContract->latest_status = $latest_status;
-        $existingDataContract->updated_by = $userId;
-        $existingDataContract->save();
+    //     $existingDataContract->latest_status = $latest_status;
+    //     $existingDataContract->updated_by = $userId;
+    //     $existingDataContract->save();
 
-        // Create Annotation
-        $payload = array(
-            'subject' => $latest_status,
-            'isdocument' => false,
-            'notetext' => "Contract Approval Stattus for " . $existingDataContract->contract_number_header_crm_id . " has been approved by " . $existingDataContract->quote->approval->organization->position->sname,
-            'objectid_kre_contract@odata.bind' => "/kre_contracts (kre_contract_number='" . $existingDataContract->contract_number_header_crm_id . "')",
-            'objecttypecode' => "kre_contract"
-        );
-        $payload = json_encode($payload);
+    //     // Create Annotation
+    //     $payload = array(
+    //         'subject' => $latest_status,
+    //         'isdocument' => false,
+    //         'notetext' => "Contract Approval Stattus for " . $existingDataContract->contract_number_header_crm_id . " has been approved by " . $existingDataContract->quote->approval->organization->position->sname,
+    //         'objectid_kre_contract@odata.bind' => "/kre_contracts (kre_contract_number='" . $existingDataContract->contract_number_header_crm_id . "')",
+    //         'objecttypecode' => "kre_contract"
+    //     );
+    //     $payload = json_encode($payload);
 
-        $url = SystemConfig::where('id', '73')->first()->value; //dev&prod
-        $ch = curl_init();
+    //     $url = SystemConfig::where('id', '73')->first()->value; //dev&prod
+    //     $ch = curl_init();
 
-        curl_setopt($ch, CURLOPT_URL, $url);
-        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-        curl_setopt($ch, CURLOPT_CUSTOMREQUEST, 'POST');
-        curl_setopt($ch, CURLOPT_POSTFIELDS, $payload);
-        curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
-        curl_setopt($ch, CURLOPT_HTTPHEADER, array(
-            'Content-type: application/json',
-            'Authorization: Bearer ' . $token
-        ));
+    //     curl_setopt($ch, CURLOPT_URL, $url);
+    //     curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+    //     curl_setopt($ch, CURLOPT_CUSTOMREQUEST, 'POST');
+    //     curl_setopt($ch, CURLOPT_POSTFIELDS, $payload);
+    //     curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+    //     curl_setopt($ch, CURLOPT_HTTPHEADER, array(
+    //         'Content-type: application/json',
+    //         'Authorization: Bearer ' . $token
+    //     ));
 
-        $response3 = curl_exec($ch);
-        if (curl_errno($ch)) {
-            $existingData->processed = 'waiting';
-            $existingData->save();
+    //     $response3 = curl_exec($ch);
+    //     if (curl_errno($ch)) {
+    //         $existingData->processed = 'waiting';
+    //         $existingData->save();
 
-            $data['status'] = 500;
-            $data['result'] = $resultError;
-            $data['message'] = $errorMessage . 'cURL Create Annotation error: ' . curl_error($ch);
-            return $data;
-        }
+    //         $data['status'] = 500;
+    //         $data['result'] = $resultError;
+    //         $data['message'] = $errorMessage . 'cURL Create Annotation error: ' . curl_error($ch);
+    //         return $data;
+    //     }
 
-        curl_close($ch);
-        $decode3 = json_decode($response3);
+    //     curl_close($ch);
+    //     $decode3 = json_decode($response3);
 
-        if (isset($decode3->error)) {
-            $existingDataContract->update([
-                'updated_at' => Carbon::now(),
-                'updated_by' => $userId,
-                'integration_status' => 'fail to crm',
-            ]);
+    //     if (isset($decode3->error)) {
+    //         $existingDataContract->update([
+    //             'updated_at' => Carbon::now(),
+    //             'updated_by' => $userId,
+    //             'integration_status' => 'fail to crm',
+    //         ]);
 
-            $existingData->processed = 'waiting';
-            $existingData->save();
+    //         $existingData->processed = 'waiting';
+    //         $existingData->save();
 
-            $data['status'] = 500;
-            $data['result'] = $resultError;
-            $data['message'] = $errorMessage . "error crm : " . $decode3->error->message;
-            return $data;
-        }
+    //         $data['status'] = 500;
+    //         $data['result'] = $resultError;
+    //         $data['message'] = $errorMessage . "error crm : " . $decode3->error->message;
+    //         return $data;
+    //     }
 
-        $quote = Quote::where('id', $existingDataContract->quote_id)->first();
-        $quote->latest_status = $latest_status;
-        $quote->save();
+    //     $quote = Quote::where('id', $existingDataContract->quote_id)->first();
+    //     $quote->latest_status = $latest_status;
+    //     $quote->save();
 
-        DB::commit();
+    //     DB::commit();
 
-        $findEmployee = Employee::where('user_id', $existingDataContract->created_by)->first();
-        if (!$findEmployee) {
-            $data['status'] = 500;
-            $data['result'] = $resultError;
-            $data['message'] = $errorMessage . 'No employee found!';
-            return $data;
-        }
+    //     $findEmployee = Employee::where('user_id', $existingDataContract->created_by)->first();
+    //     if (!$findEmployee) {
+    //         $data['status'] = 500;
+    //         $data['result'] = $resultError;
+    //         $data['message'] = $errorMessage . 'No employee found!';
+    //         return $data;
+    //     }
 
-        $approver = Employee::where('user_id', $existingDataContract->approval->updated_by)->first();
+    //     $approver = Employee::where('user_id', $existingDataContract->approval->updated_by)->first();
 
-        $bodyMail = "
-            <div style='margin: 20px; font-family: Arial, sans-serif;'>
-                <p>Dear " . $existingDataContract->quote->employee->full_name . ",</p>
-                <p>We are pleased to inform you that the contract has been approved.</p>
-                <p>The contract process will now proceed.</p>
-                <h3>Approval Detail:</h3>
-                <table style='width: 100%; border-collapse: collapse;'>
-                    <tr>
-                        <th style='text-align: left; padding: 8px;'>Approver</th>
-                        <td style='border: 1px solid #ddd; padding: 8px;'>" . $approver->full_name . " - " . $existingDataContract->quote->approval->organization->position->sname . "</td>
-                    </tr>
-                    <tr>
-                        <th style='text-align: left; padding: 8px;'>Status</th>
-                        <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataContract->latest_status . "</td>
-                    </tr>
-                    <tr>
-                        <th style='text-align: left; padding: 8px;'>Datetime Approval</th>
-                        <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataContract->approval->updated_at . "</td>
-                    </tr>
-                    <tr style='background-color: #f0f0f0;'>
-                        <th style='text-align: left; padding: 10px; font-weight: normal;'>Approval Step</th>
-                        <td style='padding: 10px;'>" . $existingDataContract->approval_process_contract . "</td>
-                    </tr>
-                </table>
+    //     $bodyMail = "
+    //         <div style='margin: 20px; font-family: Arial, sans-serif;'>
+    //             <p>Dear " . $existingDataContract->quote->employee->full_name . ",</p>
+    //             <p>We are pleased to inform you that the contract has been approved.</p>
+    //             <p>The contract process will now proceed.</p>
+    //             <h3>Approval Detail:</h3>
+    //             <table style='width: 100%; border-collapse: collapse;'>
+    //                 <tr>
+    //                     <th style='text-align: left; padding: 8px;'>Approver</th>
+    //                     <td style='border: 1px solid #ddd; padding: 8px;'>" . $approver->full_name . " - " . $existingDataContract->quote->approval->organization->position->sname . "</td>
+    //                 </tr>
+    //                 <tr>
+    //                     <th style='text-align: left; padding: 8px;'>Status</th>
+    //                     <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataContract->latest_status . "</td>
+    //                 </tr>
+    //                 <tr>
+    //                     <th style='text-align: left; padding: 8px;'>Datetime Approval</th>
+    //                     <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataContract->approval->updated_at . "</td>
+    //                 </tr>
+    //                 <tr style='background-color: #f0f0f0;'>
+    //                     <th style='text-align: left; padding: 10px; font-weight: normal;'>Approval Step</th>
+    //                     <td style='padding: 10px;'>" . $existingDataContract->approval_process_contract . "</td>
+    //                 </tr>
+    //             </table>
 
-                <br><br>
+    //             <br><br>
 
-                <h3>Request Detail:</h3>
-                <table style='width: 100%; border-collapse: collapse;'>
-                    <tr>
-                        <th style='text-align: left; padding: 8px;'>Contract Number CRM</th>
-                        <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataContract->contract_number_header_crm_id . "</td>
-                    </tr>
-                    <tr>
-                        <th style='text-align: left; padding: 8px;'>Requester</th>
-                        <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataContract->quote->employee->full_name . "</td>
-                    </tr>
-                    <tr>
-                        <th style='text-align: left; padding: 8px;'>Datetime</th>
-                        <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataContract->created_at . "</td>
-                    </tr>
-                    <tr>
-                        <th style='text-align: left; padding: 8px;'>Business Type</th>
-                        <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataContract->business_type . "</td>
-                    </tr>
-                    <tr>
-                        <th style='text-align: left; padding: 8px;'>Transaction Type</th>
-                        <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataContract->transaction_type . "</td>
-                    </tr>
-                    <tr>
-                        <th style='text-align: left; padding: 8px;'>Service Category</th>
-                        <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataContract->service_category . "</td>
-                    </tr>
-                    <tr>
-                        <th style='text-align: left; padding: 8px;'>Sold to Party</th>
-                        <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataContract->quote->customer->company_name . "</td>
-                    </tr>
+    //             <h3>Request Detail:</h3>
+    //             <table style='width: 100%; border-collapse: collapse;'>
+    //                 <tr>
+    //                     <th style='text-align: left; padding: 8px;'>Contract Number CRM</th>
+    //                     <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataContract->contract_number_header_crm_id . "</td>
+    //                 </tr>
+    //                 <tr>
+    //                     <th style='text-align: left; padding: 8px;'>Requester</th>
+    //                     <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataContract->quote->employee->full_name . "</td>
+    //                 </tr>
+    //                 <tr>
+    //                     <th style='text-align: left; padding: 8px;'>Datetime</th>
+    //                     <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataContract->created_at . "</td>
+    //                 </tr>
+    //                 <tr>
+    //                     <th style='text-align: left; padding: 8px;'>Business Type</th>
+    //                     <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataContract->business_type . "</td>
+    //                 </tr>
+    //                 <tr>
+    //                     <th style='text-align: left; padding: 8px;'>Transaction Type</th>
+    //                     <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataContract->transaction_type . "</td>
+    //                 </tr>
+    //                 <tr>
+    //                     <th style='text-align: left; padding: 8px;'>Service Category</th>
+    //                     <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataContract->service_category . "</td>
+    //                 </tr>
+    //                 <tr>
+    //                     <th style='text-align: left; padding: 8px;'>Sold to Party</th>
+    //                     <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataContract->quote->customer->company_name . "</td>
+    //                 </tr>
 
-                    <tr>
-                        <th style='text-align: left; padding: 8px;'>Site Triatra</th>
-                        <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataContract->quote->workLocation->sname . "</td>
-                    </tr>
-                    <tr>
-                        <th style='text-align: left; padding: 8px;'>Contract Start Date</th>
-                        <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataContract->start_date . "</td>
-                    </tr>
-                    <tr>
-                        <th style='text-align: left; padding: 8px;'>Contract Expired Date </th>
-                        <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataContract->expired_date . "</td>
-                    </tr>
-                          <tr>
-                        <th style='text-align: left; padding: 8px;'>Contract Period</th>
-                        <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataContract->contract_period . "</td>
-                    </tr>
-                    <tr>
-                        <th style='text-align: left; padding: 8px;'>Contract Target </th>
-                        <td style='border: 1px solid #ddd; padding: 8px;'> " . $existingDataContract->currency . " " . number_format($existingDataContract->contract_target, 2) . " </td>
-                    </tr>
-                </table>
-                <br>
-                <p>Thank you for ensuring the completeness of the request.</p>
-                <br>
-                <p>Thank you!</p>
-                <strong><p>Best regards,<br>Marketing Division<br>PT Triatra Sinergia Pratama</p></strong>
-            </div>
-        ";
+    //                 <tr>
+    //                     <th style='text-align: left; padding: 8px;'>Site Triatra</th>
+    //                     <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataContract->quote->workLocation->sname . "</td>
+    //                 </tr>
+    //                 <tr>
+    //                     <th style='text-align: left; padding: 8px;'>Contract Start Date</th>
+    //                     <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataContract->start_date . "</td>
+    //                 </tr>
+    //                 <tr>
+    //                     <th style='text-align: left; padding: 8px;'>Contract Expired Date </th>
+    //                     <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataContract->expired_date . "</td>
+    //                 </tr>
+    //                       <tr>
+    //                     <th style='text-align: left; padding: 8px;'>Contract Period</th>
+    //                     <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataContract->contract_period . "</td>
+    //                 </tr>
+    //                 <tr>
+    //                     <th style='text-align: left; padding: 8px;'>Contract Target </th>
+    //                     <td style='border: 1px solid #ddd; padding: 8px;'> " . $existingDataContract->currency . " " . number_format($existingDataContract->contract_target, 2) . " </td>
+    //                 </tr>
+    //             </table>
+    //             <br>
+    //             <p>Thank you for ensuring the completeness of the request.</p>
+    //             <br>
+    //             <p>Thank you!</p>
+    //             <strong><p>Best regards,<br>Marketing Division<br>PT Triatra Sinergia Pratama</p></strong>
+    //         </div>
+    //     ";
 
-        $currentDateTime = date('Y-m-d H:i:s');
-        $newMail = new EmailQueue;
-        $newMail->recipient_email = $findEmployee->office_email;
-        $newMail->subject = "Approval – Contract –" . $existingDataContract->contract_number_header_crm_id . "-" . $existingDataContract->quote->employee->full_name . "-" . $existingDataContract->transaction_type;
-        $newMail->user_id_target = $findEmployee->user_id;
-        $newMail->email_body_custom = $bodyMail;
-        $newMail->action_from = 'Approval – Contract';
-        $newMail->status_send = false;
-        $newMail->created_by = $userId;
-        $newMail->created_at = $currentDateTime;
-        $newMail->updated_at = $currentDateTime;
+    //     $currentDateTime = date('Y-m-d H:i:s');
+    //     $newMail = new EmailQueue;
+    //     $newMail->recipient_email = $findEmployee->office_email;
+    //     $newMail->subject = "Approval – Contract –" . $existingDataContract->contract_number_header_crm_id . "-" . $existingDataContract->quote->employee->full_name . "-" . $existingDataContract->transaction_type;
+    //     $newMail->user_id_target = $findEmployee->user_id;
+    //     $newMail->email_body_custom = $bodyMail;
+    //     $newMail->action_from = 'Approval – Contract';
+    //     $newMail->status_send = false;
+    //     $newMail->created_by = $userId;
+    //     $newMail->created_at = $currentDateTime;
+    //     $newMail->updated_at = $currentDateTime;
 
-        $newMail->save();
+    //     $newMail->save();
 
-        $data['status'] = 200;
-        $data['result'] = "Contract Successfully Approved";
-        $data['message'] = '';
-        return $data;
-    }
+    //     $data['status'] = 200;
+    //     $data['result'] = "Contract Successfully Approved";
+    //     $data['message'] = '';
+    //     return $data;
+    // }
 
 }
