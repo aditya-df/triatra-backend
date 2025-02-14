@@ -9,7 +9,7 @@ return new class extends Migration
     /**
      * Run the migrations.
      */
-    protected  $connection = "crm";
+    protected $connection = "crm";
     public function up(): void
     {
         Schema::connection($this->connection)->create('trx_down_payments', function (Blueprint $table) {
