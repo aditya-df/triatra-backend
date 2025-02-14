@@ -5804,7 +5804,7 @@ class ApprovalsController extends BaseController
                                 </tr>
                                 <tr>
                                     <th style='text-align: left; padding: 8px;'>Approval Step</th>
-                                    <td sstyle='border: 1px solid #ddd; padding: 8px;'>" . $existingDataContract->approval_process_contract . "</td>
+                                    <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataContract->approval_process_contract . "</td>
                                 </tr>
                             </table>
 
