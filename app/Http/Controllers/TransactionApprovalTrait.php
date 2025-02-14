@@ -17,6 +17,7 @@ use App\Http\Models\PresenceCode;
 use App\Http\Models\EmployeeWorktime;
 use App\Http\Models\Approval;
 use App\Http\Models\Flow;
+use App\Http\Models\Contracts;
 use App\Http\Models\Workflow;
 use App\Http\Models\WorkflowDetail;
 use App\Http\Models\EmailQueue;
@@ -237,14 +238,14 @@ trait TransactionApprovalTrait
                     $subject = 'RequestApproval-SalesPrice-' .$QuoteNumber. '-' .$SalesName. '-' .$Type;
                     $status_send_email = true;
                     break;
-                case 'Contract ' .$Quote->transaction_type :
-                    $ContractNumber = $existingData->contract_number_id_crm;
-                    $ContractName = $existingData->employee->full_name;
+                case 'Contract - ' .$Quote->approval->contract->transaction_type :
+                    $ContractNumber = $Quote->approval->contract->contract_number_header_crm_id;
+                    $ContractName = $Quote->employee->full_name;
                     $nameExplode = explode(' ', $ContractName);
                     $ContractName = $nameExplode[0];
-                    $Type = $existingData->transaction_type;
+                    $Type = $Quote->transaction_type;
                         
-                    $subject = 'Request Approval – Contract –' . $ContractNumber . '-' . $ContractName . '-' . $Type;
+                    $subject = 'Request Approval – Contract – ' . $ContractNumber . ' - ' . $ContractName . ' - ' . $Type;
                     $status_send_email = true;
                 break;
                 default:
@@ -253,7 +254,6 @@ trait TransactionApprovalTrait
                     break;
             }
             DB::commit();
-
             // send mail
             if ($status_send_email) {
                 $newMail = new EmailQueue;
