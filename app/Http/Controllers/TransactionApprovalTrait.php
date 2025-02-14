@@ -237,6 +237,16 @@ trait TransactionApprovalTrait
                     $subject = 'RequestApproval-SalesPrice-' .$QuoteNumber. '-' .$SalesName. '-' .$Type;
                     $status_send_email = true;
                     break;
+                case 'Contract ' .$Quote->transaction_type :
+                    $ContractNumber = $existingData->contract_number_id_crm;
+                    $ContractName = $existingData->employee->full_name;
+                    $nameExplode = explode(' ', $ContractName);
+                    $ContractName = $nameExplode[0];
+                    $Type = $existingData->transaction_type;
+                        
+                    $subject = 'Request Approval – Contract –' . $ContractNumber . '-' . $ContractName . '-' . $Type;
+                    $status_send_email = true;
+                break;
                 default:
                     $subject = '';
                     $status_send_email = true;

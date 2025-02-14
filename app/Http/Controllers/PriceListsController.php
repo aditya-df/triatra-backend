@@ -348,7 +348,7 @@
                                                         'DELIMITER' => '|',
                                                         'OPTIONS' => [
                                                             [
-                                                                "TEXT" => "KBETR = '$exp_result[0]'"
+                                                                "TEXT" => "KNUMH = '$exp_result[0]'"
                                                             ]
                                                         ],
                                                         'FIELDS' => [
