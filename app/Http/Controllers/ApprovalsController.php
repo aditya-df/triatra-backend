@@ -346,19 +346,15 @@ class ApprovalsController extends BaseController
             if (str_contains($flow->flow_name, 'Contract - Contract Service')) {
                 foreach ($listTypeContractData->data->result as $typeContract) {
                     if (str_contains($flow->flow_name, $typeContract->label)) {
-                        if ($typeContract->processed === 'waiting') {
                             $totalCount = $typeContract->count;
-                        }
                     }
                 }
-            }
+            }   
         
             if (str_contains($flow->flow_name, 'Contract - Contract Part')) {
                 foreach ($listTypeContractData->data->result as $typeContract) {
                     if (str_contains($flow->flow_name, $typeContract->label)) {
-                        if ($typeContract->processed === 'waiting') {
                             $totalCount = $typeContract->count;
-                        }
                     }
                 }
             }
@@ -5808,7 +5804,7 @@ class ApprovalsController extends BaseController
                                 </tr>
                             </table>
 
-                            <br><br>
+                            <br>
 
                             <h3>Request Detail:</h3>
                             <table style='width: 100%; border-collapse: collapse;'>
@@ -5870,7 +5866,6 @@ class ApprovalsController extends BaseController
                             </div>
             ";
 
-
             $findEmployee = Employee::where('id', $existingDataContract->employee_id)->first();
 
             $currentDateTime = date('Y-m-d H:i:s');
@@ -5896,7 +5891,6 @@ class ApprovalsController extends BaseController
             $this->addNotification($userId, $message, $url);
 
             $newMail->save();
-
 
             $update_approval = Approval::find($approval_id[$i]);
             $update_approval->processed = 'rejected';
