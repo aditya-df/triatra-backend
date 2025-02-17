@@ -23,8 +23,7 @@ return new class extends Migration
             $table->string("latest_status");
             $table->unsignedInteger('quote_id');
             $table->foreign('quote_id')->references('id')->on('trx_quotes');
-            $table->unsignedInteger('ship_to_party');
-            $table->foreign('ship_to_party')->references('id')->on('customer-db.ms_customers');
+            $table->integer('ship_to_party');
             $table->timestamps();
         });
     }

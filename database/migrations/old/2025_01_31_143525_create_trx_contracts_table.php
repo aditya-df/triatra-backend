@@ -21,8 +21,8 @@ return new class extends Migration
             $table->timestamps();
             $table->integer('quote_id')->unsigned();
             $table->string('contract_number_header_crm_id', 255);
-            $table->string('Legal_contract_number', 255)->nullable();
-            $table->string('Legal_contract_document', 255)->nullable();
+            $table->string('legal_contract_number', 255)->nullable();
+            $table->string('legal_contract_document', 255)->nullable();
             $table->string('contract_name', 255);
             $table->string('business_type', 255);
             $table->string('transaction_type', 255);
@@ -40,6 +40,8 @@ return new class extends Migration
             $table->integer('approval_id')->unsigned()->nullable();
             $table->string('contract_status', 255);
             $table->string('attachment_draft_contract', 255);
+            $table->string('approval_process_contract', 255)->nullable();
+            $table->string('integration_status', 255)->nullable();
 
             // Foreign keys Quote
 

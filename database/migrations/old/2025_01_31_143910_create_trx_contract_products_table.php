@@ -28,7 +28,7 @@ return new class extends Migration
             $table->string('product_name', 255);
             $table->string('customer_material_number', 255)->nullable();
             $table->string('part_number_component', 255)->nullable();
-            $table->string('brand', 255)->nullable();
+            $table->string('brand', 255);
             $table->string('unit', 255);
             $table->string('product_description', 255)->nullable();
             $table->string('storage_location', 255);
@@ -52,6 +52,7 @@ return new class extends Migration
             $table->float('gp_margin_sales_price')->nullable();
             $table->float('discount')->nullable();
             $table->date('pricing_date')->nullable(); 
+            $table->string('integration_status', 255)->nullable();
 
             // Foreign key
             $table->foreign('contract_id')->references('id')->on('trx_contracts');

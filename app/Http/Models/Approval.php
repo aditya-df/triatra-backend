@@ -3,6 +3,7 @@ namespace App\Http\Models;
 
 use Illuminate\database\Eloquent\Model;
 use App\Http\Models\Employee;
+use App\Http\Models\Contracts;
 use App\Http\Models\OrganizationAssignment;
 
 class Approval extends Model
@@ -16,6 +17,7 @@ class Approval extends Model
         'created_at',
         'updated_by',
         'updated_at',
+        'id',
         'trx_id',
         'flow_name',
         'workflow_detail_id',
@@ -39,6 +41,11 @@ class Approval extends Model
     public function workflowDetail()
     {
         return $this->belongsTo(WorkflowDetail::class, 'workflow_detail_id', 'id');
+    }
+    
+    public function contract()
+    {
+        return $this->belongsTo(Contracts::class, 'id', 'approval_id');
     }
     
     // // assosiation

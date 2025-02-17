@@ -252,6 +252,9 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     $router->get('/pcr/product/{id}', [
         'uses' => 'PriceCalculationRequestsController@getProductById',
     ]);
+    $router->get('/pcr/matrix', [
+        'uses' => 'PriceCalculationRequestsController@getMatrixData',
+    ]);
     $router->post('/pcr/submit-product/{id}', [
         'middleware' => [
             'access:PRICE CALCULATION GENERAL OVERHAUL - UPDATE',
@@ -301,29 +304,65 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     $router->post('/pcr/export-data', [
         'uses' => 'PriceCalculationRequestsController@exportData',
     ]);
-    
 
     // Contract - Contract Part and Service
-    $router->post('/apm/contract-service', [
+    $router->post('/contracts/index', [
         'uses' => 'PriceCalculationRequestsController@getListContractTransaction',
     ]);
 
-    $router->get('/apm/list-type-transaction', [
+    $router->get('/contracts/list-type-transaction', [
         'uses' => 'PriceCalculationRequestsController@listCategoryTransaction',
     ]);
 
-    $router->get('/apm/detail-contract-service/{id}', [
+    $router->get('/contracts/detail-contract-service/{id}', [
         'uses' => 'PriceCalculationRequestsController@getDetailContract',
     ]);
 
-    $router->post('/apm/reject-contract-service', [
-        'uses' => 'ApprovalsController@RejectContract',
+    $router->post('/contracts/reject-approval', [
+        'middleware' => [
+            'access:PRICE CALCULATION GENERAL OVERHAUL - UPDATE',
+            'access:PRICE CALCULATION JOB ORDER - UPDATE',
+            'access:PRICE CALCULATION ORDINARY - UPDATE',
+            'access:APPROVAL MONITORING - INDEX'
+        ],
+        'uses' => 'ApprovalsController@RejectForContract',
     ]);
 
-    $router->post('/apm/approval-contract-service', [
+    $router->post('/contracts/approve-approval', [
+        'middleware' => [
+            'access:PRICE CALCULATION GENERAL OVERHAUL - UPDATE',
+            'access:PRICE CALCULATION JOB ORDER - UPDATE',
+            'access:PRICE CALCULATION ORDINARY - UPDATE',
+            'access:APPROVAL MONITORING - INDEX'
+        ],
         'uses' => 'ApprovalsController@AcceptApprovalForContracts',
     ]);
 
+    // Contract - Monitoring
+    $router->post('/contracts/index-contract-monitoring', [
+        'uses' => 'PriceCalculationRequestsController@contractMonitoring',
+    ]);
+
+    $router->post('/contracts/export-data', [
+        'uses' => 'PriceCalculationRequestsController@exportDataContract',
+    ]);
+    
+    $router->patch('/contracts/save-draft/{id}', [
+        'uses' => 'PriceCalculationRequestsController@saveContracts',
+    ]);
+
+    $router->get('/contracts/detail-contract-monitoring/{id}', [
+        'uses' => 'PriceCalculationRequestsController@getDetailMonitoring',
+    ]);
+
+    $router->post('/contracts/submit/{id}', [
+        'middleware' => [
+            'access:PRICE CALCULATION GENERAL OVERHAUL - UPDATE',
+            'access:PRICE CALCULATION JOB ORDER - UPDATE',
+            'access:PRICE CALCULATION ORDINARY - UPDATE'
+        ],
+        'uses' => 'PriceCalculationRequestsController@submitContracts',
+    ]);
 
     // SPK
     $router->get('/spk/list-type-spk', [

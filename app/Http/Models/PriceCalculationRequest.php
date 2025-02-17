@@ -13,6 +13,7 @@ class PriceCalculationRequest extends Model
     protected $fillable = [
         'id',
         'quote_id',
+        'contract_id',
         'created_by',
         'updated_by',
         'created_at',
@@ -56,6 +57,11 @@ class PriceCalculationRequest extends Model
     public function approval()
     {
         return $this->belongsTo(Approval::class, 'approval_id', 'id');
+    }
+
+    public function contract()
+    {
+        return $this->belongsTo(Contracts::class, 'contract_id', 'id');
     }
 
     public function products()

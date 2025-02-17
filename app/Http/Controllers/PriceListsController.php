@@ -212,7 +212,7 @@
                                             $data['result'] = $price*100;
                                             $data['message'] = 'Successfully processed!';
                                         } else {
-                                            $data['result'] = 'Cost Price Not Found';
+                                            $data['result'] = ' Price Not Found';
                                             $data['message'] = $error_log;
                                         }
                                     } catch(SapException $ex) {
@@ -242,9 +242,12 @@
                                                     ],
                                                     [
                                                         "TEXT" => "AND KSCHL = '$condition_type' "
-                                                    //],
-                                                    //[
-                                                    //    "TEXT" => "AND KONDA = '$price_group' "
+                                                    ],
+                                                    [
+                                                        "TEXT" => "AND KONDA = '$price_group' "
+                                                    ], 
+                                                    [
+                                                        "TEXT" => "AND AUART_SD = '$document_type'"
                                                     ]
                                                 ],
                                                 'FIELDS' => [
@@ -259,9 +262,9 @@
                                                     ],
                                                     [
                                                         "FIELDNAME" => "DATBI"
-                                                    //],
-                                                    //[
-                                                    //    "FIELDNAME" => "KONDA"
+                                                    ],
+                                                    [
+                                                        "FIELDNAME" => "KONDA"
                                                     ]
                                                 ]
                                             ]);
@@ -290,7 +293,7 @@
                                                 $data['result'] = $price*100;
                                                 $data['message'] = 'Successfully processed!';
                                             } else {
-                                                $data['result'] = 'Cost Price Not Found';
+                                                $data['result'] = 'Price Not Found';
                                                 $data['message'] = $error_log;
                                             }
                                         } catch(SapException $ex) {
@@ -345,7 +348,7 @@
                                                         'DELIMITER' => '|',
                                                         'OPTIONS' => [
                                                             [
-                                                                "TEXT" => "KBETR = '$exp_result[0]'"
+                                                                "TEXT" => "KNUMH = '$exp_result[0]'"
                                                             ]
                                                         ],
                                                         'FIELDS' => [
@@ -362,7 +365,7 @@
                                                     $data['result'] = $price*100;
                                                     $data['message'] = 'Successfully processed!';
                                                 } else {
-                                                    $data['result'] = 'Cost Price Not Found';
+                                                    $data['result'] = 'Price Not Found';
                                                     $data['message'] = $error_log;
                                                 }
                                             } catch(SapException $ex) {
@@ -402,4 +405,4 @@
         }
     }
     
-?>
+?> 
