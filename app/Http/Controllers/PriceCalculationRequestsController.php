@@ -1201,26 +1201,27 @@ class PriceCalculationRequestsController extends Controller
                     $transactionTypeMappings[] = $item;
                 }
 
-                if ($pcr->contract_id == null) {
-                    if (!in_array($pcr->quote->transaction_type, $transactionTypeMappings)) {
-                        $gpMargin = GrossProfitMargin::where('work_location_id', $pcr->quote->work_location_id)
-                            ->where('transaction_type_id', $transactionType->id)
-                            ->whereDate('valid_from', '<=', Carbon::today())
-                            ->whereDate('valid_to', '>=', Carbon::today())
-                            ->where('status', 'active')
-                            ->first();
+                $requiresGpMargin = !in_array($pcr->quote->transaction_type, $transactionTypeMappings) || $pcr->quote_id === null;
 
-                        if (!$gpMargin) {
-                            $data['result'] = NULL;
-                            $data['message'] = 'No GP Margin data found!';
-                            return response()->json(['data' => $data], 404);
-                        }
+                if ($requiresGpMargin) {
+                    $gpMargin = GrossProfitMargin::where('work_location_id', $pcr->quote->work_location_id)
+                        ->where('transaction_type_id', $transactionType->id)
+                        ->whereDate('valid_from', '<=', Carbon::today())
+                        ->whereDate('valid_to', '>=', Carbon::today())
+                        ->where('status', 'active')
+                        ->first();
 
-                        $data = ['pcr' => $pcr, 'gpMargin' => $gpMargin];
-                    } else
-                        $data = ['pcr' => $pcr];
-                } else
+                    if (!$gpMargin) {
+                        $data['result'] = NULL;
+                        $data['message'] = 'No GP Margin data found!';
+                        return response()->json(['data' => $data], 404);
+                    }
+
+                    $data = ['pcr' => $pcr, 'gpMargin' => $gpMargin];
+                } else {
                     $data = ['pcr' => $pcr];
+                }
+
 
                 return response()->json(['data' => $data], 200);
             } else {
