@@ -83,6 +83,10 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     $router->post('/vhs/detail-wr/{id}', 'VendorHeldStocksController@getWRDetailById');
 
     // VHS - desktop
+
+    // Test BAPI //
+    $router->post("/testbapi", 'TestBapiSapsController@create');
+    //////////////
     // Billing Management
     $router->post('/vhs/billing-management/index', [
         'middleware' => 'access:BILLING MANAGEMENT - INDEX',
@@ -251,6 +255,9 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     ]);
     $router->get('/pcr/product/{id}', [
         'uses' => 'PriceCalculationRequestsController@getProductById',
+    ]);
+    $router->get('/pcr/matrix', [
+        'uses' => 'PriceCalculationRequestsController@getMatrixData',
     ]);
     $router->post('/pcr/submit-product/{id}', [
         'middleware' => [
