@@ -256,6 +256,9 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     $router->get('/pcr/product/{id}', [
         'uses' => 'PriceCalculationRequestsController@getProductById',
     ]);
+    $router->get('/pcr/matrix', [
+        'uses' => 'PriceCalculationRequestsController@getMatrixData',
+    ]);
     $router->post('/pcr/submit-product/{id}', [
         'middleware' => [
             'access:PRICE CALCULATION GENERAL OVERHAUL - UPDATE',

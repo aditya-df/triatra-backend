@@ -14,6 +14,7 @@ class PriceCalculationRequestProduct extends Model
         'id',
         'pcr_id',
         'quote_product_id',
+        'contract_product_id',
         'created_by',
         'updated_by',
         'created_at',
@@ -36,6 +37,11 @@ class PriceCalculationRequestProduct extends Model
     public function quoteProduct()
     {
         return $this->belongsTo(QuoteProduct::class, 'quote_product_id', 'id');
+    }
+
+    public function contractProduct()
+    {
+        return $this->belongsTo(ContractProduct::class, 'contract_product_id', 'id');
     }
 
     public function pcr()
