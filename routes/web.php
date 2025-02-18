@@ -307,6 +307,14 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
         'uses' => 'PriceCalculationRequestsController@getListContractTransaction',
     ]);
 
+    $router->post('/contracts/history-contract', [
+        'uses' => 'PriceCalculationRequestsController@historyContract',
+    ]);
+
+    $router->get('/contracts/detail-contract-product/{id}', [
+        'uses' => 'PriceCalculationRequestsController@detailContractProduct',
+    ]);
+
     $router->get('/contracts/list-type-transaction', [
         'uses' => 'PriceCalculationRequestsController@listCategoryTransaction',
     ]);
