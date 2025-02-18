@@ -96,6 +96,10 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     $router->post('/vhs/detail-wr/{id}', 'VendorHeldStocksController@getWRDetailById');
 
     // VHS - desktop
+
+    // Test BAPI //
+    $router->post("/testbapi", 'TestBapiSapsController@create');
+    //////////////
     // Billing Management
     $router->post('/vhs/billing-management/index', [
         'middleware' => 'access:BILLING MANAGEMENT - INDEX',
@@ -265,6 +269,9 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     $router->get('/pcr/product/{id}', [
         'uses' => 'PriceCalculationRequestsController@getProductById',
     ]);
+    $router->get('/pcr/matrix', [
+        'uses' => 'PriceCalculationRequestsController@getMatrixData',
+    ]);
     $router->post('/pcr/submit-product/{id}', [
         'middleware' => [
             'access:PRICE CALCULATION GENERAL OVERHAUL - UPDATE',
@@ -321,6 +328,14 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
         'uses' => 'PriceCalculationRequestsController@getListContractTransaction',
     ]);
 
+    $router->post('/contracts/history-contract', [
+        'uses' => 'PriceCalculationRequestsController@historyContract',
+    ]);
+
+    $router->get('/contracts/detail-contract-product/{id}', [
+        'uses' => 'PriceCalculationRequestsController@detailContractProduct',
+    ]);
+
     $router->get('/contracts/list-type-transaction', [
         'uses' => 'PriceCalculationRequestsController@listCategoryTransaction',
     ]);
@@ -336,7 +351,7 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
             'access:PRICE CALCULATION ORDINARY - UPDATE',
             'access:APPROVAL MONITORING - INDEX'
         ],
-        'uses' => 'ApprovalsController@RejectContract',
+        'uses' => 'ApprovalsController@RejectForContract',
     ]);
 
     $router->post('/contracts/approve-approval', [
@@ -367,6 +382,11 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     ]);
 
     $router->post('/contracts/submit/{id}', [
+        'middleware' => [
+            'access:PRICE CALCULATION GENERAL OVERHAUL - UPDATE',
+            'access:PRICE CALCULATION JOB ORDER - UPDATE',
+            'access:PRICE CALCULATION ORDINARY - UPDATE'
+        ],
         'uses' => 'PriceCalculationRequestsController@submitContracts',
     ]);
 

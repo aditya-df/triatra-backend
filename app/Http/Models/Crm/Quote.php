@@ -8,6 +8,7 @@ use App\Http\Models\Employee;
 use App\Http\Models\Customer;
 use App\Http\Models\PriceCalculationRequest;
 use App\Http\Models\WorkOrderLetter;
+use App\Http\Models\Contracts;
 
 class Quote extends Model
 {
@@ -91,6 +92,12 @@ class Quote extends Model
     public function spk()
     {
         return $this->hasMany(WorkOrderLetter::class, 'quote_id', 'id');
+    }
+
+
+    public function contract()
+    {
+        return $this->hasMany(Contracts::class, 'quote_id', 'id');
     }
 
     // // assosiation

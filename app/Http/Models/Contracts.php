@@ -37,6 +37,7 @@ class Contracts extends Model
         'approval_id',
         'contract_status',
         'attachment_draft_contract',
+        'integration_status',
         'approval_process_contract'
     ];
 
@@ -55,6 +56,16 @@ class Contracts extends Model
     public function products()
     {
         return $this->hasMany(ContractProduct::class, 'contract_id');
+    }
+
+    public function customer()
+    {
+        return $this->belongsTo(Customer::class, 'customer_id', 'id');
+    }
+
+    public function employee()
+    {
+        return $this->belongsTo(Employee::class, 'employee_id', 'id');
     }
 
     // // assosiation
