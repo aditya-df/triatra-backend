@@ -5,6 +5,7 @@ namespace App\Http\Models\Crm;
 use App\Http\Models\Customer;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class DownPayment extends Model {
     protected $table = 'trx_down_payments';
@@ -21,6 +22,8 @@ class DownPayment extends Model {
         "cust_group",
         "latest_status",
         "ship_to_party",
+        "file_proforma_invoice",
+        "file_advance_invoice"
     ];
 
     /**
@@ -41,5 +44,15 @@ class DownPayment extends Model {
     public function customer(): BelongsTo
     {
         return $this->belongsTo(Customer::class,'ship_to_party','id');
+    }
+
+    /**
+     * Get all of the product for the DownPayment
+     *
+     * @return \Illuminate\Database\Eloquent\Relations\HasMany
+     */
+    public function product(): HasMany
+    {
+        return $this->hasMany(DownPaymentProduct::class, 'down_payment_id', 'id');
     }
 }
