@@ -34,7 +34,7 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     $router->post('/purchase-agreement/approve', 'crm\PurchaseAgreementController@AcceptApproval');
     $router->post('/purchase-agreement/reject', 'crm\PurchaseAgreementController@RejectApproval');
     $router->get('/purchase-agreement/approval/approval-monitoring', 'crm\PurchaseAgreementController@approvalMonitoring');
-    $router->get('/purchase-agreement/approval/list-approval-monitoring', 'crm\PurchaseAgreementController@listApprovalMonitoring'); 
+    $router->get('/purchase-agreement/approval/list-approval-monitoring', 'crm\PurchaseAgreementController@listApprovalMonitoring');
     $router->get('/purchase-agreement/approval/list-need-approval', 'crm\PurchaseAgreementController@listNeedApproval');
     $router->get('/purchase-agreement/approval/approval-summary', 'crm\PurchaseAgreementController@approvalSummary');
     $router->get('/purchase-agreement/approval/list-approver/{id}', 'crm\PurchaseAgreementController@getApproverList');
@@ -75,6 +75,19 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     $router->get("/addendum/check/status/{id}", 'crm\AddendumController@checkStatusAddendum');
     $router->get("/addendum/approval/list-approver/{id}", 'crm\AddendumController@getApproverList');
 
+    // DP Request
+    $router->group(['prefix' => 'dp-request'], function () use ($router) {
+        $router->post('/create', 'crm\DPRequestController@storeFromCRM');
+        $router->get('/list', 'crm\DPRequestController@listDPRequest');
+        $router->get('/{id}', 'crm\DPRequestController@detailDPRequest');
+        $router->put('/update/{id}', 'crm\DPRequestController@updateStatusDP');
+        $router->group(['prefix' => 'dashboard'], function () use ($router) {
+            $router->get('/monthly-overview', 'crm\DPRequestController@monthlyOverviewDP');
+            $router->get('/total-by-status', 'crm\DPRequestController@totalByStatus');
+            $router->get('/total-percentage-by-status', 'crm\DPRequestController@totalPercentageByStatus');
+        });
+    });
+
     // VHS - mobile
     $router->post('/vhs/index-mobile', 'VendorHeldStocksController@getTotalTransaction');
     $router->post('/vhs/get-recent-wr', 'VendorHeldStocksController@getRecentWR');
@@ -83,6 +96,10 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     $router->post('/vhs/detail-wr/{id}', 'VendorHeldStocksController@getWRDetailById');
 
     // VHS - desktop
+
+    // Test BAPI //
+    $router->post("/testbapi", 'TestBapiSapsController@create');
+    //////////////
     // Billing Management
     $router->post('/vhs/billing-management/index', [
         'middleware' => 'access:BILLING MANAGEMENT - INDEX',
@@ -305,9 +322,18 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
         'uses' => 'PriceCalculationRequestsController@exportData',
     ]);
 
+
     // Contract - Contract Part and Service
     $router->post('/contracts/index', [
         'uses' => 'PriceCalculationRequestsController@getListContractTransaction',
+    ]);
+
+    $router->post('/contracts/history-contract', [
+        'uses' => 'PriceCalculationRequestsController@historyContract',
+    ]);
+
+    $router->get('/contracts/detail-contract-product/{id}', [
+        'uses' => 'PriceCalculationRequestsController@detailContractProduct',
     ]);
 
     $router->get('/contracts/list-type-transaction', [
@@ -346,7 +372,7 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     $router->post('/contracts/export-data', [
         'uses' => 'PriceCalculationRequestsController@exportDataContract',
     ]);
-    
+
     $router->patch('/contracts/save-draft/{id}', [
         'uses' => 'PriceCalculationRequestsController@saveContracts',
     ]);
@@ -1111,7 +1137,7 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
         'middleware' => 'access:HISTORY MTC - UPLOAD',
         'uses' => 'mtc\MtcTechnicalsController@uploadFile',
     ]);
-    
+
     $router->get('/mtc/mtc-technicals/temp-data-upload', [
         'middleware' => 'access:HISTORY MTC - INDEX',
         'uses' => 'mtc\MtcTechnicalsController@tempDataUpload',
@@ -1254,4 +1280,4 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
     // Start Contracts
     $router->post('/add-contracts', 'ApprovalsController@addContracts');
 
-}); 
+});
