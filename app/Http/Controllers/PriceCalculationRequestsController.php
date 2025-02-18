@@ -525,6 +525,7 @@ class PriceCalculationRequestsController extends Controller
         $newApproval->created_at = $currentDateTime;
         $newApproval->updated_at = $currentDateTime;
         $Quote = Quote::find($savedPCR->quote_id);
+        $Contract = Contracts::find($savedPCR->contract_id);
         $SalesName = $Quote->employee->full_name;
         $nameExplode = explode(' ', $SalesName);
         $SalesName = $nameExplode[0];
@@ -554,8 +555,17 @@ class PriceCalculationRequestsController extends Controller
                             <tr>
                                 <th style='text-align: left; padding: 8px;'>Quote No</th>
                                 <td style='border: 1px solid #ddd; padding: 8px;'>" . $savedQuote->quote_no_crm . "</td>
+                            </tr>" .
+                            $Contract != null ?
+                            "<tr>
+                                <th style='text-align: left; padding: 8px;'>Contract ID</th>
+                                <td style='border: 1px solid #ddd; padding: 8px;'>" . $Contract->contract_number_header_crm_id . "</td>
                             </tr>
                             <tr>
+                                <th style='text-align: left; padding: 8px;'>Contract Name</th>
+                                <td style='border: 1px solid #ddd; padding: 8px;'>" . $Contract->contract_name . "</td>
+                            </tr>" : ""
+                            . "<tr>
                                 <th style='text-align: left; padding: 8px;'>PCR ID</th>
                                 <td style='border: 1px solid #ddd; padding: 8px;'>" . $savedPCR->pcr_header_id_crm . "</td>
                             </tr>
