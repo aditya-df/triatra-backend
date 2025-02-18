@@ -22,6 +22,8 @@ class DownPayment extends Model {
         "cust_group",
         "latest_status",
         "ship_to_party",
+        "file_proforma_invoice",
+        "file_advance_invoice"
     ];
 
     /**

@@ -24,6 +24,8 @@ return new class extends Migration
             $table->foreign('quote_id')->references('id')->on('trx_quotes');
             $table->unsignedInteger('ship_to_party');
             $table->foreign('ship_to_party')->references('id')->on('customer-db.ms_customers');
+            $table->string('file_proforma_invoice')->nullable();
+            $table->string('file_advance_invoice')->nullable();
             $table->timestamps();
         });
     }

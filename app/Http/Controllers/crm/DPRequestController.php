@@ -9,6 +9,9 @@ use App\Http\Models\Crm\Quote;
 use App\Http\Models\Customer;
 use App\Http\Models\EmailQueue;
 use App\Http\Models\Employee;
+use App\Http\Models\SystemConfig;
+use Dompdf\Dompdf;
+use Dompdf\Options;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -180,6 +183,11 @@ class DPRequestController extends Controller {
         $currentYear = date('Y');
 
         return $currentYear . "-". $currentMonthRoman . "/PO/".$this->getCustomerAbbreviation($customerName). "/WG/".$this->getNextRunningNumber($currentYear);
+    }
+
+    public function getLogoTriatra() {
+        $logo = SystemConfig::where("id",88)->first();
+        return $logo->value;
     }
 
     public function storeFromCRM (Request $request) {
@@ -663,6 +671,11 @@ class DPRequestController extends Controller {
 
     public function updateStatusDP (Request $request, $id) {
         $dpRequest = DownPayment::with("quote.employee")->find($id);
+        $options = new Options();
+        $options->set('isHtml5ParserEnabled', true);
+        $options->set('isRemoteEnabled', true);
+
+        $domPdf = new Dompdf($options);
 
         if (!$dpRequest) {
             return response()->json([
@@ -674,6 +687,350 @@ class DPRequestController extends Controller {
             $dpRequest->latest_status = "Waiting Cash In";
 
             // generate file pdf
+            $proformInvoiceHTML = '
+                <!DOCTYPE html>
+                <html>
+                <head>
+                    <title>Sample PDF</title>
+                    <style>
+                        * {
+                            margin: 0;
+                            padding: 0;
+                            box-sizing: border-box;
+                            font-family: "Courier New", Courier, monospace;
+                            font-size: 12px;
+                        }
+
+                        .container {
+                            max-width: 1000px;
+                            margin: 20px auto;
+                            padding: 20px;
+                        }
+
+                        .triatra-logo {
+                            width: 250px;
+                            height: 45px;
+                        }
+
+                        .page-break {
+                            page-break-before: always;
+                        }
+
+                        .company-title {
+                            font-size: 14px;
+                            font-weight: bold;
+                        }
+
+                        .title {
+                            font-size: 24px;
+                            text-align: center;
+                            font-weight: bold;
+                            font-family: Arial, sans-serif;
+                        }
+
+                        table {
+                            width: 100%;
+                            border-collapse: collapse;
+                        }
+
+                        .no-border {
+                            border: none;
+                        }
+
+                        .header-table td {
+                            border: none;
+                        }
+
+                        .account-table td {
+                            padding-bottom: 5px;
+                        }
+
+                        .footer-table {
+                            margin-top: 80px;
+                        }
+
+                        .footer-line {
+                            text-align: right;
+                            padding-bottom: 10px;
+                        }
+
+                        .footer-line hr {
+                            width: 300px;
+                            margin: 0 0 0 auto;
+                            border: none;
+                            border-top: 1px solid black;
+                        }
+
+                        .text-right {
+                            text-align: right;
+                        }
+
+                    </style>
+                </head>
+                <body>
+                    <div class="container">
+                        <table>
+                            <tr>
+                                <td style="border: 1px solid black">
+                                    <table class="header-table">
+                                        <tr>
+                                            <img src="'.$this->getLogoTriatra().'" alt="Logo" class="triatra-logo" style="padding: 10px;"/>
+                                            <td class="title">PROFORMA INVOICE</td>
+                                        </tr>
+                                        <tr>
+                                            <td style="padding-top: 16px">
+                                            <span class="company-title">PT TRIATRA SINERGI PRATAMA</span> <br>
+                                                Jl. Raya Bekasi Km. 22, Cakung Barat, Cakung, <br>
+                                                Kota Adm. Jakarta Timur - Indonesia <br>
+                                                Phone : 021-24576818 <br>
+                                                Fax : 021-4622748
+                                            </td>
+                                            <td style="padding-top: 18px">
+                                                <table>
+                                                    <tr>
+                                                        <td>INVOICE NO</td>
+                                                        <td>:</td>
+                                                        <td>3100000070</td>
+                                                    </tr>
+                                                    <tr>
+                                                        <td>INVOICE DATE</td>
+                                                        <td>:</td>
+                                                        <td>16.07.2024</td>
+                                                    </tr>
+                                                    <tr>
+                                                        <td>SALES ORDER NO</td>
+                                                        <td>:</td>
+                                                        <td>2100001217</td>
+                                                    </tr>
+                                                    <tr>
+                                                        <td>CUSTOMER NO</td>
+                                                        <td>:</td>
+                                                        <td>72003785</td>
+                                                    </tr>
+                                                </table>
+                                            </td>
+                                        </tr>
+                                    </table>
+                                </td>
+                            </tr>
+                        <tr>
+                            <td style="border-left: 1px solid black; border-right: 1px solid black; border-bottom: 1px solid black">
+                                <table>
+                                    <tr>
+                                        <td style="border-right: 1px solid black; width: 50%; vertical-align: top">
+                                            To : <br>
+                                            Karya Surya Lestari
+
+                                            <div style="padding-top: 20px">
+                                                Jakarta <br>
+                                                N.P.W.P : 91..18.2.3.4.7.4.-01
+                                            </div>
+                                        </td>
+                                        <td style="vertical-align: top;width: 70%;">
+                                            Ship To : <br>
+                                            Karya Surya Lestari
+
+                                            <div style="padding-top: 20px">
+                                                Jakarta <br>
+                                            </div>
+                                        </td>
+                                </tr>
+                                </table>
+                            </td>
+                        </tr>
+                        <tr>
+                            <td style="border-left: 1px solid black; border-right: 1px solid black; border-bottom: 1px solid black">
+                                <table>
+                                    <tr>
+                                        <td style="border-right: 1px solid black; width: 50%; vertical-align: top;">
+                                            PJB NO: <br>
+                                        </td>
+                                        <td style="border-right: 1px solid black; width: 60%; vertical-align: top">
+                                            Purchase Order No: <br>
+                                            2024-VII/PO/KSL/WG/0116
+                                        </td>
+                                        <td style="border-right: 1px solid black; width: 54%; vertical-align: top">
+                                            Purchase Order Date: <br>
+                                            02.07.2024
+                                        </td>
+                                        <td style="border-right: 1px solid black; width: 50%; vertical-align: top">
+                                            Tax Invoice No: <br>
+                                        </td>
+                                        <td style="width: 50%; vertical-align: top">
+                                            Term of Payment: <br>
+                                            Within 30 Days - Split
+                                        </td>
+                                    </tr>
+                                </table>
+                            </td>
+                        </tr>
+                        <tr>
+                            <td style="border-left: 1px solid black; border-right: 1px solid black; border-bottom: 1px solid black">
+                                <table style="height: 30%">
+                                    <tr>
+                                        <td style="border-right: 1px solid black; vertical-align: top; text-align: center; border-bottom: 1px solid black;">
+                                            No.
+                                        </td>
+                                        <td style="border-right: 1px solid black; vertical-align: top; text-align: center; border-bottom: 1px solid black; width: 36.4%;">
+                                            Material Code
+                                        </td>
+                                        <td style="border-right: 1px solid black; vertical-align: top; text-align: center; border-bottom: 1px solid black; width: 40%;">
+                                            Material Description
+                                        </td>
+                                        <td style="border-right: 1px solid black; vertical-align: top; text-align: center; border-bottom: 1px solid black; width: 11.86%;">
+                                            QTY
+                                        </td>
+                                        <td style="border-right: 1px solid black; vertical-align: top; text-align: center; border-bottom: 1px solid black; width: 8.8%;">
+                                            UoM
+                                        </td>
+                                        <td style="border-right: 1px solid black; vertical-align: top; text-align: center; border-bottom: 1px solid black; width: 38%;">
+                                            Unit Price
+                                        </td>
+                                        <td style="border-right: 1px solid black; vertical-align: top; text-align: center; border-bottom: 1px solid black; width: 43%;">
+                                            Price Amount
+                                        </td>
+                                        <td style="vertical-align: top; text-align: center; border-bottom: 1px solid black; width: 50%;">
+                                            Remarks
+                                        </td>
+                                    </tr>
+                                    <tr>
+                                        <td style="border-right: 1px solid black; vertical-align: top; text-align: center; height: 30%;">
+                                            1
+                                        </td>
+                                        <td style="border-right: 1px solid black; vertical-align: top; text-align: center; height: 30%; width: 36.3%;">
+                                            T2J001-A100000
+                                        </td>
+                                        <td style="border-right: 1px solid black; vertical-align: top; text-align: center; height: 30%; width: 40%;">
+                                            KAROSERI LOW BED TRAILER 100 T (NEW) 2024
+                                        </td>
+                                        <td style="border-right: 1px solid black; vertical-align: top; text-align: center; height: 30%; width: 11.3%;">
+                                            1
+                                        </td>
+                                        <td style="border-right: 1px solid black; vertical-align: top; text-align: center; height: 30%; width: 8.8%;">
+                                            UN
+                                        </td>
+                                        <td style="border-right: 1px solid black; vertical-align: top; text-align: center; height: 30%; width: 38%;">
+                                            1.915.000.000
+                                        </td>
+                                        <td style="border-right: 1px solid black; vertical-align: top; text-align: center; height: 30%; width: 42.5%;">
+                                            1.915.000.000
+                                        </td>
+                                        <td style="vertical-align: top; text-align: center; height: 30%; width: 50%;">
+                                            Nothing
+                                        </td>
+                                    </tr>
+                                </table>
+                            </td>
+                        </tr>
+                        <tr>
+                            <td style="border-left: 1px solid black; border-right: 1px solid black; border-bottom: 1px solid black">
+                                <table>
+                                    <tr>
+                                        <td style="padding: 5px; border-bottom: 1px solid black; border-right: 1px solid black; vertical-align: top; width: 36.47%" rowspan="2">Shipping Marks:</td>
+                                        <td style="padding: 5px; border-right: 1px solid black; width: 25.75%;">
+                                            Currency: <br>
+                                            IDR
+                                        </td>
+                                        <td style="padding: 5px;" rowspan="3">
+                                            <table style="width: 100%; border-collapse: collapse;">
+                                                <tr>
+                                                    <td style="padding: 5px;">Total:</td>
+                                                    <td style="padding: 5px; text-align: right;">1.915.000.000</td>
+                                                </tr>
+                                                <tr>
+                                                    <td style="padding: 5px;">Down Payment:</td>
+                                                    <td style="padding: 5px; text-align: right;">191.500.000</td>
+                                                </tr>
+                                                <tr>
+                                                    <td style="padding: 5px;">PPN (V.A.T):</td>
+                                                    <td style="padding: 5px; text-align: right;">21.065.000</td>
+                                                </tr>
+                                                <tr>
+                                                    <td style="padding: 5px;"><strong>Grand Total:</strong></td>
+                                                    <td style="padding: 5px; text-align: right;"><strong>212.565.000</strong></td>
+                                                </tr>
+                                            </table>
+                                        </td>
+                                    </tr>
+
+                                    <!-- Row 2 -->
+                                    <tr>
+                                        <td style="border: 1px solid black; padding: 5px; width: 25.75%;">
+                                            Incoterm: <br>
+                                            FOB tj priok
+                                        </td>
+                                    </tr>
+
+                                    <!-- Row 3 -->
+                                    <tr>
+                                        <td style="padding: 5px; vertical-align: top; width: 36.47%; border-right: 1px solid black;">Notes:</td>
+                                        <td style="padding: 5px; border-right: 1px solid black; width: 25.75%;">
+                                            Due Date: <br>
+                                            16.07.2024
+                                        </td>
+                                    </tr>
+                                </table>
+                            </td>
+                        </tr>
+                        </table>
+
+                        <p style="margin-top: 12px;">
+                            The total selling price including VAT stated in the invoice is based on the purchase order. Payment using cheque / bilyet giro should be made payable to PT Triratra Sinergia Pratama. Payment is considered to be made after it is effectively received in the PT. Triratra Sinergia Pratama account. Payment by wire transfer must include the customers name.
+                        </p>
+                        <p>
+                            For customers who use financing facilities from finance companies or banks, the payment terms follow the payment terms in the financing agreement between the buyer and the financing company or bank.
+                        </p>
+
+                        <table style="padding-bottom: 40px; padding-top: 20px;">
+                            <tr>
+                                <td>Payment using bank transfer should be via:</td>
+                                <td class="text-right">Jakarta, 12.02.2025</td>
+                            </tr>
+                        </table>
+
+                        <table class="account-table">
+                            <tr>
+                                <td>A/C No:</td>
+                            </tr>
+                            <tr>
+                                <td>A/C Currency: IDR</td>
+                            </tr>
+                        </table>
+
+                        <!-- Footer Section -->
+                        <table class="footer-table">
+                            <tr>
+                                <td class="footer-line" colspan="2">
+                                    <hr>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td>Print of 1</td>
+                                <td class="text-right">Page 1 of 1</td>
+                            </tr>
+                        </table>
+                    </div>
+                </body>
+                </html>
+            ';
+
+            $filename = str_replace("/","_",$dpRequest->po_no) . ".pdf";
+            $folder_path = app()->basePath("public/uploads/dp_request/proforma_invoice/");
+            if (!is_dir($folder_path)) {
+                mkdir($folder_path, 0777, true);
+            }
+            $path = $folder_path."/".$filename;
+            $domPdf->loadHtml($proformInvoiceHTML);
+            $domPdf->setPaper("a4", 'portrait');
+            $domPdf->render();
+            $pdfOutput = $domPdf->output();
+
+            $domPdf->render();
+            $pdfOutput = $domPdf->output();
+
+            file_put_contents($path, $pdfOutput);
+
+            $filesize = filesize($path);
 
 
             // sending email
@@ -731,7 +1088,8 @@ class DPRequestController extends Controller {
             $dpRequest->save();
 
             return response()->json([
-                "message" => "Success",
+                "message" => "Success update status to Waiting Cash In",
+                "file_size" => number_format($filesize / 1024, 2),
                 "data" => $dpRequest
             ]);
         } else if ($dpRequest->latest_status == "Waiting Cash In") {
