@@ -5689,6 +5689,21 @@ class ApprovalsController extends BaseController
 
     public function RejectForContract(Request $request)
     {
+        $bearerToken = $request->bearerToken();
+        if (!$bearerToken) {
+            return response()->json([
+                'message' => 'Authentication required!'
+            ], 401);
+        }
+        $auth = (object) $this->globalController->auth($bearerToken);
+        if (isset($auth->original['error'])) {
+            return response()->json([
+                "message" => 'Token Verification failed!'
+            ], 401);
+        }
+
+        $userId = $auth->userId;
+
         $data = $request->all();
         $result_values['message'] = 'start_program';
 
@@ -6043,6 +6058,20 @@ class ApprovalsController extends BaseController
     
     public function AcceptApprovalForContracts(Request $request)
     {   
+        $bearerToken = $request->bearerToken();
+        if (!$bearerToken) {
+            return response()->json([
+                'message' => 'Authentication required!'
+            ], 401);
+        }
+        $auth = (object) $this->globalController->auth($bearerToken);
+        if (isset($auth->original['error'])) {
+            return response()->json([
+                "message" => 'Token Verification failed!'
+            ], 401);
+        }
+        $userId = $auth->userId;
+
         $data = $request->all();
         $result_values['message'] = 'start_program';
 
@@ -6080,7 +6109,6 @@ class ApprovalsController extends BaseController
             $user = User::find($userId);
             $fcm_token = $user->fcm_token;
 
-
             if ($check_apv_process > 1) {
                 switch ($data_contract->latest_status) {
                     case 'Submitted by Sales':
@@ -6088,13 +6116,13 @@ class ApprovalsController extends BaseController
                         $next_status = 'Approved Sales Mng';
                         $next_status_for_crm = 'Approved by Sales Manager';
                         $level_apv_ho = 1;
-
+                        
                         if ($check_apv_process > $count_for_apv) {
                             $position = $exp_apv_process[1];
                         }
                         break;
                         
-                    case 'Approved Sales Mng':
+                        case 'Approved Sales Mng':
                         $count_for_apv = 2;
                         $next_status = 'Approved Mkt Mng';
                         $next_status_for_crm = 'Approved by Markerting Manager';
@@ -6201,7 +6229,7 @@ class ApprovalsController extends BaseController
                                 <tr><th style='text-align: left; padding: 8px;'>Draft Contract Attachment</th><td style='border: 1px solid #ddd; padding: 8px;'>" . $data_contract->attachment_draft_contract . "</td></tr>
                             </table>
                             <br>
-                            <p>Approval is required before proceeding. Thank you for your prompt attention to this matter.</p>
+                            <p>Approval is required before processing. Thank you for your prompt attention to this matter.</p>
                             <br>
                             <p>Thank you!</p>
                             <strong><p>Best regards,<br>Marketing Division<br>PT Triatra Sinergia Pratama</p></strong>
@@ -6210,6 +6238,11 @@ class ApprovalsController extends BaseController
 
                 $san = $this->addnewApproval('Contract - ' . $data_contract->transaction_type, $data_contract->created_by, $data_contract->created_by, $data_contract->employee_id, 25, date('Y-m-d'), $data_contract->id, $level_apv_ho, $bodyMail);
                 $existingData = Contracts::findOrFail($data_contract->id);
+                if (!$san['status']) {
+                    return response()->json(['status' => 500, 'values' => $san]);
+                    
+                }
+                
                 $existingData->approval_id = $san['values']->id;
 
                 $ContractNumber = $existingData->contract_number_header_crm_id;
@@ -6227,10 +6260,6 @@ class ApprovalsController extends BaseController
                 
                 $existingData->save();
                 
-                if (!$san['status']) {
-                    return response()->json(['status' => 500, 'values' => $san]);
-                    
-                }
             }
 
             $update_approval = Approval::find($approval_id[$i]);

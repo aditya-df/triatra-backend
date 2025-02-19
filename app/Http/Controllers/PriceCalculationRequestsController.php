@@ -3041,30 +3041,30 @@ class PriceCalculationRequestsController extends Controller
         return $conditions->implode(" $combinator ");
     }
 
-    public function getListContractTransaction(Request $request)    
+    public function getListContractTransaction(Request $request)
     {
         date_default_timezone_set('Asia/Jakarta');
         $parameter = $request->all();
         $bearerToken = $request->bearerToken();
-
+    
         if ($bearerToken != '' && $bearerToken != null) {
             $auth = (object) $this->globalController->auth($bearerToken);
             if (!isset($auth->original['error'])) {
                 $data_user = $this->globalController->get_info_user($auth->userId);
-
+    
                 if ($data_user['status'] == 500) {
                     return response()->json(['status' => 500, 'values' => $data_user['values']]);
                 }
-
+    
                 $workLocation = $data_user['findOra']->work_location_id;
                 $position = $data_user['findOra']->position_id;
                 $seeAllDataLocation = SystemConfig::where('id', 26)->first();
-
+    
                 $perPage = $parameter['perPage'] ?? 5;
                 $page = $parameter['page'] ?? 1;
                 $filters = $parameter['filters'] ?? null;
-                $transactionType = ucwords(strtolower($parameter['transactionType']));  
-                $isMobile = $parameter['isMobile'] ?? false;  
+                $transactionType = ucwords(strtolower($parameter['transactionType']));
+                $isMobile = $parameter['isMobile'] ?? false;
     
                 $transaction_types = Flow::where('flow_name', 'LIKE', 'Price Calculation Request%')
                     ->pluck('flow_name')
@@ -3072,17 +3072,16 @@ class PriceCalculationRequestsController extends Controller
                         return trim(str_replace('Price Calculation Request', '', $flowName));
                     })
                     ->toArray();
-
+    
                 if (!in_array($transactionType, $transaction_types)) {
                     $data['result'] = NULL;
                     $data['message'] = 'Invalid transaction type!';
                     return response()->json(['data' => $data], 400);
                 }
-
+    
                 $specialWhere = null;
                 $offset = ($page - 1) * $perPage;
     
-                // Jika isMobile = true, maka hilangkan data dengan status "Rejected By"
                 if ($isMobile == "true") {
                     $specialWhere = "contracts.latest_status NOT LIKE 'Rejected by%'";
                 }
@@ -3093,7 +3092,7 @@ class PriceCalculationRequestsController extends Controller
                     'totalPages' => 1,
                     'totalRecord' => 0,
                 ];
-
+    
                 $dataNull = [
                     'id' => null,
                     'created_at' => null,
@@ -3115,7 +3114,7 @@ class PriceCalculationRequestsController extends Controller
                     'approver_name' => null,
                     'approver_position_name' => null,
                 ];
-
+    
                 $related = [
                     [
                         'model' => 'approvals',
@@ -3144,17 +3143,17 @@ class PriceCalculationRequestsController extends Controller
                         ],
                     ]
                 ];
-
+    
                 $sortBy = $parameter['sortBy'] ?? 'contracts.id';
                 $sortOrder = $parameter['sortOrder'] ?? 'asc';
-
+    
                 $sortOrder = in_array(strtolower($sortOrder), ['asc', 'desc']) ? $sortOrder : 'asc';
-
+    
                 $whereCondition = '';
                 if ($filters) {
                     $whereCondition = $this->buildCustomWhereClauseContracts($filters, $related);
                 }
-
+    
                 $countQuery = "
                     SELECT COUNT(*) AS total
                     FROM trx_contracts AS contracts
@@ -3167,24 +3166,32 @@ class PriceCalculationRequestsController extends Controller
                     LEFT JOIN `main-db`.ms_employees AS approver ON approvals.updated_by = approver.user_id
                     LEFT JOIN `main-db`.trx_organization_assignments AS approver_ora ON approver_ora.id = approvals.ora_id
                     LEFT JOIN `main-db`.ms_positions AS approver_positions ON approver_ora.position_id = approver_positions.id";
-
+    
                 $conditions = [];
                 if ($whereCondition)
                     $conditions[] = $whereCondition;
                 if ($specialWhere)
-                    $conditions[] = $specialWhere;  // Menggunakan kondisi untuk menghilangkan "Rejected by%" jika isMobile true
+                    $conditions[] = $specialWhere;
                 if ($workLocation != $seeAllDataLocation->value) {
                     $conditions[] = "quotes.work_location_id = $workLocation";
                 }
                 $conditions[] = "LOWER(quotes.transaction_type) = LOWER('$transactionType')";
-
+    
+                $month = $parameter['month'] ?? null;
+                $year = $parameter['year'] ?? null;
+    
+                if ($month && $year) {
+                    $conditions[] = "MONTH(contracts.created_at) = $month";
+                    $conditions[] = "YEAR(contracts.created_at) = $year";
+                }
+    
                 if (count($conditions) > 0) {
                     $countQuery .= " WHERE " . implode(" AND ", $conditions);
                 }
                 $countQuery .= ";";
-
+    
                 $totalCount = DB::connection('crm')->select($countQuery)[0]->total;
-
+    
                 $dataQuery = "
                     SELECT
                         contracts.*,
@@ -3221,32 +3228,38 @@ class PriceCalculationRequestsController extends Controller
                         `main-db`.trx_organization_assignments AS approver_ora ON approver_ora.id = approvals.ora_id
                     LEFT JOIN
                         `main-db`.ms_positions AS approver_positions ON approver_ora.position_id = approver_positions.id";
-
+    
                 $conditions = [];
                 if ($whereCondition)
                     $conditions[] = $whereCondition;
                 if ($specialWhere)
-                    $conditions[] = $specialWhere;  // Menggunakan kondisi untuk menghilangkan "Rejected by%" jika isMobile true
+                    $conditions[] = $specialWhere;
                 if ($workLocation != $seeAllDataLocation->value) {
                     $conditions[] = "quotes.work_location_id = $workLocation";
                 }
                 $conditions[] = "LOWER(quotes.transaction_type) = LOWER('$transactionType')";
-
+    
+                // Add Month and Year Filters to Data Query (optional)
+                if ($month && $year) {
+                    $conditions[] = "MONTH(contracts.created_at) = $month";
+                    $conditions[] = "YEAR(contracts.created_at) = $year";
+                }
+    
                 if (count($conditions) > 0) {
                     $dataQuery .= " WHERE " . implode(" AND ", $conditions);
                 }
-
+    
                 $dataQuery .= " ORDER BY $sortBy $sortOrder LIMIT $perPage OFFSET $offset;";
-
+    
                 $data = DB::connection('crm')->select($dataQuery);
-
+    
                 $pagination = [
                     'currentPage' => $page,
                     'pageSize' => $perPage,
                     'totalPages' => ceil(($totalCount ? $totalCount : 1) / $perPage),
                     'totalRecord' => $totalCount,
                 ];
-
+    
                 if (count($data) > 0) {
                     $connectionRespond = ['data' => $data, 'pagination' => $pagination, 'related' => $related];
                     return response()->json(['status' => 200, 'values' => $connectionRespond]);
@@ -3257,6 +3270,7 @@ class PriceCalculationRequestsController extends Controller
             }
         }
     }
+    
 
     public function historyContract(Request $request)    
     {
@@ -3367,7 +3381,7 @@ class PriceCalculationRequestsController extends Controller
                 }
     
                 if ($search) {
-                    $conditions[] = "contracts.contract_id_crm LIKE '%$search%' OR contracts.contract_name_crm LIKE '%$search%'";
+                    $conditions[] = "contracts.contract_number_header_crm_id LIKE '%$search%' OR contracts.contract_name LIKE '%$search%'";
                 }
     
                 if ($specialWhere) {
