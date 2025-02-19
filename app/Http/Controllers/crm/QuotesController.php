@@ -245,7 +245,14 @@ class QuotesController extends BaseController
                                             </div>
                                 ";
 
-                                $san = $this->addnewApproval('Sales Price '.$transaction_type, $get_emp->user_id, $get_emp->user_id,  $get_emp->id, $get_work_loc->id, date('Y-m-d'), $save_quote->id, 1, $bodyMail);
+                                if ($transaction_type == 'Contract Part' || $transaction_type == 'Contract Service') {
+                                    $work_loc_to_apv = 25;
+                                } else {
+                                    $work_loc_to_apv = $get_work_loc->id;
+                                }
+
+
+                                $san = $this->addnewApproval('Sales Price '.$transaction_type, $get_emp->user_id, $get_emp->user_id,  $get_emp->id, $work_loc_to_apv, date('Y-m-d'), $save_quote->id, 1, $bodyMail);
                                 
                                 if (!$san['status']) {
                                     Quote::find($save_quote->id)->delete();
