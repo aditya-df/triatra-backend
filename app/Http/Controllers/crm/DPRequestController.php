@@ -1402,18 +1402,19 @@ class DPRequestController extends Controller {
 
     public function getAttachment (Request $request, $id) {
         $dpRequest = DownPayment::find($id);
+        $type = $request->type;
         if (!$dpRequest) {
             return response()->json([
                 "message" => "Data not found",
             ],404);
         }
 
-        if ($dpRequest->latest_status = "Waiting Cash In") {
+        if ($type == "proforma-invoice") {
             $path = app()->basePath("public/uploads/dp_request/proforma_invoice/" . $dpRequest->file_proforma_invoice);
             $file = file_get_contents($path);
             $type = mime_content_type($path);
             return response($file)->header('Content-Type', $type);
-        } else if ($dpRequest->latest_status = "Already Cash In") {
+        } else if ($type == "advance-invoice") {
             $path = app()->basePath("public/uploads/dp_request/advance_invoice/" . $dpRequest->file_advance_invoice);
             $file = file_get_contents($path);
             $type = mime_content_type($path);
