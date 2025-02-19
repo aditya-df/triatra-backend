@@ -1236,7 +1236,7 @@ class DPRequestController extends Controller {
                         <table role='presentation' width='100%' cellspacing='0' cellpadding='0'>
                             <tr>
                                 <td align='center'>
-                                    <a href='" . env('API2') . "/dp-request/attachment/".$dpRequest->id."" ."' target='_blank'
+                                    <a href='" . env('API2') . "/dp-request/attachment/".$dpRequest->id."?type=proforma-invoice" ."' target='_blank'
                                     style='display: inline-block; padding: 12px 24px; font-size: 16px; color: white;
                                             background-color: #FB7B70; border-radius: 5px; text-decoration: none;
                                             text-align: center; font-weight: bold;'>
@@ -1340,7 +1340,7 @@ class DPRequestController extends Controller {
                         <table role='presentation' width='100%' cellspacing='0' cellpadding='0'>
                             <tr>
                                 <td align='center'>
-                                    <a href='' target='_blank'
+                                     <a href='" . env('API2') . "/dp-request/attachment/".$dpRequest->id."?type=advance-invoice" ."' target='_blank'
                                     style='display: inline-block; padding: 12px 24px; font-size: 16px; color: white;
                                             background-color: #FB7B70; border-radius: 5px; text-decoration: none;
                                             text-align: center; font-weight: bold;'>
