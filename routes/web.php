@@ -81,6 +81,7 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
         $router->get('/list', 'crm\DPRequestController@listDPRequest');
         $router->get('/{id}', 'crm\DPRequestController@detailDPRequest');
         $router->put('/update/{id}', 'crm\DPRequestController@updateStatusDP');
+        $router->get("/attachment/{id}", 'crm\DPRequestController@getAttachment');
         $router->group(['prefix' => 'dashboard'], function () use ($router) {
             $router->get('/monthly-overview', 'crm\DPRequestController@monthlyOverviewDP');
             $router->get('/total-by-status', 'crm\DPRequestController@totalByStatus');
