@@ -4338,15 +4338,15 @@ class ApprovalsController extends BaseController
                                     <th style='text-align: left; padding: 8px;'>Quote No</th>
                                     <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->quote->quote_no_crm . "</td>
                                 </tr>" .
-                                $existingDataPCR->contract != null ?
-                                "<tr>
+                                ($existingDataPCR->contract_id != null ?
+                                ("<tr>
                                     <th style='text-align: left; padding: 8px;'>Contract ID</th>
                                     <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->contract->contract_number_header_crm_id . "</td>
                                 </tr>
                                 <tr>
                                     <th style='text-align: left; padding: 8px;'>Contract Name</th>
                                     <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->contract->contract_name . "</td>
-                                </tr>" : ""
+                                </tr>") : "")
                                 . "<tr>
                                     <th style='text-align: left; padding: 8px;'>PCR ID</th>
                                     <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->pcr_header_id_crm . "</td>
@@ -4625,15 +4625,15 @@ class ApprovalsController extends BaseController
                                 <th style='text-align: left; padding: 8px;'>Quote No</th>
                                 <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->quote->quote_no_crm . "</td>
                             </tr>" .
-                            $existingDataPCR->contract != null ?
-                            "<tr>
+                            ($existingDataPCR->contract_id != null ?
+                            ("<tr>
                                 <th style='text-align: left; padding: 8px;'>Contract ID</th>
                                 <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->contract->contract_number_header_crm_id . "</td>
                             </tr>
                             <tr>
                                 <th style='text-align: left; padding: 8px;'>Contract Name</th>
                                 <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->contract->contract_name . "</td>
-                            </tr>" : ""
+                            </tr>") : "")
                             . "<tr>
                                 <th style='text-align: left; padding: 8px;'>PCR ID</th>
                                 <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->pcr_header_id_crm . "</td>
