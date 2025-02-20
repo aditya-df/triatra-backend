@@ -2484,7 +2484,7 @@ class MtcTechnicalsController extends BaseController
                             ->join('trx_order_numbers', 'trx_mtc_technicals.order_number_id', '=', 'trx_order_numbers.id')
                             ->where('trx_mtc_technical_details.approval_id', '=', $data_error->approval_id)
                             ->first();
-        return $data_error->approval_id;
+        // return $data_error->approval_id;
 
             $submitter = Employee::find($data_summary->employee_id);
             $return_value[] = array(
