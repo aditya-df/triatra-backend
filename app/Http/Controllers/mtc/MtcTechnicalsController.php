@@ -23,6 +23,7 @@ use App\Http\Models\MtcTechnicalDetail;
 use App\Http\Models\MtcTechnicalWorkHour;
 use App\Http\Models\MtcTechnicalBackdate;
 use App\Http\Models\TempMtcUpload;
+use App\Http\Models\TempApproval;
 use App\Http\Models\WorkHour;
 use App\Http\Models\WorkHourDetail;
 use App\Http\Controllers\GlobalController;
@@ -32,7 +33,7 @@ use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use Dompdf\Dompdf;
-
+    
 class MtcTechnicalsController extends BaseController
 {
     
@@ -2457,6 +2458,41 @@ class MtcTechnicalsController extends BaseController
                 "time_start" => $data_error->time_start,
                 "time_finish" => $data_error->time_finish,
                 "used_token" => $data_error->used_token,
+                "error_status" => $data_error->error_status
+            );
+        }
+
+        return response()->json(['status' => 200, 'values' => array('status_process' => 'success', 'message' => 'Data found!', 'data' => $return_value)]);
+    }
+
+    public function tempDataErrorApproval(Request $request) {
+        $data = $request->all();
+
+        if ($data['type'] == 'posting') {
+            $type = 'MTC Tech';
+        } else {
+            $type = 'MTC Tech Cancel';
+        }
+        
+
+        $data_error_upload = TempApproval::where('type', '=', $type)->where('error_status', '<>', null)->get();
+        // return $data_error_upload;
+        $return_value = array();
+        foreach ($data_error_upload as $data_error) {
+            $data_summary = MtcTechnicalDetail::select('activity', 'employee_id', 'order_number')
+                            ->join('trx_mtc_technicals', 'trx_mtc_technical_details.mtc_technical_id', '=', 'trx_mtc_technicals.id')
+                            ->join('trx_order_numbers', 'trx_mtc_technicals.order_number_id', '=', 'trx_order_numbers.id')
+                            ->where('trx_mtc_technical_details.approval_id', '=', $data_error->approval_id)
+                            ->first();
+        return $data_error->approval_id;
+
+            $submitter = Employee::find($data_summary->employee_id);
+            $return_value[] = array(
+                "id" => $data_error->id,
+                "created_by" => $submitter->full_name,
+                "created_at" => $data_error->created_at,
+                "order_no" => $data_summary->order_number,
+                "nrp" => $submitter->nrp,
                 "error_status" => $data_error->error_status
             );
         }
