@@ -1148,6 +1148,11 @@ $router->group(['prefix' => 'api2'], function () use ($router) {
         'uses' => 'mtc\MtcTechnicalsController@exportDataExcel',
     ]);
 
+    $router->get('/mtc/mtc-technicals/temp-data-error-approval', [
+        'middleware' => 'access:HISTORY MTC - INDEX',
+        'uses' => 'mtc\MtcTechnicalsController@tempDataErrorApproval',
+    ]);
+
 
     $router->post('/mtc/mtc-technicals/get-activity-list', 'mtc\MtcTechnicalsController@getActivityMtc');
     $router->get('/mtc/mtc-technicals/download-template', 'mtc\MtcTechnicalsController@downloadTemplate', );

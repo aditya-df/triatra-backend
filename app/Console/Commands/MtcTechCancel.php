@@ -129,7 +129,7 @@ class MtcTechCancel extends Command
 
                                 if ($temp_status == 'on_process') {
                                     $status_process = 'error';
-                                    $update_data_temp = TempApproval::where('approval_id', '=', $data_to_save[$k])->update(['error_status' => 'Error Process SAP : ' . $result_query['RETURN']]);
+                                    $update_data_temp = TempApproval::where('approval_id', '=', $data_to_save[$k])->update(['error_status' => 'Error Process SAP : in looping']);
                                     $update_approval = MtcTechnicalDetail::where('approval_id', '=', $data_to_save[$k])->update(['status_reason' => 'failed']);
                                     $errorCount++;
                             
