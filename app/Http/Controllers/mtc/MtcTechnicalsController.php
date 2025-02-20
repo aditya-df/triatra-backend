@@ -1528,12 +1528,15 @@ class MtcTechnicalsController extends BaseController
         
     
         if ($whereCondition) {
-            $countQuery .= " AND $whereCondition";
+            if ($data_user['findOra']->work_location_id == 25) {
+                $countQuery .= " WHERE $whereCondition";
+            } else {
+                $countQuery .= " AND $whereCondition";
+            }
             // $dataQuery .= " WHERE $whereCondition";
             // $dataQuery .= " ORDER BY $sortCol $sortVal LIMIT $pageSize OFFSET $offset;";
             // $data_query = DB::connection('mtc')->select($dataQuery);
 
-            // return $dataQuery;
 
         }
         
@@ -1543,8 +1546,13 @@ class MtcTechnicalsController extends BaseController
         
         
         if ($whereCondition) {
-            $dataQuery .= " AND $whereCondition";
+            if ($data_user['findOra']->work_location_id == 25) {
+                $dataQuery .= " WHERE $whereCondition";
+            } else {
+                $dataQuery .= " AND $whereCondition";
+            }
         }
+
     
         $dataQuery .= " ORDER BY $sortCol $sortVal LIMIT $pageSize OFFSET $offset;";
     
@@ -2498,6 +2506,16 @@ class MtcTechnicalsController extends BaseController
         }
 
         return response()->json(['status' => 200, 'values' => array('status_process' => 'success', 'message' => 'Data found!', 'data' => $return_value)]);
+    }
+
+    public function tempDataReprocess(Request $request) {
+        $data = $request->all();
+
+        $id_list = explode(',',$data['id']);
+
+        $update_data = TempApproval::whereIn('id', $id_list)->update(['error_status' => null]);
+        
+        return response()->json(['status' => 200, 'values' => array('status_process' => 'success', 'message' => 'Success Reprocess')]);
     }
 /* -------- */
 }
