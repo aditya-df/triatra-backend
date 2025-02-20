@@ -1205,7 +1205,10 @@ class PriceCalculationRequestsController extends Controller
                 }
 
                 $transactionTypesForMatrixGP = SystemConfig::where('id', 96)->first()->value;
-                $transactionTypeMappings = explode(',', $transactionTypesForMatrixGP);
+                $transactionTypeMappings = [];
+                foreach (explode(',', $transactionTypesForMatrixGP) as $mapping) {
+                    $transactionTypeMappings[] = trim(str_replace("\u{00a0}", ' ', $mapping));
+                }
 
                 $requiresGpMargin = !in_array($pcr->quote->transaction_type, $transactionTypeMappings) || $pcr->contract_id !== null;
 
@@ -2046,7 +2049,7 @@ class PriceCalculationRequestsController extends Controller
                 $seeAllDataLocation = SystemConfig::where('id', 26)->first();
                 $position = $data_user['findOra']->position_id;
 
-                $pcr = PriceCalculationRequest::with(['quote.customer', 'quote.employee', 'quote.workLocation', 'quote.spk', 'products', 'approval.organization.position'])
+                $pcr = PriceCalculationRequest::with(['quote.customer', 'quote.employee', 'quote.workLocation', 'quote.spk', 'contract', 'products', 'approval.organization.position'])
                     ->where('id', $id)
                     ->where('latest_status', 'LIKE', 'Approved by%')
                     ->first();
@@ -2475,8 +2478,17 @@ class PriceCalculationRequestsController extends Controller
                                         <tr>
                                             <th style='text-align: left; padding: 8px;'>Quote No</th>
                                             <td style='border: 1px solid #ddd; padding: 8px;'>" . $pcr->quote->quote_no_crm . "</td>
+                                        </tr>" .
+                                        ($pcr->contract_id != null ?
+                                        ("<tr>
+                                            <th style='text-align: left; padding: 8px;'>Contract ID</th>
+                                            <td style='border: 1px solid #ddd; padding: 8px;'>" . $pcr->contract->contract_number_header_crm_id . "</td>
                                         </tr>
                                         <tr>
+                                            <th style='text-align: left; padding: 8px;'>Contract Name</th>
+                                            <td style='border: 1px solid #ddd; padding: 8px;'>" . $pcr->contract->contract_name . "</td>
+                                        </tr>") : "")
+                                        . "<tr>
                                                 <th style='text-align: left; padding: 8px;'>PCR ID</th>
                                                 <td style='border: 1px solid #ddd; padding: 8px;'>" . $pcr->pcr_header_id_crm . "</td>
                                         </tr>
