@@ -260,19 +260,19 @@ class ApprovalsController extends BaseController
         $date_start = date('Y-m-d', strtotime($year . '-' . $month . '-01'));
         $date_end = date('Y-m-d', strtotime($date_start . 'last day of this month'));
         // $userId = 4374;
-    
+
         // Find nrp
         $findNrp = User::where('id', $userId)->first();
         if (!$findNrp) {
             return response()->json(['status' => 500, 'values' => 'No User found!']);
         }
-    
+
         // Find the employee by NRP
         $findEmployee = Employee::where('nrp', $findNrp->username)->first();
         if (!$findEmployee) {
             return response()->json(['status' => 500, 'values' => 'No employee found!']);
         }
-    
+
         // Check organization assignments
         $findOra = OrganizationAssignment::where([
             'employee_id' => $findEmployee->id,
@@ -282,31 +282,31 @@ class ApprovalsController extends BaseController
         if (!$findOra) {
             return response()->json(['status' => 500, 'values' => 'No assignment found!']);
         }
-    
+
         // Build the custom SQL query for count
         $dataResult = [];
-    
+
         // Get all flow data
         $flowDatas = Flow::get();
-    
+
         $pcrController = new PriceCalculationRequestsController($this->globalController);
         $listTypePCR = $pcrController->listTypePCR($request, $month, $year);
         $listTypePCRData = $listTypePCR->getData();
-    
+
         $contractController = new PriceCalculationRequestsController($this->globalController);
         $listTypeContract = $contractController->listCategoryTransaction($request, $month, $year);
         $listTypeContractData = $listTypeContract->getData();
-    
+
         $spkController = new WorkOrderLettersController($this->globalController);
         $listTypeSPK = $spkController->listTypeSPK($request, $month, $year);
         $listTypeSPKData = $listTypeSPK->getData();
-    
+
         $outstandingApprovalPjb = 0;
         if ($findOra->position->sname) {
             $purchaseAgreementController = new PurchaseAgreementController($this->globalController);
             $outstandingApprovalPjb = $purchaseAgreementController->countApprovalOutstanding($findEmployee->id, $findOra->position->sname);
         }
-    
+
         // Query total data of each flow
         foreach ($flowDatas as $flow) {
             if ($month == 0 && $year == 0) {
@@ -331,10 +331,10 @@ class ApprovalsController extends BaseController
                     AND MONTH(trx_approvals.created_at) = " . $month . " 
                     AND YEAR(trx_approvals.created_at) = " . $year . "";
             }
-    
+
             // Get the total count of records that match the filter criteria
             $totalCount = DB::connection('main')->select($countQuery)[0]->total;
-    
+
             if (str_contains($flow->flow_name, 'Price Calculation Request')) {
                 foreach ($listTypePCRData->data->result as $typePCR) {
                     if (str_contains($flow->flow_name, $typePCR->label)) {
@@ -342,37 +342,37 @@ class ApprovalsController extends BaseController
                     }
                 }
             }
-    
+
             if (str_contains($flow->flow_name, 'Contract - Contract Service')) {
                 foreach ($listTypeContractData->data->result as $typeContract) {
                     if (str_contains($flow->flow_name, $typeContract->label)) {
-                            $totalCount = $typeContract->count;
+                        $totalCount = $typeContract->count;
                     }
                 }
-            }   
-        
+            }
+
             if (str_contains($flow->flow_name, 'Contract - Contract Part')) {
                 foreach ($listTypeContractData->data->result as $typeContract) {
                     if (str_contains($flow->flow_name, $typeContract->label)) {
-                            $totalCount = $typeContract->count;
+                        $totalCount = $typeContract->count;
                     }
                 }
             }
-    
+
             if ($flow->flow_name == 'Surat Perintah Kerja') {
                 $totalCount = $listTypeSPKData->data->total_count;
             }
-    
+
             if ($flow->flow_name == 'PJB') {
                 $totalCount = $outstandingApprovalPjb["totalPjb"] + $outstandingApprovalPjb["totalAddendum"];
             }
-    
+
             $dataResult[] = ['flow' => $flow->flow_name, 'total' => $totalCount, 'icon' => $flow->icon];
         }
-    
+
         return response()->json(['status' => 200, 'values' => $dataResult]);
     }
-    
+
     public function showAllTablePresence(Request $request)
     {
         $userId = $request->attributes->get('userAuth');
@@ -1734,7 +1734,7 @@ class ApprovalsController extends BaseController
         }
 
         // print_r($return_values); exit();
-        
+
 
         // $totalCount = count($data);
 
@@ -2198,7 +2198,7 @@ class ApprovalsController extends BaseController
             $cancelation_reason = array_values($cancelation_reason);
 
             $approval_id_exp = explode(',', $array_approval_id);
-            
+
             for ($i = 0; $i < count($activity); $i++) {
                 $get_status_final = MtcTechnicalDetail::select('trx_mtc_technical_details.id', 'cancellation_reason')
                     ->join('trx_mtc_technicals', 'trx_mtc_technical_details.mtc_technical_id', '=', 'trx_mtc_technicals.id')
@@ -2316,7 +2316,7 @@ class ApprovalsController extends BaseController
 
                 if (!isset($activity[$key->activity])) {
                     $activity[$key->activity] = $key->activity;
-                    $key_checked = $key->activity.$key->order_number;
+                    $key_checked = $key->activity . $key->order_number;
                 }
 
                 if (!isset($cancelation_reason[$key->mtc_det_id])) {
@@ -2328,7 +2328,7 @@ class ApprovalsController extends BaseController
 
                 if (!isset($apv_id_to_actv[$key_checked])) {
                     if (isset($apv_id_to_actv[$key_checked]['apv_id'])) {
-                        array_push($apv_id_to_actv[$key_checked]['apv_id'],$key->approval_id);
+                        array_push($apv_id_to_actv[$key_checked]['apv_id'], $key->approval_id);
                     } else {
                         $apv_id_to_actv[$key_checked]['apv_id'] = [$key->approval_id];
                     }
@@ -2365,7 +2365,7 @@ class ApprovalsController extends BaseController
             $cancelation_reason = array_values($cancelation_reason);
 
             $approval_id_exp = explode(',', $array_approval_id);
-            
+
             for ($i = 0; $i < count($activity); $i++) {
                 $get_status_final = MtcTechnicalDetail::select('trx_mtc_technical_details.id', 'cancellation_reason', 'order_number', 'activity', 'final_confirmation')
                     ->join('trx_mtc_technicals', 'trx_mtc_technical_details.mtc_technical_id', '=', 'trx_mtc_technicals.id')
@@ -2374,8 +2374,8 @@ class ApprovalsController extends BaseController
                     ->where('activity', '=', $activity[$i])
                     // ->where('final_confirmation', '=', 'yes')
                     ->get();
-                
-                $var_check = $get_status_final[0]->activity.$get_status_final[0]->order_number;
+
+                $var_check = $get_status_final[0]->activity . $get_status_final[0]->order_number;
 
                 if ($get_status_final[0]->final_confirmation == 'yes') {
                     $list_activity[] = array(
@@ -2540,7 +2540,7 @@ class ApprovalsController extends BaseController
                             $create_temp_approval->created_by = $userId;
                             $create_temp_approval->approval_id = $exp_approval_id[$j];
                             $create_temp_approval->type = 'MTC Tech';
-                            $create_temp_approval->note = 'final_confirmation:'.$data[$i]['final_confirmation'];
+                            $create_temp_approval->note = 'final_confirmation:' . $data[$i]['final_confirmation'];
                             $create_temp_approval->save();
 
                             $update_approval = Approval::where('id', '=', $create_temp_approval->approval_id)->update(['processed' => 'cronjob_process']);
@@ -2561,7 +2561,7 @@ class ApprovalsController extends BaseController
                         $create_temp_approval->approval_id = $exp_approval_id[$j];
                         $create_temp_approval->type = 'MTC Tech';
                         $create_temp_approval->save();
-                     
+
                         $update_approval = Approval::where('id', '=', $create_temp_approval->approval_id)->update(['processed' => 'cronjob_process']);
                         $update_approval = MtcTechnicalDetail::where('approval_id', '=', $create_temp_approval->approval_id)->update(['status_reason' => 'onprogress']);
                     }
@@ -2572,9 +2572,9 @@ class ApprovalsController extends BaseController
                     $create_temp_approval->created_by = $userId;
                     $create_temp_approval->approval_id = $exp_approval_id[0];
                     $create_temp_approval->type = 'MTC Tech';
-                    $create_temp_approval->note = 'final_confirmation:'.$data[$i]['final_confirmation'];
+                    $create_temp_approval->note = 'final_confirmation:' . $data[$i]['final_confirmation'];
                     $create_temp_approval->save();
-                        
+
                     $update_approval = Approval::where('id', '=', $create_temp_approval->approval_id)->update(['processed' => 'cronjob_process']);
                     $update_approval = MtcTechnicalDetail::where('approval_id', '=', $create_temp_approval->approval_id)->update(['status_reason' => 'onprogress']);
                 } else {
@@ -2583,7 +2583,7 @@ class ApprovalsController extends BaseController
                     $create_temp_approval->approval_id = $exp_approval_id[0];
                     $create_temp_approval->type = 'MTC Tech';
                     $create_temp_approval->save();
-                 
+
                     $update_approval = Approval::where('id', '=', $create_temp_approval->approval_id)->update(['processed' => 'cronjob_process']);
                     $update_approval = MtcTechnicalDetail::where('approval_id', '=', $create_temp_approval->approval_id)->update(['status_reason' => 'onprogress']);
                 }
@@ -2759,7 +2759,8 @@ class ApprovalsController extends BaseController
         */
     }
 
-    function approvalToSAP($nrp, $hours_duration, $work_order, $operation_no, $created_at, $personnel_number, $operation, $final_confirmation) {
+    function approvalToSAP($nrp, $hours_duration, $work_order, $operation_no, $created_at, $personnel_number, $operation, $final_confirmation)
+    {
         $config = [
             'ashost' => env('SAP_AHOST'),
             'sysnr' => env('SAP_SYSNR'),
@@ -2768,7 +2769,7 @@ class ApprovalsController extends BaseController
             'passwd' => env('SAP_PASSWORD'),
             'trace' => SapConnection::TRACE_LEVEL_OFF,
         ];
-        
+
         $options = [
             'use_function_desc_cache' => false,
         ];
@@ -2865,7 +2866,7 @@ class ApprovalsController extends BaseController
             if (strpos($message, 'saved') !== false) {
                 $counter = '';
                 $confirmation_number = '';
-                
+
                 if (substr($nrp, 0, 4) != 'PWST') {
                     $f_commit = $c->getFunction("BAPI_TRANSACTION_COMMIT");
                     $f_commit->invoke();
@@ -2887,7 +2888,7 @@ class ApprovalsController extends BaseController
                 return array('status' => "failed", 'message' => $message);
             }
         }
-        
+
     }
 
     public function rejectMtcTechnical(Request $request)
@@ -3207,7 +3208,7 @@ class ApprovalsController extends BaseController
         $data_user = $this->globalController->get_info_user($userId);
 
         if ($data_user['status'] == 500) {
-            return response()->json(['status' => 500, 'values' => $data_user['values']]);   
+            return response()->json(['status' => 500, 'values' => $data_user['values']]);
         }
 
         $approval_id = explode(",", $data['approval_id']);
@@ -3536,7 +3537,7 @@ class ApprovalsController extends BaseController
                     $newMail->created_by = $userId;
                     $newMail->created_at = $currentDateTime;
                     $newMail->updated_at = $currentDateTime;
-                    
+
                     $subject = 'Approval-SalesPrice-' . $Quote . '-' . $name . '-' . $type;
                     $userId = $data_sales_price->approval->employee->user->id;
                     $message = $subject;
@@ -4112,7 +4113,7 @@ class ApprovalsController extends BaseController
         $resultError = "Oops! There is an Error.";
         $errorMessage = 'Error Description: ';
         $existingData->updated_by = $userId;
-        $existingDataPCR = PriceCalculationRequest::with(['approval.organization.position', 'quote.employee'])
+        $existingDataPCR = PriceCalculationRequest::with(['approval.organization.position', 'quote.employee', 'contract'])
             ->findOrFail($approvalData->trx_id);
 
         $resultError = "Oops! There is an Error.";
@@ -4336,8 +4337,17 @@ class ApprovalsController extends BaseController
                                 <tr>
                                     <th style='text-align: left; padding: 8px;'>Quote No</th>
                                     <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->quote->quote_no_crm . "</td>
+                                </tr>" .
+                                ($existingDataPCR->contract_id != null ?
+                                ("<tr>
+                                    <th style='text-align: left; padding: 8px;'>Contract ID</th>
+                                    <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->contract->contract_number_header_crm_id . "</td>
                                 </tr>
                                 <tr>
+                                    <th style='text-align: left; padding: 8px;'>Contract Name</th>
+                                    <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->contract->contract_name . "</td>
+                                </tr>") : "")
+                                . "<tr>
                                     <th style='text-align: left; padding: 8px;'>PCR ID</th>
                                     <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->pcr_header_id_crm . "</td>
                                 </tr>
@@ -4401,7 +4411,7 @@ class ApprovalsController extends BaseController
     private function rejectPCR($existingData, $userId, $approvalData, $remarks)
     {
         $existingData->updated_by = $userId;
-        $existingDataPCR = PriceCalculationRequest::with(['approval.organization.position', 'quote.employee'])
+        $existingDataPCR = PriceCalculationRequest::with(['approval.organization.position', 'quote.employee', 'contract'])
             ->findOrFail($approvalData->trx_id);
 
         $resultError = "Oops! There is an Error.";
@@ -4492,7 +4502,7 @@ class ApprovalsController extends BaseController
         $systemConfigPosition = SystemConfig::where('id', '87')->first()->value;
         $position = $existingDataPCR->approval->organization->position->sname;
 
-        $latest_status = "Rejected by ";                
+        $latest_status = "Rejected by ";
 
         $positionMappings = [];
         foreach (explode('|', $systemConfigPosition) as $mapping) {
@@ -4505,7 +4515,7 @@ class ApprovalsController extends BaseController
         } else {
             $existingData->processed = 'waiting';
             $existingData->save();
-            
+
             $data['status'] = 400;
             $data['result'] = $resultError;
             $data['message'] = $errorMessage . 'You are not allowed to approve this data';
@@ -4614,8 +4624,17 @@ class ApprovalsController extends BaseController
                             <tr>
                                 <th style='text-align: left; padding: 8px;'>Quote No</th>
                                 <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->quote->quote_no_crm . "</td>
+                            </tr>" .
+                            ($existingDataPCR->contract_id != null ?
+                            ("<tr>
+                                <th style='text-align: left; padding: 8px;'>Contract ID</th>
+                                <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->contract->contract_number_header_crm_id . "</td>
                             </tr>
                             <tr>
+                                <th style='text-align: left; padding: 8px;'>Contract Name</th>
+                                <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->contract->contract_name . "</td>
+                            </tr>") : "")
+                            . "<tr>
                                 <th style='text-align: left; padding: 8px;'>PCR ID</th>
                                 <td style='border: 1px solid #ddd; padding: 8px;'>" . $existingDataPCR->pcr_header_id_crm . "</td>
                             </tr>
@@ -4685,7 +4704,6 @@ class ApprovalsController extends BaseController
         $existingData->updated_by = $userId;
         $existingDataSPK = WorkOrderLetter::with(['approval.organization.position', 'quote.quoteProduct', 'quote.employee'])
             ->findOrFail($approvalData->trx_id);
-        $latest_status = $existingDataSPK->quote->transaction_type == "Ordinary" ? "Approved by system" : "Approved by PSDH";
 
         $resultError = "Oops! There is an Error.";
         $errorMessage = 'Error Description: SPK ID ' . $existingDataSPK->spk_header_id_crm . ' ';
@@ -4983,6 +5001,33 @@ class ApprovalsController extends BaseController
             $data['result'] = $resultError;
             $data['message'] = $errorMessage . "error crm : " . $decode3->error->message;
             return $data;
+        }
+
+        $systemConfigPosition = SystemConfig::where('id', '87')->first()->value;
+        $position = $existingDataSPK->approval->organization->position->sname;
+
+        $latest_status = "Approved by ";
+
+        if ($existingDataSPK->quote->transaction_type == "Ordinary") {
+            $latest_status .= "system";
+        } else {
+            $positionMappings = [];
+            foreach (explode('|', $systemConfigPosition) as $mapping) {
+                list($code, $name) = explode(':', $mapping);
+                $positionMappings[trim(str_replace("\u{00a0}", ' ', $name))] = trim($code);
+            }
+
+            if (isset($positionMappings[$position])) {
+                $latest_status .= $positionMappings[$position];
+            } else {
+                $existingData->processed = 'waiting';
+                $existingData->save();
+
+                $data['status'] = 400;
+                $data['result'] = $resultError;
+                $data['message'] = $errorMessage . 'You are not allowed to approve this data';
+                return $data;
+            }
         }
 
         $existingDataSPK->latest_status = $latest_status;
@@ -5299,7 +5344,28 @@ class ApprovalsController extends BaseController
             return $data;
         }
 
-        $latest_status = "Rejected by PSDH";
+        $systemConfigPosition = SystemConfig::where('id', '87')->first()->value;
+        $position = $existingDataSPK->approval->organization->position->sname;
+
+        $latest_status = "Rejected by ";
+        $positionMappings = [];
+        foreach (explode('|', $systemConfigPosition) as $mapping) {
+            list($code, $name) = explode(':', $mapping);
+            $positionMappings[trim(str_replace("\u{00a0}", ' ', $name))] = trim($code);
+        }
+
+        if (isset($positionMappings[$position])) {
+            $latest_status .= $positionMappings[$position];
+        } else {
+            $existingData->processed = 'waiting';
+            $existingData->save();
+
+            $data['status'] = 400;
+            $data['result'] = $resultError;
+            $data['message'] = $errorMessage . 'You are not allowed to reject this data';
+            return $data;
+        }
+
         $existingDataSPK->latest_status = $latest_status;
         $existingDataSPK->spk_approval_remarks = $remarks;
         $existingDataSPK->updated_by = $userId;
@@ -5419,7 +5485,7 @@ class ApprovalsController extends BaseController
     }
 
     public function addContracts(Request $request)
-   {
+    {
         $validator = Validator::make($request->all(), [
             'owner' => 'required|string',
             'sold_to_party' => 'required|string',
@@ -5531,8 +5597,8 @@ class ApprovalsController extends BaseController
 
             foreach ($request->items as $item) {
                 ContractProduct::create([
-                    'created_by' => $get_emp->user_id, 
-                    'updated_by' => $get_emp->user_id,  
+                    'created_by' => $get_emp->user_id,
+                    'updated_by' => $get_emp->user_id,
                     'contract_id' => $contract->id,
                     'quote_product_id' => $item['contract_product_number_crm_id'],
                     'contract_product_number_crm_id' => $item['contract_product_number_crm_id'],
@@ -5585,49 +5651,49 @@ class ApprovalsController extends BaseController
     //     $contractIdList = $requestData['id'];
     //     $statusNew = 'rejected';
     //     $result = [];
-        
+
     //     DB::beginTransaction();
-    
+
     //     try {
     //         for ($s = 0; $s < count($contractIdList); $s++) {
     //             $contractId = $contractIdList[$s];
-    
+
     //             $contractData = Contracts::select('approval_id')->Where('approval_id', $contractId)
     //                 ->first();
-    
+
     //             if (!$contractData) {
     //                 return response()->json(['status' => 500, 'values' => 'No contract data found!']);
     //             }
-    
+
     //             $approvalId = $contractData->approval_id;
-    
+
     //             $approvalData = Approval::select('trx_approvals.*', 'detailData.level')
     //                 ->where('trx_approvals.id', $approvalId)
     //                 ->leftJoin('ms_workflow_details as detailData', 'trx_approvals.workflow_detail_id', '=', 'detailData.id')
     //                 ->first();
-    
+
     //             if (!$approvalData) {
     //                 return response()->json(['status' => 500, 'values' => 'No approval data found!']);
     //             }
-    
+
     //             if ($approvalData->processed === 'approved') {
     //                 return response()->json(['status' => 400, 'values' => 'Contract is already approved and cannot be rejected.']);
     //             }
-    
+
     //             switch ($approvalData->flow_name) {
     //                 case 'Contract - Contract Service':
     //                     $trxData = Contracts::where('approval_id', $approvalData->id)->first();
     //                     if (!$trxData) {
     //                         return response()->json(['status' => 500, 'values' => 'No contract data found!']);
     //                     }
-                        
+
     //                     $findEmployee = Employee::where('id', $trxData->employee_id)->first();
     //                     if (!$findEmployee) {
     //                         return response()->json(['status' => 500, 'values' => 'No employee found!']);
     //                     }
 
     //                     $existingData = Approval::findOrFail($approvalId);
-                        
+
     //                     $resultContract = $this->rejectContract($existingData, $userId, $approvalData);
     //                     if ($resultContract) {
     //                         $result[] = $resultContract;
@@ -5642,21 +5708,21 @@ class ApprovalsController extends BaseController
     //                         'values' => 'Contract Rejected Successfully!',
     //                         'trx_id' => $trxData->id,
     //                     ];
-        
+
     //                     break;
     //                 case 'Contract - Contract Part':
     //                     $trxData = Contracts::where('approval_id', $approvalData->id)->first();
     //                     if (!$trxData) {
     //                         return response()->json(['status' => 500, 'values' => 'No contract data found!']);
     //                     }
-    
+
     //                     $findEmployee = Employee::where('id', $trxData->employee_id)->first();
     //                     if (!$findEmployee) {
     //                         return response()->json(['status' => 500, 'values' => 'No employee found!']);
     //                     }
 
     //                     $existingData = Approval::findOrFail($approvalId);
-                        
+
     //                     $resultContract = $this->rejectContract($existingData, $userId, $approvalData);
     //                     if ($resultContract) {
     //                         $result[] = $resultContract;
@@ -5671,15 +5737,15 @@ class ApprovalsController extends BaseController
     //                         'values' => 'Contract Rejected Successfully!',
     //                         'trx_id' => $trxData->id,
     //                     ];
-    
+
     //                     break;
     //                 default:
     //                     break;
     //             }
     //         }
-    
+
     //         DB::commit();
-    
+
     //         return response()->json(['status' => 200, 'values' => 'Rejected Successfully!']);
     //     } catch (\Exception $e) {
     //         DB::rollBack();
@@ -5689,6 +5755,21 @@ class ApprovalsController extends BaseController
 
     public function RejectForContract(Request $request)
     {
+        $bearerToken = $request->bearerToken();
+        if (!$bearerToken) {
+            return response()->json([
+                'message' => 'Authentication required!'
+            ], 401);
+        }
+        $auth = (object) $this->globalController->auth($bearerToken);
+        if (isset($auth->original['error'])) {
+            return response()->json([
+                "message" => 'Token Verification failed!'
+            ], 401);
+        }
+
+        $userId = $auth->userId;
+
         $data = $request->all();
         $result_values['message'] = 'start_program';
 
@@ -5717,7 +5798,7 @@ class ApprovalsController extends BaseController
         }
 
         if (is_array($data['id'])) {
-            $approval_id = $data['id']; 
+            $approval_id = $data['id'];
         } else {
             $approval_id = explode(",", $data['id']);
         }
@@ -5874,7 +5955,7 @@ class ApprovalsController extends BaseController
 
             $newMail = new EmailQueue;
             $newMail->recipient_email = $findEmployee->office_email;
-            $newMail->subject = 'Reject – Contract – ' .$existingDataContract->contract_number_header_crm_id. '_' .$existingDataContract->quote->employee->full_name. '_' .$existingDataContract->transaction_type;
+            $newMail->subject = 'Reject – Contract – ' . $existingDataContract->contract_number_header_crm_id . '_' . $existingDataContract->quote->employee->full_name . '_' . $existingDataContract->transaction_type;
             $newMail->user_id_target = $findEmployee->user_id;
             $newMail->email_body_custom = $bodyMail;
             $newMail->action_from = 'Reject – Contract';
@@ -6040,9 +6121,23 @@ class ApprovalsController extends BaseController
         }
 
     }
-    
+
     public function AcceptApprovalForContracts(Request $request)
     {   
+        $bearerToken = $request->bearerToken();
+        if (!$bearerToken) {
+            return response()->json([
+                'message' => 'Authentication required!'
+            ], 401);
+        }
+        $auth = (object) $this->globalController->auth($bearerToken);
+        if (isset($auth->original['error'])) {
+            return response()->json([
+                "message" => 'Token Verification failed!'
+            ], 401);
+        }
+        $userId = $auth->userId;
+
         $data = $request->all();
         $result_values['message'] = 'start_program';
 
@@ -6064,12 +6159,12 @@ class ApprovalsController extends BaseController
         }
 
         if (is_array($data['id'])) {
-            $approval_id = $data['id']; 
+            $approval_id = $data['id'];
         } else {
             $approval_id = explode(",", $data['id']);
         }
-            
-        
+
+
         for ($i = 0; $i < count($approval_id); $i++) {
             $data_contract = Contracts::where('approval_id', $approval_id[$i])->first();
             $exp_apv_process = explode(',', $data_contract->approval_process_contract);
@@ -6080,7 +6175,6 @@ class ApprovalsController extends BaseController
             $user = User::find($userId);
             $fcm_token = $user->fcm_token;
 
-
             if ($check_apv_process > 1) {
                 switch ($data_contract->latest_status) {
                     case 'Submitted by Sales':
@@ -6088,13 +6182,13 @@ class ApprovalsController extends BaseController
                         $next_status = 'Approved Sales Mng';
                         $next_status_for_crm = 'Approved by Sales Manager';
                         $level_apv_ho = 1;
-
+                        
                         if ($check_apv_process > $count_for_apv) {
                             $position = $exp_apv_process[1];
                         }
                         break;
                         
-                    case 'Approved Sales Mng':
+                        case 'Approved Sales Mng':
                         $count_for_apv = 2;
                         $next_status = 'Approved Mkt Mng';
                         $next_status_for_crm = 'Approved by Markerting Manager';
@@ -6105,7 +6199,7 @@ class ApprovalsController extends BaseController
                             $position = $exp_apv_process[2];
                         }
                         break;
-                         
+
                     case 'Approved Mkt Mng':
                         $count_for_apv = 3;
                         $next_status = 'Approved Fin Mng';
@@ -6147,7 +6241,7 @@ class ApprovalsController extends BaseController
                         $count_for_apv = 6;
                         $next_status = 'Approved Lgl Mng';
                         $next_status_for_crm = 'Approved by Legal Manager';
-                        
+
                         $level_apv_ho = 6;
                         if ($check_apv_process > $count_for_apv) {
                             $position = $exp_apv_process[6];
@@ -6159,7 +6253,7 @@ class ApprovalsController extends BaseController
                         $next_status = 'Fully Approved';
                         $next_status_for_crm = 'Approved by Legal Manager';
                         $level_apv_ho = 7;
-                        
+
                         break;
 
                     default:
@@ -6167,7 +6261,7 @@ class ApprovalsController extends BaseController
                         $next_status = 'Fully Approved';
 
                         // Set default notification message
-                      
+
                         break;
                 }
             } else {
@@ -6201,7 +6295,7 @@ class ApprovalsController extends BaseController
                                 <tr><th style='text-align: left; padding: 8px;'>Draft Contract Attachment</th><td style='border: 1px solid #ddd; padding: 8px;'>" . $data_contract->attachment_draft_contract . "</td></tr>
                             </table>
                             <br>
-                            <p>Approval is required before proceeding. Thank you for your prompt attention to this matter.</p>
+                            <p>Approval is required before processing. Thank you for your prompt attention to this matter.</p>
                             <br>
                             <p>Thank you!</p>
                             <strong><p>Best regards,<br>Marketing Division<br>PT Triatra Sinergia Pratama</p></strong>
@@ -6210,6 +6304,11 @@ class ApprovalsController extends BaseController
 
                 $san = $this->addnewApproval('Contract - ' . $data_contract->transaction_type, $data_contract->created_by, $data_contract->created_by, $data_contract->employee_id, 25, date('Y-m-d'), $data_contract->id, $level_apv_ho, $bodyMail);
                 $existingData = Contracts::findOrFail($data_contract->id);
+                if (!$san['status']) {
+                    return response()->json(['status' => 500, 'values' => $san]);
+                    
+                }
+                
                 $existingData->approval_id = $san['values']->id;
 
                 $ContractNumber = $existingData->contract_number_header_crm_id;
@@ -6224,13 +6323,9 @@ class ApprovalsController extends BaseController
                 $url = '/approval-sales-price';
 
                 $this->addNotification($userId, $message, $url);
-                
+
                 $existingData->save();
                 
-                if (!$san['status']) {
-                    return response()->json(['status' => 500, 'values' => $san]);
-                    
-                }
             }
 
             $update_approval = Approval::find($approval_id[$i]);
@@ -6355,7 +6450,7 @@ class ApprovalsController extends BaseController
                     $newMail->created_by = $userId;
                     $newMail->created_at = $currentDateTime;
                     $newMail->updated_at = $currentDateTime;
-                    
+
                     $subject = 'Approval-Contract-' . $Contract . '-' . $name . '-' . $type;
                     $userId = $data_contract->approval->employee->user->id;
                     $message = $subject;
@@ -6410,7 +6505,7 @@ class ApprovalsController extends BaseController
                             }
 
                             curl_close($ch);
-                            
+
                         }
                     }
 
@@ -6423,7 +6518,7 @@ class ApprovalsController extends BaseController
                         }
                         $limit_loop++;
                     }
-                   
+
                     if ($status_token == 'finish') {
                         // Do something with the response (e.g., display or process it)
                         $token = $get_token_crm;
@@ -6484,18 +6579,18 @@ class ApprovalsController extends BaseController
 
     //         $resultError = "Oops! There is an Error.";
     //         $errorMessage = 'Error Description: Contract ID ' . $existingDataContract->contract_number_header_crm_id . ' ';
-            
+
     //         if ($existingDataContract->latest_status != "Submitted by Sales") {
-                    
+
     //             $existingData->processed = 'waiting';
     //             $existingData->save();
-        
+
     //             $data['status'] = 400;
     //             $data['result'] = $resultError;
     //             $data['message'] = $errorMessage . 'Contract is not in the correct status!';
     //             return $data;
     //         }
-    
+
     //     // Update to crm
     //     $status_token = 'on_process';
     //     $limit_loop = 0;
@@ -6506,18 +6601,18 @@ class ApprovalsController extends BaseController
     //         }
     //         $limit_loop++;
     //     }
-    
+
     //     if ($status_token != 'finish') {
     //         $existingData->processed = 'waiting';
     //         $existingData->save();
-    
+
     //         $data['status'] = 500;
     //         $data['result'] = $resultError;
     //         $data['message'] = $errorMessage . 'Failed to get crm token!';
     //         return $data;
     //     }
     //     $token = $get_token_crm;
-    
+
     //     $payload = array(
     //         'kre_validity_to' => null,
     //         'kre_pricing_date' => null,
@@ -6526,12 +6621,12 @@ class ApprovalsController extends BaseController
     //         'kre_url_attachment' => null,
     //     );
     //     $payload = json_encode($payload);
-    
+
     //     // Update Contract Detail
     //     $url = SystemConfig::where('id', '94')->first()->value; //dev&prod
     //     $url = str_replace('<contract_number_header_crm_id>', $existingDataContract->contract_number_header_crm_id, $url);
     //     $ch = curl_init();
-    
+
     //     curl_setopt($ch, CURLOPT_URL, $url);
     //     curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
     //     curl_setopt($ch, CURLOPT_CUSTOMREQUEST, 'PATCH');
@@ -6546,49 +6641,49 @@ class ApprovalsController extends BaseController
     //     if (curl_errno($ch)) {
     //         $existingData->processed = 'waiting';
     //         $existingData->save();
-    
+
     //         $data['status'] = 500;
     //         $data['result'] = $resultError;
     //         $data['message'] = $errorMessage . 'cURL CRM Update Contract error: ' . curl_error($ch);
     //         return $data;
     //     }
-    
+
     //     curl_close($ch);
     //     $decode3 = json_decode($response3);
-    
+
     //     if (isset($decode3->error)) {
     //         $existingData->processed = 'waiting';
     //         $existingData->save();
-    
+
     //         $data['status'] = 500;
     //         $data['result'] = $resultError;
     //         $data['message'] = $errorMessage . "error crm : " . $decode3->error->message;
     //         return $data;
     //     }
-    
+
     //     $systemConfigPosition = SystemConfig::where('id', '87')->first()->value;
     //     $position = $existingDataContract->approval->organization->position->sname;
-    
+
     //     $latest_status = "Rejected by ";                
-    
+
     //     $positionMappings = [];
     //     foreach (explode('|', $systemConfigPosition) as $mapping) {
     //         list($code, $name) = explode(':', $mapping);
     //         $positionMappings[trim(str_replace("\u{00a0}", ' ', $name))] = trim($code);
     //     }
-    
+
     //     if (isset($positionMappings[$position])) {
     //         $latest_status .= $positionMappings[$position];
     //     } else {
     //         $existingData->processed = 'waiting';
     //         $existingData->save();
-            
+
     //         $data['status'] = 400;
     //         $data['result'] = $resultError;
     //         $data['message'] = $errorMessage . 'You are not allowed to approve this data';
     //         return $data;
     //     }
-    
+
     //     $existingDataContract->latest_status = $latest_status;
     //     $existingDataContract->updated_by = $userId;
     //     $existingDataContract->save();
@@ -6600,7 +6695,7 @@ class ApprovalsController extends BaseController
     //         $data['message'] = $errorMessage . 'No employee found!';
     //         return $data;
     //     }
-    
+
     //     $bodyMail = "
     //     <div style='margin: 20px; font-family: Arial, sans-serif;'>
     //         <p>Dear " . $existingDataContract->quote->employee->full_name . ",</p>
@@ -6709,12 +6804,12 @@ class ApprovalsController extends BaseController
     //         'objectid_kre_contract@odata.bind' => "/kre_contracts (kre_contract_number='" . $existingDataContract->contract_number_header_crm_id . "')",
     //         'objecttypecode' => "kre_contract"
     //     );
-        
+
     //     $payload = json_encode($payload);
-    
+
     //     $url = SystemConfig::where('id', '73')->first()->value; //dev&prod
     //     $ch = curl_init();
-    
+
     //     curl_setopt($ch, CURLOPT_URL, $url);
     //     curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
     //     curl_setopt($ch, CURLOPT_CUSTOMREQUEST, 'POST');
@@ -6724,48 +6819,48 @@ class ApprovalsController extends BaseController
     //         'Content-type: application/json',
     //         'Authorization: Bearer ' . $token
     //     ));
-    
+
     //     $response3 = curl_exec($ch);
     //     if (curl_errno($ch)) {
     //         $existingData->processed = 'waiting';
     //         $existingData->save();
-    
+
     //         $data['status'] = 500;
     //         $data['result'] = $resultError;
     //         $data['message'] = $errorMessage . 'cURL Create Annotation error: ' . curl_error($ch);
     //         return $data;
     //     }
-    
+
     //     curl_close($ch);
     //     $decode3 = json_decode($response3);
-    
+
     //     if (isset($decode3->error)) {
     //         $existingData->processed = 'waiting';
     //         $existingData->save();
-    
+
     //         $data['status'] = 500;
     //         $data['result'] = $resultError;
     //         $data['message'] = $errorMessage . "error crm : " . $decode3->error->message;
     //         return $data;
     //     }
-    
+
     //     $quote = Quote::where('id', $existingDataContract->quote_id)->first();
     //     $quote->latest_status = $latest_status;
     //     $quote->save();
     //     DB::commit();
 
-        
+
     //     $update_approval = Approval::find($approval_id[$i]);
     //     $update_approval->processed = 'rejected';
     //     $update_approval->updated_by = $userId;
 
-    
+
     //     $data['status'] = 200;
     //     $data['result'] = "Contract Successfully Rejected";
     //     $data['message'] = '';
     //     return $data;
     // }
-    
+
     // private function approveContract($existingData, $userId, $approvalData)
     // {
     //     $resultError = "Oops! There is an Error.";
