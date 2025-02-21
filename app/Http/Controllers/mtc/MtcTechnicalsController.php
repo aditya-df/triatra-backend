@@ -2475,6 +2475,23 @@ class MtcTechnicalsController extends BaseController
 
     public function tempDataErrorApproval(Request $request) {
         $data = $request->all();
+        $userId = $request->attributes->get('userAuth');
+        // $data = $request->all();
+
+        /*------------------------------------------------------------------*/
+        /* get info user login in Global 
+            findNrp -> data from table user
+            findEmp -> data from table Employee
+            findOra -> data from table OrganizationAssignment
+            findEwt -> data from table EmployeeWorktime
+            to call data : $data_user['findEmp']->id
+        */
+        $data_user = $this->globalController->get_info_user($userId);
+
+        if ($data_user['status'] == 500) {
+            return response()->json(['status' => 500, 'values' => array('status_process' => 'error', 'message' => $data_user['values'], 'warning_data' => $errMsg)]);
+        }
+        /*------------------------------------------------------------------*/
 
         if ($data['type'] == 'posting') {
             $type = 'MTC Tech';
@@ -2487,19 +2504,33 @@ class MtcTechnicalsController extends BaseController
         // return $data_error_upload;
         $return_value = array();
         foreach ($data_error_upload as $data_error) {
-            $data_summary = MtcTechnicalDetail::select('activity', 'employee_id', 'order_number')
+            $data_summary = MtcTechnicalDetail::select('activity', 'trx_mtc_technicals.employee_id', 'order_number', 'work_date')
                             ->join('trx_mtc_technicals', 'trx_mtc_technical_details.mtc_technical_id', '=', 'trx_mtc_technicals.id')
                             ->join('trx_order_numbers', 'trx_mtc_technicals.order_number_id', '=', 'trx_order_numbers.id')
-                            ->where('trx_mtc_technical_details.approval_id', '=', $data_error->approval_id)
-                            ->first();
-        // return $data_error->approval_id;
+                            ->where('trx_mtc_technical_details.approval_id', '=', $data_error->approval_id);
+            
+            if ($data_user['findOra']->work_location_id == 25) {
+                # code...
+                $data_summary = $data_summary->first();
+            } else {
+                # code...
+                $data_summary = $data_summary->where('trx_order_numbers.work_location_id', '=', $data_user['findOra']->work_location_id)->first();
+            }
+            
 
             $submitter = Employee::find($data_summary->employee_id);
+            $approver = Employee::join('trx_approvals', 'ms_employees.id', '=', 'trx_approvals.employee_id')
+                                 ->where('trx_approvals.id', '=', $data_error->approval_id)
+                                 ->first();
+
             $return_value[] = array(
-                "id" => $data_error->id,
-                "created_by" => $submitter->full_name,
-                "created_at" => $data_error->created_at,
+                "approval_id" => $data_error->id,
+                "approval_date" => $data_error->created_at,
+                "approver" => $approver->full_name,
+                "nrp" => $submitter->nrp,
+                "employee_name" => $submitter->full_name,
                 "order_no" => $data_summary->order_number,
+                "work_date" => $data_summary->work_date,
                 "nrp" => $submitter->nrp,
                 "error_status" => $data_error->error_status
             );
@@ -2515,7 +2546,7 @@ class MtcTechnicalsController extends BaseController
 
         $update_data = TempApproval::whereIn('id', $id_list)->update(['error_status' => null]);
         
-        return response()->json(['status' => 200, 'values' => array('status_process' => 'success', 'message' => 'Success Reprocess')]);
+        return response()->json(['status' => 200, 'values' => array('status_process' => 'success', 'message' => 'Successfully re-running the approval. Your request is in the queue. Please wait.')]);
     }
 /* -------- */
 }
