@@ -2504,7 +2504,7 @@ class MtcTechnicalsController extends BaseController
         // return $data_error_upload;
         $return_value = array();
         foreach ($data_error_upload as $data_error) {
-            $data_summary = MtcTechnicalDetail::select('activity', 'trx_mtc_technicals.employee_id', 'order_number', 'work_date')
+            $data_summary = MtcTechnicalDetail::select('activity', 'trx_mtc_technicals.employee_id', 'order_number', 'work_date', 'work_location_id')
                             ->join('trx_mtc_technicals', 'trx_mtc_technical_details.mtc_technical_id', '=', 'trx_mtc_technicals.id')
                             ->join('trx_order_numbers', 'trx_mtc_technicals.order_number_id', '=', 'trx_order_numbers.id')
                             ->where('trx_mtc_technical_details.approval_id', '=', $data_error->approval_id);
@@ -2522,6 +2522,7 @@ class MtcTechnicalsController extends BaseController
             $approver = Employee::join('trx_approvals', 'ms_employees.id', '=', 'trx_approvals.employee_id')
                                  ->where('trx_approvals.id', '=', $data_error->approval_id)
                                  ->first();
+            $location = WorkLocation::find($data_summary->work_location_id);
 
             $return_value[] = array(
                 "approval_id" => $data_error->id,
@@ -2531,6 +2532,7 @@ class MtcTechnicalsController extends BaseController
                 "employee_name" => $submitter->full_name,
                 "order_no" => $data_summary->order_number,
                 "work_date" => $data_summary->work_date,
+                "site" => $location->sname,
                 "nrp" => $submitter->nrp,
                 "error_status" => $data_error->error_status
             );
