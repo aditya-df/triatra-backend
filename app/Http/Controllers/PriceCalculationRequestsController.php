@@ -29,11 +29,11 @@ use App\Http\Models\PriceCalculationRequestProduct;
 use App\Http\Models\WorkOrderLetter;
 use App\Http\Models\Position;
 use Illuminate\Http\Request;
-// use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Http;
-use Illuminate\Validation\Validator;
+// use Illuminate\Validation\Validator;
 use Kreait\Firebase\Factory;
 use Kreait\Firebase\Messaging\CloudMessage;
 use Carbon\Carbon;
@@ -71,6 +71,8 @@ class PriceCalculationRequestsController extends Controller
 
                     if ($auth->nrp == 'E0000001' || $auth->nrp == 'EKT7A5XZ') {
                         if ($date_now < date('Ymd H:i:s', $date)) {
+                            $contract_number_header_id_crm = $parameter["contract_number_header_id_crm"] ?? null;
+
                             $requiredParameters = [
                                 "opportunity_id_crm",
                                 "quote_number_id_crm",
@@ -99,13 +101,21 @@ class PriceCalculationRequestsController extends Controller
                                 "items"
                             ];
 
+                            if ($contract_number_header_id_crm != null) {
+                                array_push(
+                                    $requiredParameters,
+                                    "contract_name",
+                                    "attachment_draft_contract"
+                                );
+                            }
+
                             // Parameter yang hilang
                             $missingParameters = "";
 
                             // Periksa setiap parameter
                             foreach ($requiredParameters as $param) {
                                 if (!isset($parameter[$param])) {
-                                    $missingParameters .= " $param";
+                                    $missingParameters .= " $param,";
                                 }
                             }
 
@@ -126,11 +136,26 @@ class PriceCalculationRequestsController extends Controller
                                 "uom"
                             ];
 
+                            if ($contract_number_header_id_crm != null) {
+                                array_push(
+                                    $requiredItemParameters,
+                                    "contract_product_number_id_crm",
+                                    "brand",
+                                    "part_number_component",
+                                    "quantity_min",
+                                    "quantity_max",
+                                    "product_type",
+                                    "working_hours",
+                                    "working_period_per_month",
+                                    "manpower_resource"
+                                );
+                            }
+
                             // Periksa setiap parameter
-                            foreach ($parameter["items"] as $item) {
+                            foreach ($parameter["items"] as $index => $item) {
                                 foreach ($requiredItemParameters as $param) {
                                     if (!isset($item[$param])) {
-                                        $missingParameters .= " $param";
+                                        $missingParameters .= " items[$index].$param,";
                                     }
                                 }
                             }
@@ -142,8 +167,6 @@ class PriceCalculationRequestsController extends Controller
 
                                 return response()->json(['data' => $data], 200);
                             }
-
-                            $contract_number_header_id_crm = $parameter["contract_number_header_id_crm"] ?? null;
 
                             $existingQuote = Quote::where("quote_number_id_crm", $parameter["quote_number_id_crm"])->first();
 
@@ -210,19 +233,31 @@ class PriceCalculationRequestsController extends Controller
                             $save_pcr->created_by = $save_quote->created_by;
                             $save_pcr->latest_status = "Submitted by Sales";
 
-                            if ($contract_number_header_id_crm != null) {
-                                $get_contract = Contracts::where('contract_number_header_crm_id', '=', $contract_number_header_id_crm)->first();
-                                if ($get_contract) {
-                                    $save_pcr->contract_id = $get_contract->id;
-                                } else {
-                                    $data['result'] = 'error';
-                                    $data['message'] = "Contract not found!, please check contract_number_header_id_crm input";
-
-                                    return response()->json(['data' => $data], 200);
-                                }
-                            }
-
                             if ($save_quote->save()) {
+                                if ($contract_number_header_id_crm != null) {
+                                    $save_contract = new Contracts();
+                                    $save_contract->created_by = $save_quote->created_by;
+                                    $save_contract->quote_id = $save_quote->id;
+                                    $save_contract->contract_number_header_crm_id = $parameter["contract_number_header_id_crm"];
+                                    $save_contract->contract_name = $parameter["contract_name"];
+                                    $save_contract->business_type = $parameter["business_type"];
+                                    $save_contract->transaction_type = $parameter["transaction_type"];
+                                    $save_contract->transaction_sub_type = $parameter["transaction_sub_type"];
+                                    $save_contract->service_category = $parameter["service_category"];
+                                    $save_contract->currency = $parameter["currency"];
+                                    $save_contract->site_triatra = $get_work_loc->id;
+                                    $save_contract->start_date = $parameter["start_date"];
+                                    $save_contract->expired_date = $parameter["expired_date"];
+                                    $save_contract->contract_period = $parameter["contract_period"];
+                                    $save_contract->last_billing_period = $parameter["last_billing_period"];
+                                    $save_contract->contract_target = $parameter["contract_target"];
+                                    $save_contract->employee_id = $get_emp->id;
+                                    $save_contract->latest_status = "Submitted by Sales";
+                                    $save_contract->contract_status = "Draft";
+                                    $save_contract->attachment_draft_contract = $parameter["attachment_draft_contract"];
+                                    $save_contract->save();
+                                }
+
                                 $save_pcr->quote_id = $save_quote->id;
                                 $save_pcr->save();
 
@@ -261,7 +296,7 @@ class PriceCalculationRequestsController extends Controller
                                     $part_number = $item_product[$i]["part_number"];
                                     $material_type = $item_product[$i]["material_type"];
                                     $storage_location = $item_product[$i]["storage_location"];
-                                    $customer_material_number = $item_product[$i]["part_number_component"];
+                                    $customer_material_number = $item_product[$i]["customer_material_number"];
                                     $product_description = $item_product[$i]["product_description"];
                                     $quote_product_id_crm = $item_product[$i]["quote_product_id_crm"];
                                     $quote_product_reference = $item_product[$i]["quote_product_reference"];
@@ -292,6 +327,32 @@ class PriceCalculationRequestsController extends Controller
                                         $save_quote_product->uom = $uom;
                                         $save_quote_product->created_by = $existingData->created_by;
                                         $save_quote_product->save();
+                                    }
+
+                                    if ($contract_number_header_id_crm != null) {
+                                        $save_contract_product = new ContractProduct();
+                                        $save_contract_product->created_by = $save_quote->created_by;
+                                        $save_contract_product->contract_id = $save_contract->id;
+                                        $save_contract_product->quote_product_id = $save_quote_product->id;
+                                        $save_contract_product->contract_product_number_crm_id = $item_product[$i]["contract_product_number_id_crm"];
+                                        $save_contract_product->storage_location = $storage_location;
+                                        $save_contract_product->material_group = $material_group_product;
+                                        $save_contract_product->part_number = $part_number;
+                                        $save_contract_product->product_name = $product_name;
+                                        $save_contract_product->brand = $item_product[$i]["brand"];
+                                        $save_contract_product->unit = $uom;
+                                        $save_contract_product->customer_material_number = $customer_material_number;
+                                        $save_contract_product->part_number_component = $item_product[$i]["part_number_component"];
+                                        $save_contract_product->product_description = $product_description;
+                                        $save_contract_product->quantity = $quantity;
+                                        $save_contract_product->quantity_min = $item_product[$i]["quantity_min"];
+                                        $save_contract_product->quantity_max = $item_product[$i]["quantity_max"];
+                                        $save_contract_product->product_type = $item_product[$i]["product_type"];
+                                        $save_contract_product->material_type = $item_product[$i]["material_type"];
+                                        $save_contract_product->working_hours = $item_product[$i]["working_hours"];
+                                        $save_contract_product->working_period_per_month = $item_product[$i]["working_period_per_month"];
+                                        $save_contract_product->manpower_resource = $item_product[$i]["manpower_resource"];
+                                        $save_contract_product->save();
                                     }
 
                                     $save_pcr_product = new PriceCalculationRequestProduct();
@@ -556,8 +617,8 @@ class PriceCalculationRequestsController extends Controller
                                 <th style='text-align: left; padding: 8px;'>Quote No</th>
                                 <td style='border: 1px solid #ddd; padding: 8px;'>" . $savedQuote->quote_no_crm . "</td>
                             </tr>" .
-                            ($Contract != null ?
-                            ("<tr>
+                ($Contract != null ?
+                    ("<tr>
                                 <th style='text-align: left; padding: 8px;'>Contract ID</th>
                                 <td style='border: 1px solid #ddd; padding: 8px;'>" . $Contract->contract_number_header_crm_id . "</td>
                             </tr>
@@ -565,7 +626,7 @@ class PriceCalculationRequestsController extends Controller
                                 <th style='text-align: left; padding: 8px;'>Contract Name</th>
                                 <td style='border: 1px solid #ddd; padding: 8px;'>" . $Contract->contract_name . "</td>
                             </tr>") : "")
-                            . "<tr>
+                . "<tr>
                                 <th style='text-align: left; padding: 8px;'>PCR ID</th>
                                 <td style='border: 1px solid #ddd; padding: 8px;'>" . $savedPCR->pcr_header_id_crm . "</td>
                             </tr>
@@ -2253,6 +2314,19 @@ class PriceCalculationRequestsController extends Controller
                             'updated_at' => Carbon::now(),
                             'updated_by' => $auth->userId
                         ]);
+
+                        $contractProduct = ContractProduct::where('quote_product_id', $product->quote_product_id)->first();
+                        $contractProduct->update([
+                            "cogs" => $product->cogs,
+                            "bottom_price" => $product->bottom_price,
+                            "standard_price" => $product->standard_price,
+                            "gp_margin_bottom_price" => $product->gp_margin_bottom_price,
+                            "gp_margin_standard_price" => $product->gp_margin_standard_price,
+                            "amount_bottom_price" => $product->amount_bottom_price,
+                            "amount_standard_price" => $product->amount_standard_price,
+                            'updated_at' => Carbon::now(),
+                            'updated_by' => $auth->userId
+                        ]);
                     }
 
                     $data['result'] = null;
@@ -2301,6 +2375,19 @@ class PriceCalculationRequestsController extends Controller
                     foreach ($pcr->products as $product) {
                         $quoteProduct = QuoteProduct::where('id', $product->quote_product_id)->first();
                         $quoteProduct->update([
+                            "cogs" => $product->cogs,
+                            "bottom_price" => $product->bottom_price,
+                            "standard_price" => $product->standard_price,
+                            "gp_margin_bottom_price" => $product->gp_margin_bottom_price,
+                            "gp_margin_standard_price" => $product->gp_margin_standard_price,
+                            "amount_bottom_price" => $product->amount_bottom_price,
+                            "amount_standard_price" => $product->amount_standard_price,
+                            'updated_at' => Carbon::now(),
+                            'updated_by' => $auth->userId
+                        ]);
+
+                        $contractProduct = ContractProduct::where('quote_product_id', $product->quote_product_id)->first();
+                        $contractProduct->update([
                             "cogs" => $product->cogs,
                             "bottom_price" => $product->bottom_price,
                             "standard_price" => $product->standard_price,
@@ -2479,8 +2566,8 @@ class PriceCalculationRequestsController extends Controller
                                             <th style='text-align: left; padding: 8px;'>Quote No</th>
                                             <td style='border: 1px solid #ddd; padding: 8px;'>" . $pcr->quote->quote_no_crm . "</td>
                                         </tr>" .
-                                        ($pcr->contract_id != null ?
-                                        ("<tr>
+                        ($pcr->contract_id != null ?
+                            ("<tr>
                                             <th style='text-align: left; padding: 8px;'>Contract ID</th>
                                             <td style='border: 1px solid #ddd; padding: 8px;'>" . $pcr->contract->contract_number_header_crm_id . "</td>
                                         </tr>
@@ -2488,7 +2575,7 @@ class PriceCalculationRequestsController extends Controller
                                             <th style='text-align: left; padding: 8px;'>Contract Name</th>
                                             <td style='border: 1px solid #ddd; padding: 8px;'>" . $pcr->contract->contract_name . "</td>
                                         </tr>") : "")
-                                        . "<tr>
+                        . "<tr>
                                                 <th style='text-align: left; padding: 8px;'>PCR ID</th>
                                                 <td style='border: 1px solid #ddd; padding: 8px;'>" . $pcr->pcr_header_id_crm . "</td>
                                         </tr>
@@ -3073,42 +3160,42 @@ class PriceCalculationRequestsController extends Controller
         date_default_timezone_set('Asia/Jakarta');
         $parameter = $request->all();
         $bearerToken = $request->bearerToken();
-    
+
         if ($bearerToken != '' && $bearerToken != null) {
             $auth = (object) $this->globalController->auth($bearerToken);
             if (!isset($auth->original['error'])) {
                 $data_user = $this->globalController->get_info_user($auth->userId);
-    
+
                 if ($data_user['status'] == 500) {
                     return response()->json(['status' => 500, 'values' => $data_user['values']]);
                 }
-    
+
                 $workLocation = $data_user['findOra']->work_location_id;
                 $position = $data_user['findOra']->position_id;
                 $seeAllDataLocation = SystemConfig::where('id', 26)->first();
-    
+
                 $perPage = $parameter['perPage'] ?? 5;
                 $page = $parameter['page'] ?? 1;
                 $filters = $parameter['filters'] ?? null;
                 $transactionType = ucwords(strtolower($parameter['transactionType']));
                 $isMobile = $parameter['isMobile'] ?? false;
-    
+
                 $transaction_types = Flow::where('flow_name', 'LIKE', 'Price Calculation Request%')
                     ->pluck('flow_name')
                     ->map(function ($flowName) {
                         return trim(str_replace('Price Calculation Request', '', $flowName));
                     })
                     ->toArray();
-    
+
                 if (!in_array($transactionType, $transaction_types)) {
                     $data['result'] = NULL;
                     $data['message'] = 'Invalid transaction type!';
                     return response()->json(['data' => $data], 400);
                 }
-    
+
                 $specialWhere = null;
                 $offset = ($page - 1) * $perPage;
-    
+
                 if ($isMobile == "true") {
                     $specialWhere = "contracts.latest_status NOT LIKE 'Rejected by%'";
                 }
@@ -3119,7 +3206,7 @@ class PriceCalculationRequestsController extends Controller
                     'totalPages' => 1,
                     'totalRecord' => 0,
                 ];
-    
+
                 $dataNull = [
                     'id' => null,
                     'created_at' => null,
@@ -3141,7 +3228,7 @@ class PriceCalculationRequestsController extends Controller
                     'approver_name' => null,
                     'approver_position_name' => null,
                 ];
-    
+
                 $related = [
                     [
                         'model' => 'approvals',
@@ -3170,17 +3257,17 @@ class PriceCalculationRequestsController extends Controller
                         ],
                     ]
                 ];
-    
+
                 $sortBy = $parameter['sortBy'] ?? 'contracts.id';
                 $sortOrder = $parameter['sortOrder'] ?? 'asc';
-    
+
                 $sortOrder = in_array(strtolower($sortOrder), ['asc', 'desc']) ? $sortOrder : 'asc';
-    
+
                 $whereCondition = '';
                 if ($filters) {
                     $whereCondition = $this->buildCustomWhereClauseContracts($filters, $related);
                 }
-    
+
                 $countQuery = "
                     SELECT COUNT(*) AS total
                     FROM trx_contracts AS contracts
@@ -3193,7 +3280,7 @@ class PriceCalculationRequestsController extends Controller
                     LEFT JOIN `main-db`.ms_employees AS approver ON approvals.updated_by = approver.user_id
                     LEFT JOIN `main-db`.trx_organization_assignments AS approver_ora ON approver_ora.id = approvals.ora_id
                     LEFT JOIN `main-db`.ms_positions AS approver_positions ON approver_ora.position_id = approver_positions.id";
-    
+
                 $conditions = [];
                 if ($whereCondition)
                     $conditions[] = $whereCondition;
@@ -3203,22 +3290,22 @@ class PriceCalculationRequestsController extends Controller
                     $conditions[] = "quotes.work_location_id = $workLocation";
                 }
                 $conditions[] = "LOWER(quotes.transaction_type) = LOWER('$transactionType')";
-    
+
                 $month = $parameter['month'] ?? null;
                 $year = $parameter['year'] ?? null;
-    
+
                 if ($month && $year) {
                     $conditions[] = "MONTH(contracts.created_at) = $month";
                     $conditions[] = "YEAR(contracts.created_at) = $year";
                 }
-    
+
                 if (count($conditions) > 0) {
                     $countQuery .= " WHERE " . implode(" AND ", $conditions);
                 }
                 $countQuery .= ";";
-    
+
                 $totalCount = DB::connection('crm')->select($countQuery)[0]->total;
-    
+
                 $dataQuery = "
                     SELECT
                         contracts.*,
@@ -3255,7 +3342,7 @@ class PriceCalculationRequestsController extends Controller
                         `main-db`.trx_organization_assignments AS approver_ora ON approver_ora.id = approvals.ora_id
                     LEFT JOIN
                         `main-db`.ms_positions AS approver_positions ON approver_ora.position_id = approver_positions.id";
-    
+
                 $conditions = [];
                 if ($whereCondition)
                     $conditions[] = $whereCondition;
@@ -3265,28 +3352,28 @@ class PriceCalculationRequestsController extends Controller
                     $conditions[] = "quotes.work_location_id = $workLocation";
                 }
                 $conditions[] = "LOWER(quotes.transaction_type) = LOWER('$transactionType')";
-    
+
                 // Add Month and Year Filters to Data Query (optional)
                 if ($month && $year) {
                     $conditions[] = "MONTH(contracts.created_at) = $month";
                     $conditions[] = "YEAR(contracts.created_at) = $year";
                 }
-    
+
                 if (count($conditions) > 0) {
                     $dataQuery .= " WHERE " . implode(" AND ", $conditions);
                 }
-    
+
                 $dataQuery .= " ORDER BY $sortBy $sortOrder LIMIT $perPage OFFSET $offset;";
-    
+
                 $data = DB::connection('crm')->select($dataQuery);
-    
+
                 $pagination = [
                     'currentPage' => $page,
                     'pageSize' => $perPage,
                     'totalPages' => ceil(($totalCount ? $totalCount : 1) / $perPage),
                     'totalRecord' => $totalCount,
                 ];
-    
+
                 if (count($data) > 0) {
                     $connectionRespond = ['data' => $data, 'pagination' => $pagination, 'related' => $related];
                     return response()->json(['status' => 200, 'values' => $connectionRespond]);
@@ -3297,7 +3384,7 @@ class PriceCalculationRequestsController extends Controller
             }
         }
     }
-    
+
 
     public function historyContract(Request $request)
     {

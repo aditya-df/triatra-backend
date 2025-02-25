@@ -23,6 +23,7 @@ use App\Http\Models\MtcTechnicalDetail;
 use App\Http\Models\MtcTechnicalWorkHour;
 use App\Http\Models\MtcTechnicalBackdate;
 use App\Http\Models\TempMtcUpload;
+use App\Http\Models\TempApproval;
 use App\Http\Models\WorkHour;
 use App\Http\Models\WorkHourDetail;
 use App\Http\Controllers\GlobalController;
@@ -32,7 +33,7 @@ use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use Dompdf\Dompdf;
-
+    
 class MtcTechnicalsController extends BaseController
 {
     
@@ -1527,12 +1528,15 @@ class MtcTechnicalsController extends BaseController
         
     
         if ($whereCondition) {
-            $countQuery .= " AND $whereCondition";
+            if ($data_user['findOra']->work_location_id == 25) {
+                $countQuery .= " WHERE $whereCondition";
+            } else {
+                $countQuery .= " AND $whereCondition";
+            }
             // $dataQuery .= " WHERE $whereCondition";
             // $dataQuery .= " ORDER BY $sortCol $sortVal LIMIT $pageSize OFFSET $offset;";
             // $data_query = DB::connection('mtc')->select($dataQuery);
 
-            // return $dataQuery;
 
         }
         
@@ -1542,8 +1546,13 @@ class MtcTechnicalsController extends BaseController
         
         
         if ($whereCondition) {
-            $dataQuery .= " AND $whereCondition";
+            if ($data_user['findOra']->work_location_id == 25) {
+                $dataQuery .= " WHERE $whereCondition";
+            } else {
+                $dataQuery .= " AND $whereCondition";
+            }
         }
+
     
         $dataQuery .= " ORDER BY $sortCol $sortVal LIMIT $pageSize OFFSET $offset;";
     
@@ -2462,6 +2471,84 @@ class MtcTechnicalsController extends BaseController
         }
 
         return response()->json(['status' => 200, 'values' => array('status_process' => 'success', 'message' => 'Data found!', 'data' => $return_value)]);
+    }
+
+    public function tempDataErrorApproval(Request $request) {
+        $data = $request->all();
+        $userId = $request->attributes->get('userAuth');
+        // $data = $request->all();
+
+        /*------------------------------------------------------------------*/
+        /* get info user login in Global 
+            findNrp -> data from table user
+            findEmp -> data from table Employee
+            findOra -> data from table OrganizationAssignment
+            findEwt -> data from table EmployeeWorktime
+            to call data : $data_user['findEmp']->id
+        */
+        $data_user = $this->globalController->get_info_user($userId);
+
+        if ($data_user['status'] == 500) {
+            return response()->json(['status' => 500, 'values' => array('status_process' => 'error', 'message' => $data_user['values'], 'warning_data' => $errMsg)]);
+        }
+        /*------------------------------------------------------------------*/
+
+        if ($data['type'] == 'posting') {
+            $type = 'MTC Tech';
+        } else {
+            $type = 'MTC Tech Cancel';
+        }
+        
+
+        $data_error_upload = TempApproval::where('type', '=', $type)->where('error_status', '<>', null)->get();
+        // return $data_error_upload;
+        $return_value = array();
+        foreach ($data_error_upload as $data_error) {
+            $data_summary = MtcTechnicalDetail::select('activity', 'trx_mtc_technicals.employee_id', 'order_number', 'work_date', 'work_location_id')
+                            ->join('trx_mtc_technicals', 'trx_mtc_technical_details.mtc_technical_id', '=', 'trx_mtc_technicals.id')
+                            ->join('trx_order_numbers', 'trx_mtc_technicals.order_number_id', '=', 'trx_order_numbers.id')
+                            ->where('trx_mtc_technical_details.approval_id', '=', $data_error->approval_id);
+            
+            if ($data_user['findOra']->work_location_id == 25) {
+                # code...
+                $data_summary = $data_summary->first();
+            } else {
+                # code...
+                $data_summary = $data_summary->where('trx_order_numbers.work_location_id', '=', $data_user['findOra']->work_location_id)->first();
+            }
+            
+
+            $submitter = Employee::find($data_summary->employee_id);
+            $approver = Employee::join('trx_approvals', 'ms_employees.id', '=', 'trx_approvals.employee_id')
+                                 ->where('trx_approvals.id', '=', $data_error->approval_id)
+                                 ->first();
+            $location = WorkLocation::find($data_summary->work_location_id);
+
+            $return_value[] = array(
+                "approval_id" => $data_error->id,
+                "approval_date" => $data_error->created_at,
+                "approver" => $approver->full_name,
+                "nrp" => $submitter->nrp,
+                "employee_name" => $submitter->full_name,
+                "order_no" => $data_summary->order_number,
+                "work_date" => $data_summary->work_date,
+                "site" => $location->sname,
+                "nrp" => $submitter->nrp,
+                "error_status" => $data_error->error_status
+            );
+        }
+
+        return response()->json(['status' => 200, 'values' => array('status_process' => 'success', 'message' => 'Data found!', 'data' => $return_value)]);
+    }
+
+    public function tempDataReprocess(Request $request) {
+        $data = $request->all();
+
+        $id_list = explode(',',$data['id']);
+
+        $update_data = TempApproval::whereIn('id', $id_list)->update(['error_status' => null]);
+        
+        return response()->json(['status' => 200, 'values' => array('status_process' => 'success', 'message' => 'Successfully re-running the approval. Your request is in the queue. Please wait.')]);
     }
 /* -------- */
 }
