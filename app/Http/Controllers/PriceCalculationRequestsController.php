@@ -256,6 +256,7 @@ class PriceCalculationRequestsController extends Controller
                                     $save_contract->contract_status = "Draft";
                                     $save_contract->attachment_draft_contract = $parameter["attachment_draft_contract"];
                                     $save_contract->save();
+                                    $save_pcr->contract_id = $save_contract->id;
                                 }
 
                                 $save_pcr->quote_id = $save_quote->id;
