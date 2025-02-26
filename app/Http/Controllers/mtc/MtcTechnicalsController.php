@@ -2525,7 +2525,7 @@ class MtcTechnicalsController extends BaseController
                 $location = WorkLocation::find($data_summary->work_location_id);
     
                 $return_value[] = array(
-                    "approval_id" => $data_error->id,
+                    "id" => $data_error->id,
                     "approval_date" => $data_error->created_at,
                     "approver" => $approver->full_name,
                     "nrp" => $submitter->nrp,
