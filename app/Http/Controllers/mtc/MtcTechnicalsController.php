@@ -2517,25 +2517,26 @@ class MtcTechnicalsController extends BaseController
                 $data_summary = $data_summary->where('trx_order_numbers.work_location_id', '=', $data_user['findOra']->work_location_id)->first();
             }
             
-
-            $submitter = Employee::find($data_summary->employee_id);
-            $approver = Employee::join('trx_approvals', 'ms_employees.id', '=', 'trx_approvals.employee_id')
-                                 ->where('trx_approvals.id', '=', $data_error->approval_id)
-                                 ->first();
-            $location = WorkLocation::find($data_summary->work_location_id);
-
-            $return_value[] = array(
-                "approval_id" => $data_error->id,
-                "approval_date" => $data_error->created_at,
-                "approver" => $approver->full_name,
-                "nrp" => $submitter->nrp,
-                "employee_name" => $submitter->full_name,
-                "order_no" => $data_summary->order_number,
-                "work_date" => $data_summary->work_date,
-                "site" => $location->sname,
-                "nrp" => $submitter->nrp,
-                "error_status" => $data_error->error_status
-            );
+            if ($data_summary) {
+                $submitter = Employee::find($data_summary->employee_id);
+                $approver = Employee::join('trx_approvals', 'ms_employees.id', '=', 'trx_approvals.employee_id')
+                                     ->where('trx_approvals.id', '=', $data_error->approval_id)
+                                     ->first();
+                $location = WorkLocation::find($data_summary->work_location_id);
+    
+                $return_value[] = array(
+                    "approval_id" => $data_error->id,
+                    "approval_date" => $data_error->created_at,
+                    "approver" => $approver->full_name,
+                    "nrp" => $submitter->nrp,
+                    "employee_name" => $submitter->full_name,
+                    "order_no" => $data_summary->order_number,
+                    "work_date" => $data_summary->work_date,
+                    "site" => $location->sname,
+                    "nrp" => $submitter->nrp,
+                    "error_status" => $data_error->error_status
+                );
+            }
         }
 
         return response()->json(['status' => 200, 'values' => array('status_process' => 'success', 'message' => 'Data found!', 'data' => $return_value)]);
